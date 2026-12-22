@@ -21,7 +21,7 @@ describe("Checkbox", () => {
       const shown = [...container.querySelectorAll<HTMLElement>('[data-part="indicator"]')].filter(
         (mark) => !mark.hidden,
       )
-      expect(shown.map((mark) => mark.querySelector(".lucide-minus") !== null)).toEqual([true])
+      expect(shown.map((mark) => mark.classList.contains("h-0.5"))).toEqual([true])
       await waitFor(() => expect(checkbox().indeterminate).toBe(true))
     })
   })

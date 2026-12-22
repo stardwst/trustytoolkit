@@ -1,5 +1,4 @@
 ---
-import { Card } from "@trustytoolkit/design-system/card"
 import { defaultLocale, locales } from "@trustytoolkit/utils/i18n"
 
 import { messages } from "../../messages/index.ts"
@@ -19,24 +18,19 @@ const cards = cardsOf(catalog, locale)
 ---
 
 <Shell {locale} {locales} title={home.title} description={home.description}>
-  <h2 class="font-display text-heading font-bold">{home.tools}</h2>
+  <h2 class="text-xl font-bold">{home.tools}</h2>
   {cards.length === 0 ? (
-    <p class="mt-4 rounded-lg border-2 border-dashed border-edge p-10 text-center">{home.empty}</p>
+    <p class="mt-4 border border-dashed p-10 text-center">{home.empty}</p>
   ) : (
     <ul class="mt-4 grid gap-4 sm:grid-cols-2">
       {cards.map(({ title, description, href }) => (
-        <li>
-          <Card interactive className="h-full">
-            <h3 class="font-display text-heading font-bold">
-              <a
-                href={href}
-                class="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ink"
-              >
-                {title}
-              </a>
-            </h3>
-            <p class="mt-1.5 text-muted">{description}</p>
-          </Card>
+        <li class="relative border p-4">
+          <h3 class="font-bold">
+            <a href={href} class="underline after:absolute after:inset-0">
+              {title}
+            </a>
+          </h3>
+          <p class="mt-1 text-muted">{description}</p>
         </li>
       ))}
     </ul>

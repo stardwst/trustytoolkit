@@ -13,14 +13,6 @@ describe("cn", () => {
     })
   })
 
-  context("when a utility uses one of the theme's own names", () => {
-    it("tells a size from a color", () => {
-      expect(cn("text-lead text-muted", "text-heading")).toBe("text-muted text-heading")
-      expect(cn("shadow-key", "shadow-none")).toBe("shadow-none")
-      expect(cn("min-h-control", "min-h-32")).toBe("min-h-32")
-    })
-  })
-
   context("when a value is falsy", () => {
     it("leaves it out", () => {
       expect(cn("border", false, undefined, { underline: true, italic: false })).toBe(

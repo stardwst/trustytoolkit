@@ -9,20 +9,12 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "Convert" }).getAttribute("type")).toBe("button")
   })
 
-  context("when it holds only an icon", () => {
-    it("is a square that a finger can hit", () => {
-      render(<Button size="icon" aria-label="Remove" />)
-      const { classList } = screen.getByRole("button", { name: "Remove" })
-      expect(["w-control", "min-h-control"].every((name) => classList.contains(name))).toBe(true)
-    })
-  })
-
   context("when it is given a class", () => {
     it("lets the class win over its own style", () => {
       render(<Button className="px-2">Convert</Button>)
       const { classList } = screen.getByRole("button")
       expect(classList.contains("px-2")).toBe(true)
-      expect(classList.contains("px-5")).toBe(false)
+      expect(classList.contains("px-4")).toBe(false)
     })
   })
 

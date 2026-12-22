@@ -5,11 +5,7 @@ import {
 } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
-import { ArrowDown, ArrowUp, FileText, FileUp, X } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react"
-
-import { Button } from "./button.tsx"
-import { Notice } from "./notice.tsx"
 
 export type OrderMessages = {
   /** Names the button for screen readers: `Move {file} up`. */
@@ -60,6 +56,20 @@ const swap = (files: File[], index: number, step: Step): File[] => {
 const reasonOf = (errors: FileUploadFileError[], { reasons, rejected }: FileUploadMessages) =>
   errors.map((error) => reasons?.[error]).find((reason) => reason !== undefined) ?? rejected
 
+type MoveButtonProps = { label: string; sign: string; disabled: boolean; onClick: () => void }
+
+const MoveButton = ({ label, sign, disabled, onClick }: MoveButtonProps) => (
+  <button
+    type="button"
+    aria-label={label}
+    disabled={disabled}
+    onClick={onClick}
+    className="min-h-11 min-w-11 cursor-pointer border-l disabled:cursor-not-allowed disabled:text-muted"
+  >
+    <span aria-hidden="true">{sign}</span>
+  </button>
+)
+
 type FileListProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
 
 const FileList = ({ messages, dropzone }: FileListProps) => {
@@ -105,7 +115,7 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
   return (
     <>
       {files.length > 0 && (
-        <Ark.ItemGroup className="overflow-hidden rounded-md border bg-surface">
+        <Ark.ItemGroup className="border">
           {files.map((file, index) => (
             <Ark.Item
               key={keyOf(file)}
@@ -116,14 +126,13 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
               onBlur={() => {
                 focused.current = null
               }}
-              className="flex items-center gap-1 border-b py-1 pr-1 pl-3.5 last:border-b-0"
+              className="flex flex-col border-b last:border-b-0 sm:flex-row"
             >
-              <FileText aria-hidden="true" className="size-5 shrink-0 text-brand" />
-              <div className="flex min-w-0 flex-1 flex-col px-2 py-1.5 sm:flex-row sm:items-baseline sm:gap-3">
-                <Ark.ItemName className="min-w-0 flex-1 font-medium wrap-anywhere" />
-                <Ark.ItemSizeText className="shrink-0 text-sm text-muted tabular-nums" />
+              <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2">
+                <Ark.ItemName className="min-w-0 flex-1 wrap-anywhere" />
+                <Ark.ItemSizeText className="shrink-0 text-sm text-muted" />
               </div>
-              <div className="flex shrink-0">
+              <div className="flex shrink-0 justify-end border-t sm:border-t-0">
                 {messages.order && (
                   <div
                     ref={(buttons) => {
@@ -131,36 +140,28 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
                     }}
                     className="flex"
                   >
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={format(messages.order.up, { file: file.name })}
+                    <MoveButton
+                      label={format(messages.order.up, { file: file.name })}
+                      sign="↑"
                       disabled={index === 0}
                       onClick={() => messages.order && move(file, index, -1, messages.order)}
-                    >
-                      <ArrowUp aria-hidden="true" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={format(messages.order.down, { file: file.name })}
+                    />
+                    <MoveButton
+                      label={format(messages.order.down, { file: file.name })}
+                      sign="↓"
                       disabled={index === files.length - 1}
                       onClick={() => messages.order && move(file, index, 1, messages.order)}
-                    >
-                      <ArrowDown aria-hidden="true" />
-                    </Button>
+                    />
                   </div>
                 )}
                 <Ark.ItemDeleteTrigger
-                  asChild
                   ref={(button) => {
                     removes.current[index] = button
                   }}
                   onClick={() => leave(index)}
+                  className="min-h-11 cursor-pointer border-l px-3"
                 >
-                  <Button variant="ghost" size="icon" title={messages.remove}>
-                    <X aria-hidden="true" />
-                  </Button>
+                  {messages.remove}
                 </Ark.ItemDeleteTrigger>
               </div>
             </Ark.Item>
@@ -178,7 +179,7 @@ export const FileUpload = ({ messages, problems, className, ...props }: FileUplo
 
   return (
     <Ark.Root
-      className={cn("flex flex-col gap-3", className)}
+      className={cn("flex flex-col gap-2", className)}
       onKeyDownCapture={ignoreHeld}
       translations={{
         dropzone: messages.prompt,
@@ -186,33 +187,26 @@ export const FileUpload = ({ messages, problems, className, ...props }: FileUplo
       }}
       {...props}
     >
-      <Ark.Label className="font-semibold">{messages.label}</Ark.Label>
+      <Ark.Label className="font-medium">{messages.label}</Ark.Label>
       <Ark.Dropzone
         ref={dropzone}
-        className={cn(
-          "flex min-h-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-edge bg-surface p-6 text-center font-medium focus-gap transition-colors duration-150 hover:border-brand hover:bg-brand-soft",
-          "data-dragging:border-solid data-dragging:border-ink data-dragging:bg-signal-soft",
-          "data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-sunken data-disabled:text-muted",
-        )}
+        className="flex min-h-40 cursor-pointer items-center justify-center border border-dashed p-4 text-center data-disabled:cursor-not-allowed data-disabled:text-muted data-dragging:border-2 data-dragging:border-solid"
       >
-        <span className="flex size-12 items-center justify-center rounded-md bg-brand text-on-brand shadow-key">
-          <FileUp aria-hidden="true" className="size-6" />
-        </span>
         {messages.prompt}
       </Ark.Dropzone>
       <FileList messages={messages} dropzone={dropzone} />
       <Ark.Context>
         {({ rejectedFiles }) => (
-          <output className="flex flex-col gap-2 empty:-mt-3">
+          <output className="flex flex-col">
             {rejectedFiles.map(({ file, errors }) => (
-              <Notice key={keyOf(file)} tone="danger">
+              <span key={keyOf(file)} className="text-sm font-medium">
                 {format(reasonOf(errors, messages), { file: file.name })}
-              </Notice>
+              </span>
             ))}
             {problems?.map((problem) => (
-              <Notice key={problem} tone="danger">
+              <span key={problem} className="text-sm font-medium">
                 {problem}
-              </Notice>
+              </span>
             ))}
           </output>
         )}

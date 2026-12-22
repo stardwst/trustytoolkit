@@ -70,41 +70,31 @@ const nameOf = (language: Locale) =>
     )}
   </head>
   <body class="flex min-h-dvh flex-col">
-    <a
-      href="#content"
-      class="sr-only focus:not-sr-only focus:bg-surface focus:p-3 focus:font-semibold"
-    >
+    <a href="#content" class="sr-only focus:not-sr-only focus:border focus:p-3">
       {shell.skip}
     </a>
 
-    <header class="bg-surface">
-      <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 px-4 py-2">
-        <a
-          href={localePath(locale)}
-          class="inline-flex min-h-control items-center font-display text-heading font-extrabold"
-        >
+    <header class="border-b">
+      <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 p-4">
+        <a href={localePath(locale)} class="border px-3 py-2 font-bold">
           {site.name}
         </a>
-        <a
-          href={site.repository}
-          class="inline-flex min-h-control items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-brand hover:decoration-2"
-        >
+        <a href={site.repository} class="py-2 underline">
           {shell.source}
         </a>
       </div>
-      <div class="h-3 tape" aria-hidden="true"></div>
     </header>
 
-    <main id="content" tabindex="-1" class="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:py-14">
-      <h1 class="font-display text-title font-extrabold text-balance">{title}</h1>
-      <p class="mt-4 max-w-prose text-lead text-pretty text-muted">{description}</p>
+    <main id="content" tabindex="-1" class="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
+      <h1 class="text-3xl font-bold text-balance">{title}</h1>
+      <p class="mt-3 max-w-prose text-muted">{description}</p>
       <div class="mt-10">
         <slot />
       </div>
     </main>
 
     <footer class="border-t">
-      <div class="mx-auto flex max-w-4xl flex-wrap justify-between gap-4 px-4 py-6 text-sm text-muted">
+      <div class="mx-auto flex max-w-4xl flex-wrap justify-between gap-4 p-4 text-sm">
         <p>{shell.license}</p>
         {locales.length > 1 && (
           <nav aria-label={shell.languages}>
