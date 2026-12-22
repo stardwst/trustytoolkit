@@ -124,62 +124,6 @@ describe("check", () => {
     })
   })
 
-  context("when a form leaves its looks to the PDF reader", () => {
-    const withoutLooks = async (value: string) => {
-      const doc = await withField(value)
-      doc.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
-      return doc.save({ updateFieldAppearances: false })
-    }
-
-    it("lets it through if every letter can be drawn", async () => {
-      expect(await check(await withoutLooks("José\nMüller"))).toEqual({ losses: [] })
-    })
-
-    it("turns it away instead of losing a letter", async () => {
-      expect(await check(await withoutLooks("Zażółć"))).toEqual({ problem: "form" })
-    })
-
-    it("turns it away instead of losing a letter in a choice that isn't selected", async () => {
-      const doc = await pdf((built, page) => {
-        const list = built.getForm().createOptionList("city")
-        list.setOptions(["Paris", "Łódź"])
-        list.select("Paris")
-        list.addToPage(page, { x: 20, y: 50, width: 150, height: 60 })
-        built.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
-      })
-      const bytes = await doc.save({ updateFieldAppearances: false })
-      expect(await check(bytes)).toEqual({ problem: "form" })
-    })
-
-    it("turns it away instead of revealing a password", async () => {
-      const doc = await withField("Secret")
-      doc.getForm().getTextField("name").enablePassword()
-      doc.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
-      const bytes = await doc.save({ updateFieldAppearances: false })
-      expect(await check(bytes)).toEqual({ problem: "form" })
-    })
-  })
-
-  context("when a field with a value isn't a part of the form", () => {
-    it("turns the file away instead of losing the value", async () => {
-      const doc = await pdf((built, page) => {
-        const field = { Type: "Annot", Subtype: "Widget", FT: "Tx", Rect: [20, 50, 120, 70] }
-        const value = PDFString.of("Orphan")
-        page.node.addAnnot(built.context.register(built.context.obj({ ...field, V: value })))
-      })
-      expect(await check(await doc.save())).toEqual({ problem: "form" })
-    })
-  })
-
-  context("when a page leaves its coordinates changed", () => {
-    it("turns a form away, as its fields would move", async () => {
-      const doc = await withField("Ann")
-      const contents = doc.context.stream("q 0.5 0 0 0.5 0 0 cm q")
-      doc.getPage(0).node.set(name("Contents"), doc.context.register(contents))
-      expect(await check(await doc.save())).toEqual({ problem: "form" })
-    })
-  })
-
   context("when a reader may show a page that pdf-lib doesn't see", () => {
     it("turns the file away instead of losing the page", async () => {
       const doc = await pdf((built) => {
@@ -326,6 +270,105 @@ describe("merge", () => {
       expect(drawn(doc)).toContain(hex("Bob"))
       expect(doc.getPages().flatMap(subtypes)).toEqual([])
       expect(doc.getForm().getFields()).toEqual([])
+    })
+  })
+
+  context("when the PDF reader has to draw a form", () => {
+    const leftToReader = async (doc: PDFDocument) => {
+      // pdf-lib has already drawn the fields, with "?" for the letters it doesn't have.
+      doc
+        .getForm()
+        .getFields()
+        .flatMap(({ acroField }) => acroField.getWidgets())
+        .forEach(({ dict }) => dict.delete(name("AP")))
+      doc.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
+      return doc.save({ updateFieldAppearances: false })
+    }
+    const texts = (doc: PDFDocument) =>
+      doc
+        .getForm()
+        .getFields()
+        .map((field) => [field.getName(), doc.getForm().getTextField(field.getName()).getText()])
+
+    it.each([
+      ["Polish", "Zażółć gęślą jaźń"],
+      ["Russian", "Съешь ещё булок"],
+      ["Greek", "Καλημέρα κόσμε"],
+      ["Japanese", "日本語"],
+      ["Hebrew", "שלום"],
+    ])("keeps every letter in %s", async (_, text) => {
+      const bytes = await leftToReader(await withField(text))
+      expect(await check(bytes)).toEqual({ losses: [] })
+      const doc = await merged(bytes, await (await pdf()).save())
+      expect(texts(doc)).toEqual([["File 1.name", text]])
+      expect(doc.getPage(0).node.Annots()?.lookup(0)?.toString()).not.toContain("/AP")
+      expect(String(doc.catalog.getAcroForm()?.dict)).toContain("/NeedAppearances true")
+    })
+
+    it("keeps fields with the same name in two files apart", async () => {
+      const one = await leftToReader(await withField("Łódź"))
+      const two = await leftToReader(await withField("Gdańsk"))
+      expect(texts(await merged(one, two))).toEqual([
+        ["File 1.name", "Łódź"],
+        ["File 2.name", "Gdańsk"],
+      ])
+    })
+
+    it("keeps their fonts apart too", async () => {
+      const withFont = async (font: string) => {
+        const doc = await withField("Łódź")
+        const resources = { Font: { Same: { Type: "Font", Subtype: "Type1", BaseFont: font } } }
+        doc.catalog.getOrCreateAcroForm().dict.set(name("DR"), doc.context.obj(resources))
+        const { dict } = doc.getForm().getTextField("name").acroField
+        dict.set(name("DA"), PDFString.of("/Same 12 Tf 0 g"))
+        return leftToReader(doc)
+      }
+      const doc = await merged(await withFont("Courier"), await withFont("Times-Roman"))
+      const used = doc
+        .getForm()
+        .getFields()
+        .map(({ acroField }) => acroField.getDefaultAppearance())
+      expect(used).toEqual(["/Same 12 Tf 0 g", "/Same_2 12 Tf 0 g"])
+      const fonts = String(doc.catalog.getAcroForm()?.dict.lookup(name("DR")))
+      expect(fonts).toMatch(/\/Same\s[^]*Courier[^]*\/Same_2\s[^]*Times-Roman/)
+    })
+
+    it("leaves a password covered", async () => {
+      const secret = await withField("Secret")
+      secret.getForm().getTextField("name").enablePassword()
+      const bytes = await leftToReader(secret)
+      const doc = await merged(bytes, bytes)
+      expect(doc.getForm().getTextField("File 2.name").isPassword()).toBe(true)
+    })
+
+    it("still makes a plain part of the page of a form that can be drawn", async () => {
+      const live = await leftToReader(await withField("Łódź"))
+      const flat = await (await withField("Ann")).save()
+      const doc = await merged(live, flat)
+      expect(doc.getPages().map(subtypes)).toEqual([["Widget"], []])
+      expect(drawn(doc)).toContain(hex("Ann"))
+    })
+  })
+
+  context("when a field with a value isn't a part of the form", () => {
+    it("keeps the field", async () => {
+      const orphan = await pdf((built, page) => {
+        const field = { Type: "Annot", Subtype: "Widget", FT: "Tx", Rect: [20, 50, 120, 70] }
+        const value = PDFString.of("Orphan")
+        page.node.addAnnot(built.context.register(built.context.obj({ ...field, V: value })))
+      })
+      const doc = await merged(await orphan.save(), await (await pdf()).save())
+      expect(doc.getForm().getTextField("File 1.Field 1").getText()).toBe("Orphan")
+    })
+  })
+
+  context("when a page leaves its coordinates changed", () => {
+    it("keeps the fields as they are, so that they don't move", async () => {
+      const changed = await withField("Ann")
+      const contents = changed.context.stream("q 0.5 0 0 0.5 0 0 cm q")
+      changed.getPage(0).node.set(name("Contents"), changed.context.register(contents))
+      const doc = await merged(await changed.save(), await (await pdf()).save())
+      expect(subtypes(doc.getPage(0))).toEqual(["Widget"])
     })
   })
 

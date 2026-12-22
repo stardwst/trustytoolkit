@@ -10,6 +10,7 @@ import {
 
 import { flatten, isDynamic, isSigned } from "./form.ts"
 import { hasHiddenLayers } from "./layers.ts"
+import { keepForm } from "./live-form.ts"
 import { isComplete, unlink } from "./pages.ts"
 
 /** Why a file can't be merged. */
@@ -62,6 +63,15 @@ const hasAttachments = (doc: PDFDocument): boolean => {
   return lists.some((list) => list !== undefined && list.size() > 0)
 }
 
+const canFlatten = (doc: PDFDocument): boolean => {
+  try {
+    flatten(doc)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Copies a file's pages into another document, unless something in them would be lost or revealed. */
 const copy = async (
   bytes: Uint8Array,
@@ -75,13 +85,14 @@ const copy = async (
   const losses: Loss[] = []
   if (isSigned(doc)) losses.push("signature")
   if (hasAttachments(doc)) losses.push("attachments")
-  try {
-    flatten(doc)
-  } catch {
-    throw new Unusable("form")
-  }
-  unlink(doc)
-  return { pages: await target.copyPages(doc, doc.getPageIndices()), losses }
+
+  const flat = canFlatten(doc)
+  // Trying has changed the document, so a form that has to stay one is read again.
+  const source = flat ? doc : await load(bytes)
+  unlink(source)
+  const pages = await target.copyPages(source, source.getPageIndices())
+  if (!flat) keepForm(source, target, pages)
+  return { pages, losses }
 }
 
 /** Finds out whether a file can be merged by doing to it what a merge would. */
@@ -114,7 +125,11 @@ export const merge = async (
     report((index + 1) / steps)
   }
 
-  const bytes = await merged.save({ objectsPerTick: Number.POSITIVE_INFINITY })
+  // pdf-lib would draw the forms that were kept, with "?" for the letters it doesn't have.
+  const bytes = await merged.save({
+    objectsPerTick: Number.POSITIVE_INFINITY,
+    updateFieldAppearances: false,
+  })
   report(1)
   return new Uint8Array(bytes)
 }

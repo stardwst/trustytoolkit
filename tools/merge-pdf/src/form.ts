@@ -238,8 +238,8 @@ const isUnbalanced = (page: PDFPage): boolean => {
 }
 
 /**
- * Turns a form's fields into plain parts of their pages, because a form doesn't survive a merge.
- * Throws if a page would then look different.
+ * Turns a form's fields into plain parts of their pages, so that they look the same in every reader.
+ * Throws if a page would then look different. The form then has to stay a form: see `keepForm`.
  * pdf-lib has a `flatten` too, but it deletes a field that it can't draw, along with its value.
  */
 export const flatten = (doc: PDFDocument): void => {
