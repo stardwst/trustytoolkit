@@ -11,7 +11,7 @@ and why it matters. For a bug, add the steps to reproduce it. Keep secrets and p
 ## Preparing Changes
 
 Keep changes focused. Follow [CODING.md](CODING.md) for code and tests, and
-[tools/README.md](tools/README.md) for a new tool. Run `pnpm check` and `pnpm test:e2e` before you
+[dev-docs/tools.md](dev-docs/tools.md) for a new tool. Run `pnpm check` and `pnpm test:e2e` before you
 open a pull request.
 
 ## Pull Requests

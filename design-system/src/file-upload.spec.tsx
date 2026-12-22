@@ -60,6 +60,68 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when a file is turned away for a known reason", () => {
+    it("gives the reason", async () => {
+      const reasons = { FILE_TOO_LARGE: "{file} is too big" }
+      render(<FileUpload messages={{ ...messages, reasons }} maxFileSize={1} />)
+      await pick(cat)
+      expect((await screen.findByRole("status")).textContent).toBe("cat.png is too big")
+    })
+  })
+
+  context("when something is wrong with a file after all", () => {
+    it("says what", () => {
+      render(<FileUpload messages={messages} problems={["cat.png is damaged"]} />)
+      expect(screen.getByRole("status").textContent).toBe("cat.png is damaged")
+    })
+  })
+
+  context("when the files' order matters", () => {
+    const order = {
+      up: "Move {file} up",
+      down: "Move {file} down",
+      moved: "{file} is now number {position} of {count}",
+    }
+    const names = () => screen.getAllByText(/^[abc]\.png$/).map((name) => name.textContent)
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name })
+
+    const start = async () => {
+      render(<FileUpload messages={{ ...messages, order }} maxFiles={3} />)
+      const files = ["a", "b", "c"].map((name) => new File([name], `${name}.png`))
+      await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, files)
+      await screen.findByText("c.png")
+    }
+
+    it("moves a file up or down", async () => {
+      await start()
+      await userEvent.click(button("Move c.png up"))
+      expect(names()).toEqual(["a.png", "c.png", "b.png"])
+      await userEvent.click(button("Move a.png down"))
+      expect(names()).toEqual(["c.png", "a.png", "b.png"])
+    })
+
+    it("says where the file is now", async () => {
+      await start()
+      await userEvent.click(button("Move a.png down"))
+      expect(screen.getByText("a.png is now number 2 of 3")).toBeTruthy()
+    })
+
+    it("keeps the keyboard on the file, so that it can move on", async () => {
+      await start()
+      await userEvent.click(button("Move a.png down"))
+      expect(document.activeElement).toBe(button("Move a.png down"))
+      await userEvent.keyboard("{Enter}")
+      expect(names()).toEqual(["b.png", "c.png", "a.png"])
+      expect(document.activeElement).toBe(button("Move a.png up"))
+    })
+
+    it("offers no way past either end", async () => {
+      await start()
+      expect(button("Move a.png up").disabled).toBe(true)
+      expect(button("Move c.png down").disabled).toBe(true)
+    })
+  })
+
   context("when the page is in another language", () => {
     it("writes the file's size that language's way", async () => {
       render(
