@@ -1,0 +1,119 @@
+import { readFile, rm, writeFile } from "node:fs/promises"
+
+import { PDFDocument } from "@cantoo/pdf-lib"
+import type { Page } from "@playwright/test"
+
+import { context, describe, expect, it, openTool } from "./test.ts"
+
+type Upload = { name: string; mimeType: string; buffer: Buffer }
+
+/** A PDF with one page, whose width tells it apart in the merged file. */
+const pdf = async (name: string, width: number, password?: string): Promise<Upload> => {
+  const doc = await PDFDocument.create()
+  doc.addPage([width, 200])
+  if (password !== undefined) await doc.encrypt({ userPassword: password, ownerPassword: password })
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
+}
+
+const add = (page: Page, ...files: Upload[]) =>
+  page.locator('input[type="file"]').setInputFiles(files)
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+
+const mergedWidths = async (page: Page): Promise<number[]> => {
+  const download = page.waitForEvent("download")
+  await page.getByRole("link", { name: "Download" }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe("merged.pdf")
+  const doc = await PDFDocument.load(await readFile(await file.path()))
+  return doc.getPages().map((sheet) => sheet.getWidth())
+}
+
+describe("Merge PDF", () => {
+  it.beforeEach(async ({ page }) => {
+    await openTool(page, "/merge-pdf")
+  })
+
+  context("when a person merges files", () => {
+    it("gives them one PDF in the order they chose", async ({ page, expectAccessible }) => {
+      await expect(button(page, "Merge")).toBeDisabled()
+      await expect(page.getByText("Add at least two files")).toBeVisible()
+
+      await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
+      await add(page, await pdf("c.pdf", 103))
+      await button(page, "Move c.pdf up").click()
+      await button(page, "Move c.pdf up").press("Enter")
+      await button(page, "Remove b.pdf").click()
+      await add(page, await pdf("d.pdf", 104))
+      await expectAccessible()
+
+      await button(page, "Merge").click()
+      await expect(page.getByText("Your PDF is ready.")).toBeVisible()
+      await expectAccessible()
+      expect(await mergedWidths(page)).toEqual([103, 101, 104])
+    })
+
+    it("sends nothing anywhere", async ({ page }) => {
+      const sent: string[] = []
+      page.on("request", (request) => {
+        if (request.method() !== "GET") sent.push(request.url())
+      })
+      await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
+      await button(page, "Merge").click()
+      expect(await mergedWidths(page)).toEqual([101, 102])
+      expect(sent).toEqual([])
+    })
+  })
+
+  context("when the list changes after a merge", () => {
+    it("takes the outdated result away", async ({ page }) => {
+      await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
+      await button(page, "Merge").click()
+      await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
+      await button(page, "Move b.pdf up").click()
+      await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
+      await button(page, "Merge").click()
+      expect(await mergedWidths(page)).toEqual([102, 101])
+    })
+  })
+
+  context("when some files can't be used", () => {
+    it("says why, and keeps the others", async ({ page, expectAccessible }) => {
+      await add(
+        page,
+        await pdf("a.pdf", 101),
+        await pdf("locked.pdf", 102, "secret"),
+        { name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a PDF") },
+        { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 cut") },
+        { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("photo") },
+        await pdf("b.pdf", 105),
+      )
+      await expect(page.getByText("locked.pdf is protected with a password")).toBeVisible()
+      await expect(page.getByText("fake.pdf isn't a PDF")).toBeVisible()
+      await expect(page.getByText("broken.pdf is damaged")).toBeVisible()
+      await expect(page.getByText("photo.png isn't a PDF")).toBeVisible()
+      await expectAccessible()
+      await button(page, "Merge").click()
+      expect(await mergedWidths(page)).toEqual([101, 105])
+    })
+  })
+
+  context("when a file is gone by the time of the merge", () => {
+    it("says that it failed, and keeps the list", async ({ page }, testInfo) => {
+      const files = await Promise.all(
+        [await pdf("a.pdf", 101), await pdf("b.pdf", 102)].map(async ({ name, buffer }) => {
+          const path = testInfo.outputPath(name)
+          await writeFile(path, buffer)
+          return path
+        }),
+      )
+      await page.locator('input[type="file"]').setInputFiles(files)
+      await expect(button(page, "Merge")).toBeEnabled()
+      await rm(files[1] ?? "")
+      await button(page, "Merge").click()
+      await expect(page.getByText("The files couldn't be merged.")).toBeVisible()
+      await expect(button(page, "Remove a.pdf")).toBeVisible()
+      await expect(button(page, "Remove b.pdf")).toBeVisible()
+    })
+  })
+})

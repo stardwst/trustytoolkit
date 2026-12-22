@@ -1,7 +1,10 @@
 # Tools
 
-Each folder here is one tool and one package. Its folder name is its address: `tools/merge-pdf` is
-served at `/merge-pdf`. Nothing has to be registered in the app.
+Each folder in `tools/` is one tool and one package. Its folder name is its address:
+`tools/merge-pdf` is served at `/merge-pdf`. Nothing has to be registered in the app. What a tool
+does is described in its PRD, in `.product/`.
+
+The examples are a simplified `tools/merge-pdf`.
 
 ```
 tools/merge-pdf/
@@ -102,8 +105,11 @@ A page can only send data to this site, so that people's files stay in their bro
 needs another address, such as a model to download, adds it to `connect-src` in
 `app/public/_headers`. `pnpm dev` doesn't apply the policy; `pnpm preview` and the E2E tests do.
 
-Load a heavy library with `import()` when a file is added, not with the page. The E2E and
-Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool does.
+Do long work in a Web Worker, which also keeps a heavy library out of the page: it loads when the
+worker starts. `src/client.ts` and `src/worker.ts` in `tools/merge-pdf` show how.
+
+The E2E and Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool
+does, and open the page with `openTool`, which waits until the page reacts to people.
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
 render a component also need `jsdom`, `@testing-library/react`, `@testing-library/user-event`, and
 the `vitest.config.ts` and `vitest.setup.ts` that `design-system` has.

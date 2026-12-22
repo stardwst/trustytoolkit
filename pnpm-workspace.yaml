@@ -7,6 +7,7 @@ packages:
 # Pinned once, so every package and every future tool uses the same version.
 catalog:
   "@ark-ui/react": ^5.40.3
+  "@cantoo/pdf-lib": ^2.11.1
   "@types/node": ^26.6.12
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0

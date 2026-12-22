@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 
 import { AxeBuilder } from "@axe-core/playwright"
-import { test as base, expect } from "@playwright/test"
+import { test as base, expect, type Page } from "@playwright/test"
 
 type Fixtures = {
   /** Fails unless the page as it is now passes axe's WCAG 2.2 AA and best practice rules. */
@@ -26,6 +26,15 @@ export const it = base.extend<Fixtures>({
 
 export const describe = it.describe
 export const context = it.describe
+
+/** Opens a tool and waits until React runs it. What is done to its page before that is lost. */
+export const openTool = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path)
+  await page.waitForFunction(() => {
+    const element = document.querySelector("astro-island button")
+    return element !== null && Object.keys(element).some((key) => key.startsWith("__reactProps"))
+  })
+}
 
 const locations = (sitemap: string): string[] => {
   const xml = readFileSync(new URL(`../dist${sitemap}`, import.meta.url), "utf8")
