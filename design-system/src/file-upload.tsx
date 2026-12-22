@@ -1,7 +1,7 @@
 import { FileUpload as Ark } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useRef } from "react"
+import { useRef, type KeyboardEvent } from "react"
 
 export type FileUploadMessages = {
   label: string
@@ -18,13 +18,26 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   messages: FileUploadMessages
 }
 
+/** A held key would go on to press whatever gets focus next. */
+const ignoreHeld = (event: KeyboardEvent) => {
+  if (!event.repeat || (event.key !== "Enter" && event.key !== " ")) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 /** A place to drop or pick files, and the list of those picked. */
 export const FileUpload = ({ messages, className, ...props }: FileUploadProps) => {
   const dropzone = useRef<HTMLDivElement>(null)
+  const removes = useRef<(HTMLButtonElement | null)[]>([])
+
+  /** The button goes with its file, so focus moves to a neighbor's, or to where files are picked. */
+  const leave = (index: number) =>
+    (removes.current[index + 1] ?? removes.current[index - 1] ?? dropzone.current)?.focus()
 
   return (
     <Ark.Root
       className={cn("flex flex-col gap-2", className)}
+      onKeyDownCapture={ignoreHeld}
       translations={{
         dropzone: messages.prompt,
         deleteFile: (file) => format(messages.removeFile, { file: file.name }),
@@ -43,7 +56,7 @@ export const FileUpload = ({ messages, className, ...props }: FileUploadProps) =
           <>
             {acceptedFiles.length > 0 && (
               <Ark.ItemGroup className="border">
-                {acceptedFiles.map((file) => (
+                {acceptedFiles.map((file, index) => (
                   <Ark.Item
                     key={`${file.name}-${file.size}-${file.lastModified}`}
                     file={file}
@@ -51,9 +64,11 @@ export const FileUpload = ({ messages, className, ...props }: FileUploadProps) =
                   >
                     <Ark.ItemName className="min-w-0 flex-1 truncate" />
                     <Ark.ItemSizeText className="text-sm text-muted" />
-                    {/* The button goes with its file, so the keyboard needs somewhere to go. */}
                     <Ark.ItemDeleteTrigger
-                      onClick={() => dropzone.current?.focus()}
+                      ref={(button) => {
+                        removes.current[index] = button
+                      }}
+                      onClick={() => leave(index)}
                       className="min-h-11 cursor-pointer border-l px-3"
                     >
                       {messages.remove}

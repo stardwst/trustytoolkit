@@ -31,18 +31,24 @@ export const verifyTitle = (title: string): string[] => {
     : []
 }
 
-/** Each `##` section's text, without the template's comments. */
-const sectionsOf = (body: string): Map<string, string> =>
-  new Map(
-    body
-      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-      .split(/^##[ \t]+/m)
-      .slice(1)
-      .map((section) => {
-        const [heading = "", ...lines] = section.split(/\r?\n/)
-        return [heading.trim(), lines.join("\n").trim()]
-      }),
-  )
+const fence = /^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm
+
+/** Each `##` section's text, without the template's comments. A heading in code isn't a section. */
+const sectionsOf = (body: string): Map<string, string> => {
+  const sections = body
+    .replaceAll("\r\n", "\n")
+    .replace(fence, "(code)")
+    .replace(/`[^`\n]+`/g, "(code)")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/^##[ \t]+/m)
+    .slice(1)
+    .map((section): [string, string] => {
+      const [heading = "", ...lines] = section.split("\n")
+      return [heading.trim(), lines.join("\n").trim()]
+    })
+  // Of sections with the same heading, the first with text counts.
+  return new Map([...sections, ...sections.filter(([, text]) => text !== "").toReversed()])
+}
 
 export const verifyDescription = (body: string, sections: string[]): string[] => {
   const written = sectionsOf(body)

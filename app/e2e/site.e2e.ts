@@ -60,7 +60,7 @@ describe("a missing script", () => {
   it("isn't remembered for long, as it may be on its way", async ({ request }) => {
     const response = await request.get("/_astro/no-such-script.js")
     expect(response.status()).toBe(404)
-    expect(response.headers()["cache-control"]).not.toContain("immutable")
+    expect(response.headers()["cache-control"]).toBe("public, max-age=3600")
   })
 })
 

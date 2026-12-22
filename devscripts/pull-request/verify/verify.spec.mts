@@ -60,6 +60,21 @@ describe("pull request verification", () => {
     })
   })
 
+  context("when the text shows code", () => {
+    const sections = ["What", "Why", "Impact"]
+
+    it("doesn't take the code for a comment or a heading", () => {
+      const body =
+        "## What\nStrips `<!--` from HTML.\n\n```md\n## What\n```\n\n## Why\nB\n\n## Impact\nC"
+      expect(verifyDescription(body, sections)).toEqual([])
+    })
+
+    it("asks for headings that are only in the code", () => {
+      const body = "```md\n## What\nA\n## Why\nB\n## Impact\nC\n```"
+      expect(verifyDescription(body, sections)).toHaveLength(3)
+    })
+  })
+
   it("reports title and description results together", () => {
     expect(verifyPullRequest("invalid", "")).toEqual({
       descriptionErrors: [

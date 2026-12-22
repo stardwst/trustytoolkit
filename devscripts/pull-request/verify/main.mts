@@ -9,15 +9,14 @@ const report = (title: string, messages: string[]): void => {
 export const main = (env: Record<string, string | undefined>): number => {
   const title = env.PR_TITLE ?? ""
   const body = env.PR_BODY ?? ""
-  const { titleErrors, descriptionErrors } = verifyPullRequest(
-    title,
-    body,
-    requiredSections(env.PR_AUTHOR ?? ""),
-  )
+  const author = env.PR_AUTHOR ?? ""
+  const sections = requiredSections(author)
+  const { titleErrors, descriptionErrors } = verifyPullRequest(title, body, sections)
   const attribution = attributionErrors([
-    { label: opener, text: `Co-authored-by: ${env.PR_AUTHOR ?? ""}` },
+    { label: opener, login: author },
     { label: "The pull request title", text: title },
-    { label: "The pull request description", text: body },
+    // Without sections it is Dependabot's, which quotes other projects' release notes.
+    { label: "The pull request description", text: sections.length > 0 ? body : "" },
     ...pullRequestCommits(env),
   ])
 

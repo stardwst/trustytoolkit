@@ -101,5 +101,5 @@ Run `pnpm install` for a new folder, and restart `pnpm dev` so that it finds the
 Load a heavy library with `import()` when a file is added, not with the page. The E2E and
 Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool does.
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
-render a component also need `jsdom`, `@testing-library/react` and a `vitest.config.ts` such as
-`design-system` has.
+render a component also need `jsdom`, `@testing-library/react`, `@testing-library/user-event`, and
+the `vitest.config.ts` and `vitest.setup.ts` that `design-system` has.

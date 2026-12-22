@@ -21,6 +21,15 @@
     color-scheme: light;
   }
 
+  /* High contrast mode replaces every color but the system's own, and with it what is only drawn. */
+  @media (forced-colors: active) {
+    :root {
+      --color-surface: Canvas;
+      --color-ink: CanvasText;
+      --color-muted: CanvasText;
+    }
+  }
+
   body {
     background-color: var(--color-surface);
     color: var(--color-ink);

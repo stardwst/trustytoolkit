@@ -34,7 +34,17 @@ describe("FileUpload", () => {
       expect(screen.queryByText("cat.png")).toBeNull()
     })
 
-    it("moves the keyboard to where files are picked", async () => {
+    it("moves the keyboard to the next file, or the one before", async () => {
+      render(<FileUpload messages={messages} maxFiles={3} />)
+      const files = ["a", "b", "c"].map((name) => new File([name], `${name}.png`))
+      await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, files)
+      await userEvent.click(await screen.findByRole("button", { name: "Remove b.png" }))
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove c.png" }))
+      await userEvent.click(screen.getByRole("button", { name: "Remove c.png" }))
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove a.png" }))
+    })
+
+    it("moves the keyboard to where files are picked after the last one", async () => {
       render(<FileUpload messages={messages} />)
       await pick(cat)
       await userEvent.click(await screen.findByRole("button", { name: "Remove cat.png" }))

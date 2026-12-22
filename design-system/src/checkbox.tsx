@@ -5,7 +5,7 @@ import { cn } from "@trustytoolkit/utils/cn"
 export const Checkbox = ({ className, children, ...props }: Ark.RootProps) => (
   <Ark.Root
     className={cn(
-      "inline-flex min-h-11 cursor-pointer items-center gap-2 data-disabled:cursor-not-allowed data-disabled:text-muted",
+      "inline-flex min-h-11 cursor-pointer items-center gap-2 align-middle data-disabled:cursor-not-allowed data-disabled:text-muted",
       className,
     )}
     {...props}

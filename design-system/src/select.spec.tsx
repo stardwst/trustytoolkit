@@ -9,6 +9,11 @@ const formats = [
   { label: "JPG", value: "jpg" },
 ]
 
+const highlighted = async (name: string) => {
+  const option = await screen.findByRole("option", { name })
+  await waitFor(() => expect(option.hasAttribute("data-highlighted")).toBe(true))
+}
+
 describe("Select", () => {
   context("when a person picks an item with the keyboard", () => {
     it("reports the item's value", async () => {
@@ -16,9 +21,10 @@ describe("Select", () => {
       render(<Select label="Format" items={formats} onValueChange={({ value }) => picked(value)} />)
       screen.getByRole("combobox", { name: "Format" }).focus()
       await userEvent.keyboard("{Enter}")
-      const jpg = await screen.findByRole("option", { name: "JPG" })
+      // The menu drops a key that comes before it has highlighted its first item.
+      await highlighted("PNG")
       await userEvent.keyboard("{End}")
-      await waitFor(() => expect(jpg.hasAttribute("data-highlighted")).toBe(true))
+      await highlighted("JPG")
       await userEvent.keyboard("{Enter}")
       expect(picked).toHaveBeenCalledWith(["jpg"])
     })
