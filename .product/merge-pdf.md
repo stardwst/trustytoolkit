@@ -21,7 +21,7 @@ a watermark.
   - isn't a PDF, or is damaged
   - has the same name and size as one in the list
   - is protected with a password
-  - has a form that would look different after a merge
+  - is a form that only Adobe Reader can show
   - has layers that are hidden, on the screen or by a condition, which merging would show
   - is a portfolio, a cover page around other files
 
@@ -40,7 +40,9 @@ a watermark.
 
 - Pages keep their size, rotation and quality. Nothing is compressed again, and no watermark is added.
 - Links to websites still work.
-- What was filled into a form stays visible, but can't be edited anymore.
+- What was filled into a form looks as it did, in any language. Most forms become plain parts of
+  their pages, which can't be edited anymore. A form that leaves it to the PDF reader to draw what
+  was filled in stays a form.
 
 ### Privacy
 
@@ -54,9 +56,6 @@ a watermark.
   when a signed file is in the list.
 - Files attached to a PDF, such as the data in some electronic invoices, aren't in the merged file.
   The page says this when such a PDF is in the list.
-- Some forms leave it to the PDF reader to draw what was filled in. They are turned away if they have
-  letters from outside Western Europe, such as "ł" or "ш", or a hidden password. So are forms that
-  only Adobe Reader can show. People can print such a file to a new PDF and merge that.
 - The structure that helps screen readers through a document is lost.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
 

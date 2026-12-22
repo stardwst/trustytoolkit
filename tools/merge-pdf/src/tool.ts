@@ -24,7 +24,7 @@ const tool = defineTool({
       problems: {
         format: "{file} isn't a PDF.",
         password: "{file} is protected with a password. Remove the protection first.",
-        form: "{file} has a form that would look different after merging. Print it to a new PDF first.",
+        form: "{file} is a form that only Adobe Reader can show. Print it to a new PDF there first.",
         layers: "{file} has hidden layers, which merging would show. Print it to a new PDF first.",
         portfolio: "{file} is a collection of other files. Take them out and add them one by one.",
         damaged: "{file} is damaged.",

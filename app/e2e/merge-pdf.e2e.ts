@@ -1,6 +1,6 @@
 import { readFile, rm, writeFile } from "node:fs/promises"
 
-import { PDFDocument } from "@cantoo/pdf-lib"
+import { PDFBool, PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { context, describe, expect, it, openTool } from "./test.ts"
@@ -20,12 +20,16 @@ const add = (page: Page, ...files: Upload[]) =>
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 
-const mergedWidths = async (page: Page): Promise<number[]> => {
+const downloaded = async (page: Page): Promise<PDFDocument> => {
   const download = page.waitForEvent("download")
   await page.getByRole("link", { name: "Download" }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe("merged.pdf")
-  const doc = await PDFDocument.load(await readFile(await file.path()))
+  return PDFDocument.load(await readFile(await file.path()))
+}
+
+const mergedWidths = async (page: Page): Promise<number[]> => {
+  const doc = await downloaded(page)
   return doc.getPages().map((sheet) => sheet.getWidth())
 }
 
@@ -62,6 +66,25 @@ describe("Merge PDF", () => {
       await button(page, "Merge").click()
       expect(await mergedWidths(page)).toEqual([101, 102])
       expect(sent).toEqual([])
+    })
+  })
+
+  context("when a form was filled in in Polish", () => {
+    it("keeps every letter", async ({ page }) => {
+      const form = await PDFDocument.create()
+      const field = form.getForm().createTextField("name")
+      field.setText("Zażółć gęślą jaźń")
+      field.addToPage(form.addPage([300, 200]), { x: 20, y: 50, width: 200, height: 20 })
+      form.catalog.getOrCreateAcroForm().dict.set(PDFName.of("NeedAppearances"), PDFBool.True)
+      const buffer = Buffer.from(await form.save({ updateFieldAppearances: false }))
+
+      const file = { name: "umowa.pdf", mimeType: "application/pdf", buffer }
+      await add(page, file, await pdf("b.pdf", 102))
+      await button(page, "Merge").click()
+      const [merged] = (await downloaded(page)).getForm().getFields()
+      expect(merged?.acroField.dict.toString()).toContain(
+        field.acroField.dict.get(PDFName.of("V"))?.toString(),
+      )
     })
   })
 
