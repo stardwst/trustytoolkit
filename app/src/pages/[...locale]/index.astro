@@ -1,0 +1,38 @@
+---
+import { defaultLocale, locales } from "@trustytoolkit/utils/i18n"
+
+import { messages } from "../../messages/index.ts"
+import Shell from "../../shell/Shell.astro"
+import { cardsOf } from "../../tools/catalog.ts"
+import { catalog } from "../../tools/index.ts"
+
+export const getStaticPaths = () =>
+  locales.map((locale) => ({
+    params: { locale: locale === defaultLocale ? undefined : locale },
+    props: { locale },
+  }))
+
+const { locale } = Astro.props
+const { home } = messages[locale]
+const cards = cardsOf(catalog, locale)
+---
+
+<Shell {locale} {locales} title={home.title} description={home.description}>
+  <h2 class="text-xl font-bold">{home.tools}</h2>
+  {cards.length === 0 ? (
+    <p class="mt-4 border border-dashed p-10 text-center">{home.empty}</p>
+  ) : (
+    <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+      {cards.map(({ title, description, href }) => (
+        <li class="relative border p-4">
+          <h3 class="font-bold">
+            <a href={href} class="underline after:absolute after:inset-0">
+              {title}
+            </a>
+          </h3>
+          <p class="mt-1 text-muted">{description}</p>
+        </li>
+      ))}
+    </ul>
+  )}
+</Shell>

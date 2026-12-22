@@ -1,0 +1,22 @@
+packages:
+  - app
+  - design-system
+  - utils
+  - tools/*
+
+# Pinned once, so every package and every future tool uses the same version.
+catalog:
+  "@ark-ui/react": ^5.40.3
+  "@types/node": ^26.6.12
+  "@types/react": ^19.3.4
+  "@types/react-dom": ^19.3.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  tailwindcss: ^4.3.5
+  typescript: ^7.1.2
+  vitest: ^5.1.2
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true

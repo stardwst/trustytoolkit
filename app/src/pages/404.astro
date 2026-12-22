@@ -1,0 +1,20 @@
+---
+import { defaultLocale, localePath } from "@trustytoolkit/utils/i18n"
+
+import { messages } from "../messages/index.ts"
+import Shell from "../shell/Shell.astro"
+
+const { notFound } = messages[defaultLocale]
+---
+
+<Shell
+  locale={defaultLocale}
+  locales={[defaultLocale]}
+  title={notFound.title}
+  description={notFound.description}
+  hidden
+>
+  <a href={localePath(defaultLocale)} class="underline">
+    {notFound.home}
+  </a>
+</Shell>

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": false,
+  "astro": true,
+  "sortImports": true,
+  "sortPackageJson": true,
+  "sortTailwindcss": {
+    "stylesheet": "./app/src/shell/global.css",
+    "functions": ["cn"]
+  },
+  "ignorePatterns": ["pnpm-lock.yaml", "LICENSE", "**/dist/**", "**/.astro/**"]
+}

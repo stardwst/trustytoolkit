@@ -1,0 +1,40 @@
+{
+  "name": "trustytoolkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Free, open source file and everyday tools that run in your browser where they can.",
+  "homepage": "https://trustytoolkit.com",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stardwst/trustytoolkit.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "preview": "turbo run preview",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "turbo run typecheck typecheck:scripts",
+    "typecheck:scripts": "tsc --noEmit",
+    "test": "turbo run test test:scripts",
+    "test:scripts": "vitest run",
+    "test:e2e": "turbo run test:e2e",
+    "lighthouse": "turbo run lighthouse",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "turbo": "^2.11.17",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": "26.x"
+  },
+  "packageManager": "pnpm@12.16.1"
+}
