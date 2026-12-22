@@ -8,9 +8,17 @@
   },
   "rules": {
     "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
-    "react/react-in-jsx-scope": "off"
+    "func-style": ["error", "expression", { "overrides": { "namedExports": "expression" } }],
+    "prefer-arrow-callback": "error",
+    "react/react-in-jsx-scope": "off",
+    "typescript/consistent-type-definitions": ["error", "type"],
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
   },
   "overrides": [
+    {
+      "files": ["**/*.spec.ts", "**/*.spec.tsx", "**/*.spec.mts", "**/*.e2e.ts"],
+      "rules": { "unicorn/consistent-function-scoping": "off" }
+    },
     {
       "files": ["app/e2e/**"],
       "rules": { "eslint/no-await-in-loop": "off" }

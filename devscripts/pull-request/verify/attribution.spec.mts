@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest"
-
+import { context, describe, expect, it } from "../../test.mts"
 import { attributionErrors, findAttributions } from "./attribution.mts"
 
 describe("AI attribution", () => {
-  describe("when a Co-authored-by trailer names an AI tool", () => {
+  context("when a Co-authored-by trailer names an AI tool", () => {
     it.each([
       "Co-authored-by: Claude <noreply@anthropic.com>",
       "Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>",
@@ -23,7 +22,7 @@ describe("AI attribution", () => {
     })
   })
 
-  describe("when another attribution trailer or Generated line names an AI tool", () => {
+  context("when another attribution trailer or Generated line names an AI tool", () => {
     it.each([
       "Generated-by: Claude Code",
       "Assisted-by: Codex",
@@ -60,7 +59,7 @@ describe("AI attribution", () => {
     })
   })
 
-  describe("when the text only mentions a tool or credits a person", () => {
+  context("when the text only mentions a tool or credits a person", () => {
     it.each([
       "Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
       "Co-authored-by: Jules Verne <jules@example.com>",

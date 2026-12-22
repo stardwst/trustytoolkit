@@ -82,3 +82,4 @@ const messages = tool.messages[locale] ?? tool.messages.en
 
 Load a heavy library with `import()` when a file is added, not with the page. The E2E and
 Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool does.
+Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script.
