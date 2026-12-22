@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { requiredSections, verifyDescription, verifyPullRequest, verifyTitle } from "./verify.ts"
+import { requiredSections, verifyDescription, verifyPullRequest, verifyTitle } from "./verify.mts"
 
 describe("pull request verification", () => {
   describe("when the title follows Conventional Commits", () => {

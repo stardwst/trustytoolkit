@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/turbo/schema.json",
-  "globalDependencies": ["tsconfig.base.json"],
+  "globalDependencies": ["tsconfig.base.json", "tsconfig.astro.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -21,7 +21,9 @@
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "lighthouse": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["CHROME_PATH"] },
-    "//#typecheck:scripts": { "inputs": ["scripts/**", "tsconfig*.json", "vitest.config.ts"] },
-    "//#test:scripts": { "inputs": ["scripts/**", "vitest.config.ts"] }
+    "//#typecheck:devscripts": {
+      "inputs": ["devscripts/**", "tsconfig*.json", "vitest.config.ts"]
+    },
+    "//#test:devscripts": { "inputs": ["devscripts/**", "vitest.config.ts"] }
   }
 }

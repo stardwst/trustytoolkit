@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { attributionErrors } from "./attribution.ts"
-import { commitSources, parseCommits, pullRequestCommits } from "./commits.ts"
+import { attributionErrors } from "./attribution.mts"
+import { commitSources, parseCommits, pullRequestCommits } from "./commits.mts"
 
 const commit = (sha: string, message: string, name: string, email: string, login: string) =>
   JSON.stringify({ sha, message, name, email, login })

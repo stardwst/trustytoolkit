@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { attributionErrors, findAttributions } from "./attribution.ts"
+import { attributionErrors, findAttributions } from "./attribution.mts"
 
 describe("AI attribution", () => {
   describe("when a Co-authored-by trailer names an AI tool", () => {

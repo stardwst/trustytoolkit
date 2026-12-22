@@ -1,6 +1,6 @@
-import { attributionErrors } from "./attribution.ts"
-import { pullRequestCommits } from "./commits.ts"
-import { requiredSections, verifyPullRequest } from "./verify.ts"
+import { attributionErrors } from "./attribution.mts"
+import { pullRequestCommits } from "./commits.mts"
+import { requiredSections, verifyPullRequest } from "./verify.mts"
 
 const report = (title: string, messages: string[]): void => {
   for (const message of messages) console.error(`::error title=${title}::${message}`)

@@ -6,7 +6,7 @@ served at `/merge-pdf`. Nothing has to be registered in the app.
 ```
 tools/merge-pdf/
 ├── package.json      # @trustytoolkit/merge-pdf
-├── tsconfig.json     # { "extends": "../../tsconfig.base.json", "include": ["src"] }
+├── tsconfig.json     # { "extends": "../../tsconfig.astro.json", "include": ["src"] }
 └── src/
     ├── tool.ts       # Its address and texts
     ├── Tool.astro    # What the shell renders below the title
@@ -24,7 +24,7 @@ tools/merge-pdf/
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
@@ -35,10 +35,14 @@ tools/merge-pdf/
   "devDependencies": {
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "astro": "catalog:",
     "typescript": "catalog:"
   }
 }
 ```
+
+`--runExternalCode` lets TypeScript load the mapper from `tsconfig.astro.json`, which is how it checks
+`Tool.astro`.
 
 `src/tool.ts` tells the shell about the tool. `title` and `description` are required, and are also
 what search engines show. Add any other texts that the tool needs:

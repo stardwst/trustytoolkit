@@ -1,5 +1,5 @@
 {
-  "extends": "../tsconfig.base.json",
+  "extends": "../tsconfig.astro.json",
   "compilerOptions": { "types": ["node", "astro/client"] },
   "include": [".astro/types.d.ts", "src", "worker", "e2e", "*.config.ts"]
 }

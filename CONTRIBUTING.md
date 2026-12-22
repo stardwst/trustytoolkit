@@ -10,11 +10,12 @@ and why it matters. For a bug, add the steps to reproduce it. Keep secrets and p
 
 ## Code
 
-- Put logic in `.ts` and `.tsx` files and keep `.astro` files thin. TypeScript 7 doesn't check
-  `.astro` files yet.
+- Put logic in `.ts` and `.tsx` files, where unit tests can reach it, and keep `.astro` files thin.
 - Use the design system's components. If one is missing, add it there and not in a tool.
 - Never write text into a component. It belongs in the tool's or the shell's messages.
-- Put a unit test next to its source, as `*.spec.ts`. E2E tests are in `app/e2e`, as `*.e2e.ts`.
+- Keep npm scripts to one short command. Anything longer is a `.mts` file in `devscripts/`, which
+  Node.js runs as it is.
+- Put a unit test next to its source, as `*.spec.ts`, or `*.spec.mts` in `devscripts/`. E2E tests are in `app/e2e`, as `*.e2e.ts`.
 
 Run `pnpm check` and `pnpm test:e2e` before you open a pull request.
 
