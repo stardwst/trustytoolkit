@@ -1,10 +1,11 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import type { Check } from "./pdf.ts"
 import {
   canMerge,
-  hasSignature,
   initial,
   isChecking,
+  lossesOf,
   reduce,
   type Action,
   type State,
@@ -12,11 +13,11 @@ import {
 
 const a = new File(["a"], "a.pdf")
 const b = new File(["b"], "b.pdf")
-const sound = { signed: false }
+const sound: Check = { losses: [] }
 
 const after = (...actions: Action[]): State => actions.reduce(reduce, initial)
 const listed = (...files: File[]): Action => ({ type: "listed", files })
-const checked = (file: File, check: { signed: boolean } = sound): Action => ({
+const checked = (file: File, check: Check = sound): Action => ({
   type: "checked",
   file,
   check,
@@ -74,10 +75,12 @@ describe("a check", () => {
   })
 })
 
-describe("a signature", () => {
-  it("counts while its file is in the list", () => {
-    const signed = after(listed(a, b), checked(a, { signed: true }), checked(b))
-    expect(hasSignature(signed)).toBe(true)
-    expect(hasSignature(reduce(signed, listed(b)))).toBe(false)
+describe("a loss", () => {
+  it("is named once, while a file that has it is in the list", () => {
+    const signed: Check = { losses: ["signature"] }
+    const state = after(listed(a, b), checked(a, signed), checked(b, signed))
+    expect(lossesOf(state)).toEqual(["signature"])
+    expect(lossesOf(reduce(state, listed(b)))).toEqual(["signature"])
+    expect(lossesOf(reduce(state, listed()))).toEqual([])
   })
 })

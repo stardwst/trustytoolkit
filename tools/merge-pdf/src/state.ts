@@ -1,4 +1,4 @@
-import type { Check, Problem } from "./pdf.ts"
+import type { Check, Loss, Problem } from "./pdf.ts"
 
 /** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
 export type Refusal = { file: string; problem: Problem | "unread" }
@@ -12,7 +12,7 @@ export type Outcome =
 export type State = {
   files: File[]
   /** The files that can be merged. The others in the list are still being checked. */
-  checked: ReadonlyMap<File, { signed: boolean }>
+  checked: ReadonlyMap<File, { losses: Loss[] }>
   refusals: Refusal[]
   outcome: Outcome
 }
@@ -69,5 +69,7 @@ export const isChecking = ({ files, checked }: State): boolean =>
 
 export const canMerge = (state: State): boolean => state.files.length > 1 && !isChecking(state)
 
-export const hasSignature = ({ files, checked }: State): boolean =>
-  files.some((file) => checked.get(file)?.signed)
+/** What the files in the list would lose. */
+export const lossesOf = ({ files, checked }: State): Loss[] => [
+  ...new Set(files.flatMap((file) => checked.get(file)?.losses ?? [])),
+]

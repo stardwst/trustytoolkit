@@ -77,6 +77,8 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
   const removes = useRef<(HTMLButtonElement | null)[]>([])
   const orders = useRef<(HTMLDivElement | null)[]>([])
   const moving = useRef<{ file: File; step: Step }>(null)
+  /** The row that has focus. React keeps quiet about focus lost to a row's removal, so it stays. */
+  const focused = useRef<number>(null)
   const [moved, setMoved] = useState("")
 
   /** The button goes with its file, so focus moves to a neighbor's, or to where files are picked. */
@@ -102,6 +104,14 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
     ;(button?.disabled ? other : button)?.focus()
   }, [files, moving, orders])
 
+  // The page may take a file off the list by itself, while a person is on it.
+  useLayoutEffect(() => {
+    if (focused.current === null || document.activeElement !== document.body) return
+    const index = Math.min(focused.current, files.length - 1)
+    focused.current = null
+    ;(removes.current[index] ?? dropzone.current)?.focus()
+  }, [files, focused, removes, dropzone])
+
   return (
     <>
       {files.length > 0 && (
@@ -110,6 +120,12 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
             <Ark.Item
               key={keyOf(file)}
               file={file}
+              onFocus={() => {
+                focused.current = index
+              }}
+              onBlur={() => {
+                focused.current = null
+              }}
               className="flex flex-col border-b last:border-b-0 sm:flex-row"
             >
               <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2">

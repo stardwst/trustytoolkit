@@ -52,6 +52,28 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when the page takes a file off the list", () => {
+    const files = ["a", "b"].map((name) => new File([name], `${name}.png`))
+    const list = (acceptedFiles: File[]) => (
+      <FileUpload messages={messages} maxFiles={3} acceptedFiles={acceptedFiles} />
+    )
+
+    it("moves the keyboard on if it was on that file", () => {
+      const { rerender } = render(list(files))
+      screen.getByRole("button", { name: "Remove b.png" }).focus()
+      rerender(list(files.slice(0, 1)))
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove a.png" }))
+      rerender(list([]))
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: messages.prompt }))
+    })
+
+    it("leaves the keyboard alone if it was elsewhere", () => {
+      const { rerender } = render(list(files))
+      rerender(list([]))
+      expect(document.activeElement).toBe(document.body)
+    })
+  })
+
   context("when a file is too big", () => {
     it("says which file was turned away", async () => {
       render(<FileUpload messages={messages} maxFileSize={1} />)

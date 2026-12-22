@@ -3,6 +3,7 @@ import {
   degrees,
   PDFBool,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFRawStream,
   PDFString,
@@ -56,7 +57,7 @@ const subtypes = (page: PDFPage | undefined): string[] =>
 describe("check", () => {
   context("when a file is a sound PDF", () => {
     it("lets it through", async () => {
-      expect(await check(await (await pdf()).save())).toEqual({ signed: false })
+      expect(await check(await (await pdf()).save())).toEqual({ losses: [] })
     })
   })
 
@@ -113,11 +114,13 @@ describe("check", () => {
       })
 
     it("says so", async () => {
-      expect(await check(await (await withSignature("Ann")).save())).toEqual({ signed: true })
+      expect(await check(await (await withSignature("Ann")).save())).toEqual({
+        losses: ["signature"],
+      })
     })
 
     it("doesn't count a place that is still waiting for a signature", async () => {
-      expect(await check(await (await withSignature()).save())).toEqual({ signed: false })
+      expect(await check(await (await withSignature()).save())).toEqual({ losses: [] })
     })
   })
 
@@ -129,11 +132,90 @@ describe("check", () => {
     }
 
     it("lets it through if every letter can be drawn", async () => {
-      expect(await check(await withoutLooks("José\nMüller"))).toEqual({ signed: false })
+      expect(await check(await withoutLooks("José\nMüller"))).toEqual({ losses: [] })
     })
 
     it("turns it away instead of losing a letter", async () => {
       expect(await check(await withoutLooks("Zażółć"))).toEqual({ problem: "form" })
+    })
+
+    it("turns it away instead of losing a letter in a choice that isn't selected", async () => {
+      const doc = await pdf((built, page) => {
+        const list = built.getForm().createOptionList("city")
+        list.setOptions(["Paris", "Łódź"])
+        list.select("Paris")
+        list.addToPage(page, { x: 20, y: 50, width: 150, height: 60 })
+        built.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
+      })
+      const bytes = await doc.save({ updateFieldAppearances: false })
+      expect(await check(bytes)).toEqual({ problem: "form" })
+    })
+
+    it("turns it away instead of revealing a password", async () => {
+      const doc = await withField("Secret")
+      doc.getForm().getTextField("name").enablePassword()
+      doc.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
+      const bytes = await doc.save({ updateFieldAppearances: false })
+      expect(await check(bytes)).toEqual({ problem: "form" })
+    })
+  })
+
+  context("when a field with a value isn't a part of the form", () => {
+    it("turns the file away instead of losing the value", async () => {
+      const doc = await pdf((built, page) => {
+        const field = { Type: "Annot", Subtype: "Widget", FT: "Tx", Rect: [20, 50, 120, 70] }
+        const value = PDFString.of("Orphan")
+        page.node.addAnnot(built.context.register(built.context.obj({ ...field, V: value })))
+      })
+      expect(await check(await doc.save())).toEqual({ problem: "form" })
+    })
+  })
+
+  context("when a page leaves its coordinates changed", () => {
+    it("turns a form away, as its fields would move", async () => {
+      const doc = await withField("Ann")
+      const contents = doc.context.stream("q 0.5 0 0 0.5 0 0 cm q")
+      doc.getPage(0).node.set(name("Contents"), doc.context.register(contents))
+      expect(await check(await doc.save())).toEqual({ problem: "form" })
+    })
+  })
+
+  context("when a reader may show a page that pdf-lib doesn't see", () => {
+    it("turns the file away instead of losing the page", async () => {
+      const doc = await pdf((built) => {
+        const page = { Parent: built.catalog.get(name("Pages")), MediaBox: [0, 0, 300, 200] }
+        built.catalog
+          .Pages()
+          .Kids()
+          .push(built.context.register(built.context.obj(page)))
+      })
+      expect(await check(await doc.save())).toEqual({ problem: "damaged" })
+    })
+  })
+
+  context("when a picture is missing", () => {
+    it("says that the file is damaged", async () => {
+      const doc = await pdf((built, page) => {
+        page.node.newXObject("Image", built.context.nextRef())
+      })
+      expect(await check(await doc.save())).toEqual({ problem: "damaged" })
+    })
+  })
+
+  context("when other files are attached", () => {
+    const withAttachment = () =>
+      pdf((doc) => doc.attach(new Uint8Array([1]), "invoice.xml", { mimeType: "text/xml" }))
+
+    it("says that they will be lost", async () => {
+      expect(await check(await (await withAttachment()).save())).toEqual({
+        losses: ["attachments"],
+      })
+    })
+
+    it("turns the file away if they are what it is about", async () => {
+      const doc = await withAttachment()
+      doc.catalog.set(name("Collection"), doc.context.obj({ Type: "Collection" }))
+      expect(await check(await doc.save())).toEqual({ problem: "portfolio" })
     })
   })
 
@@ -149,25 +231,45 @@ describe("check", () => {
 })
 
 describe("check of a file with layers", () => {
-  const withLayer = async (hidden: boolean) => {
+  type Layer = { hidden?: boolean; policy?: string; onScreen?: string }
+
+  const withLayer = async ({ hidden = false, policy = "AnyOn", onScreen = "ON" }: Layer = {}) => {
     const doc = await pdf()
     const layer = doc.context.register(
-      doc.context.obj({ Type: "OCG", Name: PDFString.of("Notes") }),
+      doc.context.obj({
+        Type: "OCG",
+        Name: PDFString.of("Notes"),
+        Usage: { View: { ViewState: onScreen } },
+      }),
     )
-    const initial = { Order: [layer], OFF: hidden ? [layer] : [] }
+    doc.context.register(doc.context.obj({ Type: "OCMD", OCGs: [layer], P: policy }))
+    const automatic = { Event: "View", Category: ["View"], OCGs: [layer] }
+    const initial = { Order: [layer], OFF: hidden ? [layer] : [], AS: [automatic] }
     doc.catalog.set(name("OCProperties"), doc.context.obj({ OCGs: [layer], D: initial }))
     return doc.save()
   }
 
   context("when all of them are visible", () => {
     it("lets it through", async () => {
-      expect(await check(await withLayer(false))).toEqual({ signed: false })
+      expect(await check(await withLayer())).toEqual({ losses: [] })
     })
   })
 
   context("when one is hidden", () => {
     it("turns the file away instead of revealing it", async () => {
-      expect(await check(await withLayer(true))).toEqual({ problem: "layers" })
+      expect(await check(await withLayer({ hidden: true }))).toEqual({ problem: "layers" })
+    })
+  })
+
+  context("when something shows only while a layer is off", () => {
+    it("turns the file away", async () => {
+      expect(await check(await withLayer({ policy: "AllOff" }))).toEqual({ problem: "layers" })
+    })
+  })
+
+  context("when a layer is only for printing", () => {
+    it("turns the file away", async () => {
+      expect(await check(await withLayer({ onScreen: "OFF" }))).toEqual({ problem: "layers" })
     })
   })
 })
@@ -237,6 +339,35 @@ describe("merge", () => {
       const doc = await merged(await filled.save(), await filled.save())
       expect(drawn(doc)).toContain(hex("New"))
       expect(drawn(doc)).not.toContain(hex("Old"))
+    })
+  })
+
+  context("when a choice is stored as a code", () => {
+    it("draws what the person saw", async () => {
+      const chosen = await pdf((doc, page) => {
+        const field = doc.getForm().createDropdown("country")
+        const stored = PDFHexString.fromText("DE")
+        field.acroField.setOptions([{ value: stored, display: PDFHexString.fromText("Germany") }])
+        field.addToPage(page, { x: 20, y: 50, width: 150, height: 20 })
+        field.acroField.dict.set(name("V"), stored)
+        doc.catalog.getOrCreateAcroForm().dict.set(name("NeedAppearances"), PDFBool.True)
+      })
+      const bytes = await chosen.save({ updateFieldAppearances: false })
+      expect(drawn(await merged(bytes, bytes))).toContain(hex("Germany"))
+    })
+  })
+
+  context("when a long document links each page to the next", () => {
+    it("merges it", async () => {
+      const book = await PDFDocument.create()
+      const pages = Array.from({ length: 2000 }, () => book.addPage([300, 200]))
+      pages.slice(1).forEach((next, index) => {
+        const link = { Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], Dest: [next.ref, "Fit"] }
+        pages[index]?.node.addAnnot(book.context.register(book.context.obj(link)))
+      })
+      const bytes = await book.save()
+      expect(await check(bytes)).toEqual({ losses: [] })
+      expect((await merged(bytes, bytes)).getPageCount()).toBe(4000)
     })
   })
 

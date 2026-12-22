@@ -6,7 +6,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
 import { createClient, type Client } from "./client.ts"
-import { canMerge, hasSignature, initial, isChecking, reduce, type Outcome } from "./state.ts"
+import { canMerge, initial, isChecking, lossesOf, reduce, type Outcome } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }
@@ -77,7 +77,13 @@ export const MergePdf = ({ locale, messages }: Props) => {
             format(messages.problems[problem], { file }),
           )}
         />
-        {hasSignature(state) && <p className="border p-3">{messages.signed}</p>}
+        <output className="flex flex-col gap-2">
+          {lossesOf(state).map((loss) => (
+            <span key={loss} className="border p-3">
+              {messages.losses[loss]}
+            </span>
+          ))}
+        </output>
         <div className="flex flex-wrap items-center gap-4">
           <Button onClick={merge} disabled={!canMerge(state)} aria-describedby={hint}>
             {messages.merge}

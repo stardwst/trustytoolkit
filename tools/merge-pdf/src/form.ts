@@ -1,16 +1,21 @@
 import {
   concatTransformationMatrix,
+  decodePDFRawStream,
   drawObject,
   PDFArray,
   PDFBool,
+  PDFButton,
   PDFDict,
   PDFDropdown,
+  PDFHexString,
   PDFName,
   PDFNumber,
   PDFOptionList,
+  PDFRawStream,
   PDFRef,
   PDFSignature,
   PDFStream,
+  PDFString,
   PDFTextField,
   popGraphicsState,
   pushGraphicsState,
@@ -130,13 +135,44 @@ const draw = (page: PDFPage, widget: PDFDict, resources: PDFDict | undefined): v
   )
 }
 
-type Written = PDFTextField | PDFDropdown | PDFOptionList
+type Choice = PDFDropdown | PDFOptionList
 
-const isWritten = (field: PDFField): field is Written =>
-  field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList
+const isChoice = (field: PDFField): field is Choice =>
+  field instanceof PDFDropdown || field instanceof PDFOptionList
 
-const textOf = (field: Written): string =>
-  field instanceof PDFTextField ? (field.getText() ?? "") : field.getSelected().join("")
+/** Whether a field needs an appearance. `outdated` says that the form's own can't be relied on. */
+const isUndrawn = (field: PDFField, outdated: boolean): boolean => {
+  if (field instanceof PDFTextField || isChoice(field)) {
+    return outdated || field.needsAppearancesUpdate()
+  }
+  // pdf-lib would also redraw a checkbox that has no appearance for "off", and change its mark.
+  const hasNone = field.acroField
+    .getWidgets()
+    .some(({ dict }) => dict.lookupMaybe(name("AP"), PDFDict)?.has(name("N")) !== true)
+  return hasNone && field.needsAppearancesUpdate()
+}
+
+/** pdf-lib draws a choice as it is stored, such as "DE". People see what it stands for. */
+const showChoice = (field: Choice): void => {
+  const options = field.acroField.getOptions()
+  const shown = field.acroField.getValues().map((stored) => {
+    const text = stored.decodeText()
+    return options.find(({ value }) => value.decodeText() === text)?.display ?? stored
+  })
+  if (shown.length === 0) return
+  field.acroField.dict.set(name("V"), field.doc.context.obj(shown))
+}
+
+const textOf = (field: PDFField): string => {
+  if (field instanceof PDFTextField) return field.getText() ?? ""
+  if (field instanceof PDFDropdown) return field.getSelected().join("")
+  if (field instanceof PDFOptionList) return field.getOptions().join("")
+  if (!(field instanceof PDFButton)) return ""
+  return field.acroField
+    .getWidgets()
+    .map((widget) => widget.getAppearanceCharacteristics()?.getCaptions().normal)
+    .join("")
+}
 
 /**
  * Gives an appearance to the fields that leave it to the reader. Throws if it would lose a letter:
@@ -144,20 +180,66 @@ const textOf = (field: Written): string =>
  */
 const complete = (doc: PDFDocument, dict: PDFDict): void => {
   const form = doc.getForm()
-  const fields = form.getFields().filter(isWritten)
-  if (isTrue(dict.lookup(name("NeedAppearances")))) {
-    fields.forEach((field) => form.markFieldAsDirty(field.ref))
-  }
-  const letters = new Set(form.getDefaultFont().getCharacterSet())
-  const drawn = fields.filter((field) => field.needsAppearancesUpdate()).map(textOf)
+  const outdated = isTrue(dict.lookup(name("NeedAppearances")))
+  const fields = form.getFields().filter((field) => isUndrawn(field, outdated))
+  fields.filter(isChoice).forEach(showChoice)
+
+  if (fields.some((field) => field instanceof PDFTextField && field.isPassword() && textOf(field)))
+    throw new Error("A password would become readable.")
+
+  const font = form.getDefaultFont()
+  const letters = new Set(font.getCharacterSet())
   const isLost = (letter: string) => !letters.has(letter.codePointAt(0) ?? 0)
-  if (Array.from(drawn.join("").replace(/\s/g, "")).some(isLost))
+  if (Array.from(fields.map(textOf).join("").replace(/\s/g, "")).some(isLost)) {
     throw new Error("A field has letters that can't be drawn.")
-  form.updateFieldAppearances()
+  }
+  fields.forEach((field) => field.defaultUpdateAppearances(font))
+}
+
+/** A field's value may be written in the field that it is a part of. */
+const valueOf = (widget: PDFDict): unknown => {
+  const seen = new Set<PDFDict>()
+  let field: PDFDict | undefined = widget
+  while (field !== undefined && !seen.has(field)) {
+    seen.add(field)
+    const value = field.lookup(name("V"))
+    if (value !== undefined) return value
+    field = field.lookupMaybe(name("Parent"), PDFDict)
+  }
+  return undefined
+}
+
+/** Whether a field shows something that nothing in the file says how to draw. */
+const isLeftOut = (widget: PDFDict): boolean => {
+  if (!isVisible(widget) || widget.lookupMaybe(name("AP"), PDFDict)?.has(name("N"))) return false
+  const value = valueOf(widget)
+  if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText() !== ""
+  if (value instanceof PDFName) return value !== name("Off")
+  return value instanceof PDFStream || (value instanceof PDFArray && value.size() > 0)
+}
+
+/**
+ * Whether a page's own contents leave its coordinates changed, so that what is drawn after them ends
+ * up elsewhere. pdf-lib makes up for one `q`, which saves them, without its `Q`.
+ */
+const isUnbalanced = (page: PDFPage): boolean => {
+  const contents = page.node.Contents()
+  const streams =
+    contents instanceof PDFArray
+      ? contents.asArray().map((_, index) => contents.lookup(index))
+      : [contents]
+  const code = streams
+    .filter((stream) => stream instanceof PDFRawStream)
+    .map((stream) => new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode()))
+    .join("\n")
+    .replace(/\((?:\\[^]|[^\\()])*\)/g, "()")
+  const count = (operator: RegExp) => code.match(operator)?.length ?? 0
+  return count(/(?<!\S)q(?!\S)/g) - count(/(?<!\S)Q(?!\S)/g) > 1
 }
 
 /**
  * Turns a form's fields into plain parts of their pages, because a form doesn't survive a merge.
+ * Throws if a page would then look different.
  * pdf-lib has a `flatten` too, but it deletes a field that it can't draw, along with its value.
  */
 export const flatten = (doc: PDFDocument): void => {
@@ -175,6 +257,10 @@ export const flatten = (doc: PDFDocument): void => {
     const indexes = annotations.asArray().map((_, index) => index)
     const widgets = indexes.filter(isWidget)
     if (widgets.length === 0) continue
+    if (widgets.some((index) => isLeftOut(annotations.lookup(index, PDFDict)))) {
+      throw new Error("A field has a value that can't be drawn.")
+    }
+    if (isUnbalanced(page)) throw new Error("The fields would end up in the wrong place.")
 
     widgets.forEach((index) => draw(page, annotations.lookup(index, PDFDict), resources))
     const others = indexes.filter((index) => !widgets.includes(index))

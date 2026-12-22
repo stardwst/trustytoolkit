@@ -13,7 +13,8 @@ const tool = defineTool({
         remove: "Remove",
         removeFile: "Remove {file}",
         rejected: "{file} can't be used.",
-        exists: "{file} is already in the list.",
+        exists:
+          "The list already has a file with the same name and size as {file}. To add both, rename one.",
         order: {
           up: "Move {file} up",
           down: "Move {file} down",
@@ -23,15 +24,21 @@ const tool = defineTool({
       problems: {
         format: "{file} isn't a PDF.",
         password: "{file} is protected with a password. Remove the protection first.",
-        form: "{file} has a form that can't be merged. Print it to a new PDF first.",
+        form: "{file} has a form that would look different after merging. Print it to a new PDF first.",
         layers: "{file} has hidden layers, which merging would show. Print it to a new PDF first.",
+        portfolio: "{file} is a collection of other files. Take them out and add them one by one.",
         damaged: "{file} is damaged.",
         unread: "{file} can't be read. Try to add it again.",
       },
       merge: "Merge",
       few: "Add at least two files to merge them.",
       checking: "Checking your files…",
-      signed: "A signed file is in the list. Its digital signature won't be valid after merging.",
+      losses: {
+        signature:
+          "A signed file is in the list. Its digital signature won't be valid after merging.",
+        attachments:
+          "A PDF in the list has other files attached to it. They won't be in the merged PDF.",
+      },
       merging: "Merging",
       done: "Your PDF is ready.",
       download: "Download",

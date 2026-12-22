@@ -5,14 +5,20 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  type PDFPage,
 } from "@cantoo/pdf-lib"
 
 import { flatten, isDynamic, isSigned } from "./form.ts"
+import { hasHiddenLayers } from "./layers.ts"
+import { isComplete, unlink } from "./pages.ts"
 
 /** Why a file can't be merged. */
-export type Problem = "format" | "password" | "form" | "layers" | "damaged"
+export type Problem = "format" | "password" | "form" | "layers" | "portfolio" | "damaged"
 
-export type Check = { problem: Problem } | { signed: boolean }
+/** What a file loses in a merge, though it can be merged. */
+export type Loss = "signature" | "attachments"
+
+export type Check = { problem: Problem } | { losses: Loss[] }
 
 class Unusable extends Error {
   readonly problem: Problem
@@ -41,51 +47,48 @@ const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   }
 }
 
-/** A file that was cut off still opens, but what its pages point to is gone. */
-const isComplete = (doc: PDFDocument): boolean => {
-  const pages = doc.getPages()
-  return (
-    pages.length > 0 &&
-    pages.every(({ node }) => {
-      const contents = node.lookup(PDFName.of("Contents"))
-      if (contents instanceof PDFArray) {
-        return contents.asArray().every((part) => doc.context.lookup(part) !== undefined)
-      }
-      return contents !== undefined || !node.has(PDFName.of("Contents"))
-    })
-  )
+/** A cover page around other files, which are what the document is about. */
+const isPortfolio = (doc: PDFDocument): boolean => doc.catalog.has(PDFName.of("Collection"))
+
+const hasAttachments = (doc: PDFDocument): boolean => {
+  const attached = doc.catalog
+    .lookupMaybe(PDFName.of("Names"), PDFDict)
+    ?.lookupMaybe(PDFName.of("EmbeddedFiles"), PDFDict)
+  const lists = [
+    attached?.lookupMaybe(PDFName.of("Names"), PDFArray),
+    attached?.lookupMaybe(PDFName.of("Kids"), PDFArray),
+    doc.catalog.lookupMaybe(PDFName.of("AF"), PDFArray),
+  ]
+  return lists.some((list) => list !== undefined && list.size() > 0)
 }
 
-/** Which layers are hidden is written outside the pages, so merging would show them. */
-const hasHiddenLayers = (doc: PDFDocument): boolean => {
-  const initial = doc.catalog
-    .lookupMaybe(PDFName.of("OCProperties"), PDFDict)
-    ?.lookupMaybe(PDFName.of("D"), PDFDict)
-  return (
-    (initial?.lookupMaybe(PDFName.of("OFF"), PDFArray)?.size() ?? 0) > 0 ||
-    initial?.lookup(PDFName.of("BaseState")) === PDFName.of("OFF")
-  )
-}
-
-const open = async (bytes: Uint8Array): Promise<{ doc: PDFDocument; signed: boolean }> => {
+/** Copies a file's pages into another document, unless something in them would be lost or revealed. */
+const copy = async (
+  bytes: Uint8Array,
+  target: PDFDocument,
+): Promise<{ pages: PDFPage[]; losses: Loss[] }> => {
   const doc = await load(bytes)
   if (!isComplete(doc)) throw new Unusable("damaged")
+  if (isPortfolio(doc)) throw new Unusable("portfolio")
   if (hasHiddenLayers(doc)) throw new Unusable("layers")
   if (isDynamic(doc)) throw new Unusable("form")
-  const signed = isSigned(doc)
+  const losses: Loss[] = []
+  if (isSigned(doc)) losses.push("signature")
+  if (hasAttachments(doc)) losses.push("attachments")
   try {
     flatten(doc)
   } catch {
     throw new Unusable("form")
   }
-  return { doc, signed }
+  unlink(doc)
+  return { pages: await target.copyPages(doc, doc.getPageIndices()), losses }
 }
 
-/** Finds out whether a file can be merged by doing everything to it that a merge would. */
+/** Finds out whether a file can be merged by doing to it what a merge would. */
 export const check = async (bytes: Uint8Array): Promise<Check> => {
   try {
-    const { signed } = await open(bytes)
-    return { signed }
+    const { losses } = await copy(bytes, await PDFDocument.create())
+    return { losses }
   } catch (error) {
     return { problem: error instanceof Unusable ? error.problem : "damaged" }
   }
@@ -106,9 +109,7 @@ export const merge = async (
   for (const [index, read] of sources.entries()) {
     // One at a time, on purpose: see above.
     // oxlint-disable-next-line no-await-in-loop
-    const { doc } = await open(await read())
-    // oxlint-disable-next-line no-await-in-loop
-    const pages = await merged.copyPages(doc, doc.getPageIndices())
+    const { pages } = await copy(await read(), merged)
     pages.forEach((page) => merged.addPage(page))
     report((index + 1) / steps)
   }

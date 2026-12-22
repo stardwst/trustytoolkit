@@ -19,10 +19,11 @@ a watermark.
 - Each file is checked as it is added. One that can't be used is named, with the reason, and the
   other files stay in the list. The reasons are that the file:
   - isn't a PDF, or is damaged
-  - is already in the list
+  - has the same name and size as one in the list
   - is protected with a password
-  - has a form whose contents would be lost
-  - has hidden layers, which merging would show
+  - has a form that would look different after a merge
+  - has layers that are hidden, on the screen or by a condition, which merging would show
+  - is a portfolio, a cover page around other files
 
 ### Merging
 
@@ -51,9 +52,11 @@ a watermark.
 - Bookmarks, and links from one page to another, don't work in the merged file.
 - Digital signatures are no longer valid, because merging changes the document. The page says this
   when a signed file is in the list.
-- Some forms leave it to the PDF reader to draw what was filled in. Those with letters from outside
-  Western Europe, such as "ł" or "ш", are turned away, and so are forms that only Adobe Reader can
-  show. People can print such a file to a new PDF and merge that.
+- Files attached to a PDF, such as the data in some electronic invoices, aren't in the merged file.
+  The page says this when such a PDF is in the list.
+- Some forms leave it to the PDF reader to draw what was filled in. They are turned away if they have
+  letters from outside Western Europe, such as "ł" or "ш", or a hidden password. So are forms that
+  only Adobe Reader can show. People can print such a file to a new PDF and merge that.
 - The structure that helps screen readers through a document is lost.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
 
