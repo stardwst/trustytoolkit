@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs"
+
 import { AxeBuilder } from "@axe-core/playwright"
-import { test as base, expect, type APIRequestContext } from "@playwright/test"
+import { test as base, expect } from "@playwright/test"
 
 type Fixtures = {
   /** Fails unless the page as it is now passes axe's WCAG 2.2 AA and best practice rules. */
@@ -25,14 +27,12 @@ export const it = base.extend<Fixtures>({
 export const describe = it.describe
 export const context = it.describe
 
-const locations = (xml: string): string[] =>
-  [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url = ""]) => new URL(url).pathname)
-
-/** The path of every page in the sitemap, so a new tool is checked without a test of its own. */
-export const pagesIn = async (request: APIRequestContext): Promise<string[]> => {
-  const read = async (path: string) => locations(await (await request.get(path)).text())
-  const sitemaps = await read("/sitemap-index.xml")
-  return (await Promise.all(sitemaps.map(read))).flat()
+const locations = (sitemap: string): string[] => {
+  const xml = readFileSync(new URL(`../dist${sitemap}`, import.meta.url), "utf8")
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url = ""]) => new URL(url).pathname)
 }
+
+/** The path of every page in the built sitemap, so a new tool is checked without its own test. */
+export const paths: string[] = locations("/sitemap-index.xml").flatMap(locations)
 
 export { expect }

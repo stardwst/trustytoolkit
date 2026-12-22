@@ -22,6 +22,12 @@ export const createCatalog = <View>(
   tools: Record<string, Tool>,
   views: Record<string, View>,
 ): Entry<View>[] => {
+  const defined = new Set(Object.keys(tools).map(folderOf))
+  const orphan = Object.keys(views)
+    .map(folderOf)
+    .find((folder) => !defined.has(folder))
+  if (orphan !== undefined) throw new Error(`tools/${orphan} has no src/tool.ts.`)
+
   const byFolder = new Map(Object.entries(views).map(([path, view]) => [folderOf(path), view]))
 
   return Object.entries(tools)

@@ -1,11 +1,18 @@
 import type { Locale } from "@trustytoolkit/utils/i18n"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { alternatesOf, canonicalOf } from "./head.ts"
+import { alternatesOf, canonicalOf, openGraphLocale } from "./head.ts"
 
 describe("canonicalOf", () => {
   it("is absolute and has no trailing slash", () => {
     expect(canonicalOf("en", "merge-pdf")).toBe("https://trustytoolkit.com/merge-pdf")
+  })
+})
+
+describe("openGraphLocale", () => {
+  it("adds the language's main region", () => {
+    expect(openGraphLocale("en")).toBe("en_US")
+    expect(openGraphLocale("pl" as Locale)).toBe("pl_PL")
   })
 })
 

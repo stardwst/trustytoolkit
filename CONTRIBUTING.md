@@ -19,7 +19,7 @@ open a pull request.
 Titles use `type(optional-scope): concise imperative summary`. The types are `build`, `chore`,
 `ci`, `docs`, `feat`, `fix`, `perf`, `poc`, `refactor`, `revert`, `style` and `test`.
 
-Fill in What, Why and Impact in the template. Remove its comments, and its Screenshot section if
+Write something under What, Why and Impact in the template. Remove its comments, and its Screenshot section if
 nothing visible changed. Pull requests are squashed, so the title and description become the commit.
 
 Don't credit an AI tool as an author, whether in the title, the description or a commit, with lines

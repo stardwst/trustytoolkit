@@ -1,5 +1,5 @@
 import { context, describe, expect, it } from "../../test.mts"
-import { attributionErrors, findAttributions } from "./attribution.mts"
+import { attributionErrors, findAttributions, opener } from "./attribution.mts"
 
 describe("AI attribution", () => {
   context("when a Co-authored-by trailer names an AI tool", () => {
@@ -54,6 +54,28 @@ describe("AI attribution", () => {
       "PR created automatically by Jules for task 123 started by @someone",
       "Session: https://app.devin.ai/sessions/abc",
       "Co-authored with Gemini",
+      "Co-authored-by: claude[bot]",
+      "Co-authored-by: claude",
+      "Co-authored-by: claude-code-action[bot]",
+      "Co-authored-by: Claude (Opus 4.5) <bot@example.com>",
+      "Co-authored-by: Claude Opus 4.5 <bot@example.com>",
+      "Co-authored-by: Claude 4 <bot@example.com>",
+      "Co-authored-by: @claude",
+      "Co-authored-by: `Claude`",
+      "Co-authored-by: **Claude**",
+      'Co-authored-by: "Claude" <bot@example.com>',
+      "Co-authored-by: [Claude](https://claude.ai)",
+      "Co-authored-by: Claude via Actions",
+      "Co-authored-by: Cline (AI)",
+      "Co-authored-by: Cody AI <bot@example.com>",
+      "Made with Claude Opus 4.5.",
+      "Created with Claude Code (https://claude.com/claude-code)",
+      "Made-with: Cursor",
+      "Made with [Cursor](https://cursor.com)",
+      "Created with Claude Code",
+      "Written by Claude",
+      "Author: Claude Code",
+      "Claude-Session: https://claude.ai/code/session_abc",
     ])("flags %s", (line) => {
       expect(findAttributions(`## What\nDone\n\n${line}`)).toHaveLength(1)
     })
@@ -65,6 +87,22 @@ describe("AI attribution", () => {
       "Co-authored-by: Jules Verne <jules@example.com>",
       "Co-authored-by: Devin Smith <devin@example.com>",
       "Co-authored-by: Mateusz <mateusz@mzpk.dev>",
+      "Co-authored-by: Claude Dupont <claude.dupont@example.com>",
+      "Co-authored-by: claude-dupont",
+      "Co-authored-by: Patsy Cline <patsy@example.com>",
+      "Co-authored-by: Claude Aillaud <claude@example.com>",
+      "Co-authored-by: Claude Aimé <claude@example.com>",
+      "Co-authored-by: Claude Botton <claude@example.com>",
+      "Co-authored-by: Jean-Claude Aiello <jean@example.com>",
+      "Co-authored-by: Jean-Claude <jean@example.com>",
+      "Co-authored-by: Cody Aitken <cody@example.com>",
+      "Co-authored-by: claude75",
+      "created with cursor-based pagination",
+      "Made with cursor: pointer on every button",
+      "Written by Claude Shannon in 1948",
+      "Written with Gemini API in mind",
+      "Made with care by the community",
+      "Written in TypeScript",
       "Signed-off-by: Mateusz <mateusz@mzpk.dev>",
       "Signed-off-by: Claude <noreply@anthropic.com>",
       "Generated with the TypeScript compiler",
@@ -100,5 +138,36 @@ describe("AI attribution", () => {
     ).toEqual([
       expect.stringMatching(/^Commit abc1234 has AI attribution .*Co-authored-by: Claude/),
     ])
+  })
+
+  context("when an AI tool opened the pull request", () => {
+    it("says that a person has to", () => {
+      expect(attributionErrors([{ label: opener, login: "claude[bot]" }])).toEqual([
+        expect.stringContaining("Open it from a person's account."),
+      ])
+    })
+  })
+
+  context("when an account belongs to an AI tool", () => {
+    it.each([
+      "claude",
+      "Copilot",
+      "cursoragent",
+      "copilot-swe-agent[bot]",
+      "devin-ai-integration[bot]",
+      "google-labs-jules[bot]",
+      "chatgpt-codex-connector[bot]",
+    ])("flags %s", (login) => {
+      expect(attributionErrors([{ label: opener, login }])).toHaveLength(1)
+    })
+  })
+
+  context("when a person's account only has a tool's name in it", () => {
+    it.each(["cursor-fan", "claude-aillaud", "claude75", "gemini-girl", "dependabot[bot]"])(
+      "passes %s",
+      (login) => {
+        expect(attributionErrors([{ label: opener, login }])).toEqual([])
+      },
+    )
   })
 })

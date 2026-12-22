@@ -13,6 +13,7 @@
     "./checkbox": "./src/checkbox.tsx",
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
+    "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx"
   },

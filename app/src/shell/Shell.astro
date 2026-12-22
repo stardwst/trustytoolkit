@@ -4,7 +4,7 @@ import { localePath, type Locale } from "@trustytoolkit/utils/i18n"
 
 import { messages } from "../messages/index.ts"
 import { site } from "../site.ts"
-import { alternatesOf, canonicalOf } from "./head.ts"
+import { alternatesOf, canonicalOf, openGraphLocale } from "./head.ts"
 
 type Props = {
   locale: Locale
@@ -48,7 +48,7 @@ const nameOf = (language: Locale) =>
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
-        <meta property="og:locale" content={locale} />
+        <meta property="og:locale" content={openGraphLocale(locale)} />
       </>
     )}
   </head>

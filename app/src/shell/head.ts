@@ -4,6 +4,12 @@ import { site } from "../site.ts"
 
 const absolute = (path: string): string => new URL(path, site.url).href
 
+/** A language as Open Graph writes it, with its main region: "en" is "en_US". */
+export const openGraphLocale = (locale: Locale): string => {
+  const { language, region } = new Intl.Locale(locale).maximize()
+  return `${language}_${region}`
+}
+
 export type Alternate = { hreflang: string; href: string }
 
 /** The address search engines should list a page under. */

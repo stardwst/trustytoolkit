@@ -1,39 +1,34 @@
-import { context, describe, expect, it, pagesIn } from "./test.ts"
+import { context, describe, expect, it, paths } from "./test.ts"
 
 describe("the site", () => {
-  context("when a person opens any page in the sitemap", () => {
-    it("is accessible, indexable and free of errors", async ({
-      page,
-      request,
-      expectAccessible,
-    }) => {
-      const errors: string[] = []
-      page.on("pageerror", (error) => errors.push(error.message))
-      page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text())
-      })
-
-      const paths = await pagesIn(request)
-      expect(paths).toContain("/")
-
-      for (const path of paths) {
-        await it.step(path, async () => {
-          const response = await page.goto(path)
-          expect(response?.status()).toBe(200)
-          // The sitemap's address is the one that is served, not one that redirects to it.
-          expect(new URL(page.url()).pathname).toBe(path)
-          await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
-          await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/)
-          await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-            "href",
-            new URL(path, "https://trustytoolkit.com").href,
-          )
-          await expectAccessible()
-        })
-      }
-      expect(errors).toEqual([])
-    })
+  it("lists its home page in the sitemap", () => {
+    expect(paths).toContain("/")
   })
+
+  for (const path of paths) {
+    context(`when a person opens ${path}`, () => {
+      it("is accessible, indexable and free of errors", async ({ page, expectAccessible }) => {
+        const errors: string[] = []
+        page.on("pageerror", (error) => errors.push(error.message))
+        page.on("console", (message) => {
+          if (message.type() === "error") errors.push(message.text())
+        })
+
+        const response = await page.goto(path)
+        expect(response?.status()).toBe(200)
+        // The sitemap's address is the one that is served, not one that redirects to it.
+        expect(new URL(page.url()).pathname).toBe(path)
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/)
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+          "href",
+          new URL(path, "https://trustytoolkit.com").href,
+        )
+        await expectAccessible()
+        expect(errors).toEqual([])
+      })
+    })
+  }
 
   context("when a person uses the keyboard", () => {
     it("lets them skip to the content", async ({ page }) => {
@@ -58,6 +53,14 @@ describe("the site", () => {
       await page.getByRole("link", { name: "See all tools" }).click()
       await expect(page).toHaveURL("/")
     })
+  })
+})
+
+describe("a missing script", () => {
+  it("isn't remembered for long, as it may be on its way", async ({ request }) => {
+    const response = await request.get("/_astro/no-such-script.js")
+    expect(response.status()).toBe(404)
+    expect(response.headers()["cache-control"]).toBe("public, max-age=3600")
   })
 })
 

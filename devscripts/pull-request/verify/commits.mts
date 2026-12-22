@@ -25,13 +25,10 @@ export const parseCommits = (output: string): Commit[] =>
 export const commitSources = (commits: Commit[]): Source[] =>
   commits.flatMap((commit) => {
     const label = `Commit ${commit.sha.slice(0, 7)}`
-    const author = [
-      `Co-authored-by: ${commit.name ?? ""} <${commit.email ?? ""}>`,
-      `Co-authored-by: ${commit.login ?? ""}`,
-    ].join("\n")
+    const author = `Co-authored-by: ${commit.name ?? ""} <${commit.email ?? ""}>`
     return [
       { label, text: commit.message },
-      { label: `${label}'s author`, text: author },
+      { label: `${label}'s author`, text: author, login: commit.login ?? "" },
     ]
   })
 
