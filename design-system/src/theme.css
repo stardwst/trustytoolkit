@@ -1,19 +1,72 @@
 /*
- * A wireframe until the real design arrives: white surfaces, black text and lines, square corners
- * and system fonts. Tailwind's own palette, radii and shadows are removed, so the only colors that
- * exist are the ones named here, and changing them restyles every tool.
+ * The look of a well-kept workshop: enamel green for what people act on, tape-measure yellow for the
+ * one thing that needs their eye, and quiet neutrals around them. The names say what a token is for,
+ * not what it looks like. Tailwind's own palette, radii and shadows are removed, so nothing else
+ * exists, and changing a value here restyles every tool.
  */
+@import "@fontsource-variable/sofia-sans";
+@import "@fontsource-variable/sofia-sans-semi-condensed";
+
 @theme {
   --color-*: initial;
+
+  /* What things lie on, from the back to the front. */
+  --color-canvas: #f1f4f1;
+  --color-sunken: #e3e9e4;
   --color-surface: #ffffff;
-  --color-ink: #000000;
-  --color-muted: #595959;
+
+  /* Text, and the lines around things. `edge` is for controls, which have to be found. */
+  --color-ink: #14211b;
+  --color-muted: #516058;
+  --color-line: #d2dbd4;
+  --color-edge: #78877f;
+
+  /* What people act on. */
+  --color-brand: #17604a;
+  --color-brand-strong: #0f4636;
+  --color-brand-soft: #dcebe3;
+  --color-on-brand: #ffffff;
+
+  /* The tape measure: progress, focus, and what is happening right now. Never for text. */
+  --color-signal: #f8c81c;
+  --color-signal-soft: #fdf2c4;
+
+  --color-danger: #a92a1f;
+  --color-danger-soft: #fae6e2;
 
   --radius-*: initial;
-  --shadow-*: initial;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
 
-  --font-sans: system-ui, sans-serif;
+  /* `key` is the lower edge of something that can be pressed. */
+  --shadow-*: initial;
+  --shadow-key: inset 0 -2px 0 rgb(0 0 0 / 0.2);
+  --shadow-raised: 0 1px 2px rgb(20 33 27 / 0.08);
+  --shadow-overlay: 0 8px 24px rgb(20 33 27 / 0.16), 0 1px 3px rgb(20 33 27 / 0.12);
+
+  /* Both have Latin, Cyrillic and Greek letters, so that a page looks the same in each language. */
+  --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
+  --font-display:
+    "Sofia Sans Semi Condensed Variable", "Sofia Sans Variable", system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
+
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.45;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.25;
+  --text-title: clamp(2.25rem, 1.75rem + 2.5vw, 3.25rem);
+  --text-title--line-height: 1.05;
+  --text-title--letter-spacing: -0.015em;
+
+  /* The least a finger can hit. */
+  --spacing-control: 2.75rem;
+
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @layer base {
@@ -24,26 +77,80 @@
   /* High contrast mode replaces every color but the system's own, and with it what is only drawn. */
   @media (forced-colors: active) {
     :root {
+      --color-canvas: Canvas;
+      --color-sunken: Canvas;
       --color-surface: Canvas;
       --color-ink: CanvasText;
       --color-muted: CanvasText;
+      --color-line: CanvasText;
+      --color-edge: CanvasText;
+      --color-brand: LinkText;
+      --color-brand-strong: LinkText;
+      --color-brand-soft: Canvas;
+      --color-on-brand: Canvas;
+      --color-signal: Highlight;
+      --color-signal-soft: Canvas;
+      --color-danger: CanvasText;
+      --color-danger-soft: Canvas;
     }
   }
 
   body {
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
 
   *,
   ::before,
   ::after {
-    border-color: var(--color-ink);
+    border-color: var(--color-line);
+  }
+
+  ::selection {
+    background-color: var(--color-signal);
+    color: var(--color-ink);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* A strip of tape measure: a short mark at each step, and a long one at every fifth. */
+@utility tape {
+  --step: 0.5rem;
+  background-color: var(--color-signal);
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--color-ink) 0 1.5px,
+      transparent 1.5px calc(var(--step) * 5)
+    ),
+    repeating-linear-gradient(to right, var(--color-ink) 0 1px, transparent 1px var(--step));
+  background-position: left bottom;
+  background-repeat: no-repeat;
+  background-size:
+    100% 75%,
+    100% 40%;
+}
+
+/* The gap between a control and its focus outline, filled so that it is found at a glance. */
+@utility focus-gap {
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--color-signal);
   }
 }

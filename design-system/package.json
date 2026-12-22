@@ -10,12 +10,15 @@
   "exports": {
     "./theme.css": "./src/theme.css",
     "./button": "./src/button.tsx",
+    "./card": "./src/card.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
     "./locale": "./src/locale.tsx",
+    "./notice": "./src/notice.tsx",
     "./progress": "./src/progress.tsx",
-    "./select": "./src/select.tsx"
+    "./select": "./src/select.tsx",
+    "./spinner": "./src/spinner.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -23,7 +26,10 @@
   },
   "dependencies": {
     "@ark-ui/react": "catalog:",
-    "@trustytoolkit/utils": "workspace:*"
+    "@fontsource-variable/sofia-sans": "^5.3.1",
+    "@fontsource-variable/sofia-sans-semi-condensed": "^5.3.1",
+    "@trustytoolkit/utils": "workspace:*",
+    "lucide-react": "^1.94.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

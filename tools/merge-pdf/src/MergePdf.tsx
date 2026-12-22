@@ -1,6 +1,7 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { Notice } from "@trustytoolkit/design-system/notice"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
@@ -77,19 +78,24 @@ export const MergePdf = ({ locale, messages }: Props) => {
             format(messages.problems[problem], { file }),
           )}
         />
-        <output className="flex flex-col gap-2">
+        <output className="flex flex-col gap-2 empty:-mt-6">
           {lossesOf(state).map((loss) => (
-            <span key={loss} className="border p-3">
+            <Notice key={loss} tone="warning">
               {messages.losses[loss]}
-            </span>
+            </Notice>
           ))}
         </output>
-        <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={merge} disabled={!canMerge(state)} aria-describedby={hint}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Button
+            variant={outcome.step === "done" ? "outline" : "solid"}
+            onClick={merge}
+            disabled={!canMerge(state)}
+            aria-describedby={hint}
+          >
             {messages.merge}
           </Button>
           {outcome.step === "done" && (
-            <Button variant="outline" asChild>
+            <Button asChild>
               <a href={outcome.url} download="merged.pdf">
                 {messages.download}
               </a>
