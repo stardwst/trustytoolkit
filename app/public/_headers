@@ -1,8 +1,14 @@
+# The policy lets a page send data only to this site, so that a person's files stay in their browser
+# even if a dependency turns bad. A tool that needs another address adds it to connect-src.
+# What may run on a page is in astro.config.ts.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 # Not `immutable`: a 404 gets these headers too, and a file can be missing for a moment while a
-# new version is deployed.
+# new version is deployed. A Web Worker has only its own file's policy, not the page's, so what it
+# may run is here.
 /_astro/*
   Cache-Control: public, max-age=3600
+  Content-Security-Policy: script-src 'self' blob: 'wasm-unsafe-eval'

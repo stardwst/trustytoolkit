@@ -4,7 +4,14 @@ import { localePath, type Locale } from "@trustytoolkit/utils/i18n"
 
 import { messages } from "../messages/index.ts"
 import { site } from "../site.ts"
-import { alternatesOf, canonicalOf, openGraphLocale } from "./head.ts"
+import {
+  alternatesOf,
+  canonicalOf,
+  openGraphLocale,
+  scriptJson,
+  shareImage,
+  structuredDataOf,
+} from "./head.ts"
 
 type Props = {
   locale: Locale
@@ -49,6 +56,16 @@ const nameOf = (language: Locale) =>
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
         <meta property="og:locale" content={openGraphLocale(locale)} />
+        <meta property="og:image" content={shareImage.url} />
+        <meta property="og:image:width" content={String(shareImage.width)} />
+        <meta property="og:image:height" content={String(shareImage.height)} />
+        <meta property="og:image:alt" content={site.name} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <script
+          is:inline
+          type="application/ld+json"
+          set:html={scriptJson(structuredDataOf({ locale, title, description, page }))}
+        />
       </>
     )}
   </head>

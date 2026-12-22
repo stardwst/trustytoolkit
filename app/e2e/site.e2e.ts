@@ -24,6 +24,8 @@ describe("the site", () => {
           "href",
           new URL(path, "https://trustytoolkit.com").href,
         )
+        const data = await page.locator('script[type="application/ld+json"]').textContent()
+        expect(JSON.parse(data ?? "")).toMatchObject({ "@context": "https://schema.org" })
         await expectAccessible()
         expect(errors).toEqual([])
       })
@@ -53,6 +55,58 @@ describe("the site", () => {
       await page.getByRole("link", { name: "See all tools" }).click()
       await expect(page).toHaveURL("/")
     })
+  })
+})
+
+describe("the content security policy", () => {
+  context("when something on a page sends data to another site", () => {
+    it("stops it", async ({ page }) => {
+      await page.goto("/")
+      const blocked = await page.evaluate(async () => {
+        const violation = new Promise<string>((resolve) => {
+          document.addEventListener("securitypolicyviolation", (event) =>
+            resolve(event.effectiveDirective),
+          )
+        })
+        await fetch("https://example.com", { method: "POST", body: "a file" }).catch(() => {})
+        return violation
+      })
+      expect(blocked).toBe("connect-src")
+    })
+  })
+
+  context("when something adds a script to a page", () => {
+    it("doesn't run it", async ({ page }) => {
+      await page.goto("/")
+      const ran = await page.evaluate(() => {
+        const script = document.createElement("script")
+        script.textContent = "document.title = 'changed'"
+        document.head.append(script)
+        return document.title === "changed"
+      })
+      expect(ran).toBe(false)
+    })
+  })
+
+  context("when a file is a Web Worker's", () => {
+    it("comes with the policy, as a worker doesn't have its page's", async ({ request }) => {
+      const response = await request.get("/_astro/no-such-script.js")
+      const policy = response.headers()["content-security-policy"]
+      expect(policy).toContain("connect-src 'self' blob: data:;")
+      expect(policy).toContain("script-src 'self' blob: 'wasm-unsafe-eval'")
+    })
+  })
+})
+
+describe("the picture for shared links", () => {
+  it("is there, at the size the page says", async ({ page, request }) => {
+    await page.goto("/")
+    const url = await page.locator('meta[property="og:image"]').getAttribute("content")
+    const response = await request.get(new URL(url ?? "").pathname)
+    expect(response.headers()["content-type"]).toBe("image/png")
+    // A PNG has its width and height at bytes 16 and 20.
+    const image = await response.body()
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630])
   })
 })
 
