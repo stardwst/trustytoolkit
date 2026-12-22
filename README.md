@@ -34,6 +34,7 @@ Before the first `pnpm test:e2e`, install its browser with
 | `design-system/` | `@trustytoolkit/design-system` | Ark UI components, styled once, and the theme                     |
 | `utils/`         | `@trustytoolkit/utils`         | Class names, languages, and the shape of a tool                   |
 | `tools/*`        | `@trustytoolkit/<tool>`        | One package for each tool: see [tools/README.md](tools/README.md) |
+| `devscripts/`    |                                | Scripts for development and CI, such as the pull request check    |
 
 A tool may use `design-system` and `utils`, but never `app` or another tool. The app finds the
 tools by itself, and gives each one a page, a card on the home page and a place in the sitemap.

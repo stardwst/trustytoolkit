@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 
-import type { Source } from "./attribution.ts"
+import type { Source } from "./attribution.mts"
 
 // The commits endpoint lists at most 250 commits of a pull request.
 export const commitLimit = 250
