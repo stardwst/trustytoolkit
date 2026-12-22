@@ -1,5 +1,5 @@
 import type { Locale } from "@trustytoolkit/utils/i18n"
-import { describe, expect, it } from "vitest"
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { alternatesOf, canonicalOf } from "./head.ts"
 
@@ -10,17 +10,21 @@ describe("canonicalOf", () => {
 })
 
 describe("alternatesOf", () => {
-  it("is empty for a page in one language", () => {
-    expect(alternatesOf(["en"], "merge-pdf")).toEqual([])
+  context("when a page is in one language", () => {
+    it("is empty", () => {
+      expect(alternatesOf(["en"], "merge-pdf")).toEqual([])
+    })
   })
 
-  it("links every language, with the default one as the fallback", () => {
-    // A language the site doesn't have yet.
-    const pl = "pl" as Locale
-    expect(alternatesOf(["en", pl], "merge-pdf")).toEqual([
-      { hreflang: "en", href: "https://trustytoolkit.com/merge-pdf" },
-      { hreflang: "pl", href: "https://trustytoolkit.com/pl/merge-pdf" },
-      { hreflang: "x-default", href: "https://trustytoolkit.com/merge-pdf" },
-    ])
+  context("when a page is in several languages", () => {
+    it("links each of them, with the default one as the fallback", () => {
+      // A language the site doesn't have yet.
+      const pl = "pl" as Locale
+      expect(alternatesOf(["en", pl], "merge-pdf")).toEqual([
+        { hreflang: "en", href: "https://trustytoolkit.com/merge-pdf" },
+        { hreflang: "pl", href: "https://trustytoolkit.com/pl/merge-pdf" },
+        { hreflang: "x-default", href: "https://trustytoolkit.com/merge-pdf" },
+      ])
+    })
   })
 })

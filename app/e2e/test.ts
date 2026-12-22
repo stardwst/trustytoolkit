@@ -6,7 +6,7 @@ type Fixtures = {
   expectAccessible: () => Promise<void>
 }
 
-export const test = base.extend<Fixtures>({
+export const it = base.extend<Fixtures>({
   expectAccessible: async ({ page }, use) => {
     await use(async () => {
       const { violations } = await new AxeBuilder({ page })
@@ -21,6 +21,9 @@ export const test = base.extend<Fixtures>({
     })
   },
 })
+
+export const describe = it.describe
+export const context = it.describe
 
 const locations = (xml: string): string[] =>
   [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url = ""]) => new URL(url).pathname)

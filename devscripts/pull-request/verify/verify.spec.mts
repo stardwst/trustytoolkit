@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest"
-
+import { context, describe, expect, it } from "../../test.mts"
 import { requiredSections, verifyDescription, verifyPullRequest, verifyTitle } from "./verify.mts"
 
 describe("pull request verification", () => {
-  describe("when the title follows Conventional Commits", () => {
+  context("when the title follows Conventional Commits", () => {
     it.each([
       "feat: add release planning",
       "fix(api): validate responses",
@@ -21,7 +20,7 @@ describe("pull request verification", () => {
     )
   })
 
-  describe("when required description sections are missing", () => {
+  context("when required description sections are missing", () => {
     it("reports each exact heading", () => {
       expect(verifyDescription("## What\nDone", ["What", "Why", "Impact"])).toEqual([
         "Add a ## Why heading.",

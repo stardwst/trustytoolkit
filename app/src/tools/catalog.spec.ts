@@ -1,5 +1,5 @@
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import type { Tool } from "@trustytoolkit/utils/tool"
-import { describe, expect, it } from "vitest"
 
 import { cardsOf, createCatalog, pagesOf } from "./catalog.ts"
 
@@ -7,61 +7,65 @@ const tool = (slug: string): Tool => ({
   slug,
   messages: { en: { title: `The ${slug}`, description: `About ${slug}` } },
 })
-const definition = (folder: string) => `../../../tools/${folder}/src/tool.ts`
-const view = (folder: string) => `../../../tools/${folder}/src/Tool.astro`
+
+/** `import.meta.glob`'s two results for tools in these folders. */
+const found = (...folders: string[]) =>
+  [
+    Object.fromEntries(folders.map((name) => [`../../../tools/${name}/src/tool.ts`, tool(name)])),
+    Object.fromEntries(folders.map((name) => [`../../../tools/${name}/src/Tool.astro`, name])),
+  ] as const
 
 describe("createCatalog", () => {
-  it("joins each tool with its view, in order of address", () => {
-    const catalog = createCatalog(
-      {
-        [definition("split-pdf")]: tool("split-pdf"),
-        [definition("merge-pdf")]: tool("merge-pdf"),
-      },
-      { [view("split-pdf")]: "split", [view("merge-pdf")]: "merge" },
-    )
-    expect(catalog.map(({ tool: { slug }, View }) => [slug, View])).toEqual([
-      ["merge-pdf", "merge"],
-      ["split-pdf", "split"],
-    ])
+  context("when there are no tools", () => {
+    it("is empty", () => {
+      expect(createCatalog({}, {})).toEqual([])
+    })
   })
 
-  it("is empty without tools", () => {
-    expect(createCatalog({}, {})).toEqual([])
+  context("when there are several tools", () => {
+    it("joins each with its view, in order of address", () => {
+      const catalog = createCatalog(...found("split-pdf", "merge-pdf"))
+      expect(catalog.map(({ tool: { slug }, View }) => [slug, View])).toEqual([
+        ["merge-pdf", "merge-pdf"],
+        ["split-pdf", "split-pdf"],
+      ])
+    })
   })
 
-  it("refuses a tool whose address isn't its folder", () => {
-    expect(() =>
-      createCatalog({ [definition("merge")]: tool("merge-pdf") }, { [view("merge")]: "" }),
-    ).toThrow('tools/merge calls itself "merge-pdf"')
+  context("when a tool's address isn't its folder", () => {
+    it("fails", () => {
+      const [, views] = found("merge")
+      const tools = { "../../../tools/merge/src/tool.ts": tool("merge-pdf") }
+      expect(() => createCatalog(tools, views)).toThrow('tools/merge calls itself "merge-pdf"')
+    })
   })
 
-  it.each(["api", "en", "404", "Merge", "merge_pdf"])("refuses the address %s", (slug) => {
-    expect(() => createCatalog({ [definition(slug)]: tool(slug) }, { [view(slug)]: "" })).toThrow(
-      "can't be a tool's address",
-    )
+  context("when an address is malformed or the shell's own", () => {
+    it.each(["api", "en", "404", "Merge", "merge_pdf"])("refuses %s", (slug) => {
+      expect(() => createCatalog(...found(slug))).toThrow("can't be a tool's address")
+    })
   })
 
-  it("refuses a tool without a view", () => {
-    expect(() => createCatalog({ [definition("merge-pdf")]: tool("merge-pdf") }, {})).toThrow(
-      "has no src/Tool.astro",
-    )
+  context("when a tool has no view", () => {
+    it("fails", () => {
+      const [tools] = found("merge-pdf")
+      expect(() => createCatalog(tools, {})).toThrow("has no src/Tool.astro")
+    })
   })
 })
 
-describe("a catalog's pages and cards", () => {
-  const catalog = createCatalog(
-    { [definition("merge-pdf")]: tool("merge-pdf") },
-    { [view("merge-pdf")]: "view" },
-  )
-
-  it("gives the default language's page no prefix", () => {
-    expect(pagesOf(catalog).map(({ params }) => params)).toEqual([
-      { locale: undefined, tool: "merge-pdf" },
-    ])
+describe("pagesOf", () => {
+  context("when a tool is in the default language", () => {
+    it("gives its page no language prefix", () => {
+      const pages = pagesOf(createCatalog(...found("merge-pdf")))
+      expect(pages.map(({ params }) => params)).toEqual([{ locale: undefined, tool: "merge-pdf" }])
+    })
   })
+})
 
+describe("cardsOf", () => {
   it("links to each tool", () => {
-    expect(cardsOf(catalog, "en")).toEqual([
+    expect(cardsOf(createCatalog(...found("merge-pdf")), "en")).toEqual([
       { title: "The merge-pdf", description: "About merge-pdf", href: "/merge-pdf" },
     ])
   })

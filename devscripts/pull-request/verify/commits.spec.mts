@@ -1,5 +1,4 @@
-import { describe, expect, it } from "vitest"
-
+import { describe, expect, it } from "../../test.mts"
 import { attributionErrors } from "./attribution.mts"
 import { commitSources, parseCommits, pullRequestCommits } from "./commits.mts"
 
