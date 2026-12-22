@@ -1,7 +1,7 @@
 import type { Locale } from "@trustytoolkit/utils/i18n"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { alternatesOf, canonicalOf, openGraphLocale } from "./head.ts"
+import { alternatesOf, canonicalOf, openGraphLocale, scriptJson, structuredDataOf } from "./head.ts"
 
 describe("canonicalOf", () => {
   it("is absolute and has no trailing slash", () => {
@@ -13,6 +13,39 @@ describe("openGraphLocale", () => {
   it("adds the language's main region", () => {
     expect(openGraphLocale("en")).toBe("en_US")
     expect(openGraphLocale("pl" as Locale)).toBe("pl_PL")
+  })
+})
+
+describe("structuredDataOf", () => {
+  const text = { locale: "en", title: "Merge PDF", description: "Combine files." } as const
+
+  context("when the page is the home page", () => {
+    it("describes the site", () => {
+      expect(structuredDataOf(text)).toMatchObject({
+        "@type": "WebSite",
+        name: "Trusty Toolkit",
+        url: "https://trustytoolkit.com/",
+      })
+    })
+  })
+
+  context("when the page is a tool", () => {
+    it("describes a free app", () => {
+      expect(structuredDataOf({ ...text, page: "merge-pdf" })).toMatchObject({
+        "@type": "WebApplication",
+        name: "Merge PDF",
+        url: "https://trustytoolkit.com/merge-pdf",
+        offers: { price: 0 },
+      })
+    })
+  })
+})
+
+describe("scriptJson", () => {
+  it("can't end its script element, and reads back the same", () => {
+    const data = { name: "</script><b>" }
+    expect(scriptJson(data)).not.toContain("<")
+    expect(JSON.parse(scriptJson(data))).toEqual(data)
   })
 })
 

@@ -13,5 +13,16 @@ export default defineConfig({
   build: { format: "file" },
   i18n: { defaultLocale, locales: [...locales] },
   integrations: [react(), sitemap()],
+  // What may run on a page. Astro adds a hash for each script and style it writes into the page.
+  // Where a page may send data is in public/_headers, which covers Web Workers too.
+  security: {
+    csp: {
+      scriptDirective: { resources: ["'self'", "'wasm-unsafe-eval'"] },
+      styleDirective: {
+        // Ark UI places and sizes its elements with style attributes.
+        resources: ["'self'", { resource: "'unsafe-inline'", kind: "attribute" }],
+      },
+    },
+  },
   vite: { plugins: [tailwindcss()] },
 })

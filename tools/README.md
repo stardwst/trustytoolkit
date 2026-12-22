@@ -98,6 +98,10 @@ export const MergePdf = ({ locale, messages }: Props) => (
 
 Run `pnpm install` for a new folder, and restart `pnpm dev` so that it finds the tool.
 
+A page can only send data to this site, so that people's files stay in their browser. A tool that
+needs another address, such as a model to download, adds it to `connect-src` in
+`app/public/_headers`. `pnpm dev` doesn't apply the policy; `pnpm preview` and the E2E tests do.
+
 Load a heavy library with `import()` when a file is added, not with the page. The E2E and
 Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool does.
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
