@@ -1,0 +1,40 @@
+/*
+ * A wireframe until the real design arrives: white surfaces, black text and lines, square corners
+ * and system fonts. Tailwind's own palette, radii and shadows are removed, so the only colors that
+ * exist are the ones named here, and changing them restyles every tool.
+ */
+@theme {
+  --color-*: initial;
+  --color-surface: #ffffff;
+  --color-ink: #000000;
+  --color-muted: #595959;
+
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}

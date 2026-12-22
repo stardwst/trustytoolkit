@@ -1,0 +1,22 @@
+---
+import { translated } from "@trustytoolkit/utils/i18n"
+
+import Shell from "../../shell/Shell.astro"
+import { pagesOf } from "../../tools/catalog.ts"
+import { catalog } from "../../tools/index.ts"
+
+export const getStaticPaths = () => pagesOf(catalog)
+
+const { locale, tool, View } = Astro.props
+const text = tool.messages[locale] ?? tool.messages.en
+---
+
+<Shell
+  {locale}
+  locales={translated(tool.messages)}
+  page={tool.slug}
+  title={text.title}
+  description={text.description}
+>
+  <View {locale} />
+</Shell>

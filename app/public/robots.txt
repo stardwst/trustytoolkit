@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://trustytoolkit.com/sitemap-index.xml
