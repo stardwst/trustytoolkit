@@ -52,6 +52,13 @@ describe("createCatalog", () => {
       expect(() => createCatalog(tools, {})).toThrow("has no src/Tool.astro")
     })
   })
+
+  context("when a view has no tool", () => {
+    it("fails", () => {
+      const [, views] = found("merge-pdf")
+      expect(() => createCatalog({}, views)).toThrow("tools/merge-pdf has no src/tool.ts")
+    })
+  })
 })
 
 describe("pagesOf", () => {

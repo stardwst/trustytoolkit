@@ -31,10 +31,26 @@ export const verifyTitle = (title: string): string[] => {
     : []
 }
 
+/** Each `##` section's text, without the template's comments. */
+const sectionsOf = (body: string): Map<string, string> =>
+  new Map(
+    body
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+      .split(/^##[ \t]+/m)
+      .slice(1)
+      .map((section) => {
+        const [heading = "", ...lines] = section.split(/\r?\n/)
+        return [heading.trim(), lines.join("\n").trim()]
+      }),
+  )
+
 export const verifyDescription = (body: string, sections: string[]): string[] => {
-  return sections
-    .filter((section) => !new RegExp(`^##\\s+${section}\\s*$`, "m").test(body))
-    .map((section) => `Add a ## ${section} heading.`)
+  const written = sectionsOf(body)
+  return sections.flatMap((section) => {
+    const text = written.get(section)
+    if (text === undefined) return [`Add a ## ${section} heading.`]
+    return text === "" ? [`Write something under ## ${section}.`] : []
+  })
 }
 
 export const verifyPullRequest = (

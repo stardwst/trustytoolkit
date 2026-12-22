@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { FileUpload } from "./file-upload.tsx"
+import { LocaleProvider } from "./locale.tsx"
 
 const messages = {
   label: "Images",
@@ -32,6 +33,13 @@ describe("FileUpload", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Remove cat.png" }))
       expect(screen.queryByText("cat.png")).toBeNull()
     })
+
+    it("moves the keyboard to where files are picked", async () => {
+      render(<FileUpload messages={messages} />)
+      await pick(cat)
+      await userEvent.click(await screen.findByRole("button", { name: "Remove cat.png" }))
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: messages.prompt }))
+    })
   })
 
   context("when a file is too big", () => {
@@ -39,6 +47,18 @@ describe("FileUpload", () => {
       render(<FileUpload messages={messages} maxFileSize={1} />)
       await pick(cat)
       expect((await screen.findByRole("status")).textContent).toBe("cat.png can't be used")
+    })
+  })
+
+  context("when the page is in another language", () => {
+    it("writes the file's size that language's way", async () => {
+      render(
+        <LocaleProvider locale="pl">
+          <FileUpload messages={messages} />
+        </LocaleProvider>,
+      )
+      await pick(new File(["x".repeat(1500)], "cat.png", { type: "image/png" }))
+      expect(await screen.findByText(/1,5/)).toBeTruthy()
     })
   })
 })

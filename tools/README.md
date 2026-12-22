@@ -77,9 +77,29 @@ const { locale } = Astro.props
 const messages = tool.messages[locale] ?? tool.messages.en
 ---
 
-<MergePdf client:load {messages} />
+<MergePdf client:load {locale} {messages} />
 ```
+
+`src/MergePdf.tsx` starts with a `LocaleProvider`, so that the design system writes numbers and file
+sizes the page's way:
+
+```tsx
+import { Button } from "@trustytoolkit/design-system/button"
+import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+
+type Props = { locale: string; messages: { merge: string } }
+
+export const MergePdf = ({ locale, messages }: Props) => (
+  <LocaleProvider locale={locale}>
+    <Button>{messages.merge}</Button>
+  </LocaleProvider>
+)
+```
+
+Run `pnpm install` for a new folder, and restart `pnpm dev` so that it finds the tool.
 
 Load a heavy library with `import()` when a file is added, not with the page. The E2E and
 Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool does.
-Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script.
+Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
+render a component also need `jsdom`, `@testing-library/react` and a `vitest.config.ts` such as
+`design-system` has.

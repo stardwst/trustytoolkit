@@ -1,4 +1,4 @@
-import { attributionErrors } from "./attribution.mts"
+import { attributionErrors, opener } from "./attribution.mts"
 import { pullRequestCommits } from "./commits.mts"
 import { requiredSections, verifyPullRequest } from "./verify.mts"
 
@@ -15,6 +15,7 @@ export const main = (env: Record<string, string | undefined>): number => {
     requiredSections(env.PR_AUTHOR ?? ""),
   )
   const attribution = attributionErrors([
+    { label: opener, text: `Co-authored-by: ${env.PR_AUTHOR ?? ""}` },
     { label: "The pull request title", text: title },
     { label: "The pull request description", text: body },
     ...pullRequestCommits(env),

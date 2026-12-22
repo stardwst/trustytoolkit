@@ -1,6 +1,7 @@
 import { FileUpload as Ark } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
+import { useRef } from "react"
 
 export type FileUploadMessages = {
   label: string
@@ -18,52 +19,63 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
 }
 
 /** A place to drop or pick files, and the list of those picked. */
-export const FileUpload = ({ messages, className, ...props }: FileUploadProps) => (
-  <Ark.Root
-    className={cn("flex flex-col gap-2", className)}
-    translations={{
-      dropzone: messages.prompt,
-      deleteFile: (file) => format(messages.removeFile, { file: file.name }),
-    }}
-    {...props}
-  >
-    <Ark.Label className="font-medium">{messages.label}</Ark.Label>
-    <Ark.Dropzone className="flex min-h-40 cursor-pointer items-center justify-center border border-dashed p-4 text-center data-disabled:cursor-not-allowed data-disabled:text-muted data-dragging:border-2 data-dragging:border-solid">
-      {messages.prompt}
-    </Ark.Dropzone>
-    <Ark.Context>
-      {({ acceptedFiles, rejectedFiles }) => (
-        <>
-          {acceptedFiles.length > 0 && (
-            <Ark.ItemGroup className="border">
-              {acceptedFiles.map((file) => (
-                <Ark.Item
+export const FileUpload = ({ messages, className, ...props }: FileUploadProps) => {
+  const dropzone = useRef<HTMLDivElement>(null)
+
+  return (
+    <Ark.Root
+      className={cn("flex flex-col gap-2", className)}
+      translations={{
+        dropzone: messages.prompt,
+        deleteFile: (file) => format(messages.removeFile, { file: file.name }),
+      }}
+      {...props}
+    >
+      <Ark.Label className="font-medium">{messages.label}</Ark.Label>
+      <Ark.Dropzone
+        ref={dropzone}
+        className="flex min-h-40 cursor-pointer items-center justify-center border border-dashed p-4 text-center data-disabled:cursor-not-allowed data-disabled:text-muted data-dragging:border-2 data-dragging:border-solid"
+      >
+        {messages.prompt}
+      </Ark.Dropzone>
+      <Ark.Context>
+        {({ acceptedFiles, rejectedFiles }) => (
+          <>
+            {acceptedFiles.length > 0 && (
+              <Ark.ItemGroup className="border">
+                {acceptedFiles.map((file) => (
+                  <Ark.Item
+                    key={`${file.name}-${file.size}-${file.lastModified}`}
+                    file={file}
+                    className="flex min-h-11 items-center gap-2 border-b pl-3 last:border-b-0"
+                  >
+                    <Ark.ItemName className="min-w-0 flex-1 truncate" />
+                    <Ark.ItemSizeText className="text-sm text-muted" />
+                    {/* The button goes with its file, so the keyboard needs somewhere to go. */}
+                    <Ark.ItemDeleteTrigger
+                      onClick={() => dropzone.current?.focus()}
+                      className="min-h-11 cursor-pointer border-l px-3"
+                    >
+                      {messages.remove}
+                    </Ark.ItemDeleteTrigger>
+                  </Ark.Item>
+                ))}
+              </Ark.ItemGroup>
+            )}
+            <output className="flex flex-col">
+              {rejectedFiles.map(({ file }) => (
+                <span
                   key={`${file.name}-${file.size}-${file.lastModified}`}
-                  file={file}
-                  className="flex min-h-11 items-center gap-2 border-b pl-3 last:border-b-0"
+                  className="text-sm font-medium"
                 >
-                  <Ark.ItemName className="min-w-0 flex-1 truncate" />
-                  <Ark.ItemSizeText className="text-sm text-muted" />
-                  <Ark.ItemDeleteTrigger className="min-h-11 cursor-pointer border-l px-3">
-                    {messages.remove}
-                  </Ark.ItemDeleteTrigger>
-                </Ark.Item>
+                  {format(messages.rejected, { file: file.name })}
+                </span>
               ))}
-            </Ark.ItemGroup>
-          )}
-          <output className="flex flex-col">
-            {rejectedFiles.map(({ file }) => (
-              <span
-                key={`${file.name}-${file.size}-${file.lastModified}`}
-                className="text-sm font-medium"
-              >
-                {format(messages.rejected, { file: file.name })}
-              </span>
-            ))}
-          </output>
-        </>
-      )}
-    </Ark.Context>
-    <Ark.HiddenInput />
-  </Ark.Root>
-)
+            </output>
+          </>
+        )}
+      </Ark.Context>
+      <Ark.HiddenInput />
+    </Ark.Root>
+  )
+}

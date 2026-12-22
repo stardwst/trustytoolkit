@@ -2,5 +2,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+# Not `immutable`: a 404 gets these headers too, and a file can be missing for a moment while a
+# new version is deployed.
 /_astro/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=3600

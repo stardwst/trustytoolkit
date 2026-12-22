@@ -3,7 +3,8 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { Progress } from "./progress.tsx"
 
-const value = () => screen.getByRole("progressbar").getAttribute("aria-valuenow")
+const value = () =>
+  screen.getByRole("progressbar", { name: "Compressing" }).getAttribute("aria-valuenow")
 
 describe("Progress", () => {
   context("when the job's progress is known", () => {

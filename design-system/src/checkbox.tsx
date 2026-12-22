@@ -12,6 +12,7 @@ export const Checkbox = ({ className, children, ...props }: Ark.RootProps) => (
   >
     <Ark.Control className="flex size-5 shrink-0 items-center justify-center border bg-surface data-disabled:border-dashed data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-ink">
       <Ark.Indicator className="size-3 bg-ink" />
+      <Ark.Indicator indeterminate className="h-0.5 w-3 bg-ink" />
     </Ark.Control>
     <Ark.Label>{children}</Ark.Label>
     <Ark.HiddenInput />

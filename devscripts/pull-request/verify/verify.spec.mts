@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { context, describe, expect, it } from "../../test.mts"
 import { requiredSections, verifyDescription, verifyPullRequest, verifyTitle } from "./verify.mts"
 
@@ -35,6 +37,26 @@ describe("pull request verification", () => {
         descriptionErrors: [],
         titleErrors: [],
       })
+    })
+  })
+
+  context("when a section is there but empty", () => {
+    it("asks for its text", () => {
+      const template = readFileSync(".github/pull_request_template.md", "utf8")
+      expect(verifyDescription(template, ["What", "Why", "Impact"])).toEqual([
+        "Write something under ## What.",
+        "Write something under ## Why.",
+        "Write something under ## Impact.",
+      ])
+    })
+  })
+
+  context("when every section is written", () => {
+    it("accepts it, with either kind of line ending", () => {
+      const body = "## What\nA\n\n## Why\nB\n\n### Detail\n\n## Impact\nC\n"
+      const sections = ["What", "Why", "Impact"]
+      expect(verifyDescription(body, sections)).toEqual([])
+      expect(verifyDescription(body.replaceAll("\n", "\r\n"), sections)).toEqual([])
     })
   })
 

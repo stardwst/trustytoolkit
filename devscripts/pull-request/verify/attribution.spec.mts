@@ -1,5 +1,5 @@
 import { context, describe, expect, it } from "../../test.mts"
-import { attributionErrors, findAttributions } from "./attribution.mts"
+import { attributionErrors, findAttributions, opener } from "./attribution.mts"
 
 describe("AI attribution", () => {
   context("when a Co-authored-by trailer names an AI tool", () => {
@@ -54,6 +54,15 @@ describe("AI attribution", () => {
       "PR created automatically by Jules for task 123 started by @someone",
       "Session: https://app.devin.ai/sessions/abc",
       "Co-authored with Gemini",
+      "Co-authored-by: claude[bot]",
+      "Co-authored-by: claude",
+      "Co-authored-by: claude-code-action[bot]",
+      "Made-with: Cursor",
+      "Made with [Cursor](https://cursor.com)",
+      "Created with Claude Code",
+      "Written by Claude",
+      "Author: Claude Code",
+      "Claude-Session: https://claude.ai/code/session_abc",
     ])("flags %s", (line) => {
       expect(findAttributions(`## What\nDone\n\n${line}`)).toHaveLength(1)
     })
@@ -65,6 +74,11 @@ describe("AI attribution", () => {
       "Co-authored-by: Jules Verne <jules@example.com>",
       "Co-authored-by: Devin Smith <devin@example.com>",
       "Co-authored-by: Mateusz <mateusz@mzpk.dev>",
+      "Co-authored-by: Claude Dupont <claude.dupont@example.com>",
+      "Co-authored-by: claude-dupont",
+      "Co-authored-by: Patsy Cline <patsy@example.com>",
+      "Made with care by the community",
+      "Written in TypeScript",
       "Signed-off-by: Mateusz <mateusz@mzpk.dev>",
       "Signed-off-by: Claude <noreply@anthropic.com>",
       "Generated with the TypeScript compiler",
@@ -100,5 +114,13 @@ describe("AI attribution", () => {
     ).toEqual([
       expect.stringMatching(/^Commit abc1234 has AI attribution .*Co-authored-by: Claude/),
     ])
+  })
+
+  context("when an AI tool opened the pull request", () => {
+    it("says that a person has to", () => {
+      expect(attributionErrors([{ label: opener, text: "Co-authored-by: claude[bot]" }])).toEqual([
+        expect.stringContaining("Open it from a person's account."),
+      ])
+    })
   })
 })

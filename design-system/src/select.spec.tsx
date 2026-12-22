@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
@@ -16,8 +16,10 @@ describe("Select", () => {
       render(<Select label="Format" items={formats} onValueChange={({ value }) => picked(value)} />)
       screen.getByRole("combobox", { name: "Format" }).focus()
       await userEvent.keyboard("{Enter}")
-      await screen.findByRole("option", { name: "JPG" })
-      await userEvent.keyboard("{End}{Enter}")
+      const jpg = await screen.findByRole("option", { name: "JPG" })
+      await userEvent.keyboard("{End}")
+      await waitFor(() => expect(jpg.hasAttribute("data-highlighted")).toBe(true))
+      await userEvent.keyboard("{Enter}")
       expect(picked).toHaveBeenCalledWith(["jpg"])
     })
   })

@@ -7,7 +7,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/tools/**",
-        "!$TURBO_ROOT$/tools/*/node_modules/**"
+        "!$TURBO_ROOT$/tools/*/node_modules/**",
+        "$TURBO_ROOT$/pnpm-lock.yaml"
       ],
       "outputs": ["dist/**"]
     },
