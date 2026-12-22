@@ -110,11 +110,13 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
             <Ark.Item
               key={keyOf(file)}
               file={file}
-              className="flex min-h-11 items-stretch gap-2 border-b pl-3 last:border-b-0"
+              className="flex flex-col border-b last:border-b-0 sm:flex-row"
             >
-              <Ark.ItemName className="min-w-0 flex-1 self-center py-2 wrap-anywhere" />
-              <Ark.ItemSizeText className="shrink-0 self-center text-sm text-muted" />
-              <div className="flex shrink-0">
+              <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2">
+                <Ark.ItemName className="min-w-0 flex-1 wrap-anywhere" />
+                <Ark.ItemSizeText className="shrink-0 text-sm text-muted" />
+              </div>
+              <div className="flex shrink-0 justify-end border-t sm:border-t-0">
                 {messages.order && (
                   <div
                     ref={(buttons) => {
