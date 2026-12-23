@@ -43,7 +43,8 @@ photos uploaded, although they are private and often say where they were taken.
 - The JPGs leave out when, where and with what a photo was taken, so that nobody shares it by
   accident.
 - **Keep the date, location and camera details in the JPGs** puts them back in. It appears when a
-  photo has them, and works at once, without converting again.
+  photo has them, and works at once, without converting again. A photo whose details are too large
+  for a JPG to hold is named, as its JPG doesn't have them.
 - In the ZIP, a JPG is dated when the ZIP is made, as a photo's file date is often when it was taken.
   With the details kept, a JPG that has them gets its photo's file date.
 
@@ -62,6 +63,7 @@ photos uploaded, although they are private and often say where they were taken.
 - There is no set limit on size. A device with little memory, or an iPhone with an older iOS, may not
   manage the largest photos.
 - Details other than Exif, such as captions that an app added, aren't kept.
+- A JPG can hold up to 64 KB of Exif. Larger details are left out whole.
 
 ## Out of Scope
 

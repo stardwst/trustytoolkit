@@ -17,7 +17,10 @@ export type ConverterMessages = ToolMessages & {
     exists: string
   }
   problems: Record<Problem, string>
-  /** Said while a result has the loss. One without a text is left unsaid. */
+  /**
+   * Said while a result has the loss. One without a text is left unsaid. With `{file}` in it, it
+   * is said for each file that has the loss.
+   */
   losses: Partial<Record<Loss, string>>
   /** Offers to copy date, place and camera. Left out, results never have them. */
   keepDetails?: string

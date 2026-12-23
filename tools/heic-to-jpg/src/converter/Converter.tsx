@@ -13,6 +13,7 @@ import type { ConverterMessages } from "./messages.ts"
 import {
   currentOf,
   entriesOf,
+  filesWith,
   hasDetails,
   initial,
   isConverting,
@@ -77,6 +78,14 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
   }
 
   const converting = isConverting(state)
+  const current = currentOf(state)
+  // A text that doesn't name the file is the same for each, so it is said once.
+  const notices = new Set(
+    lossesOf(state).flatMap((loss) => {
+      const text = messages.losses[loss]
+      return text ? filesWith(state, loss).map((file) => format(text, { file })) : []
+    }),
+  )
   const named = entriesOf(state, extension, detailed)
   const entries = [...named.values()].flat()
   const [first] = entries
@@ -106,7 +115,7 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
     if (!results.has(file)) {
       return (
         <span className="text-sm text-muted">
-          {file === currentOf(state) ? messages.converting : messages.waiting}
+          {file === current ? messages.converting : messages.waiting}
         </span>
       )
     }
@@ -144,7 +153,7 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
           )}
           detail={detail}
         />
-        <Notices messages={lossesOf(state).flatMap((loss) => messages.losses[loss] ?? [])} />
+        <Notices messages={[...notices]} />
         {messages.keepDetails && hasDetails(state) && (
           <Checkbox
             checked={detailed}

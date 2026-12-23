@@ -59,6 +59,10 @@ export const lossesOf = ({ results }: State): Loss[] => [
   ...new Set([...results.values()].flatMap(({ losses }) => losses)),
 ]
 
+/** The names of the files whose results have the loss. */
+export const filesWith = ({ files, results }: State, loss: Loss): string[] =>
+  files.filter((file) => results.get(file)?.losses.includes(loss)).map(({ name }) => name)
+
 export const hasDetails = ({ results }: State): boolean =>
   [...results.values()].some(({ outputs }) => outputs.some(({ detailed }) => detailed))
 

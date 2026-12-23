@@ -11,6 +11,8 @@ const fixtures = new URL("../../tools/heic-to-jpg/fixtures/", import.meta.url)
 const arrow = await readFile(new URL("arrow.heic", fixtures))
 /** Three small pictures in one file. */
 const several = await readFile(new URL("several.heic", fixtures))
+/** A photo with more Exif than a JPG can hold. */
+const longExif = await readFile(new URL("long-exif.heic", fixtures))
 
 const heic = (name: string, buffer: Buffer) => ({ name, mimeType: "image/heic", buffer })
 
@@ -100,6 +102,18 @@ describe("HEIC to JPG", () => {
       for (const name of ["arrow.jpg", "dogs-1.jpg", "dogs-2.jpg", "dogs-3.jpg"]) {
         expect(zip.includes(name)).toBe(true)
       }
+    })
+  })
+
+  context("when a photo's details are too large for a JPG", () => {
+    it("says so, and offers to keep none", async ({ page, expectAccessible }) => {
+      await add(page, heic("panorama.heic", longExif))
+      await converted(page)
+      await expect(
+        page.getByText("The date, location and camera details in panorama.heic are too large"),
+      ).toBeVisible()
+      await expect(page.getByRole("checkbox")).toHaveCount(0)
+      await expectAccessible()
     })
   })
 

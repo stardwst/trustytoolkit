@@ -4,6 +4,7 @@ import type { Converted, Loss } from "./protocol.ts"
 import {
   currentOf,
   entriesOf,
+  filesWith,
   hasDetails,
   initial,
   isConverting,
@@ -111,6 +112,11 @@ describe("the results", () => {
       const old = new File(["o"], "o.heic", { lastModified: 0 })
       expect(dates(old, true)).toEqual([undefined])
     })
+  })
+
+  it("know which files are missing something", () => {
+    const state = after(listed(a, b), converted(a), converted(b, result(1, ["unkept"])))
+    expect(filesWith(state, "unkept")).toEqual(["b.heic"])
   })
 
   it("only lose the last ending", () => {

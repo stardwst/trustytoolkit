@@ -40,6 +40,8 @@ export default defineTool<ConverterMessages>({
         transparency: "A photo has see-through areas. They are white now, as JPGs can't have them.",
         several: "A file holds more than one picture. Each became a JPG of its own.",
         hdr: "A photo was made for HDR screens. It may look duller as a JPG.",
+        unkept:
+          "The date, location and camera details in {file} are too large to keep. Its JPG doesn't have them.",
       },
       keepDetails: "Keep the date, location and camera details in the JPGs",
       converting: "Converting",

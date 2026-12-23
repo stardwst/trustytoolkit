@@ -26,9 +26,11 @@ const segment = (marker: number, ...parts: ArrayLike<number>[]): Uint8Array<Arra
   ])
 }
 
-/** Photo details, or nothing if they are longer than a JPG can hold. */
+/** Whether photo details are short enough for a JPG to hold them. */
+const fits = (details: Uint8Array): boolean => details.length + exifMark.length <= longest
+
 const exifSegments = (details: Uint8Array): Uint8Array<ArrayBuffer>[] =>
-  details.length + exifMark.length > longest ? [] : [segment(0xe1, exifMark, details)]
+  fits(details) ? [segment(0xe1, exifMark, details)] : []
 
 const profileSegments = (profile: Uint8Array): Uint8Array<ArrayBuffer>[] => {
   const room = longest - profileMark.length - 2
@@ -99,12 +101,14 @@ export const flatten = (pixels: Uint8ClampedArray): boolean => {
   return seen
 }
 
+type Encoded = { jpeg: Uint8Array<ArrayBuffer>; transparent: boolean }
+
 /** A browser may take a canvas that is too big for it, and leave it empty without an error. */
 const isPainted = (context: OffscreenCanvasRenderingContext2D, width: number, height: number) =>
   context.getImageData(width - 1, height - 1, 1, 1).data[3] === 255
 
-export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
-  const { width, height, profile, details } = picture
+const encodeOnCanvas = async (picture: Picture): Promise<Encoded> => {
+  const { width, height } = picture
   const canvas = new OffscreenCanvas(width, height)
   // Read back on purpose: this also keeps the canvas off the graphics card, which has a lower limit.
   const context = canvas.getContext("2d", { willReadFrequently: true })
@@ -121,12 +125,21 @@ export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; lo
   const encoded = await canvas.convertToBlob({ type: "image/jpeg", quality })
   // Gives the memory back now, as the next picture may need it.
   canvas.width = 0
-  const jpeg = new Uint8Array(await encoded.arrayBuffer())
+  return { jpeg: new Uint8Array(await encoded.arrayBuffer()), transparent }
+}
+
+export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
+  const { profile, details } = picture
+  const kept = details && fits(details) ? details : undefined
+  const { jpeg, transparent } = await encodeOnCanvas(picture)
+  const losses: Loss[] = []
+  if (transparent) losses.push("transparency")
+  if (details && !kept) losses.push("unkept")
   return {
     output: {
       blob: dress(jpeg, { profile }),
-      detailed: details && dress(jpeg, { profile, details }),
+      detailed: kept && dress(jpeg, { profile, details: kept }),
     },
-    losses: transparent ? ["transparency"] : [],
+    losses,
   }
 }

@@ -14,7 +14,13 @@ export type Problem =
   | "failed"
 
 /** What a result has less of than the file it is from. */
-export type Loss = "transparency" | "details" | "several" | "hdr"
+export type Loss =
+  | "transparency"
+  | "details"
+  | "several"
+  | "hdr"
+  /** Its date, place and camera are too long for the result to hold. */
+  | "unkept"
 
 export type Output = {
   blob: Blob
