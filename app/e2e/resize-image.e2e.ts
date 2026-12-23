@@ -12,6 +12,7 @@ import {
   look,
   namesIn,
   place,
+  turnedPng,
   turnedWebp,
 } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
@@ -62,6 +63,19 @@ describe("Resize Image", () => {
       await button(page, "Resize images").click()
       const picture = await look(page, await download(page))
       expect([picture.width, picture.height]).toEqual([200, 320])
+      expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+      expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when a PNG only says how to turn it", () => {
+    it("shows its size as people see it, and hands it over upright", async ({ page }) => {
+      await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
+      await expect(page.getByText("200 × 320 pixels")).toBeVisible()
+      await field(page, "Width").fill("100")
+      await button(page, "Resize images").click()
+      const picture = await look(page, await download(page))
+      expect([picture.width, picture.height]).toEqual([100, 160])
       expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
       expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
     })

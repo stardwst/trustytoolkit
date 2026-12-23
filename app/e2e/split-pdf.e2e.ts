@@ -139,6 +139,22 @@ describe("Split PDF", () => {
     })
   })
 
+  context("when the browser hides what is on a canvas", () => {
+    it("shows no previews, rather than noise, and still splits", async ({ page }) => {
+      await page.addInitScript(() => {
+        OffscreenCanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
+          new ImageData(width, height)
+      })
+      await openTool(page, "/split-pdf")
+      await choose(page, await pdf("report.pdf", 3))
+      await tile(page, 2).click()
+      await button(page, "Split PDF").click()
+      expect(await widths(await download(page))).toEqual([102])
+      await expect(page.getByRole("checkbox")).toHaveCount(3)
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(0)
+    })
+  })
+
   context("when a person clicks with Shift", () => {
     it("chooses all pages in between", async ({ page }) => {
       await choose(page, await pdf("report.pdf", 9))

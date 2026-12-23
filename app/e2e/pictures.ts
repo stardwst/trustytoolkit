@@ -56,6 +56,16 @@ const noise = `
   };
 `
 
+/** Takes parts away from the browser, as an old one or Lockdown Mode does, on the page and off it. */
+export const takeAway = async (page: Page, ...parts: string[]): Promise<void> => {
+  const code = parts.map((name) => `delete globalThis.${name};`).join("")
+  await page.addInitScript(code)
+  await page.context().route(/\/_astro\/worker[^/]*\.js$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: code + (await response.text()) })
+  })
+}
+
 export const hideCanvas = async (page: Page): Promise<void> => {
   await page.context().route(/\/_astro\/worker[^/]*\.js$/, async (route) => {
     const response = await route.fetch()

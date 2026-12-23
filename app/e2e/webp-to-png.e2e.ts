@@ -52,7 +52,10 @@ describe("WebP to PNG", () => {
       // The sample's own colors. A browser that shows the WebP rounds the half see-through one.
       const [left, middle, right] = await colorsOf(page, bytes)
       expect(left?.[3]).toBe(0)
-      expect(middle).toEqual([120, 120, 208, 234])
+      // Browsers round it on the way through the canvas that reads it back, too.
+      ;[120, 120, 208, 234].forEach((value, channel) =>
+        expect(Math.abs((middle?.[channel] ?? 0) - value), String(middle)).toBeLessThanOrEqual(1),
+      )
       expect(right).toEqual([240, 120, 160, 255])
     })
   })

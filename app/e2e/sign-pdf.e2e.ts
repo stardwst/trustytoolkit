@@ -190,8 +190,13 @@ describe("Sign PDF", () => {
   })
 
   context("when a person uses a finger", () => {
-    it("draws, and moves the signature, without scrolling the page", async ({ page, isMobile }) => {
+    it("draws, and moves the signature, without scrolling the page", async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
       it.skip(!isMobile, "Only a phone has touch here.")
+      it.skip(browserName !== "chromium", "Playwright can move a finger only in Chromium.")
       const session = await page.context().newCDPSession(page)
       const swipe = async (target: Locator, x: number, y: number) => {
         const [fromX, fromY] = await centerOf(target)
@@ -225,6 +230,18 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a finger may land on the pad or the signature", () => {
+    // What makes a browser leave the finger to the page. The test above sees that it works.
+    it("tells every browser not to scroll from there", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      const pad = page.getByRole("img", { name: "Area to draw your signature in" })
+      await expect(pad).toHaveCSS("touch-action", "none")
+      await typeSignature(page)
+      await expect(button(page, "Signature 1")).toHaveCSS("touch-action", "none")
+    })
+  })
+
   context("when a person uses only the keyboard", () => {
     it("lets them sign by what the page says", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
@@ -237,6 +254,8 @@ describe("Sign PDF", () => {
       await expect(mark).toBeFocused()
       const line = page.getByRole("combobox", { name: "Put it by a line of text" })
       await line.press("Enter")
+      // It takes over the keyboard a moment after it has opened.
+      await expect(page.getByRole("listbox")).toBeFocused()
       await page.keyboard.type("Sig")
       await page.keyboard.press("Enter")
       await expect(page.getByText(/Signature 1 is by “Signature:”/)).toBeAttached()

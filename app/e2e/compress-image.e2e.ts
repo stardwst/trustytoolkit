@@ -8,6 +8,7 @@ import {
   look,
   namesIn,
   place,
+  turnedPng,
   turnedWebp,
 } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
@@ -68,6 +69,17 @@ describe("Compress Image", () => {
         expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
         /* oxlint-enable no-await-in-loop */
       }
+    })
+  })
+
+  context("when a PNG only says how to turn it", () => {
+    it("hands it over upright", async ({ page }) => {
+      await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
+      await button(page, "Compress images").click()
+      const picture = await look(page, await download(page))
+      expect([picture.width, picture.height]).toEqual([200, 320])
+      expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+      expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
     })
   })
 
@@ -207,9 +219,17 @@ describe("the check that nothing is sent", () => {
     await openTool(page, "/compress-image")
     await page.context().route("https://elsewhere.test/**", (route) => route.fulfill({ body: "" }))
     const ask = "fetch('https://elsewhere.test/?name=beach.jpg', { mode: 'no-cors' })"
-    const inWorker = `new Promise((resolve) => {
-      const code = URL.createObjectURL(new Blob([${JSON.stringify(`${ask}.then(() => postMessage(0))`)}]))
-      new Worker(code).addEventListener("message", resolve)
+    // A file of its own, as WebKit holds a worker made on the page to the page's policy regardless.
+    await page.context().route("**/ask.js", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `${ask}.then(() => postMessage(0))`,
+      }),
+    )
+    const inWorker = `new Promise((resolve, reject) => {
+      const worker = new Worker("/ask.js")
+      worker.addEventListener("message", resolve)
+      worker.addEventListener("error", () => reject(new Error("The worker didn't start.")))
     })`
     for (const script of [ask, inWorker]) {
       /* oxlint-disable no-await-in-loop */

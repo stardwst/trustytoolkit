@@ -4,6 +4,7 @@ import { crc32, deflateSync } from "node:zlib"
 import { PDFDocument, PDFRawStream } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
+import { hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -159,6 +160,25 @@ describe("JPG to PDF", () => {
       await expect(shown).toHaveJSProperty("naturalHeight", 40)
       await button(page, "Create PDF").click()
       expect(sizes((await downloaded(page, "scan.pdf")).doc)).toEqual([[15, 30]])
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("takes what needs no drawing, and names the rest", async ({ page, expectAccessible }) => {
+      // Drawn first, as the page can't make images either afterwards.
+      const photo = await image(page, "photo.jpg", 400, 200)
+      const graphic = await image(page, "graphic.webp", 200, 200)
+      await hideCanvas(page)
+      await openTool(page, "/jpg-to-pdf")
+      await add(page, photo, graphic)
+      await expect(
+        page.getByText("This browser blocks pages from reading images, so graphic.webp can't"),
+      ).toBeVisible()
+      // The list shows the photo itself, and not a small one full of noise.
+      await expect(page.locator("li img")).toHaveJSProperty("naturalWidth", 400)
+      await expectAccessible()
+      await button(page, "Create PDF").click()
+      expect(sizes((await downloaded(page, "photo.pdf")).doc)).toEqual([[300, 150]])
     })
   })
 

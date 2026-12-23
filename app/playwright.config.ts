@@ -9,11 +9,30 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  // Without a graphics card, a page in WebKit keeps several cores busy. With more at a time, tests run
+  // into their limits, and nothing else on the machine gets its turn.
+  workers: ci ? 2 : 4,
   reporter: ci ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      name: "firefox",
+      use: {
+        ...devices["Desktop Firefox"],
+        launchOptions: {
+          firefoxUserPrefs: {
+            // Colors as people see them: Playwright turns color profiles off, Firefox has them on.
+            "gfx.color_management.mode": 2,
+            // Firefox saves a WebP and also shows it in a new tab, which Playwright takes for no download.
+            "browser.download.viewableInternally.enabledTypes": "",
+          },
+        },
+      },
+    },
+    { name: "safari", use: { ...devices["Desktop Safari"] } },
+    { name: "iphone", use: { ...devices["iPhone 15"] } },
   ],
   // The production build in the Workers runtime, with its routing, headers and API.
   webServer: {
