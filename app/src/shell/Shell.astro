@@ -116,7 +116,16 @@ const nameOf = (language: Locale) =>
       <div data-clear class="illustration">
         <slot name="illustration" />
       </div>
-      <h1 data-clear>{wordmark ? <img src={wordmark} alt={title} /> : title}</h1>
+      <h1 data-clear>
+        {wordmark ? (
+          <>
+            <img class="forced-colors:hidden" src={wordmark} alt={title} />
+            <span class="hidden forced-colors:inline">{title}</span>
+          </>
+        ) : (
+          title
+        )}
+      </h1>
       <p data-clear class="intro">
         <span>{description}</span>
         {activeDescription && <span>{activeDescription}</span>}

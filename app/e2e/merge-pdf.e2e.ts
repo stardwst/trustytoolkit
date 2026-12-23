@@ -38,6 +38,21 @@ describe("Merge PDF", () => {
     await openTool(page, "/merge-pdf")
   })
 
+  context("when the system forces high contrast", () => {
+    it("uses readable text in place of fixed-color lettering", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" })
+      const title = page.getByRole("heading", { name: "Merge PDF", level: 1 })
+      await expect(title.getByText("Merge PDF", { exact: true })).toBeVisible()
+      await expect(title.locator("img")).toBeHidden()
+      const action = page.getByText("Choose PDF files", { exact: true })
+      const colors = await action.evaluate((el) => {
+        const { backgroundColor, color } = getComputedStyle(el)
+        return { backgroundColor, color }
+      })
+      expect(colors.color).not.toBe(colors.backgroundColor)
+    })
+  })
+
   context("when someone checks how privacy works", () => {
     it("keeps their files and returns focus to the button", async ({ page, expectAccessible }) => {
       await add(page, await pdf("draft.pdf", 101))
