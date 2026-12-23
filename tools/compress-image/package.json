@@ -4,30 +4,23 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "exports": {
-    "./image/*": "./src/image/*.ts",
-    "./batch/Downloads": "./src/batch/Downloads.tsx",
-    "./batch/*": "./src/batch/*.ts"
-  },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",
     "test": "vitest run"
   },
   "dependencies": {
-    "@jsquash/jpeg": "catalog:",
-    "@jsquash/oxipng": "catalog:",
-    "@jsquash/webp": "catalog:",
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
-    "client-zip": "catalog:",
-    "libimagequant-wasm": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@jsquash/oxipng": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "astro": "catalog:",
+    "libimagequant-wasm": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

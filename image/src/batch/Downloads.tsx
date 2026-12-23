@@ -3,7 +3,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { downloadZip } from "client-zip"
 import { useEffect, useMemo, useState } from "react"
 
-import { distinct } from "../image/names.ts"
+import { distinct } from "../names.ts"
 
 export type Download = { name: string; blob: Blob }
 

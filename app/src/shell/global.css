@@ -3,6 +3,7 @@
 
 /* Tailwind finds the app's own classes. These packages live outside it. */
 @source "../../../design-system/src";
+@source "../../../image/src";
 @source "../../../pdf/src";
 @source "../../../tools";
 
