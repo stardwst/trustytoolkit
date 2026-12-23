@@ -1,0 +1,106 @@
+import type { Failure } from "../image/failure.ts"
+import type { Kind } from "../image/inspect.ts"
+import type { Check, Problem } from "../image/open.ts"
+import type { Size } from "../image/pixels.ts"
+import type { Made } from "./protocol.ts"
+
+/** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
+export type Refusal = { file: string; problem: Problem | "unread" }
+
+export type Info = Kind & Size
+
+export type Failed = { failed: Failure }
+
+export type State<Result extends Made> = {
+  files: File[]
+  /** The files that can be worked on. The others in the list are still being checked. */
+  checked: ReadonlyMap<File, Info>
+  refusals: Refusal[]
+  /** What became of each file since the settings last changed. */
+  results: ReadonlyMap<File, Result | Failed>
+  working: boolean
+}
+
+export type Action<Result extends Made> =
+  | { type: "listed"; files: File[] }
+  | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  /** A setting changed, so what was made before is outdated. */
+  | { type: "changed" }
+  | { type: "started" }
+  | { type: "made"; file: File; result: Result | Failed }
+  | { type: "finished" }
+
+export const initial: State<never> = {
+  files: [],
+  checked: new Map(),
+  refusals: [],
+  results: new Map(),
+  working: false,
+}
+
+export const reduce = <Result extends Made>(
+  state: State<Result>,
+  action: Action<Result>,
+): State<Result> => {
+  switch (action.type) {
+    case "listed": {
+      const { files } = action
+      // Each image stands for itself, so the results of those that stay are still good.
+      const results = new Map([...state.results].filter(([file]) => files.includes(file)))
+      const added = files.some((file) => !state.files.includes(file))
+      return { ...state, files, results, refusals: added ? [] : state.refusals, working: false }
+    }
+    case "checked": {
+      const { file, check } = action
+      // It was removed in the meantime.
+      if (!state.files.includes(file)) return state
+      if ("problem" in check) {
+        return {
+          ...state,
+          files: state.files.filter((other) => other !== file),
+          refusals: [...state.refusals, { file: file.name, problem: check.problem }],
+        }
+      }
+      return { ...state, checked: new Map([...state.checked, [file, check]]) }
+    }
+    case "changed":
+      return { ...state, results: new Map(), working: false }
+    case "started": {
+      // Those that failed get another try.
+      const results = new Map([...state.results].filter(([, result]) => !isFailed(result)))
+      return { ...state, results, working: true }
+    }
+    case "made":
+      // News of work that a change has ended comes too late.
+      return state.working
+        ? { ...state, results: new Map([...state.results, [action.file, action.result]]) }
+        : state
+    case "finished":
+      return { ...state, working: false }
+  }
+}
+
+export const isFailed = (result: Made | Failed): result is Failed => "failed" in result
+
+export const isChecking = ({ files, checked }: State<Made>): boolean =>
+  files.some((file) => !checked.has(file))
+
+/** The files that still have to be made, in the order of the list. */
+export const waiting = ({ files, results }: State<Made>): File[] =>
+  files.filter((file) => {
+    const result = results.get(file)
+    return result === undefined || isFailed(result)
+  })
+
+/** The new images, once there is an answer for every file. */
+export const finished = <Result extends Made>({
+  files,
+  results,
+  working,
+}: State<Result>): { file: File; result: Result }[] => {
+  if (working || files.some((file) => !results.has(file))) return []
+  return files.flatMap((file) => {
+    const result = results.get(file)
+    return result === undefined || isFailed(result) ? [] : [{ file, result }]
+  })
+}

@@ -173,6 +173,9 @@ catalogs:
     '@jsquash/jpeg':
       specifier: ^1.6.0
       version: 1.6.0
+    '@jsquash/oxipng':
+      specifier: ^2.3.0
+      version: 2.3.0
     '@jsquash/webp':
       specifier: ^1.5.0
       version: 1.5.0
@@ -194,6 +197,9 @@ catalogs:
     libheif-js:
       specifier: ^1.23.7
       version: 1.23.7
+    libimagequant-wasm:
+      specifier: ^0.5.0
+      version: 0.5.0
     pdfjs-dist:
       specifier: ^6.5.438
       version: 6.5.438
@@ -340,6 +346,52 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  tools/compress-image:
+    dependencies:
+      '@jsquash/jpeg':
+        specifier: 'catalog:'
+        version: 1.6.0
+      '@jsquash/oxipng':
+        specifier: 'catalog:'
+        version: 2.3.0
+      '@jsquash/webp':
+        specifier: 'catalog:'
+        version: 1.5.0
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      client-zip:
+        specifier: 'catalog:'
+        version: 2.6.0
+      libimagequant-wasm:
+        specifier: 'catalog:'
+        version: 0.5.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   tools/heic-to-jpg:
     dependencies:
       '@jsquash/jpeg':
@@ -475,6 +527,40 @@ importers:
       '@cantoo/pdf-lib':
         specifier: 'catalog:'
         version: 2.11.1(html-entities@2.6.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/resize-image:
+    dependencies:
+      '@trustytoolkit/compress-image':
+        specifier: workspace:*
+        version: link:../compress-image
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -1500,6 +1586,9 @@ packages:
 
   '@jsquash/jpeg@1.6.0':
     resolution: {integrity: sha512-zwN46Awh1VM6gXlIcALwb5WzqK5H2e6+Awcs1QP8AvS8ohsK/sbE4esvmH4jhlhW7+CgiUUww66vg0aTnlSIMA==}
+
+  '@jsquash/oxipng@2.3.0':
+    resolution: {integrity: sha512-aQ8wiEp6ztlTMXc+RMt/CG8crU3mEHDU+h+JYkIi6ctMhlh8+Ltj5XwQFfBuyzKYrp8NxaFW80Dp824bqjr+zA==}
 
   '@jsquash/webp@1.5.0':
     resolution: {integrity: sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw==}
@@ -3585,6 +3674,9 @@ packages:
     resolution: {integrity: sha512-jX25Uc3WYfIG3w3FJAMOIsW+H1mbnjcTA9S0E+a272o4WKQNgUBXMhWpPFijvwzHU2D0nKVuNx0zJY4qYk0dwg==}
     engines: {node: '>=8.0.0'}
 
+  libimagequant-wasm@0.5.0:
+    resolution: {integrity: sha512-SEAnrX6kzbMkfmSe3sLkwEraB0Tp4OrACt/pMbnqP+mokHKrsJtY6FfdsZoyZoiUNFzffra8BaBYCJRMSyIMYg==}
+
   lighthouse-logger@2.0.2:
     resolution: {integrity: sha512-vWl2+u5jgOQuZR55Z1WM0XDdrJT6mzMP8zHUct7xTlWhuQs+eV0g+QL0RQdFjT54zVmbhLCP8vIVpy1wGn/gCg==}
 
@@ -5556,6 +5648,10 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@jsquash/jpeg@1.6.0': {}
+
+  '@jsquash/oxipng@2.3.0':
+    dependencies:
+      wasm-feature-detect: 1.10.1
 
   '@jsquash/webp@1.5.0':
     dependencies:
@@ -7747,6 +7843,8 @@ snapshots:
   kleur@4.1.5: {}
 
   libheif-js@1.23.7: {}
+
+  libimagequant-wasm@0.5.0: {}
 
   lighthouse-logger@2.0.2(supports-color@10.2.2):
     dependencies:

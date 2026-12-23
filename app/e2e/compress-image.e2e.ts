@@ -1,0 +1,223 @@
+import {
+  add,
+  button,
+  download,
+  draw,
+  expectNothingSent,
+  fromPhone,
+  look,
+  namesIn,
+  place,
+  turnedWebp,
+} from "./images.ts"
+import { context, describe, expect, it, openTool } from "./test.ts"
+
+const animated = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]),
+  ...(["acTL", "IEND"] as const).map((name) =>
+    Buffer.concat([Buffer.alloc(4), Buffer.from(name), Buffer.alloc(4)]),
+  ),
+])
+
+describe("Compress Image", () => {
+  it.beforeEach(async ({ page }) => {
+    await openTool(page, "/compress-image")
+  })
+
+  context("when a person compresses a photo from a phone", () => {
+    it("gives a smaller JPG that is upright and doesn't say where it was taken", async ({
+      page,
+      expectAccessible,
+    }) => {
+      const photo = fromPhone(await draw(page, "beach.jpg", { width: 640, height: 480 }))
+      await expectNothingSent(page, async () => {
+        await add(page, photo)
+        await expect(button(page, "Compress images")).toBeEnabled()
+        await expectAccessible()
+        await button(page, "Compress images").click()
+        await expect(page.getByText("Your image is ready.")).toBeVisible()
+        await expect(page.getByText(/^Now .+ smaller$/)).toBeVisible()
+        await expectAccessible()
+      })
+
+      const result = await download(page)
+      expect(result.name).toBe("beach-compressed.jpg")
+      expect(result.mimeType).toBe("image/jpeg")
+      expect(result.buffer.length).toBeLessThan(photo.buffer.length * 0.8)
+      expect(result.buffer.includes(place)).toBe(false)
+      const picture = await look(page, result)
+      expect([picture.width, picture.height]).toEqual([480, 640])
+      // Turned to the right, what was on top is on the right.
+      expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+      expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when a WebP only says how to turn it", () => {
+    it("hands it over upright, also where the original would do", async ({ page }) => {
+      const size = { width: 320, height: 200, quality: 0.1 }
+      const flat = await draw(page, "side.webp", size)
+      await add(page, turnedWebp(flat))
+      for (const strength of ["Balanced", "Size limit"]) {
+        /* oxlint-disable no-await-in-loop */
+        await page.getByText(strength, { exact: true }).click()
+        await button(page, "Compress images").click()
+        const picture = await look(page, await download(page))
+        expect([picture.width, picture.height]).toEqual([200, 320])
+        expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+        expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+        /* oxlint-enable no-await-in-loop */
+      }
+    })
+  })
+
+  context("when a person compresses several images", () => {
+    it("gives each on its own and all in one ZIP", async ({ page }) => {
+      const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
+      await add(
+        page,
+        photo,
+        await draw(page, "b.png", { width: 320, height: 200, look: "logo" }),
+        await draw(page, "c.webp", { width: 300, height: 200 }),
+      )
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      expect((await download(page, "Download a-compressed.jpg")).buffer.length).toBeLessThan(
+        photo.buffer.length,
+      )
+      const webp = await download(page, "Download c-compressed.webp")
+      expect(webp.buffer.subarray(8, 12).toString()).toBe("WEBP")
+
+      const zip = await download(page, "Download all as ZIP")
+      expect(zip.name).toBe("compressed-images.zip")
+      expect(namesIn(zip)).toEqual(["a-compressed.jpg", "b-compressed.png", "c-compressed.webp"])
+    })
+  })
+
+  context("when a PNG has transparent parts", () => {
+    it("keeps them, at any strength", async ({ page }) => {
+      const logo = await draw(page, "logo.png", { width: 400, height: 300, look: "logo" })
+      await add(page, logo)
+      for (const strength of ["Light", "Strong"]) {
+        /* oxlint-disable no-await-in-loop */
+        await page.getByText(strength, { exact: true }).click()
+        await button(page, "Compress images").click()
+        const result = await download(page)
+        expect(result.buffer.length).toBeLessThan(logo.buffer.length)
+        const picture = await look(page, result)
+        expect(picture.at(0, 0)[3]).toBe(0)
+        expect(picture.at(0.5, 0.5)[3]).toBe(255)
+        expect(picture.at(0.5, 0.5)[0]).toBeGreaterThan(220)
+        /* oxlint-enable no-await-in-loop */
+      }
+    })
+  })
+
+  context("when a file has to fit an upload limit", () => {
+    it("gets under it, with fewer pixels if need be", async ({ page, expectAccessible }) => {
+      await add(page, await draw(page, "form.jpg", { width: 1200, height: 900 }))
+      await page.getByRole("radio", { name: "Balanced" }).focus()
+      await page.keyboard.press("ArrowRight")
+      await page.keyboard.press("ArrowRight")
+      const limit = page.getByRole("textbox", { name: "Largest size for each image, in KB" })
+      await limit.fill("0")
+      await expect(page.getByText("Enter a whole number from 1 to 100000.")).toBeVisible()
+      await expect(button(page, "Compress images")).toBeDisabled()
+      await expectAccessible()
+
+      await limit.fill("3")
+      await button(page, "Compress images").click()
+      await expect(page.getByText(/pixels, to fit the limit/)).toBeVisible()
+      const result = await download(page)
+      expect(result.buffer.length).toBeLessThanOrEqual(3000)
+      expect(result.buffer.length).toBeGreaterThan(1500)
+      const { width, height } = await look(page, result)
+      expect(width).toBeLessThan(1200)
+      expect(width / height).toBeCloseTo(4 / 3, 1)
+    })
+  })
+
+  context("when a setting changes after the work is done", () => {
+    it("takes the outdated result away", async ({ page }) => {
+      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
+      await button(page, "Compress images").click()
+      const link = page.getByRole("link", { name: "Download" })
+      await expect(link).toBeVisible()
+      await page.getByText("Strong", { exact: true }).click()
+      await expect(link).toHaveCount(0)
+      await expect(button(page, "Compress images")).toBeEnabled()
+    })
+  })
+
+  context("when a file has notes that can't be taken out", () => {
+    it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
+      const photo = await draw(page, "cut.jpg", { width: 300, height: 200 })
+      // A stray byte between its first two parts, which browsers pass over.
+      const second = 4 + photo.buffer.readUInt16BE(4)
+      const parts = [photo.buffer.subarray(0, second), Buffer.of(0), photo.buffer.subarray(second)]
+      await add(page, { ...photo, buffer: Buffer.concat(parts) })
+      // Already under the limit, it would be handed back as it is.
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("can't be taken out, so it isn't handed back")).toBeVisible()
+      await expect(page.getByText("too big for this device")).toHaveCount(0)
+      await expectAccessible()
+    })
+  })
+
+  context("when a codec can't be fetched", () => {
+    it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
+      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
+      await browser.route("**/*.wasm", (route) => route.abort())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("part of the page didn't load")).toBeVisible()
+      await browser.unroute("**/*.wasm")
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+    })
+  })
+
+  context("when some files can't be used", () => {
+    it("says why, and keeps the others", async ({ page, expectAccessible }) => {
+      const sound = await draw(page, "sound.jpg", { width: 300, height: 200 })
+      await add(
+        page,
+        sound,
+        { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not an image") },
+        { name: "wave.png", mimeType: "image/png", buffer: animated },
+        { name: "cut.jpg", mimeType: "image/jpeg", buffer: sound.buffer.subarray(0, 300) },
+        { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
+      )
+      await expect(page.getByText("fake.png isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByText("wave.png is animated.")).toBeVisible()
+      await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
+      await expect(page.getByText("scan.pdf isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expectAccessible()
+      await button(page, "Compress images").click()
+      expect((await download(page)).name).toBe("sound-compressed.jpg")
+    })
+  })
+})
+
+// Without the content security policy, which would stop the request before the check could see it.
+describe("the check that nothing is sent", () => {
+  it.use({ bypassCSP: true })
+
+  it("fails on a request to another origin, from the page or a worker", async ({ page }) => {
+    await openTool(page, "/compress-image")
+    await page.context().route("https://elsewhere.test/**", (route) => route.fulfill({ body: "" }))
+    const ask = "fetch('https://elsewhere.test/?name=beach.jpg', { mode: 'no-cors' })"
+    const inWorker = `new Promise((resolve) => {
+      const code = URL.createObjectURL(new Blob([${JSON.stringify(`${ask}.then(() => postMessage(0))`)}]))
+      new Worker(code).addEventListener("message", resolve)
+    })`
+    for (const script of [ask, inWorker]) {
+      /* oxlint-disable no-await-in-loop */
+      const check = expectNothingSent(page, async () => {
+        await page.evaluate(script)
+      })
+      await expect(check).rejects.toThrow("elsewhere.test")
+      /* oxlint-enable no-await-in-loop */
+    }
+  })
+})

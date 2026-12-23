@@ -1,0 +1,80 @@
+# Compress Image
+
+Makes JPG, PNG and WebP images smaller in file size, in the browser, at `/compress-image`.
+
+## Problem
+
+An upload form refuses a photo because it is over a limit, or a website loads slowly because of its
+pictures. People want the same picture in a smaller file. Many sites that do this ask them to upload
+private photos, limit how many they can do, or give little control over what is lost.
+
+## Behavior
+
+### Adding Images
+
+- People drop images on **Choose images** or pick several at once, and can add more or remove some.
+- A file that can't be used is named, with the reason, and the others stay. The reasons are that it
+  isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
+  the list. Its content decides what a file is, not its name.
+
+### Compressing
+
+- People choose how strongly to compress, for all images at once:
+  - **Light** looks the same. A PNG keeps every pixel exactly.
+  - **Balanced**, the default, is hard to tell from the original.
+  - **Strong** gives the smallest file. The loss may show.
+  - **Size limit** takes a number in KB, for a form that sets one. Quality is lowered first. If that
+    isn't enough, the image also gets fewer pixels, and the page says how many are left.
+- Each image shows its size before and after, and how much smaller it is.
+- An image stays in its format. A file never comes back larger, apart from a WebP that had to be
+  turned: when compressing would save less than
+  5%, the picture is left as it is, and the page says so if nothing could be saved.
+- A stronger setting never gives a larger file than a lighter one.
+- Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes
+  `photo-compressed.jpg`.
+- The page shows progress and stays responsive. Changing the setting ends the work and takes old
+  results away. Adding or removing images also ends it, but finished ones stay.
+- If an image fails, the page says which one and why: the file can no longer be read or has changed,
+  part of the page didn't load, or it may be too big for the device. The others are still there, and
+  people can try again.
+
+### The Compressed Image
+
+- Transparency stays. A photo taken with the phone on its side is upright.
+- A WebP that only says how to turn it, which browsers don't follow, is always written anew to turn
+  it. Its file can then be larger than the original, and the page says that it was turned.
+- What is noted in the file is left out: where and when a photo was taken, with which device, and a
+  video or second picture that a phone put in the same file.
+- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
+  handed back as it is, it fails instead, and the page says why.
+
+### Privacy
+
+- Images never leave the device. They are gone from the page once it is closed or reloaded.
+- There is no account, no watermark, and no limit on how many images or how often.
+
+## Limits
+
+- An image that was compressed well before hardly gets smaller. The page says when that is so.
+- PNG suits screenshots and graphics. A photo saved as PNG stays much larger than it would be as JPG,
+  and has to lose many pixels to fit a small limit.
+- With **Balanced** and **Strong**, a PNG is reduced to 256 colors, and **Strong** may use 128. That
+  can show in soft gradients and small colored details. One that would lose too much, or that packs
+  nearly as small with all its colors, as a soft shadow can, is only packed more tightly.
+- A PNG with more than 16,777,216 pixels, such as one of 6000 × 4000, can't be reduced to a list of
+  colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and every
+  pixel stays. With **Size limit**, if packing isn't enough, it gets no more than that many pixels
+  before its colors are reduced.
+- Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
+- A very large photo can take a minute, longer with a size limit, and may be too much for a phone
+  with little memory. The page then says that it couldn't be compressed.
+
+## Out of Scope
+
+- **Other formats.** Turning a PNG into a JPG often saves the most, but changing the format is a job
+  of its own.
+- **Choosing the new width and height.** Resize Image does that.
+- **Animated images.** Compressing them would leave only their first picture.
+- **A quality slider and a preview.** Four settings are easier to choose from than a hundred, and the
+  original is kept, so trying another one costs nothing.
+- **Keeping metadata.** Most people don't know that it is there, and it can give away their home.

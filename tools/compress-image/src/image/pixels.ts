@@ -1,0 +1,74 @@
+export type Size = { width: number; height: number }
+
+/** Four bytes for each pixel: red, green, blue and how opaque it is. */
+export type Pixels = Size & { data: Uint8ClampedArray<ArrayBuffer> }
+
+/** Part of a picture, as high as a few of its rows. */
+export type Strip = Pixels & { top: number }
+
+/** The most pixels that libimagequant takes, so no larger PNG can get a list of colors. */
+export const paletteArea = 16_777_216
+
+/** iPhones refuse a canvas with more than 16 million pixels, so a picture passes through in parts. */
+const area = 4_000_000
+
+/** What each EXIF orientation does to a picture `w` wide and `h` high, as a canvas transform. */
+const turns: Record<number, (w: number, h: number) => DOMMatrix2DInit> = {
+  2: (w) => ({ a: -1, b: 0, c: 0, d: 1, e: w, f: 0 }),
+  3: (w, h) => ({ a: -1, b: 0, c: 0, d: -1, e: w, f: h }),
+  4: (_, h) => ({ a: 1, b: 0, c: 0, d: -1, e: 0, f: h }),
+  5: () => ({ a: 0, b: 1, c: 1, d: 0, e: 0, f: 0 }),
+  6: (_, h) => ({ a: 0, b: 1, c: -1, d: 0, e: h, f: 0 }),
+  7: (w, h) => ({ a: 0, b: -1, c: -1, d: 0, e: h, f: w }),
+  8: (w) => ({ a: 0, b: -1, c: 1, d: 0, e: 0, f: w }),
+}
+
+/** Turns a picture upright where the browser didn't. */
+export const turn = (bitmap: ImageBitmap, orientation: number): ImageBitmap => {
+  const { width, height } = bitmap
+  const matrix = turns[orientation]?.(width, height)
+  if (matrix === undefined) return bitmap
+  const canvas =
+    orientation > 4 ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height)
+  const brush = canvas.getContext("2d")
+  if (brush === null) throw new Error("There is no canvas to turn the picture with.")
+  brush.setTransform(matrix)
+  brush.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return canvas.transferToImageBitmap()
+}
+
+/** Reads a decoded picture from top to bottom, holding only a part of it at a time. */
+export const strips = function* (bitmap: ImageBitmap): Generator<Strip> {
+  const { width, height } = bitmap
+  const rows = Math.min(height, Math.max(1, Math.floor(area / width)))
+  const canvas = new OffscreenCanvas(width, rows)
+  const brush = canvas.getContext("2d", { willReadFrequently: true })
+  if (brush === null) throw new Error("There is no canvas to read the picture with.")
+  for (let top = 0; top < height; top += rows) {
+    const part = Math.min(rows, height - top)
+    brush.clearRect(0, 0, width, rows)
+    brush.drawImage(bitmap, 0, -top)
+    yield { top, width, height: part, data: brush.getImageData(0, 0, width, part).data }
+  }
+}
+
+export const pixelsOf = (bitmap: ImageBitmap): Pixels => {
+  const { width, height } = bitmap
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (const strip of strips(bitmap)) data.set(strip.data, strip.top * width * 4)
+  return { width, height, data }
+}
+
+/**
+ * Whether a canvas gives back what was drawn on it. Browsers set to resist tracking return noise
+ * instead, which would end up in the picture.
+ */
+export const canRead = (): boolean => {
+  const brush = new OffscreenCanvas(16, 16).getContext("2d")
+  if (brush === null) return false
+  brush.fillStyle = "rgb(12, 130, 240)"
+  brush.fillRect(0, 0, 16, 16)
+  const { data } = brush.getImageData(0, 0, 16, 16)
+  return data.every((value, index) => Math.abs(value - ([12, 130, 240, 255][index % 4] ?? 0)) < 3)
+}
