@@ -88,6 +88,9 @@ describe("Resize Image", () => {
         await draw(page, "a.webp", { width: 300, height: 200 }),
         await draw(page, "b.png", { width: 200, height: 300, look: "logo" }),
       )
+      // Their sizes push down what is below, also from under a pointer that is just being pressed.
+      await expect(page.getByText("300 × 200 pixels")).toBeVisible()
+      await expect(page.getByText("200 × 300 pixels")).toBeVisible()
       await page.getByText("Percent", { exact: true }).click()
       await field(page, "Percent of the original size").fill("25")
       await button(page, "Resize images").click()
