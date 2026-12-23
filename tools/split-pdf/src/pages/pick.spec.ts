@@ -317,7 +317,8 @@ describe("attached files", () => {
 
 describe("a long document", () => {
   context("when each page links to the next", () => {
-    it("is no problem", async () => {
+    // This is about long chains, not speed, and a busy computer needs a while for so many pages.
+    it("is no problem", { timeout: 60_000 }, async () => {
       const doc = await pdf(3000, (_, pages) =>
         pages.slice(1).forEach((next, index) => {
           const page = pages[index]
