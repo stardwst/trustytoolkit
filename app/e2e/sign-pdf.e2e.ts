@@ -284,8 +284,11 @@ describe("Sign PDF", () => {
       await button(page, "Add date").click()
       await expect(button(page, "Date 1")).toBeFocused()
       await chooseLine(page, "Date:")
-      await page.getByRole("combobox", { name: "Date format" }).click()
+      const formats = page.getByRole("combobox", { name: "Date format" })
+      await formats.click()
       await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
+      // It gets the keyboard back a moment later, and would take it from the next field.
+      await expect(formats).toBeFocused()
 
       await page.getByRole("textbox", { name: "Page" }).fill("3")
       await expect(page.getByRole("img", { name: "Page 3 of 3" })).toBeVisible()
