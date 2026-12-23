@@ -8,6 +8,8 @@ import {
   type PDFDocument,
 } from "@cantoo/pdf-lib"
 
+import { formOf } from "./form.ts"
+
 const name = PDFName.of
 
 /** An annotation's flags: it is printed, and people can't change or move it by accident. */
@@ -15,8 +17,6 @@ const fixed = 4 | 64 | 128
 
 const refsIn = (array: PDFArray | undefined): PDFRef[] =>
   array?.asArray().filter((value) => value instanceof PDFRef) ?? []
-
-const formOf = ({ catalog }: PDFDocument) => catalog.lookupMaybe(name("AcroForm"), PDFDict)
 
 /** Every field that has been signed, along with where it is shown. An empty one doesn't count. */
 const signaturesOf = (doc: PDFDocument): Set<PDFRef> => {
