@@ -1,0 +1,21 @@
+---
+import Artwork from "@trustytoolkit/heic-to-jpg/artwork"
+
+// The usual sign for a see-through background: squares of two colors, in turns.
+const side = 15.5
+const squares = Array.from({ length: 48 }, (_, index) => ({
+  column: index % 8,
+  row: Math.floor(index / 8),
+})).filter(({ column, row }) => (column + row) % 2 === 0)
+---
+
+<Artwork>
+  <path fill="#fff" d="M0 0h124v87H0z" />
+  {squares.map(({ column, row }) => (
+    <rect x={column * side} y={row * side} width={side} height={side} fill="#c9f7ec" />
+  ))}
+  <path
+    fill="#006962"
+    d="M62 12l9.500 19.500 21.500 3-15.500 15 3.700 21.500L62 61l-19.200 10 3.700-21.500-15.500-15 21.500-3z"
+  />
+</Artwork>

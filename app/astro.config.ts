@@ -24,5 +24,10 @@ export default defineConfig({
       },
     },
   },
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // A WebAssembly module may wait for its code to load at its top level, which a worker can only
+    // do as an ES module. Vite's default, "iife", fails to build it.
+    worker: { format: "es" },
+  },
 })

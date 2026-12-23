@@ -1,0 +1,117 @@
+import createJpeg from "@jsquash/jpeg/codec/enc/mozjpeg_enc.js"
+import jpegUrl from "@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url"
+import { defaultOptions as jpegDefaults } from "@jsquash/jpeg/meta.js"
+import startPng, { optimise, optimise_raw } from "@jsquash/oxipng/codec/pkg/squoosh_oxipng.js"
+import pngUrl from "@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url"
+import createWebp from "@jsquash/webp/codec/enc/webp_enc_simd.js"
+import webpUrl from "@jsquash/webp/codec/enc/webp_enc_simd.wasm?url"
+import { defaultOptions as webpDefaults } from "@jsquash/webp/meta.js"
+import startPalette, {
+  encode_palette_to_png,
+  ImageQuantizer,
+} from "libimagequant-wasm/wasm/libimagequant_wasm.js"
+import paletteUrl from "libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url"
+
+import { MakeError } from "./failure.ts"
+import { paletteArea, type Pixels } from "./pixels.ts"
+
+type Bytes = Uint8Array<ArrayBuffer>
+
+/** How to write a picture. Quality goes from 0 to 100. */
+export type Recipe =
+  | { format: "jpeg"; quality: number }
+  | { format: "webp"; quality: number | "lossless" }
+  /** Without `colors`, a PNG is exact. With it, a palette of that many has to reach `least`. */
+  | { format: "png"; colors?: { count: number; quality: number; least: number } }
+
+/** A codec that Emscripten built. Its package's types lean on others that it doesn't bring. */
+type Codec<Options> = {
+  encode: (
+    data: Uint8ClampedArray<ArrayBuffer>,
+    width: number,
+    height: number,
+    options: Options,
+  ) => Bytes | null
+}
+
+/** Loads a codec when the first picture needs it. */
+const once = <Loaded>(load: () => Promise<Loaded>): (() => Promise<Loaded>) => {
+  let loaded: Promise<Loaded> | undefined
+  return () =>
+    (loaded ??= load().catch((error: unknown) => {
+      // Running out of memory is no fault of the connection.
+      throw error instanceof RangeError ? error : new MakeError("load")
+    }))
+}
+
+const jpeg = once<Codec<typeof jpegDefaults>>(() =>
+  createJpeg({ noInitialRun: true, locateFile: () => jpegUrl }),
+)
+const webp = once<Codec<typeof webpDefaults>>(() =>
+  createWebp({ noInitialRun: true, locateFile: () => webpUrl }),
+)
+const png = once(() => startPng(pngUrl))
+const palette = once(() => startPalette({ module_or_path: paletteUrl }))
+
+/** Level 3 and up takes three times as long and saves nothing more on photos or screenshots. */
+const level = 2
+
+/** Packs a PNG more tightly without changing a pixel. */
+export const repack = async (bytes: Bytes): Promise<Bytes> => {
+  await png()
+  return new Uint8Array(optimise(bytes, level, false, true))
+}
+
+const reduce = async (
+  { data, width, height }: Pixels,
+  { count, quality, least }: { count: number; quality: number; least: number },
+): Promise<Bytes | undefined> => {
+  if (width * height > paletteArea) return undefined
+  await palette()
+  const quantizer = new ImageQuantizer()
+  try {
+    quantizer.setSpeed(4)
+    quantizer.setMaxColors(count)
+    quantizer.setQuality(0, quality)
+    const result = quantizer.quantizeImage(data, width, height)
+    try {
+      if (result.getQuantizationQuality() * 100 < least) return undefined
+      result.setDithering(1)
+      const indices = result.getPaletteIndices(data, width, height)
+      return await repack(encode_palette_to_png(indices, result.getPalette(), width, height))
+    } finally {
+      result.free()
+    }
+  } finally {
+    quantizer.free()
+  }
+}
+
+/**
+ * Writes a picture. `undefined` if a PNG can't have so few colors: it would lose too much, or has
+ * more than `paletteArea` pixels.
+ */
+export const encode = async (pixels: Pixels, recipe: Recipe): Promise<Bytes | undefined> => {
+  const { data, width, height } = pixels
+  switch (recipe.format) {
+    case "jpeg": {
+      const { quality } = recipe
+      const result = (await jpeg()).encode(data, width, height, { ...jpegDefaults, quality })
+      if (result === null) throw new Error("The JPG couldn't be written.")
+      return result
+    }
+    case "webp": {
+      const lossless = recipe.quality === "lossless"
+      const quality = lossless ? 75 : Number(recipe.quality)
+      const options = { ...webpDefaults, quality, lossless: Number(lossless) }
+      const result = (await webp()).encode(data, width, height, options)
+      if (result === null) throw new Error("The WebP couldn't be written.")
+      return result
+    }
+    case "png": {
+      if (recipe.colors) return reduce(pixels, recipe.colors)
+      await png()
+      return new Uint8Array(optimise_raw(data, width, height, level, false, true))
+    }
+  }
+}
