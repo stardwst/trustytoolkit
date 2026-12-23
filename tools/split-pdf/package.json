@@ -1,0 +1,30 @@
+{
+  "name": "@trustytoolkit/split-pdf",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./pages/*": "./src/pages/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "catalog:",
+    "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/utils": "workspace:*",
+    "client-zip": "catalog:",
+    "pdfjs-dist": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

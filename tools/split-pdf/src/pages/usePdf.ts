@@ -1,0 +1,67 @@
+import { useEffect, useReducer, useRef } from "react"
+
+import type { Check } from "./document.ts"
+import { connect, type Client } from "./jobs.ts"
+import { initial, reduce, type Outcome, type Session } from "./session.ts"
+
+/** Every tool's worker can look at a file before anything is done to it. */
+type Checking = { check: (file: File) => Promise<Check> }
+
+type Make<Jobs> = (
+  run: Client<Jobs>["run"],
+  report: (share: number) => void,
+) => Promise<{ blob: Blob; name: string }>
+
+export type Pdf<Jobs> = Session & {
+  pick: (file: File | undefined) => void
+  /** Ends the work and takes its result away, as the person wants something else now. */
+  change: () => void
+  make: (make: Make<Jobs>) => Promise<void>
+}
+
+/** The one PDF that a tool works on, from picking it to downloading what became of it. */
+export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> => {
+  const [session, dispatch] = useReducer(reduce, initial)
+  const { outcome } = session
+  const client = useRef<Client<Jobs>>(null)
+
+  const work = (): Client<Jobs> => {
+    client.current ??= connect<Jobs>(start)
+    return client.current
+  }
+
+  useEffect(() => () => client.current?.stop(), [])
+
+  const url = outcome.step === "done" ? outcome.made.url : undefined
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
+
+  const pick = async (file: File | undefined) => {
+    client.current?.stop()
+    dispatch({ type: "picked", file })
+    if (file === undefined) return
+    const check = await (work() as unknown as Client<Checking>)
+      .run("check", file)
+      .catch(() => ({ problem: "unread" as const }))
+    dispatch({ type: "checked", file, check })
+  }
+
+  const change = () => {
+    if (outcome.step === "working") work().stop()
+    dispatch({ type: "changed" })
+  }
+
+  const make = async (job: Make<Jobs>) => {
+    if (outcome.step === "working") return
+    dispatch({ type: "started" })
+    const result = await job(work().run, (share) =>
+      dispatch({ type: "went", outcome: { step: "working", share } }),
+    )
+      .then(({ blob, name }): Outcome => {
+        return { step: "done", made: { url: URL.createObjectURL(blob), name } }
+      })
+      .catch((): Outcome => ({ step: "failed" }))
+    dispatch({ type: "went", outcome: result })
+  }
+
+  return { ...session, pick, change, make }
+}

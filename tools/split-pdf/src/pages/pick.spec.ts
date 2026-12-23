@@ -1,0 +1,331 @@
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFString,
+  type PDFRef,
+} from "@cantoo/pdf-lib"
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+
+import { addField, addLink, contentOf, hex, load, pdf, save, widthsOf } from "./fixtures.ts"
+import { createPicker, type Options } from "./pick.ts"
+import { write } from "./write.ts"
+
+const name = PDFName.of
+
+/** Takes pages, counted from 1, out of a document that has been saved and read again. */
+const pick = async (doc: PDFDocument, pages: number[], options: Partial<Options> = {}) => {
+  const source = await load(new Blob([new Uint8Array(await save(doc))]))
+  const picked = createPicker(source)(
+    pages.map((page) => page - 1),
+    { attachments: false, ...options },
+  )
+  return load(await write(picked))
+}
+
+const annotationsOf = (doc: PDFDocument, page: number): PDFDict[] => {
+  const annotations = doc.getPage(page - 1).node.Annots()
+  return annotations?.asArray().map((_, index) => annotations.lookup(index, PDFDict)) ?? []
+}
+
+describe("picking pages", () => {
+  it("keeps the chosen ones, with their size and rotation", async () => {
+    const doc = await pdf(5)
+    // Pages may have their size and rotation from the group they are in.
+    doc.catalog.Pages().set(name("Rotate"), doc.context.obj(90))
+    const picked = await pick(doc, [2, 5])
+    expect(widthsOf(picked)).toEqual([102, 105])
+    expect(picked.getPages().map((page) => page.getRotation().angle)).toEqual([90, 90])
+  })
+
+  it("leaves nothing of the other pages in the file", async () => {
+    const picked = await pick(await pdf(3), [1, 3])
+    expect(contentOf(picked)).toContain(hex("Page 1"))
+    expect(contentOf(picked)).toContain(hex("Page 3"))
+    expect(contentOf(picked)).not.toContain(hex("Page 2"))
+  })
+
+  it("can be done again and again with the same document", async () => {
+    const picker = createPicker(await pdf(3))
+    const options = { attachments: false }
+    const [first, second] = [picker([0], options), picker([1, 2], options)]
+    expect(widthsOf(await load(await write(first)))).toEqual([101])
+    expect(widthsOf(await load(await write(second)))).toEqual([102, 103])
+  })
+
+  context("when all pages share one list of pictures", () => {
+    const withSharedList = () =>
+      pdf(2, (doc, pages) => {
+        const drawing = (text: string) =>
+          doc.context.register(
+            doc.context.stream(`% ${text}`, {
+              Type: "XObject",
+              Subtype: "Form",
+              BBox: [0, 0, 9, 9],
+              Resources: {},
+            }),
+          )
+        const list = doc.context.register(
+          doc.context.obj({
+            XObject: { One: drawing("First secret"), Two: drawing("Second secret") },
+          }),
+        )
+        pages.forEach((page, index) => {
+          page.node.set(name("Resources"), list)
+          const code = doc.context.stream(`q /${index === 0 ? "One" : "Two"} Do Q`)
+          page.node.set(name("Contents"), doc.context.register(code))
+        })
+      })
+
+    it("takes only those that the page shows", async () => {
+      const content = contentOf(await pick(await withSharedList(), [1]))
+      expect(content).toContain("First secret")
+      expect(content).not.toContain("Second secret")
+    })
+  })
+
+  context("when a drawing uses its page's list", () => {
+    it("keeps the whole list, as it can't tell what the drawing needs", async () => {
+      const doc = await pdf(1, ({ context: objects }, [page]) => {
+        const stream = (code: string, dict = {}) =>
+          objects.register(objects.stream(code, { Subtype: "Form", BBox: [0, 0, 9, 9], ...dict }))
+        const list = { Outer: stream("/Inner Do"), Inner: stream("% inside", { Resources: {} }) }
+        page?.node.set(name("Resources"), objects.obj({ XObject: list }))
+        page?.node.set(name("Contents"), objects.register(objects.stream("/Outer Do")))
+      })
+      expect(contentOf(await pick(doc, [1]))).toContain("% inside")
+    })
+  })
+})
+
+describe("links", () => {
+  it("still lead to websites and to pages that are there", async () => {
+    const doc = await pdf(3, (_, [first, second, third]) => {
+      if (!first || !second || !third) return
+      addLink(first, { A: { S: "URI", URI: PDFString.of("https://example.com") } })
+      addLink(first, { Dest: [second.ref, "Fit"] })
+      addLink(first, { A: { S: "GoTo", D: [third.ref, "Fit"] } })
+    })
+    const picked = await pick(doc, [1, 3])
+    const [website, inside, ...others] = annotationsOf(picked, 1)
+    expect(others).toEqual([])
+    expect(String(website)).toContain("https://example.com")
+    const place = inside?.lookup(name("A"), PDFDict).lookup(name("D"), PDFArray)
+    expect(place?.get(0)).toBe(picked.getPage(1).ref)
+  })
+
+  it("follow the names that a document gives to places", async () => {
+    const doc = await pdf(3, ({ catalog, context: objects }, [first, second, third]) => {
+      if (!first || !second || !third) return
+      const place = (text: string, page: PDFRef) => [PDFString.of(text), [page, "Fit"]]
+      const names = [...place("gone", second.ref), ...place("here", third.ref)]
+      catalog.set(name("Names"), objects.obj({ Dests: { Names: names as never } }))
+      addLink(first, { Dest: PDFString.of("gone") })
+      addLink(first, { Dest: PDFString.of("here") })
+    })
+    const picked = await pick(doc, [1, 3])
+    expect(annotationsOf(picked, 1).map(String)).toEqual([expect.stringContaining("(here)")])
+    expect(contentOf(picked)).not.toContain("(gone)")
+  })
+})
+
+describe("bookmarks", () => {
+  /** A chapter on page 1 with a section on page 2, and a chapter on page 3. */
+  const withBookmarks = () =>
+    pdf(3, ({ catalog, context: objects }, pages) => {
+      const [root, one, section, two] = Array.from({ length: 4 }, () => objects.nextRef())
+      if (!root || !one || !section || !two) return
+      const item = (title: string, page: number, rest: object) =>
+        objects.obj({
+          Title: PDFString.of(title),
+          Dest: [pages[page]?.ref, "Fit"],
+          ...rest,
+        } as never)
+      objects.assign(root, objects.obj({ Type: "Outlines", First: one, Last: two, Count: 3 }))
+      objects.assign(
+        one,
+        item("One", 0, { Parent: root, Next: two, First: section, Last: section, Count: 1 }),
+      )
+      objects.assign(section, item("Section", 1, { Parent: one }))
+      objects.assign(two, item("Two", 2, { Parent: root, Prev: one }))
+      catalog.set(name("Outlines"), root)
+    })
+
+  const outlineOf = (doc: PDFDocument) => doc.catalog.lookupMaybe(name("Outlines"), PDFDict)
+
+  it("stay for the pages that are there", async () => {
+    const picked = await pick(await withBookmarks(), [1, 3])
+    const outline = outlineOf(picked)
+    const first = outline?.lookup(name("First"), PDFDict)
+    const second = first?.lookup(name("Next"), PDFDict)
+    expect(String(first)).toContain("(One)")
+    expect(first?.has(name("First"))).toBe(false)
+    expect(String(second)).toContain("(Two)")
+    expect(second?.has(name("Next"))).toBe(false)
+    expect(String(outline?.lookup(name("Count")))).toBe("2")
+    expect(contentOf(picked)).not.toContain("(Section)")
+  })
+
+  context("when a chapter's own page is gone, but not its section's", () => {
+    it("keeps the chapter's name, which no longer leads anywhere", async () => {
+      const chapter = outlineOf(await pick(await withBookmarks(), [2]))?.lookup(
+        name("First"),
+        PDFDict,
+      )
+      expect(String(chapter)).toContain("(One)")
+      expect(chapter?.has(name("Dest"))).toBe(false)
+      expect(String(chapter?.lookup(name("First")))).toContain("(Section)")
+    })
+  })
+})
+
+describe("forms", () => {
+  it("can still be filled in, in any language", async () => {
+    const doc = await pdf(2, (built, [first, second]) => {
+      if (!first || !second) return
+      addField(built, first, "name", "")
+      addField(built, second, "secret", "")
+      const field = built.getForm().getTextField("name").acroField
+      field.dict.set(name("V"), PDFHexString.fromText("Zażółć gęślą jaźń"))
+    })
+    const picked = await pick(doc, [1])
+    expect(
+      picked
+        .getForm()
+        .getFields()
+        .map((field) => field.getName()),
+    ).toEqual(["name"])
+    expect(picked.getForm().getTextField("name").getText()).toBe("Zażółć gęślą jaźń")
+  })
+
+  it("lose what was filled in on pages that are gone", async () => {
+    const doc = await pdf(2, (built, [first, second]) => {
+      if (!first || !second) return
+      addField(built, first, "person.name", "Ann")
+      addField(built, second, "person.salary", "Secret")
+      const form = built.catalog.getOrCreateAcroForm().dict
+      form.set(name("XFA"), built.context.register(built.context.stream("<salary>Secret</salary>")))
+    })
+    const picked = await pick(doc, [1])
+    expect(
+      picked
+        .getForm()
+        .getFields()
+        .map((field) => field.getName()),
+    ).toEqual(["person.name"])
+    const content = contentOf(picked)
+    expect(content).toContain(hex("Ann"))
+    expect(content).not.toMatch(new RegExp(`Secret|${hex("Secret")}|salary`))
+  })
+
+  context("when a field is shown on several pages", () => {
+    it("keeps the field on those that are there", async () => {
+      const doc = await pdf(2, (built, [first, second]) => {
+        if (!first || !second) return
+        addField(built, first, "name", "Ann")
+        built.getForm().getTextField("name").addToPage(second, { x: 10, y: 50 })
+      })
+      const [field] = (await pick(doc, [2])).getForm().getFields()
+      expect(field?.acroField.getWidgets()).toHaveLength(1)
+    })
+  })
+})
+
+describe("the structure for screen readers", () => {
+  /** A paragraph on each page, and a table cell without anything in it. */
+  const withStructure = () =>
+    pdf(2, ({ catalog, context: objects }, pages) => {
+      const [root, body, cell] = Array.from({ length: 3 }, () => objects.nextRef())
+      if (!root || !body || !cell) return
+      const paragraphs = pages.map((page, index) => {
+        page.node.set(name("StructParents"), objects.obj(index))
+        const text = PDFString.of(`Text of page ${index + 1}`)
+        return objects.register(
+          objects.obj({
+            Type: "StructElem",
+            S: "P",
+            P: body,
+            Pg: page.ref,
+            K: 0,
+            ActualText: text,
+          }),
+        )
+      })
+      objects.assign(cell, objects.obj({ Type: "StructElem", S: "TD", P: body }))
+      objects.assign(
+        body,
+        objects.obj({ Type: "StructElem", S: "Document", P: root, K: [...paragraphs, cell] }),
+      )
+      const nums = paragraphs.flatMap((ref, index) => [index, [ref]])
+      objects.assign(
+        root,
+        objects.obj({ Type: "StructTreeRoot", K: body, ParentTree: { Nums: nums as never } }),
+      )
+      catalog.set(name("StructTreeRoot"), root)
+      catalog.set(name("MarkInfo"), objects.obj({ Marked: true }))
+    })
+
+  it("stays for the pages that are there, and says nothing of the others", async () => {
+    const picked = await pick(await withStructure(), [2])
+    const content = contentOf(picked)
+    expect(content).toContain("(Text of page 2)")
+    expect(content).not.toContain("(Text of page 1)")
+    expect(content).toContain("/S /TD")
+    const root = picked.catalog.lookup(name("StructTreeRoot"), PDFDict)
+    const tree = root.lookup(name("ParentTree"), PDFDict).lookup(name("Nums"), PDFArray)
+    expect(String(tree.get(0))).toBe("1")
+    expect(String(tree.lookup(1, PDFArray).lookup(0))).toContain("(Text of page 2)")
+  })
+})
+
+describe("page numbers of the document's own", () => {
+  it("stay with their pages", async () => {
+    const doc = await pdf(6, ({ catalog, context: objects }) => {
+      const nums = [0, { S: "r" }, 3, { S: "D", St: 10 }]
+      catalog.set(name("PageLabels"), objects.obj({ Nums: nums as never }))
+    })
+    const picked = await pick(doc, [2, 3, 5, 6])
+    const labels = picked.catalog.lookup(name("PageLabels"), PDFDict).lookup(name("Nums"), PDFArray)
+    // ii, iii, 11, 12
+    expect(String(labels).replace(/\s+/g, " ")).toBe("[ 0 << /S /r /St 2 >> 2 << /S /D /St 11 >> ]")
+  })
+})
+
+describe("layers", () => {
+  it("stay hidden if they were", async () => {
+    const doc = await pdf(2, ({ catalog, context: objects }) => {
+      const layer = objects.register(objects.obj({ Type: "OCG", Name: PDFString.of("Notes") }))
+      catalog.set(name("OCProperties"), objects.obj({ OCGs: [layer], D: { OFF: [layer] } }))
+    })
+    const picked = await pick(doc, [1])
+    const layers = picked.catalog.lookup(name("OCProperties"), PDFDict)
+    expect(layers.lookup(name("D"), PDFDict).lookup(name("OFF"), PDFArray).size()).toBe(1)
+  })
+})
+
+describe("attached files", () => {
+  it("come along only if they are meant to", async () => {
+    const doc = await pdf(2, (built) =>
+      built.attach(new TextEncoder().encode("<invoice/>"), "invoice.xml"),
+    )
+    expect(contentOf(await pick(doc, [1], { attachments: true }))).toContain("<invoice/>")
+    expect(contentOf(await pick(doc, [1], { attachments: false }))).not.toContain("<invoice/>")
+  })
+})
+
+describe("a long document", () => {
+  context("when each page links to the next", () => {
+    it("is no problem", async () => {
+      const doc = await pdf(3000, (_, pages) =>
+        pages.slice(1).forEach((next, index) => {
+          const page = pages[index]
+          if (page) addLink(page, { Dest: [next.ref, "Fit"] })
+        }),
+      )
+      const all = Array.from({ length: 2999 }, (_, index) => index + 2)
+      expect((await pick(doc, all)).getPageCount()).toBe(2999)
+    })
+  })
+})
