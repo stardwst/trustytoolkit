@@ -175,6 +175,28 @@ describe("links", () => {
   })
 })
 
+describe("places that say their page by its position", () => {
+  it("lead to the same pages, and are taken out if theirs is gone", async () => {
+    const picked = await pickSample("page-positions.pdf", [1, 3, 4])
+    const [, second, third] = picked.getPages()
+    const links = annotationsOf(picked, 1)
+    // The one to page 2 is gone. The one to another file still says a position.
+    expect(links).toHaveLength(3)
+    expect(links[0]?.lookup(name("A"), PDFDict).lookup(name("D"), PDFArray).get(0)).toBe(third?.ref)
+    expect(links[1]?.lookup(name("Dest"), PDFArray).get(0)).toBe(second?.ref)
+    expect(String(links[2]?.lookup(name("A")))).toContain("/D [ 2 /Fit ]")
+
+    const { catalog } = picked
+    const bookmark = catalog.lookup(name("Outlines"), PDFDict).lookup(name("First"), PDFDict)
+    expect(bookmark.lookup(name("Dest"), PDFArray).get(0)).toBe(second?.ref)
+    expect(catalog.lookup(name("OpenAction"), PDFArray).get(0)).toBe(second?.ref)
+    const names = catalog.lookup(name("Names"), PDFDict).lookup(name("Dests"), PDFDict)
+    expect(names.lookup(name("Names"), PDFArray).lookup(1, PDFArray).get(0)).toBe(third?.ref)
+    const old = catalog.lookup(name("Dests"), PDFDict).lookup(name("old"), PDFDict)
+    expect(old.lookup(name("D"), PDFArray).get(0)).toBe(third?.ref)
+  })
+})
+
 describe("bookmarks", () => {
   /** A chapter on page 1 with a section on page 2, and a chapter on page 3. */
   const withBookmarks = () =>
