@@ -18,6 +18,9 @@ const valueOf = (params: PDFDict | undefined, key: string, standard: number): nu
   throw new Error("The stream can't be read.")
 }
 
+const predicts = (params: unknown): boolean =>
+  params instanceof PDFDict && valueOf(params, "Predictor", 1) !== 1
+
 /** The parameters of the last filter, the only one whose prediction can be undone here. */
 const paramsOf = ({ dict }: PDFRawStream): PDFDict | undefined => {
   const filter = dict.lookup(name("Filter"))
@@ -25,8 +28,6 @@ const paramsOf = ({ dict }: PDFRawStream): PDFDict | undefined => {
   const params = dict.lookup(name("DecodeParms"))
   const all =
     params instanceof PDFArray ? params.asArray().map((_, index) => params.lookup(index)) : [params]
-  const predicts = (value: unknown) =>
-    value instanceof PDFDict && valueOf(value, "Predictor", 1) !== 1
   // One set of parameters for several filters doesn't say which it belongs to.
   const isUnclear = count > 1 && !(params instanceof PDFArray)
   if (isUnclear ? all.some(predicts) : all.slice(0, count - 1).some(predicts)) {
