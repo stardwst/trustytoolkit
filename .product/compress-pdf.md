@@ -17,6 +17,8 @@ most sites that do this ask people to upload them, or limit how much they can do
   its name and size. **Choose another PDF** replaces it, and removing it restores the initial view.
 - The first file makes the page download the program that does the work, about 5 MB. The page says so
   while it lasts. If the download fails, the page says that too, and the file stays for another try.
+  That try looks at the file first. If there is something to warn about, it says so and waits for
+  another press of **Compress PDF**.
 - A file that can't be used is named, with the reason: it isn't a PDF, is damaged, is protected with
   a password, or can't be read.
 - A file counts as damaged when something that a page needs can't be read, such as its text, a font

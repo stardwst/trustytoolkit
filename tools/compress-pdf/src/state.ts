@@ -17,6 +17,8 @@ export type State = {
   file: File | undefined
   strength: Strength
   losses: Loss[]
+  /** Whether the file was looked at, so that `losses` says what there is to warn about. */
+  checked: boolean
   refusal: { file: string; problem: Problem | "unread" } | undefined
   /** Whether the code that works on PDFs has arrived. */
   ready: boolean
@@ -36,6 +38,7 @@ export const initial: State = {
   file: undefined,
   strength: "balanced",
   losses: [],
+  checked: false,
   refusal: undefined,
   ready: false,
   outcome: { step: "idle" },
@@ -58,7 +61,7 @@ const end = (state: State, { file, result, url }: Extract<Action, { type: "ended
     case "checked":
       return "problem" in result.check
         ? refuse(state, file, result.check.problem)
-        : { ...state, losses: result.check.losses, outcome: { step: "idle" } }
+        : { ...state, losses: result.check.losses, checked: true, outcome: { step: "idle" } }
     case "compressed":
       return url === undefined
         ? state
@@ -78,6 +81,7 @@ export const reduce = (state: State, action: Action): State => {
         ...state,
         file: action.file,
         losses: [],
+        checked: false,
         // Taking a file away doesn't make the last complaint old news. A new one does.
         refusal: action.file === undefined ? state.refusal : undefined,
         outcome: { step: action.file === undefined ? "idle" : "checking" },
@@ -104,6 +108,10 @@ export const reduce = (state: State, action: Action): State => {
 
 export const isBusy = ({ outcome }: State): boolean =>
   outcome.step === "checking" || outcome.step === "working"
+
+/** Whether a check found nothing that people should read before their file is compressed. */
+export const isClear = (result: Result): boolean =>
+  result.type === "checked" && "losses" in result.check && result.check.losses.length === 0
 
 /** How much smaller a result is, in whole percent. Never more than it is, and never "100%". */
 export const savingOf = (before: number, after: number): number =>

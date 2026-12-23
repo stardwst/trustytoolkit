@@ -22,9 +22,17 @@ const photo = Uint8Array.from({ length: side * side * 3 }, (_, index) => {
   return Math.round(120 + wave * 90 + ((index * 7919) % 11))
 })
 
+const sign = (doc: PDFDocument): void => {
+  const value = doc.context.obj({ Type: "Sig", ByteRange: [0, 1, 2, 3], Name: PDFString.of("Ann") })
+  const field = doc.context.obj({ FT: "Sig", V: doc.context.register(value) })
+  const form = doc.context.obj({ Fields: [doc.context.register(field)], SigFlags: 3 })
+  doc.catalog.set(PDFName.of("AcroForm"), form)
+}
+
 /** A page with text and a photo that has far more detail than its place can show. */
-const scan = async (name: string): Promise<Upload> => {
+const scan = async (name: string, { isSigned = false } = {}): Promise<Upload> => {
   const doc = await PDFDocument.create()
+  if (isSigned) sign(doc)
   const page = doc.addPage([400, 400])
   page.drawText("Total: 42", { x: 20, y: 360 })
   const image = doc.context.flateStream(photo, {
@@ -51,10 +59,7 @@ const plain = async (name: string, password?: string): Promise<Upload> => {
 const signed = async (name: string): Promise<Upload> => {
   const doc = await PDFDocument.create()
   doc.addPage([200, 200])
-  const value = doc.context.obj({ Type: "Sig", ByteRange: [0, 1, 2, 3], Name: PDFString.of("Ann") })
-  const field = doc.context.obj({ FT: "Sig", V: doc.context.register(value) })
-  const form = doc.context.obj({ Fields: [doc.context.register(field)], SigFlags: 3 })
-  doc.catalog.set(PDFName.of("AcroForm"), form)
+  sign(doc)
   return upload(name, doc)
 }
 
@@ -183,13 +188,27 @@ describe("Compress PDF", () => {
   })
 
   context("when the engine can't be downloaded", () => {
-    it("says so, keeps the file, and can try again", async ({ page }) => {
-      const isEngine = /\.wasm$/
+    const isEngine = /\.wasm$/
+
+    const addWithout = async (page: Page, file: Upload) => {
       await page.context().route(isEngine, (route) => route.abort())
-      await add(page, await scan("scan.pdf"))
+      await add(page, file)
       await expect(page.getByText("couldn't be downloaded. Check your connection")).toBeVisible()
-      await expect(button(page, "Remove scan.pdf")).toBeVisible()
+      await expect(button(page, `Remove ${file.name}`)).toBeVisible()
       await page.context().unroute(isEngine)
+    }
+
+    it("says so, keeps the file, and can try again", async ({ page }) => {
+      await addWithout(page, await scan("scan.pdf"))
+      await compress(page)
+      await expect(download(page)).toBeVisible(patient)
+    })
+
+    it("still warns about a signature before it compresses", async ({ page }) => {
+      await addWithout(page, await scan("contract.pdf", { isSigned: true }))
+      await compress(page)
+      await expect(page.getByText("This file is signed.")).toBeVisible(patient)
+      await expect(download(page)).toHaveCount(0)
       await compress(page)
       await expect(download(page)).toBeVisible(patient)
     })

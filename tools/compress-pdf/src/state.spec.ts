@@ -3,6 +3,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import {
   initial,
   isBusy,
+  isClear,
   nameOf,
   reduce,
   savingOf,
@@ -73,6 +74,23 @@ describe("compressing", () => {
         expect(isBusy(state)).toBe(false)
       }
     })
+  })
+})
+
+describe("a check", () => {
+  const unloaded: Action = { type: "ended", file: a, result: { type: "unloaded" } }
+
+  it("is still to be done when the download failed before it", () => {
+    expect(after(picked(a), unloaded).checked).toBe(false)
+    expect(after(picked(a), unloaded, started, sound(a)).checked).toBe(true)
+    expect(after(picked(a), sound(a), picked(b)).checked).toBe(false)
+  })
+
+  it("holds compressing back when there is something to read first", () => {
+    expect(isClear({ type: "checked", check: { losses: [] } })).toBe(true)
+    expect(isClear({ type: "checked", check: { losses: ["signature"] } })).toBe(false)
+    expect(isClear({ type: "checked", check: { problem: "damaged" } })).toBe(false)
+    expect(isClear({ type: "unloaded" })).toBe(false)
   })
 })
 

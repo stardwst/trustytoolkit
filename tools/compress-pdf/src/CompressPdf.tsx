@@ -10,7 +10,7 @@ import { useEffect, useId, useReducer, useRef } from "react"
 import { createClient, type Client, type Result } from "./client.ts"
 import type { Strength } from "./compress.ts"
 import { formatSize } from "./size.ts"
-import { initial, isBusy, nameOf, reduce, savingOf } from "./state.ts"
+import { initial, isBusy, isClear, nameOf, reduce, savingOf } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }
@@ -22,7 +22,7 @@ const isStrength = (value: string | null): value is Strength =>
 
 export const CompressPdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { file, strength, losses, refusal, ready, outcome } = state
+  const { file, strength, losses, checked, refusal, ready, outcome } = state
   const client = useRef<Client>(null)
   const hint = useId()
 
@@ -65,6 +65,13 @@ export const CompressPdf = ({ locale, messages }: Props) => {
   const compress = async () => {
     if (file === undefined || isBusy(state)) return
     dispatch({ type: "started" })
+    // The download may have failed before the file was looked at. What that finds comes first.
+    if (!checked) {
+      const found = await work().check(file)
+      end(file, found)
+      if (!isClear(found)) return
+      dispatch({ type: "started" })
+    }
     const report = (share: number) => dispatch({ type: "went", share })
     end(file, await work().compress(file, strength, report))
   }
