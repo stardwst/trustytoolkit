@@ -1,0 +1,57 @@
+---
+import { fileURLToPath } from "node:url"
+
+import { defaultLocale, locales } from "@trustytoolkit/utils/i18n"
+import { root } from "astro:config/server"
+
+import { messages } from "../../messages/index.ts"
+import { gather } from "../../notices/gather.ts"
+import Notice from "../../notices/Notice.astro"
+import Shell from "../../shell/Shell.astro"
+import { source } from "../../source.ts"
+
+export const getStaticPaths = () =>
+  locales.map((locale) => ({
+    params: { locale: locale === defaultLocale ? undefined : locale },
+    props: { locale },
+  }))
+
+const { locale } = Astro.props
+const { licenses } = messages[locale]
+const { notices, texts } = gather(fileURLToPath(new URL("../", root)))
+---
+
+<Shell
+  {locale}
+  {locales}
+  title={licenses.title}
+  description={licenses.description}
+  page="licenses"
+  article
+>
+  <div class="text-left">
+    <p>
+      {licenses.own}{" "}
+      <a class="underline" href={source.url}>
+        {licenses.ownSource}
+      </a>
+    </p>
+    <h2 class="mt-10 mb-3 text-2xl font-semibold">{licenses.works}</h2>
+    <ul class="divide-y divide-line border-y border-line">
+      {notices.map((notice) => (
+        <li>
+          <Notice {notice} words={licenses} />
+        </li>
+      ))}
+    </ul>
+    <h2 class="mt-10 mb-3 text-2xl font-semibold">{licenses.texts}</h2>
+    {texts.map(({ id, name, text }) => (
+      <section aria-labelledby={id}>
+        <h3 {id} class="mt-8 mb-3 text-lg font-semibold">
+          {name}
+        </h3>
+        <pre class="font-mono text-xs whitespace-pre-wrap">{text}</pre>
+      </section>
+    ))}
+  </div>
+</Shell>

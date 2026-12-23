@@ -167,3 +167,41 @@ fails, `isLacking` in `@trustytoolkit/utils/browser` says whether the browser is
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
 render a component also need `jsdom`, `@testing-library/react`, `@testing-library/user-event`, and
 the `vitest.config.ts` and `vitest.setup.ts` that `design-system` has.
+
+## Other people's software
+
+Everything by other people that reaches the browser has to be on the page at `/licenses`, and has to
+be under a license that AGPL-3.0-only allows. `pnpm build` compares the site with
+`app/src/notices` and fails if they differ:
+
+- Add a new package to `packages.ts`. The page takes its version, license, copyright and source from
+  the package itself.
+- Describe what a package has inside of it in `contents.ts`: libraries compiled to WebAssembly,
+  copied code and fonts. Look at the sources, as the package's own label can be wrong or incomplete.
+  Put license texts that the package leaves out in `texts/`, word for word.
+- When a described package gets a new version, look at what is in it again, and then change
+  `reviewed`.
+- A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+- Describe other people's files that are in this repository under `vendored` in `contents.ts`. The
+  build notices fonts, WebAssembly and data files, and in `app/public` also scripts and styles.
+
+The build can't see these, so look out for them in reviews:
+
+- Styles that a CSS file takes from a package with `@import`. A spec notices the package, but only if
+  it is in `dependencies`.
+- What a package puts into the HTML while a page is built, such as an icon, a script or a text. The
+  same spec notices the package.
+- Packages in `devDependencies` that reach the browser in one of these two ways.
+- Other people's code that is copied into a file of ours, and pictures.
+- What is inside of a package or a WebAssembly file, beyond what `contents.ts` says. Go through the
+  notices in each source file that is compiled: a library's own license can leave some out.
+
+## Deploying
+
+The footer links to the source of the running version, as AGPL-3.0 requires. A build takes the commit
+from `WORKERS_CI_COMMIT_SHA` (Cloudflare's builds) or `GITHUB_SHA`, and otherwise from git. It links to
+the repository if there is no commit or something isn't committed.
+
+Deploy only commits that are pushed to the public repository. From any other, the link leads to a
+page that doesn't exist, or to source that isn't what runs. When you build on your own machine to
+deploy, use `pnpm build --force`: without it, Turborepo can reuse a build of an earlier commit.

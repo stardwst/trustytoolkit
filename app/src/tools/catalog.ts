@@ -8,7 +8,7 @@ import {
 import type { Tool, ToolMessages } from "@trustytoolkit/utils/tool"
 
 /** Addresses the shell keeps for itself. */
-const reserved = new Set<string>(["404", "api", "index", ...locales])
+const reserved = new Set<string>(["404", "api", "index", "licenses", ...locales])
 
 const folderOf = (path: string): string | undefined => /\/tools\/([^/]+)\//.exec(path)?.[1]
 

@@ -14,14 +14,22 @@ GlobalWorkerOptions.workerSrc = workerSrc
 // Draws away from the page, so that it stays responsive.
 GlobalWorkerOptions.rendererSrc = rendererSrc
 
-/** What some PDFs need to be drawn: letters that aren't in the file, and decoders for pictures. */
+/**
+ * What some PDFs need to be drawn: letters that aren't in the file, and decoders for pictures.
+ *
+ * XFA forms are off. They would pick letters by their number in Liberation Sans 1, and most have
+ * another number in version 2. Check that before turning them on.
+ */
 const assets = {
   cMapUrl: import.meta.glob<string>("../../node_modules/pdfjs-dist/cmaps/*.bcmap", {
     query: "?url",
     import: "default",
   }),
   standardFontDataUrl: import.meta.glob<string>(
-    "../../node_modules/pdfjs-dist/standard_fonts/*.{pfb,ttf}",
+    [
+      "../../node_modules/pdfjs-dist/standard_fonts/*.pfb",
+      "../../node_modules/@trustytoolkit/utils/fonts/liberation-sans/*.ttf",
+    ],
     { query: "?url", import: "default" },
   ),
   wasmUrl: import.meta.glob<string>(

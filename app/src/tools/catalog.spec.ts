@@ -41,7 +41,7 @@ describe("createCatalog", () => {
   })
 
   context("when an address is malformed or the shell's own", () => {
-    it.each(["api", "en", "404", "Merge", "merge_pdf"])("refuses %s", (slug) => {
+    it.each(["api", "en", "404", "licenses", "Merge", "merge_pdf"])("refuses %s", (slug) => {
       expect(() => createCatalog(...found(slug))).toThrow("can't be a tool's address")
     })
   })
