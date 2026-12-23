@@ -1,5 +1,5 @@
-import { Refusal, serve } from "@trustytoolkit/heic-to-jpg/serve"
-import { decodeWebp } from "@trustytoolkit/webp-to-jpg/webp"
+import { Refusal, serve } from "@trustytoolkit/image/converter/serve"
+import { decodeWebp } from "@trustytoolkit/image/converter/webp"
 
 import { encodePng, isPng } from "./png.ts"
 

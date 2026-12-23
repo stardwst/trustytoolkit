@@ -1,4 +1,4 @@
-import type { ConverterMessages } from "@trustytoolkit/heic-to-jpg/messages"
+import type { ConverterMessages } from "@trustytoolkit/image/converter/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
 export default defineTool<ConverterMessages>({

@@ -1,8 +1,8 @@
+import { encodeJpeg } from "@trustytoolkit/image/converter/jpeg"
+import type { Loss, Output } from "@trustytoolkit/image/converter/protocol"
+import { serve } from "@trustytoolkit/image/converter/serve"
 import wasm from "libheif-js/libheif-wasm/libheif.wasm?url"
 
-import { encodeJpeg } from "./converter/jpeg.ts"
-import type { Loss, Output } from "./converter/protocol.ts"
-import { serve } from "./converter/serve.ts"
 import { decodeHeic, startLibheif, type Libheif } from "./heic.ts"
 
 const load = async (): Promise<Libheif> => {

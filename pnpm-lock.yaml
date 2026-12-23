@@ -379,6 +379,9 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -545,18 +548,15 @@ importers:
 
   tools/heic-to-jpg:
     dependencies:
-      '@jsquash/jpeg':
-        specifier: 'catalog:'
-        version: 1.6.0
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
+      '@trustytoolkit/image':
+        specifier: workspace:*
+        version: link:../../image
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
-      client-zip:
-        specifier: 'catalog:'
-        version: 2.6.0
       libheif-js:
         specifier: 'catalog:'
         version: 1.23.7
@@ -859,15 +859,12 @@ importers:
 
   tools/webp-to-jpg:
     dependencies:
-      '@jsquash/webp':
-        specifier: 'catalog:'
-        version: 1.5.0
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
-      '@trustytoolkit/heic-to-jpg':
+      '@trustytoolkit/image':
         specifier: workspace:*
-        version: link:../heic-to-jpg
+        version: link:../../image
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
@@ -878,9 +875,6 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -893,24 +887,18 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   tools/webp-to-png:
     dependencies:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
-      '@trustytoolkit/heic-to-jpg':
+      '@trustytoolkit/image':
         specifier: workspace:*
-        version: link:../heic-to-jpg
+        version: link:../../image
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
-      '@trustytoolkit/webp-to-jpg':
-        specifier: workspace:*
-        version: link:../webp-to-jpg
       react:
         specifier: 'catalog:'
         version: 19.3.1

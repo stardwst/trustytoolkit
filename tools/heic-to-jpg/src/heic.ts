@@ -1,10 +1,10 @@
+import { rgbOnly, type Picture } from "@trustytoolkit/image/converter/picture"
+import { Refusal } from "@trustytoolkit/image/converter/protocol"
 // libheif exports its C functions with an underscore in front.
 /* oxlint-disable no-underscore-dangle */
 import loadLibheif from "libheif-js/libheif-wasm/libheif.js"
 
 import { isHdrCurve, profileFor } from "./color.ts"
-import { rgbOnly, type Picture } from "./converter/picture.ts"
-import { Refusal } from "./converter/protocol.ts"
 import { uprightDetails } from "./exif.ts"
 
 /** An address in the memory of WebAssembly. */
