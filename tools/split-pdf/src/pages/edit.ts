@@ -57,7 +57,7 @@ const holdsPrivateData = (dict: PDFDict): boolean => {
 const reference = /(\d+)\s+(\d+)\s+R\b/g
 
 /** What an object leads to that is written so wrongly that pdf-lib keeps it as it is. */
-const refsIn = (object: PDFInvalidObject): PDFRef[] => {
+export const refsIn = (object: PDFInvalidObject): PDFRef[] => {
   const bytes = new Uint8Array(object.sizeInBytes())
   object.copyBytesInto(bytes, 0)
   const text = new TextDecoder("latin1").decode(bytes)

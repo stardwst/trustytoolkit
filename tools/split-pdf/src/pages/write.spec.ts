@@ -1,8 +1,9 @@
 import { PDFHeader } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import { pack } from "../split.ts"
 import { open } from "./document.ts"
-import { bytesOf, contentOf, hex, load, pdf, sample, widthsOf } from "./fixtures.ts"
+import { bytesOf, contentOf, hex, load, pdf, sample, tableOf, widthsOf } from "./fixtures.ts"
 import { write } from "./write.ts"
 
 const textOf = async (blob: Blob) => new TextDecoder("latin1").decode(await bytesOf(blob))
@@ -41,7 +42,7 @@ describe("writing a document", () => {
       async (file) => {
         const doc = await open(await sample(file))
         const text = await textOf(await write(doc.context))
-        expect(text).not.toMatch(/(?<!\d)5 0 obj/)
+        expect(text).not.toContain("(old thing)")
         const written = await load(await write(doc.context))
         expect(contentOf(written)).toContain("/BaseFont /Courier")
         expect(contentOf(written)).not.toContain("(old thing)")
@@ -55,10 +56,46 @@ describe("writing a document", () => {
       const doc = await open(source)
       const written = await bytesOf(await write(doc.context))
       // Both as a program that doesn't use pdf-lib would see them: between these words.
-      const streamOf = (file: Uint8Array) =>
-        /11 0 obj\n[^]*?stream\n([^]*?)\nendstream/.exec(Buffer.from(file).toString("latin1"))?.[1]
-      expect(streamOf(source)).toMatch(/\r$/)
-      expect(streamOf(written)).toBe(streamOf(source))
+      const textIn = (file: Uint8Array) => Buffer.from(file).toString("latin1")
+      const stream = /11 0 obj\n[^]*?stream\n([^]*?)\nendstream/.exec(textIn(source))?.[1]
+      expect(stream).toMatch(/\r$/)
+      expect(textIn(written)).toContain(`stream\n${stream}\nendstream`)
+    })
+  })
+
+  context("when a few pages are taken out of a long document", () => {
+    it.each(["1.4", "1.7"])(
+      "numbers what is left from 1 on, so that strict readers take it, in version %s",
+      async (version) => {
+        const source = await sample("long-old.pdf")
+        source.set(new TextEncoder().encode(`%PDF-${version}`))
+        const file = await pack(source, [{ name: "a.pdf", pages: [100, 200] }])
+        const { size, lines, used, misplaced, wanted, root } = await tableOf(file)
+        // One line for every number below the size, the first of which nothing has.
+        expect(lines).toEqual(Array.from({ length: size }, (_, number) => number))
+        expect([...used]).toEqual(lines.slice(1))
+        expect(misplaced).toEqual([])
+        expect([...wanted].filter((number) => !used.has(number))).toEqual([])
+        expect(used).toContain(root)
+        // Some readers refuse a number above a third of the file's length.
+        expect(size).toBeLessThan(file.size / 3)
+        const written = await load(file)
+        expect(written.getPageCount()).toBe(2)
+        expect(contentOf(written)).toContain("(Page 200)")
+      },
+    )
+  })
+
+  context("when an object is written so wrongly that it can't be changed", () => {
+    it("leaves the numbers that it leads to as they are", async () => {
+      // A stream whose text has the word "stream", with its length in object 50.
+      const doc = await open(await sample("unreadable-stream.pdf"))
+      const file = await write(doc.context)
+      expect(await textOf(file)).toContain("/Length 50 0 R")
+      const { used, misplaced, wanted } = await tableOf(file)
+      expect(used).toContain(50)
+      expect(misplaced).toEqual([])
+      expect([...wanted].filter((number) => !used.has(number))).toEqual([])
     })
   })
 })

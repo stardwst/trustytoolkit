@@ -5,6 +5,7 @@ import {
   pdf,
   sample,
   save,
+  tableOf,
   widthsOf,
 } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
@@ -26,6 +27,15 @@ describe("remove", () => {
   it("takes out what a design program kept of them", async () => {
     const source = await sample("private-data.pdf")
     expect(contentOf(await load(await remove(source, new Set([2]))))).not.toContain("SECRET")
+  })
+
+  it("numbers the objects of the pages that are left from 1 on, in an old version", async () => {
+    const pages = new Set(Array.from({ length: 198 }, (_, index) => index + 2))
+    const file = await remove(await sample("long-old.pdf"), pages)
+    const { size, used, misplaced } = await tableOf(file)
+    expect([...used]).toEqual(Array.from({ length: size - 1 }, (_, index) => index + 1))
+    expect(misplaced).toEqual([])
+    expect(size).toBeLessThan(file.size / 3)
   })
 
   it("keeps the files attached to the document", async () => {

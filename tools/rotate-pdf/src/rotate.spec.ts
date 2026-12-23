@@ -8,6 +8,7 @@ import {
   sample,
   save,
   sign,
+  tableOf,
 } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
@@ -59,6 +60,16 @@ describe("turn", () => {
       )
       expect(anglesOf(await load(turned))).toEqual(angles)
     })
+  })
+
+  it("writes a table of objects that strict readers take, in an old version", async () => {
+    const file = await turn(await sample("long-old.pdf"), new Map([[1, 90]]))
+    const { size, lines, used, misplaced, wanted, root } = await tableOf(file)
+    expect(lines).toEqual(Array.from({ length: size }, (_, number) => number))
+    expect([...used]).toEqual(lines.slice(1))
+    expect(misplaced).toEqual([])
+    expect([...wanted].filter((number) => !used.has(number))).toEqual([])
+    expect(used).toContain(root)
   })
 
   it("keeps links, forms and attached files", async () => {
