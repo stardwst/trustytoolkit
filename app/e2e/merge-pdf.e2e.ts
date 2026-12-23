@@ -38,12 +38,39 @@ describe("Merge PDF", () => {
     await openTool(page, "/merge-pdf")
   })
 
+  context("when someone checks how privacy works", () => {
+    it("keeps their files and returns focus to the button", async ({ page, expectAccessible }) => {
+      await add(page, await pdf("draft.pdf", 101))
+      await expect(button(page, "Add another PDF")).toBeVisible()
+      const privacy = button(page, "Your files stay on this device.")
+      await privacy.click()
+      await expect(page.getByRole("dialog", { name: "How privacy works" })).toBeVisible()
+      await expectAccessible()
+      await page.keyboard.press("Escape")
+      await expect(privacy).toBeFocused()
+      await expect(button(page, "Remove draft.pdf")).toBeVisible()
+    })
+  })
+
+  context("when the last file is removed", () => {
+    it("restores the introduction and picker", async ({ page }) => {
+      await add(page, await pdf("draft.pdf", 101))
+      const intro = page.getByText("Combine two or more PDFs into one file.")
+      await expect(intro).toBeHidden()
+      await button(page, "Remove draft.pdf").click()
+      await expect(intro).toBeVisible()
+      await expect(button(page, "Choose PDF files or drop PDFs here")).toBeFocused()
+    })
+  })
+
   context("when a person merges files", () => {
     it("gives them one PDF in the order they chose", async ({ page, expectAccessible }) => {
-      await expect(button(page, "Merge")).toBeDisabled()
+      await expect(button(page, "Choose PDF files or drop PDFs here")).toBeVisible()
+      await expect(button(page, "Merge PDFs")).toHaveCount(0)
+      await add(page, await pdf("a.pdf", 101))
+      await expect(button(page, "Merge PDFs")).toBeDisabled()
       await expect(page.getByText("Add at least two files")).toBeVisible()
-
-      await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
+      await add(page, await pdf("b.pdf", 102))
       await add(page, await pdf("c.pdf", 103))
       await button(page, "Move c.pdf up").click()
       await button(page, "Move c.pdf up").press("Enter")
@@ -51,7 +78,7 @@ describe("Merge PDF", () => {
       await add(page, await pdf("d.pdf", 104))
       await expectAccessible()
 
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       await expect(page.getByText("Your PDF is ready.")).toBeVisible()
       await expectAccessible()
       expect(await mergedWidths(page)).toEqual([103, 101, 104])
@@ -63,7 +90,7 @@ describe("Merge PDF", () => {
         if (request.method() !== "GET") sent.push(request.url())
       })
       await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       expect(await mergedWidths(page)).toEqual([101, 102])
       expect(sent).toEqual([])
     })
@@ -80,7 +107,7 @@ describe("Merge PDF", () => {
 
       const file = { name: "umowa.pdf", mimeType: "application/pdf", buffer }
       await add(page, file, await pdf("b.pdf", 102))
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       const [merged] = (await downloaded(page)).getForm().getFields()
       expect(merged?.acroField.dict.toString()).toContain(
         field.acroField.dict.get(PDFName.of("V"))?.toString(),
@@ -91,11 +118,11 @@ describe("Merge PDF", () => {
   context("when the list changes after a merge", () => {
     it("takes the outdated result away", async ({ page }) => {
       await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
       await button(page, "Move b.pdf up").click()
       await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       expect(await mergedWidths(page)).toEqual([102, 101])
     })
   })
@@ -116,7 +143,7 @@ describe("Merge PDF", () => {
       await expect(page.getByText("broken.pdf is damaged")).toBeVisible()
       await expect(page.getByText("photo.png isn't a PDF")).toBeVisible()
       await expectAccessible()
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       expect(await mergedWidths(page)).toEqual([101, 105])
     })
   })
@@ -131,9 +158,9 @@ describe("Merge PDF", () => {
         }),
       )
       await page.locator('input[type="file"]').setInputFiles(files)
-      await expect(button(page, "Merge")).toBeEnabled()
+      await expect(button(page, "Merge PDFs")).toBeEnabled()
       await rm(files[1] ?? "")
-      await button(page, "Merge").click()
+      await button(page, "Merge PDFs").click()
       await expect(page.getByText("The files couldn't be merged.")).toBeVisible()
       await expect(button(page, "Remove a.pdf")).toBeVisible()
       await expect(button(page, "Remove b.pdf")).toBeVisible()

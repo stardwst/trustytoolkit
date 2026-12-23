@@ -2,6 +2,7 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
+import { Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
@@ -14,6 +15,7 @@ type Props = { locale: string; messages: Messages }
 export const MergePdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const { files, refusals, outcome } = state
+  const active = files.length > 0
   const client = useRef<Client>(null)
   const hint = useId()
 
@@ -52,7 +54,7 @@ export const MergePdf = ({ locale, messages }: Props) => {
 
   const status = () => {
     if (isChecking(state)) return messages.checking
-    if (files.length < 2) return messages.few
+    if (files.length === 1) return messages.few
     if (outcome.step === "done") return messages.done
     if (outcome.step === "failed") return messages.failed
     return ""
@@ -60,7 +62,7 @@ export const MergePdf = ({ locale, messages }: Props) => {
 
   return (
     <LocaleProvider locale={locale}>
-      <div className="flex flex-col gap-6">
+      <Workspace active={active}>
         <FileUpload
           accept={{ "application/pdf": [".pdf"] }}
           maxFiles={Number.POSITIVE_INFINITY}
@@ -68,6 +70,7 @@ export const MergePdf = ({ locale, messages }: Props) => {
           onFileAccept={({ files: next }) => list(next)}
           messages={{
             ...messages.files,
+            summary: files.length === 1 ? messages.files.single : messages.files.multiple,
             reasons: {
               FILE_INVALID_TYPE: messages.problems.format,
               FILE_EXISTS: messages.files.exists,
@@ -77,30 +80,39 @@ export const MergePdf = ({ locale, messages }: Props) => {
             format(messages.problems[problem], { file }),
           )}
         />
-        <output className="flex flex-col gap-2">
+        <output className="flex flex-col gap-2 empty:hidden">
           {lossesOf(state).map((loss) => (
-            <span key={loss} className="border p-3">
+            <span key={loss} className="border-l-2 border-accent pl-3 text-muted">
               {messages.losses[loss]}
             </span>
           ))}
         </output>
-        <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={merge} disabled={!canMerge(state)} aria-describedby={hint}>
-            {messages.merge}
-          </Button>
-          {outcome.step === "done" && (
-            <Button variant="outline" asChild>
-              <a href={outcome.url} download="merged.pdf">
-                {messages.download}
-              </a>
+        {active && (
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button
+              variant={outcome.step === "done" ? "outline" : "solid"}
+              onClick={merge}
+              disabled={!canMerge(state) || outcome.step === "merging"}
+              aria-describedby={hint}
+            >
+              {messages.merge}
             </Button>
-          )}
-          <output id={hint}>{status()}</output>
-        </div>
+            {outcome.step === "done" && (
+              <Button asChild>
+                <a href={outcome.url} download="merged.pdf">
+                  {messages.download}
+                </a>
+              </Button>
+            )}
+          </div>
+        )}
+        <output id={hint} className="text-center text-muted empty:hidden">
+          {status()}
+        </output>
         {outcome.step === "merging" && (
           <Progress label={messages.merging} value={Math.round(outcome.share * 100)} />
         )}
-      </div>
+      </Workspace>
     </LocaleProvider>
   )
 }

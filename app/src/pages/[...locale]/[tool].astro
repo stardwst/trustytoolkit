@@ -7,7 +7,7 @@ import { catalog } from "../../tools/index.ts"
 
 export const getStaticPaths = () => pagesOf(catalog)
 
-const { locale, tool, View } = Astro.props
+const { locale, tool, View, Illustration } = Astro.props
 const text = tool.messages[locale] ?? tool.messages.en
 ---
 
@@ -17,6 +17,10 @@ const text = tool.messages[locale] ?? tool.messages.en
   page={tool.slug}
   title={text.title}
   description={text.description}
+  wordmark={text.wordmark}
+  activeDescription={text.activeDescription}
+  privacy={text.privacy}
 >
+  <Fragment slot="illustration">{Illustration && <Illustration />}</Fragment>
   <View {locale} />
 </Shell>

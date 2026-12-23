@@ -1,0 +1,54 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="l-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="l-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <path id="l-face" d="M72 74 220 9l108 54-148 65z" />
+    <pattern id="l-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+  </defs>
+  <path d="M8 115 205 28l187 89-198 87Z" fill="url(#l-grid)" />
+  <g stroke="#249a94" stroke-width="1">
+    <path d="M72 74v90M220 8v100M328 63v95" stroke-dasharray="3 4" />
+    <path d="M41 84h8m-4-4v8M354 127h8m-4-4v8M120 189h8m-4-4v8" />
+  </g>
+  <use href="#l-face" y="81" x="8" fill="#046862" opacity=".28" filter="url(#l-cast)" />
+  <g transform="translate(0 65)">
+    <path fill="#048281" d="M72 74v13l108 54v-13z" />
+    <path fill="#024949" d="M180 128v13l148-65V63z" />
+    <use href="#l-face" fill="#02ac9c" />
+    <path d="M73 74l107 54 148-65M180 128v13" stroke="#80ffee" stroke-width="1.4" />
+    <path d="M82 84l98 49 144-63" stroke="#0ad6c2" stroke-width=".9" />
+  </g>
+  <g data-layer="middle">
+    <use href="#l-face" y="48" x="2" fill="#005852" opacity=".46" filter="url(#l-blur)" />
+    <g transform="translate(0 33)">
+      <path fill="#54e3d1" opacity=".86" d="M72 74v11l108 54v-11z" />
+      <path fill="#06a299" opacity=".84" d="M180 128v11l148-65V63z" />
+      <use href="#l-face" fill="#6ef2d4" fill-opacity=".72" stroke="#1baf9c" />
+      <path
+        fill="#d4fff8"
+        opacity=".53"
+        d="M104 90 252 25l23 12-148 65zM135 105l148-65 6 3-148 65z"
+      />
+      <path d="M72 74l108 54 148-65M180 128v11" stroke="white" stroke-width="1.6" />
+    </g>
+  </g>
+  <g data-layer="top">
+    <use href="#l-face" y="16" x="4" fill="#007771" opacity=".19" filter="url(#l-blur)" />
+    <path d="M72 74v8l108 54v-8z" fill="#b9f4e9" />
+    <path d="M180 128v8l148-65v-8z" fill="#60cdbf" />
+    <use href="#l-face" fill="#fcffff" fill-opacity=".9" stroke="#42ae9f" stroke-width="1.25" />
+    <path d="M72 75l108 54 148-65M180 128v8" stroke="#fff" stroke-width="1.75" />
+    <g transform="matrix(1 -.439 1 .5 94 74)">
+      <path fill="#006962" d="M0 0h52v10H0zM0 20h78v3H0zM0 28h68v3H0zM0 36h80v3H0z" />
+      <path fill="#4fcabd" d="M0 51h123v2H0zM0 59h102v2H0zM0 67h117v2H0zM0 75h55v2H0z" />
+      <path d="M90 0h34v37H90z" fill="#75e8d1" />
+      <path d="M96 16l8 9 14-16" stroke="#005451" stroke-width="3.8" />
+    </g>
+  </g>
+</svg>

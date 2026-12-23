@@ -4,6 +4,20 @@ Each folder in `tools/` is one tool and one package. Its folder name is its addr
 `tools/merge-pdf` is served at `/merge-pdf`. Nothing has to be registered in the app. What a tool
 does is described in its PRD, in `.product/`.
 
+![Merge PDF in the shared tool layout](./merge-pdf.png)
+
+## Where things belong
+
+- **App** owns the site header, navigation, centered page layout, title, privacy dialog and
+  footer. The shell mounts one dot matrix and reserves space for the tool as its size changes.
+- **Design system** owns the Lagoon palette, self-hosted typeface, background renderer, controls
+  and `Workspace`. Improve a shared control here so every tool gets the change.
+- **Tool** owns the task, messages, optional artwork, worker and state. Compose shared controls
+  in `Tool.astro` or its React island. A tool needs no page styles or background listeners.
+- **Utils** defines the metadata contract and shared non-UI helpers.
+
+## Add a tool
+
 The examples are a simplified `tools/merge-pdf`.
 
 ```
@@ -13,7 +27,9 @@ tools/merge-pdf/
 └── src/
     ├── tool.ts       # Its address and texts
     ├── Tool.astro    # What the shell renders below the title
-    └── MergePdf.tsx  # The interactive part
+    ├── MergePdf.tsx  # The interactive part
+    ├── Illustration.astro  # Optional decorative SVG
+    └── wordmark.svg        # Optional lettering for one language
 ```
 
 `package.json` lists what the tool uses. The versions marked `catalog:` are in
@@ -89,17 +105,42 @@ sizes the page's way:
 ```tsx
 import { Button } from "@trustytoolkit/design-system/button"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { Workspace } from "@trustytoolkit/design-system/workspace"
 
 type Props = { locale: string; messages: { merge: string } }
 
 export const MergePdf = ({ locale, messages }: Props) => (
   <LocaleProvider locale={locale}>
-    <Button>{messages.merge}</Button>
+    <Workspace>
+      <Button>{messages.merge}</Button>
+    </Workspace>
   </LocaleProvider>
 )
 ```
 
 Run `pnpm install` for a new folder, and restart `pnpm dev` so that it finds the tool.
+
+## Customize the shared layout
+
+The shell renders the localized title and description by default. These additions are independent.
+
+- Add `src/Illustration.astro` to have the catalog pick up an illustration. Use a decorative SVG
+  with a `viewBox` and `aria-hidden="true"`. Optional SVG groups with `data-layer="top"` or
+  `data-layer="middle"` lift on primary action hover or keyboard focus when motion is enabled.
+- For custom lettering, import a local SVG with `import wordmark from "./wordmark.svg?url"` in
+  `tool.ts`. Set `wordmark` on the matching language next to `title`. Keep the text title for
+  the accessible heading, catalog and metadata. Languages without an SVG get a text heading.
+- Pass `active={files.length > 0}` or your equivalent state to `Workspace` to hide the illustration
+  during work. An optional `activeDescription` message replaces the introduction while active.
+- Supply `privacy: { label, explanation }` in each language only when the tool can make the
+  stated guarantee. Both buttons open the same dialog without unmounting the interactive view.
+
+For file tools, `FileUpload` provides selection, dropping, removal and optional reordering.
+Use `choose` for the main action, `prompt` for its drop hint and `add` for the smaller picker
+below the list. Pass the current files, the localized summary and any validation problems from
+the tool. The component has no knowledge of file formats or what processing will follow.
+
+## Processing and checks
 
 A page can only send data to this site, so that people's files stay in their browser. A tool that
 needs another address, such as a model to download, adds it to `connect-src` in

@@ -12,7 +12,7 @@ const reserved = new Set<string>(["404", "api", "index", ...locales])
 
 const folderOf = (path: string): string | undefined => /\/tools\/([^/]+)\//.exec(path)?.[1]
 
-export type Entry<View> = { tool: Tool; View: View }
+export type Entry<View> = { tool: Tool; View: View; Illustration?: View }
 
 /**
  * Joins each tool's `src/tool.ts` with its `src/Tool.astro`, both keyed by path as
@@ -21,14 +21,18 @@ export type Entry<View> = { tool: Tool; View: View }
 export const createCatalog = <View>(
   tools: Record<string, Tool>,
   views: Record<string, View>,
+  illustrations: Record<string, View> = {},
 ): Entry<View>[] => {
   const defined = new Set(Object.keys(tools).map(folderOf))
-  const orphan = Object.keys(views)
+  const orphan = [...Object.keys(views), ...Object.keys(illustrations)]
     .map(folderOf)
     .find((folder) => !defined.has(folder))
   if (orphan !== undefined) throw new Error(`tools/${orphan} has no src/tool.ts.`)
 
-  const byFolder = new Map(Object.entries(views).map(([path, view]) => [folderOf(path), view]))
+  const byFolder = (items: Record<string, View>) =>
+    new Map(Object.entries(items).map(([path, view]) => [folderOf(path), view]))
+  const components = byFolder(views)
+  const artwork = byFolder(illustrations)
 
   return Object.entries(tools)
     .map(([path, tool]) => {
@@ -39,23 +43,23 @@ export const createCatalog = <View>(
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tool.slug) || reserved.has(tool.slug)) {
         throw new Error(`"${tool.slug}" can't be a tool's address.`)
       }
-      const View = byFolder.get(folder)
+      const View = components.get(folder)
       if (View === undefined) throw new Error(`tools/${folder} has no src/Tool.astro.`)
-      return { tool, View }
+      return { tool, View, Illustration: artwork.get(folder) }
     })
     .toSorted((a, b) => a.tool.slug.localeCompare(b.tool.slug))
 }
 
 /** A tool's pages: one for each language it is translated into. */
 export const pagesOf = <View>(catalog: Entry<View>[]) =>
-  catalog.flatMap(({ tool, View }) =>
+  catalog.flatMap(({ tool, View, Illustration }) =>
     translated(tool.messages).map((locale) => ({
       params: { locale: locale === defaultLocale ? undefined : locale, tool: tool.slug },
-      props: { locale, tool, View },
+      props: { locale, tool, View, Illustration },
     })),
   )
 
-export type Card = ToolMessages & { href: string }
+export type Card = Pick<ToolMessages, "title" | "description"> & { href: string }
 
 /** The tools a language's home page lists. */
 export const cardsOf = (catalog: Entry<unknown>[], locale: Locale): Card[] =>

@@ -17,8 +17,8 @@ export const Progress = ({ label, className, ...props }: ProgressProps) => {
         <Ark.ValueText className="tabular-nums" />
       </div>
       {/* Ark names the track after its value, in English. The label names it better. */}
-      <Ark.Track aria-labelledby={id} className="h-4 border bg-surface">
-        <Ark.Range className="h-full bg-ink data-[state=indeterminate]:w-1/3 data-[state=indeterminate]:animate-pulse" />
+      <Ark.Track aria-labelledby={id} className="h-2 bg-line">
+        <Ark.Range className="h-full bg-accent data-[state=indeterminate]:w-1/3 motion-safe:data-[state=indeterminate]:animate-pulse" />
       </Ark.Track>
     </Ark.Root>
   )

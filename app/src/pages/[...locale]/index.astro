@@ -18,19 +18,34 @@ const cards = cardsOf(catalog, locale)
 ---
 
 <Shell {locale} {locales} title={home.title} description={home.description}>
-  <h2 class="text-xl font-bold">{home.tools}</h2>
+  <h2 class="sr-only">{home.tools}</h2>
   {cards.length === 0 ? (
-    <p class="mt-4 border border-dashed p-10 text-center">{home.empty}</p>
+    <p class="py-10 text-center">{home.empty}</p>
   ) : (
-    <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+    <ul class="mt-4 divide-y divide-line border-y border-line text-left">
       {cards.map(({ title, description, href }) => (
-        <li class="relative border p-4">
-          <h3 class="font-bold">
-            <a href={href} class="underline after:absolute after:inset-0">
-              {title}
-            </a>
-          </h3>
-          <p class="mt-1 text-muted">{description}</p>
+        <li>
+          <a
+            class="group flex items-center justify-between gap-5 py-5 hover:text-accent"
+            href={href}
+          >
+            <div>
+              <h3 class="text-xl font-semibold group-hover:underline">{title}</h3>
+              <p class="mt-1 text-muted">{description}</p>
+            </div>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              class="shrink-0 text-accent"
+              aria-hidden="true"
+            >
+              <path d="M3 12h18m-8-8 8 8-8 8" />
+            </svg>
+          </a>
         </li>
       ))}
     </ul>

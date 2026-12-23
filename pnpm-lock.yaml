@@ -290,6 +290,9 @@ importers:
       '@ark-ui/react':
         specifier: 'catalog:'
         version: 5.40.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@fontsource-variable/ubuntu-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../utils
@@ -864,6 +867,9 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/ubuntu-sans@5.3.1':
+    resolution: {integrity: sha512-UdRwjw7X83UJofYiMocPw1m5PZquX50DctmU4Tz1IvyND/abcTNrJ3tRmGbGLS0zTd5R2V/0xgYQ7KHbHsT5NQ==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -4921,6 +4927,8 @@ snapshots:
       '@floating-ui/utils': 0.2.13
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/ubuntu-sans@5.3.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

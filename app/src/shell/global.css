@@ -4,3 +4,123 @@
 /* Tailwind finds the app's own classes. These packages live outside it. */
 @source "../../../design-system/src";
 @source "../../../tools";
+
+.page-row {
+  display: flex;
+  width: min(87%, 1220px);
+  margin-inline: auto;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.matrix {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  color: #007d77;
+}
+
+@media (forced-colors: active), print {
+  .matrix {
+    display: none;
+  }
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  margin-inline: auto;
+  width: min(88%, 600px);
+  padding-block: clamp(12px, 12svh - 68px, 28px) clamp(24px, 16svh - 78px, 54px);
+}
+
+.illustration {
+  width: min(95%, 427px);
+  margin: 0 auto 18px;
+}
+
+.illustration:empty,
+.stage:has([data-workspace-active]) .illustration,
+.intro span + span,
+.stage:has([data-workspace-active]) .intro span:first-child:not(:only-child) {
+  display: none;
+}
+
+.stage:has([data-workspace-active]) .intro span + span {
+  display: inline;
+}
+
+.stage h1 {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  font-size: clamp(48px, 5.1vw, 72px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.stage h1 img {
+  width: 5.55em;
+  height: 1.18em;
+  object-fit: contain;
+}
+
+.intro {
+  max-width: 426px;
+  color: var(--color-muted);
+  font-size: 18px;
+  margin: 14px auto 20px;
+  text-wrap: balance;
+}
+
+.workspace {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .illustration [data-layer] {
+    transition: transform 280ms ease-out;
+  }
+  .stage:has(
+    .workspace .action-primary:is(:hover, :focus-visible),
+    .workspace :focus-visible > .action-primary
+  ) {
+    & [data-layer="top"] {
+      transform: translateY(-8px);
+    }
+    & [data-layer="middle"] {
+      transform: translateY(-3px);
+    }
+  }
+}
+
+@media (max-width: 890px) {
+  .stage {
+    padding-block: 24px 40px;
+  }
+  .illustration {
+    width: min(100%, 358px);
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 610px) {
+  .stage h1 {
+    font-size: clamp(40px, 12vw, 48px);
+  }
+  .intro {
+    font-size: 15px;
+  }
+}

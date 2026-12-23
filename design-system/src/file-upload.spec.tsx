@@ -18,6 +18,38 @@ const pick = (file: File) =>
   userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file)
 
 describe("FileUpload", () => {
+  context("when the picker has separate messages for adding files", () => {
+    const picker = {
+      ...messages,
+      choose: "Choose images",
+      add: "Add another image",
+      summary: "{count} images",
+    }
+
+    it("keeps the existing files when a person picks more", async () => {
+      render(<FileUpload messages={picker} maxFiles={3} />)
+      expect(screen.getByRole("button", { name: `${picker.choose} ${picker.prompt}` })).toBeTruthy()
+      expect(screen.getByText(picker.prompt)).toBeTruthy()
+      await pick(cat)
+      expect(await screen.findByRole("button", { name: picker.add })).toBeTruthy()
+      expect(screen.queryByText(picker.prompt)).toBeNull()
+      await pick(new File(["woof"], "dog.png", { type: "image/png" }))
+      expect(await screen.findByText("dog.png")).toBeTruthy()
+      expect(screen.getByText("cat.png")).toBeTruthy()
+      expect(screen.getByText("2 images")).toBeTruthy()
+    })
+
+    it("returns focus to the initial picker when the final file is removed", async () => {
+      render(<FileUpload messages={picker} />)
+      await pick(cat)
+      await userEvent.click(await screen.findByRole("button", { name: "Remove cat.png" }))
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: `${picker.choose} ${picker.prompt}` }),
+      )
+      expect(screen.queryByText("1 images")).toBeNull()
+    })
+  })
+
   context("when a person picks a file", () => {
     it("lists the file", async () => {
       render(<FileUpload messages={messages} />)

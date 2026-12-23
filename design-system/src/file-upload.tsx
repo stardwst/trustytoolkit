@@ -19,6 +19,12 @@ export type FileUploadMessages = {
   label: string
   /** Inside the area that files are dropped on or picked from. */
   prompt: string
+  /** The empty picker. Defaults to `prompt`. */
+  choose?: string
+  /** The picker once files are listed. Defaults to `choose` or `prompt`. */
+  add?: string
+  /** A summary above the list, such as `{count} files`. */
+  summary?: string
   remove: string
   /** Names the remove button for screen readers: `Remove {file}`. */
   removeFile: string
@@ -56,17 +62,23 @@ const swap = (files: File[], index: number, step: Step): File[] => {
 const reasonOf = (errors: FileUploadFileError[], { reasons, rejected }: FileUploadMessages) =>
   errors.map((error) => reasons?.[error]).find((reason) => reason !== undefined) ?? rejected
 
-type MoveButtonProps = { label: string; sign: string; disabled: boolean; onClick: () => void }
+type MoveButtonProps = { label: string; step: Step; disabled: boolean; onClick: () => void }
 
-const MoveButton = ({ label, sign, disabled, onClick }: MoveButtonProps) => (
+const MoveButton = ({ label, step, disabled, onClick }: MoveButtonProps) => (
   <button
     type="button"
     aria-label={label}
     disabled={disabled}
     onClick={onClick}
-    className="min-h-11 min-w-11 cursor-pointer border-l disabled:cursor-not-allowed disabled:text-muted"
+    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center hover:bg-line/40 disabled:cursor-not-allowed disabled:opacity-35"
   >
-    <span aria-hidden="true">{sign}</span>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <path
+        d={step === -1 ? "m5 15 7-7 7 7" : "m5 9 7 7 7-7"}
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+    </svg>
   </button>
 )
 
@@ -114,8 +126,13 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
 
   return (
     <>
+      {files.length > 0 && messages.summary && (
+        <p className="order-0 py-2 font-medium">
+          {format(messages.summary, { count: files.length })}
+        </p>
+      )}
       {files.length > 0 && (
-        <Ark.ItemGroup className="border">
+        <Ark.ItemGroup className="order-1 border-t border-line">
           {files.map((file, index) => (
             <Ark.Item
               key={keyOf(file)}
@@ -126,13 +143,30 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
               onBlur={() => {
                 focused.current = null
               }}
-              className="flex flex-col border-b last:border-b-0 sm:flex-row"
+              className="flex items-center gap-1 border-b border-line py-3"
             >
-              <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2">
-                <Ark.ItemName className="min-w-0 flex-1 wrap-anywhere" />
-                <Ark.ItemSizeText className="shrink-0 text-sm text-muted" />
+              <span aria-hidden="true" className="shrink-0 pr-2 text-sm text-accent tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="26"
+                viewBox="0 0 22 26"
+                fill="none"
+                className="mr-2 hidden shrink-0 text-accent sm:block"
+              >
+                <path
+                  d="M3 2h10l6 6v16H3zM13 2v7h6M7 13h8M7 17h8"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+              </svg>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
+                <Ark.ItemSizeText className="text-sm text-muted" />
               </div>
-              <div className="flex shrink-0 justify-end border-t sm:border-t-0">
+              <div className="flex shrink-0 justify-end">
                 {messages.order && (
                   <div
                     ref={(buttons) => {
@@ -142,13 +176,13 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
                   >
                     <MoveButton
                       label={format(messages.order.up, { file: file.name })}
-                      sign="↑"
+                      step={-1}
                       disabled={index === 0}
                       onClick={() => messages.order && move(file, index, -1, messages.order)}
                     />
                     <MoveButton
                       label={format(messages.order.down, { file: file.name })}
-                      sign="↓"
+                      step={1}
                       disabled={index === files.length - 1}
                       onClick={() => messages.order && move(file, index, 1, messages.order)}
                     />
@@ -159,9 +193,12 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
                     removes.current[index] = button
                   }}
                   onClick={() => leave(index)}
-                  className="min-h-11 cursor-pointer border-l px-3"
+                  title={messages.remove}
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center hover:bg-line/40"
                 >
-                  {messages.remove}
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="m5 5 14 14M19 5 5 19" stroke="currentColor" strokeWidth="1.7" />
+                  </svg>
                 </Ark.ItemDeleteTrigger>
               </div>
             </Ark.Item>
@@ -170,6 +207,56 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
       )}
       {messages.order && <output className="sr-only">{moved}</output>}
     </>
+  )
+}
+
+const Folder = () => (
+  <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <path d="M2 23V5h9l3 3h10v15Z" fill="#11897e" stroke="#90f5df" strokeWidth="1.5" />
+    <path
+      className="motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-focus-visible:-translate-y-0.5"
+      d="M5 10 21 7l2 12-16 3z"
+      fill="#fff"
+    />
+    <path d="M2 23 5 13h22l-3 10z" fill="#79e9cf" stroke="#bcfff0" strokeWidth="1.25" />
+  </svg>
+)
+
+const Picker = ({ messages, dropzone }: FileListProps) => {
+  const { acceptedFiles } = useFileUploadContext()
+  const populated = acceptedFiles.length > 0
+  const label = populated
+    ? (messages.add ?? messages.choose ?? messages.prompt)
+    : (messages.choose ?? messages.prompt)
+
+  return (
+    <Ark.Dropzone
+      ref={dropzone}
+      aria-label={!populated && messages.choose ? `${label} ${messages.prompt}` : label}
+      className={cn(
+        "group flex cursor-pointer flex-col items-center justify-center gap-[18px] text-center outline-offset-4 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-dragging:outline-2 data-dragging:outline-accent",
+        populated ? "order-2 min-h-11 py-2" : "order-0 py-2",
+      )}
+    >
+      {populated ? (
+        <span className="inline-flex items-center gap-2 text-accent group-hover:underline">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="1.7" />
+          </svg>
+          {label}
+        </span>
+      ) : (
+        <>
+          <span className="action-primary">
+            <Folder />
+            {label}
+          </span>
+          {messages.choose && (
+            <span className="text-sm text-muted sm:text-[15px]"> {messages.prompt}</span>
+          )}
+        </>
+      )}
+    </Ark.Dropzone>
   )
 }
 
@@ -187,24 +274,19 @@ export const FileUpload = ({ messages, problems, className, ...props }: FileUplo
       }}
       {...props}
     >
-      <Ark.Label className="font-medium">{messages.label}</Ark.Label>
-      <Ark.Dropzone
-        ref={dropzone}
-        className="flex min-h-40 cursor-pointer items-center justify-center border border-dashed p-4 text-center data-disabled:cursor-not-allowed data-disabled:text-muted data-dragging:border-2 data-dragging:border-solid"
-      >
-        {messages.prompt}
-      </Ark.Dropzone>
+      <Ark.Label className="sr-only">{messages.label}</Ark.Label>
       <FileList messages={messages} dropzone={dropzone} />
+      <Picker messages={messages} dropzone={dropzone} />
       <Ark.Context>
         {({ rejectedFiles }) => (
-          <output className="flex flex-col">
+          <output className="order-3 flex flex-col gap-2 empty:hidden">
             {rejectedFiles.map(({ file, errors }) => (
-              <span key={keyOf(file)} className="text-sm font-medium">
+              <span key={keyOf(file)} className="text-sm font-medium text-danger">
                 {format(reasonOf(errors, messages), { file: file.name })}
               </span>
             ))}
             {problems?.map((problem) => (
-              <span key={problem} className="text-sm font-medium">
+              <span key={problem} className="text-sm font-medium text-danger">
                 {problem}
               </span>
             ))}

@@ -62,6 +62,18 @@ describe("createCatalog", () => {
 })
 
 describe("pagesOf", () => {
+  context("when only one tool has an illustration", () => {
+    it("gives it to that tool and still builds the other page", () => {
+      const catalog = createCatalog(...found("split-pdf", "merge-pdf"), {
+        "../../../tools/merge-pdf/src/Illustration.astro": "stack of documents",
+      })
+      expect(pagesOf(catalog).map(({ props }) => [props.View, props.Illustration])).toEqual([
+        ["merge-pdf", "stack of documents"],
+        ["split-pdf", undefined],
+      ])
+    })
+  })
+
   context("when a tool is in the default language", () => {
     it("gives its page no language prefix", () => {
       const pages = pagesOf(createCatalog(...found("merge-pdf")))

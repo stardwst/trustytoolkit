@@ -2,8 +2,8 @@ import { ark, type HTMLArkProps } from "@ark-ui/react/factory"
 import { cn } from "@trustytoolkit/utils/cn"
 
 const variants = {
-  solid: "bg-ink text-surface",
-  outline: "bg-surface text-ink",
+  solid: "action-primary",
+  outline: "min-h-11 gap-2 border border-accent px-5 font-semibold text-accent hover:bg-surface",
 }
 
 export type ButtonProps = HTMLArkProps<"button"> & { variant?: keyof typeof variants }
@@ -13,8 +13,8 @@ export const Button = ({ variant = "solid", asChild, className, ...props }: Butt
   <ark.button
     {...(asChild ? { asChild } : { type: "button" })}
     className={cn(
-      "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border px-4 font-medium",
-      "disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted disabled:bg-surface disabled:text-muted",
+      "inline-flex cursor-pointer items-center justify-center",
+      "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-muted disabled:shadow-none",
       variants[variant],
       className,
     )}
