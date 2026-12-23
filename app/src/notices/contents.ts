@@ -81,11 +81,13 @@ export const contents: Record<string, Contents> = {
       },
     ],
   },
-  "@fontsource-variable/reddit-sans": {
-    reviewed: "5.3.1",
+  "@fontsource-variable/google-sans": {
+    reviewed: "5.3.5",
     // The package runs its two lines together. This one is in the font files.
-    copyright: ["Copyright (c) 2020-2023, Reddit, Inc. (https://github.com/reddit/redditsans)"],
-    source: github("reddit/redditsans"),
+    copyright: [
+      "Copyright 2025 The Google Sans Project Authors (github.com/googlefonts/googlesans)",
+    ],
+    source: github("googlefonts/googlesans"),
     files: ["files/*.woff2"],
   },
   "@fontsource/caveat": {
@@ -468,6 +470,11 @@ export const contents: Record<string, Contents> = {
       rust,
     ],
   },
+}
+
+/** Folders of files that are made from a package's files while the site is built. */
+export const made: Record<string, string> = {
+  "design-system/fonts/": "@fontsource-variable/google-sans/files/",
 }
 
 /** Other people's files that are in this repository, by folder. */

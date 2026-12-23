@@ -10,8 +10,9 @@ does is described in its PRD, in `.product/`.
 
 - **App** owns the site header, navigation, centered page layout, title, privacy dialog and
   footer. The shell mounts one dot matrix and reserves space for the tool as its size changes.
-- **Design system** owns the Lagoon palette, self-hosted typeface, background renderer, controls
-  and `Workspace`. Improve a shared control here so every tool gets the change.
+- **Design system** owns the Lagoon palette, typeface ([Google Sans](./translations.md#fonts)),
+  background renderer, controls and `Workspace`. Improve a shared control here so every tool gets the
+  change.
 - **Tool** owns the task, messages, optional artwork, worker and state. Compose shared controls
   in `Tool.astro` or its React island. A tool needs no page styles or background listeners.
 - **Utils** defines the metadata contract and shared non-UI helpers.

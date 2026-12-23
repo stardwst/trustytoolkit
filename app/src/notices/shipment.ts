@@ -1,6 +1,6 @@
 import { matchesGlob } from "node:path"
 
-import type { Contents, Work } from "./contents.ts"
+import { made, type Contents, type Work } from "./contents.ts"
 
 /** Fonts, WebAssembly and other files that aren't code, whose license the code around them hides. */
 const opaque = /\.(?:wasm|woff2?|ttf|otf|pfb|bcmap|icc|bin|onnx|json)$/
@@ -32,11 +32,19 @@ export const emptyShipment = (): Shipment => ({
 
 const withSlashes = (path: string): string => path.replaceAll("\\", "/")
 
+/** A path in the repository, or in a package if the file is made from one of its files. */
+const originOf = (path: string, root: string): string => {
+  const [folder, origin] =
+    Object.entries(made).find(([start]) => path.startsWith(root + start)) ?? []
+  return folder === undefined ? path : path.replace(root + folder, `/node_modules/${origin}`)
+}
+
 /** Notes where a module or a file of the build comes from. `root` is the repository's folder. */
 export const note = (shipment: Shipment, id: string, root: string): void => {
   // Windows has paths with backslashes, and the bundler's have none.
-  const [path = ""] = withSlashes(id).split("?")
   const ours = withSlashes(root)
+  const [plain = ""] = withSlashes(id).split("?")
+  const path = originOf(plain, ours)
   const [, name, inside = ""] =
     /.*\/node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(path) ?? []
   if (name !== undefined) {

@@ -1,4 +1,3 @@
-@import "@fontsource-variable/reddit-sans";
 @import "./font-fallback.css";
 
 @theme {
@@ -19,15 +18,36 @@
   --shadow-action: inset 0 1px #ffffff38, 0 2px #003d3a, 0 6px 12px -5px #00474059;
   --shadow-action-hover: inset 0 1px #ffffff40, 0 2px #003d3a, 0 8px 15px -5px #00474066;
   --shadow-action-pressed: inset 0 2px 3px #002c2c50;
-  --font-sans:
-    "Reddit Sans Variable", "Reddit Sans", "Reddit Sans Arial", "Reddit Sans Roboto", Arial,
-    sans-serif;
+  --font-sans: "Google Sans", var(--font-device), sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 
 @layer base {
+  /*
+   * The device's fonts, for what a page has no part of Google Sans for (fonts.ts says why) and until
+   * it arrives. Chinese, Japanese and Korean share characters that each writes in its own way, so
+   * there the page's language picks the font. Apple's come first, then Google's, which are on
+   * Android, Linux and newer Windows, then Microsoft's. The stand-ins would take their quotes.
+   */
   :root {
     color-scheme: light;
+    --font-device: "Google Sans Arial", "Google Sans Roboto", Arial;
+  }
+
+  :root:lang(zh) {
+    --font-device: "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei";
+  }
+
+  :root:is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK)) {
+    --font-device: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei";
+  }
+
+  :root:lang(ja) {
+    --font-device: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, "Yu Gothic";
+  }
+
+  :root:lang(ko) {
+    --font-device: "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic";
   }
 
   body {

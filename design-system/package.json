@@ -16,6 +16,7 @@
     "./choice": "./src/choice.tsx",
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
+    "./fonts": "./src/fonts.ts",
     "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx"
@@ -26,7 +27,7 @@
   },
   "dependencies": {
     "@ark-ui/react": "catalog:",
-    "@fontsource-variable/reddit-sans": "^5.3.1",
+    "@fontsource-variable/google-sans": "^5.3.5",
     "@trustytoolkit/utils": "workspace:*"
   },
   "devDependencies": {
