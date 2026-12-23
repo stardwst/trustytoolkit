@@ -162,3 +162,18 @@ does, and open the page with `openTool`, which waits until the page reacts to pe
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
 render a component also need `jsdom`, `@testing-library/react`, `@testing-library/user-event`, and
 the `vitest.config.ts` and `vitest.setup.ts` that `design-system` has.
+
+## Other people's software
+
+Everything by other people that reaches the browser has to be on the page at `/licenses`, and has to
+be under a license that AGPL-3.0-only allows. `pnpm build` compares the site with
+`app/src/notices` and fails if they differ:
+
+- Add a new package to `packages.ts`. The page takes its version, license, copyright and source from
+  the package itself.
+- Describe what a package has inside of it in `contents.ts`: libraries compiled to WebAssembly,
+  copied code and fonts. Look at the sources, as the package's own label can be wrong or incomplete.
+  Put license texts that the package leaves out in `texts/`, word for word.
+- When a described package gets a new version, look at what is in it again, and then change
+  `reviewed`.
+- A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.

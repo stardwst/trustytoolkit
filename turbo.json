@@ -16,6 +16,16 @@
     "preview": { "dependsOn": ["build"], "cache": false, "persistent": true },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^test"] },
+    "@trustytoolkit/app#test": {
+      "dependsOn": ["^test"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/*/package.json",
+        "$TURBO_ROOT$/utils/fonts/**",
+        "$TURBO_ROOT$/LICENSE",
+        "$TURBO_ROOT$/pnpm-lock.yaml"
+      ]
+    },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
