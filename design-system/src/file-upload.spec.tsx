@@ -130,6 +130,26 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when the tool has small pictures of the files", () => {
+    it("shows each in its row, and the file icon until it is there", async () => {
+      const dog = new File(["woof"], "dog.png", { type: "image/png" })
+      const thumbnail = (file: File) => (file === cat ? "blob:cat" : undefined)
+      render(
+        <FileUpload
+          messages={messages}
+          maxFiles={2}
+          acceptedFiles={[cat, dog]}
+          thumbnail={thumbnail}
+        />,
+      )
+      const rows = screen.getAllByRole("listitem")
+      expect(rows[0]?.querySelector("img")?.getAttribute("src")).toBe("blob:cat")
+      // The name is next to it, so a screen reader has nothing to gain from the picture.
+      expect(rows[0]?.querySelector("img")?.alt).toBe("")
+      expect(rows[1]?.querySelector("img")).toBeNull()
+    })
+  })
+
   context("when the files' order matters", () => {
     const order = {
       up: "Move {file} up",
