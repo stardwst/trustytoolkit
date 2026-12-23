@@ -1,4 +1,4 @@
-import { PDFRef } from "@cantoo/pdf-lib"
+import { PDFRef, PDFString, type PDFDocument, type PDFPage } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import * as mupdf from "mupdf"
 
@@ -70,6 +70,80 @@ describe("compress", () => {
         place(doc.addPage(), ref, 144, 144)
       })
       expect(factsOf(imageOf(await compressed(bytes)))[0]).toBe("300")
+    })
+  })
+
+  context("when a photo is also drawn larger where it can't be seen at first", () => {
+    /** The same photo, small on the page, and large in whatever `hide` puts it in. */
+    const twice = (hide: (doc: PDFDocument, page: PDFPage, ref: PDFRef) => void) =>
+      pdf((doc, page) => {
+        const ref = image(doc, photo(side, side, 3), [side, side], {})
+        place(page, ref, 36, 36)
+        hide(doc, page, ref)
+      })
+
+    const width = async (bytes: Uint8Array) => factsOf(imageOf(await compressed(bytes)))[0]
+
+    /** A layer that is switched off, or that shows only on paper, and the photo in it. */
+    const onLayer =
+      (usage: Content, off: boolean) => (doc: PDFDocument, page: PDFPage, ref: PDFRef) => {
+        const { context: objects } = doc
+        const layer = objects.register(
+          objects.obj({ Type: "OCG", Name: PDFString.of("Large"), Usage: usage }),
+        )
+        const groups = { OCGs: [layer], D: { OFF: off ? [layer] : [] } }
+        doc.catalog.set(name("OCProperties"), objects.obj(groups))
+        page.node.normalizedEntries().Resources.set(name("Properties"), objects.obj({ L: layer }))
+        const key = page.node.newXObject("Hidden", ref)
+        const code = `/OC /L BDC q 144 0 0 144 20 20 cm ${key.toString()} Do Q EMC`
+        page.node.addContentStream(objects.register(objects.flateStream(code)))
+      }
+
+    /** A drawing of the photo that only an annotation shows. */
+    const inAnnotation =
+      (flags: number, state: "N" | "D") => (doc: PDFDocument, page: PDFPage, ref: PDFRef) => {
+        const { context: objects } = doc
+        const look = objects.register(
+          objects.flateStream("q 10 0 0 10 0 0 cm /I Do Q", {
+            Type: "XObject",
+            Subtype: "Form",
+            BBox: [0, 0, 10, 10],
+            Resources: { XObject: { I: ref } },
+          }),
+        )
+        const note = objects.obj({
+          Type: "Annot",
+          Subtype: "Stamp",
+          Rect: [20, 20, 164, 164],
+          F: flags,
+          AP: { [state]: look },
+        })
+        page.node.addAnnot(objects.register(note))
+      }
+
+    it("keeps the detail for a layer that is off", async () => {
+      expect(await width(await twice(onLayer({}, true)))).toBe("300")
+    })
+
+    it("keeps the detail for a layer that only shows on paper", async () => {
+      const usage = { View: { ViewState: "OFF" }, Print: { PrintState: "ON" } }
+      expect(await width(await twice(onLayer(usage, false)))).toBe("300")
+    })
+
+    it("keeps the detail for a hidden or print-only annotation", async () => {
+      const [hidden, printOnly] = [2, 4 + 32]
+      expect(await width(await twice(inAnnotation(hidden, "N")))).toBe("300")
+      expect(await width(await twice(inAnnotation(printOnly, "N")))).toBe("300")
+    })
+
+    it("keeps the detail for what an annotation shows while it is pressed", async () => {
+      expect(await width(await twice(inAnnotation(0, "D")))).toBe("300")
+    })
+
+    it("leaves the file's layers and pages as they were", async () => {
+      const doc = await compressed(await twice(onLayer({}, true)))
+      expect(doc.countPages()).toBe(1)
+      expect(String(doc.findPage(0).get("Resources", "Properties", "L", "Type"))).toBe("/OCG")
     })
   })
 

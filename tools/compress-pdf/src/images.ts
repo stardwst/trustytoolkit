@@ -100,7 +100,89 @@ const imagesOf = (doc: mupdf.PDFDocument): Map<number, number> => {
   return numbers
 }
 
-/** The largest size, in inches, at which each image is drawn on any page. */
+/**
+ * Runs `draw` with every layer showing, whether it is off, or only for paper. MuPDF draws what it
+ * doesn't know as a layer.
+ */
+const withLayersShown = (doc: mupdf.PDFDocument, draw: () => void): void => {
+  const layers: { object: mupdf.PDFObject; type: mupdf.PDFObject }[] = []
+  for (let number = 1; number < doc.countObjects(); number += 1) {
+    const object = doc.newIndirect(number)
+    if (!object.isDictionary()) continue
+    const type = object.get("Type")
+    if (isName(type, "OCG", "OCMD")) layers.push({ object, type })
+  }
+  layers.forEach(({ object }) => object.put("Type", doc.newName("Shown")))
+  try {
+    draw()
+  } finally {
+    layers.forEach(({ object, type }) => object.put("Type", type))
+  }
+}
+
+/** The streams that hold how an annotation looks, in each of its states. */
+const appearancesOf = (annotation: mupdf.PDFObject): mupdf.PDFObject[] => {
+  if (!annotation.isDictionary()) return []
+  const streams: mupdf.PDFObject[] = []
+  const appearance = annotation.get("AP")
+  if (appearance.isNull()) return streams
+  appearance.forEach((look) => {
+    if (look.isStream()) streams.push(look)
+    else if (look.isDictionary()) look.forEach((state) => state.isStream() && streams.push(state))
+  })
+  return streams
+}
+
+/** The width and height that a box covers once a matrix is applied to it. */
+const spanOf = (box: number[], [a = 1, b = 0, c = 0, d = 1]: number[]): Size => {
+  const [left = 0, bottom = 0, right = 0, top = 0] = box
+  return {
+    width: Math.abs(a * (right - left)) + Math.abs(c * (top - bottom)),
+    height: Math.abs(b * (right - left)) + Math.abs(d * (top - bottom)),
+  }
+}
+
+const numbersIn = (array: mupdf.PDFObject): number[] =>
+  array.isArray() ? Array.from({ length: array.length }, (_, at) => array.get(at).asNumber()) : []
+
+/**
+ * Every appearance of every annotation, with how much it is stretched to fill the annotation's place.
+ * That takes in those that are hidden, only for paper, or only show while the mouse is on them.
+ */
+const stampsOf = (doc: mupdf.PDFDocument) => {
+  const stamps: { look: mupdf.PDFObject; x: number; y: number }[] = []
+  const count = doc.countPages()
+  for (let index = 0; index < count; index += 1) {
+    const annotations = doc.findPage(index).get("Annots")
+    if (!annotations.isArray()) continue
+    annotations.forEach((annotation) => {
+      for (const look of appearancesOf(annotation)) {
+        const place = spanOf(numbersIn(annotation.get("Rect")), [])
+        const own = spanOf(numbersIn(look.get("BBox")), numbersIn(look.get("Matrix")))
+        if (own.width > 0 && own.height > 0) {
+          stamps.push({ look, x: place.width / own.width, y: place.height / own.height })
+        }
+      }
+    })
+  }
+  return stamps
+}
+
+/** Draws every appearance on a page that is added for this, and taken away again. */
+const drawStamps = (doc: mupdf.PDFDocument, device: mupdf.Device): void => {
+  const stamps = stampsOf(doc)
+  if (stamps.length === 0) return
+  const looks = Object.fromEntries(stamps.map(({ look }, index) => [`A${index}`, look]))
+  const code = stamps.map(({ x, y }, index) => `q ${x} 0 0 ${y} 0 0 cm /A${index} Do Q`).join("\n")
+  const end = doc.countPages()
+  doc.insertPage(end, doc.addPage([0, 0, 612, 792], 0, { XObject: looks }, code))
+  const page = doc.loadPage(end)
+  page.run(device, mupdf.Matrix.identity)
+  page.destroy()
+  doc.deletePage(end)
+}
+
+/** The largest size, in inches, at which each image is drawn anywhere, seen or not. */
 const measure = (
   doc: mupdf.PDFDocument,
   numbers: ReadonlyMap<number, number>,
@@ -117,16 +199,19 @@ const measure = (
     sizes.set(number, larger(sizes.get(number), drawn))
   }
 
-  const count = doc.countPages()
-  for (let index = 0; index < count; index += 1) {
-    const page = doc.loadPage(index)
-    const device = new mupdf.Device({ fillImage: note })
-    page.run(device, mupdf.Matrix.identity)
-    device.close()
-    device.destroy()
-    page.destroy()
-    report((index + 1) / count)
-  }
+  const device = new mupdf.Device({ fillImage: note })
+  withLayersShown(doc, () => {
+    const count = doc.countPages()
+    for (let index = 0; index < count; index += 1) {
+      const page = doc.loadPage(index)
+      page.run(device, mupdf.Matrix.identity)
+      page.destroy()
+      report((index + 1) / count)
+    }
+    drawStamps(doc, device)
+  })
+  device.close()
+  device.destroy()
 
   // What makes an image see-through covers the same place, as an image of its own.
   const masks = Array.from(sizes, ([number, drawn]) => ({

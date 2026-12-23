@@ -44,8 +44,10 @@ most sites that do this ask people to upload them, or limit how much they can do
 - Links, bookmarks, forms and what was filled into them, layers, attachments and the structure for
   screen readers stay as they were.
 - Photos and scans get the detail that their size on the page calls for: 150 pixels per inch with
-  **Balanced**, 110 with **Smallest**. Drawings and screenshots with few colors stay sharp. A picture
-  that wouldn't get clearly smaller is left alone.
+  **Balanced**, 110 with **Smallest**. A picture used more than once gets what its largest use calls
+  for, also one that is on a layer that is off, or in a note that is hidden or only printed. Drawings
+  and screenshots with few colors stay sharp. A picture that wouldn't get clearly smaller is left
+  alone.
 
 ### Privacy
 
