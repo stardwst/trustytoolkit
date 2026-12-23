@@ -64,6 +64,8 @@ const tool = defineTool({
         metadata:
           "Couldn't be resized. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
         load: "Couldn't be resized, as part of the page didn't load. Check your connection and try again.",
+        unsupported:
+          "Couldn't be resized, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be resized. It may be too big for this device.",
       },
       done: "Your images are ready.",

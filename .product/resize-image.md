@@ -16,7 +16,7 @@ Many sites that offer it want the photo uploaded first.
 - Each image shows its width and height as people see it, also if the phone was held on its side.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
   isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
-  the list.
+  the list, or that the browser blocks pages from reading images.
 
 ### Setting the Size
 
@@ -38,15 +38,16 @@ Many sites that offer it want the photo uploaded first.
 - The page shows progress and stays responsive. Changing the size ends the work and takes old results
   away. Adding or removing images also ends it, but finished ones stay.
 - If an image fails, the page says which one and why: the file can no longer be read or has changed,
-  part of the page didn't load, or it may be too big for the device. The others are still there, and
+  part of the page didn't load, the browser is old or in Lockdown Mode and lacks something that the
+  page needs, or it may be too big for the device. The others are still there, and
   people can try again.
 
 ### The Resized Image
 
-- Transparency stays, and a photo taken with the phone on its side is upright.
+- Transparency stays, and a photo taken with the phone on its side is upright, in every browser.
 - Quality stays high. An image that already has the new size isn't compressed again. The exception
-  is a WebP that only says how to turn it, which browsers don't follow: it is written anew to turn it,
-  and its file can get larger.
+  is a WebP that only says how to turn it, which most browsers don't follow: it is written anew to
+  turn it, and its file can get larger.
 - What is noted in the file is left out, such as where and when a photo was taken.
 
 ### Privacy

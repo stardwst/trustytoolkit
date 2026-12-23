@@ -3,6 +3,7 @@ import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
@@ -99,7 +100,10 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
     if (isChecking(state)) return messages.checking
     if (stalled) return messages.unloaded
     if (outcome.step === "done") return messages.done
-    if (outcome.step === "failed") return outcome.unloaded ? messages.unloaded : messages.failed
+    if (outcome.step === "failed") {
+      if (isLacking()) return messages.unsupported
+      return outcome.unloaded ? messages.unloaded : messages.failed
+    }
     return ""
   }
 

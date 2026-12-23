@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@trustytoolkit/compress-image": "workspace:*",
     "@trustytoolkit/design-system": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "react": "catalog:",

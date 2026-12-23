@@ -30,6 +30,8 @@ const tool = defineTool({
         portfolio:
           "{file} is a collection of other files. Take them out and convert them one by one.",
         damaged: "{file} is damaged.",
+        blocked:
+          "This browser blocks pages from making images, so {file} can't be converted. Allow canvas access for this site, or use another browser.",
         unread: "{file} can't be read. Try to add it again.",
       },
       count: { single: "1 page", multiple: "{count} pages" },

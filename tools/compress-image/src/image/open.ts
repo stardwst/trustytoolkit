@@ -1,7 +1,9 @@
+import { canReadCanvas } from "@trustytoolkit/utils/canvas"
+
+import { decode } from "./decode.ts"
 import { MakeError } from "./failure.ts"
 import { inspect, type Kind } from "./inspect.ts"
-import { webpOrientation } from "./metadata.ts"
-import { canRead, turn, type Size } from "./pixels.ts"
+import type { Size } from "./pixels.ts"
 
 /** Why a file can't be used. */
 export type Problem = "format" | "animated" | "damaged" | "blocked"
@@ -12,22 +14,13 @@ export type Check = (Kind & Size) | { problem: Problem }
 /** A picture that is ready to work on. */
 export type Source = { bytes: Uint8Array<ArrayBuffer>; kind: Kind; bitmap: ImageBitmap }
 
-const decode = async (
-  file: Blob,
-  bytes: Uint8Array<ArrayBuffer>,
-  { format }: Kind,
-): Promise<ImageBitmap> => {
-  const bitmap = await createImageBitmap(file)
-  return format === "webp" ? turn(bitmap, webpOrientation(bytes)) : bitmap
-}
-
 export const open = async (file: Blob): Promise<Source | { problem: Problem }> => {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = inspect(bytes)
   if ("problem" in kind) return kind
-  if (!canRead()) return { problem: "blocked" }
+  if (!canReadCanvas()) return { problem: "blocked" }
   try {
-    return { bytes, kind, bitmap: await decode(file, bytes, kind) }
+    return { bytes, kind, bitmap: await decode(file, bytes, kind.format) }
   } catch {
     return { problem: "damaged" }
   }

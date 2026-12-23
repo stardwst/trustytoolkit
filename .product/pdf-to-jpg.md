@@ -19,6 +19,7 @@ document to a site they don't know.
   - it is protected with a password or a certificate, or its author doesn't allow copying from it
   - it is a form that only Adobe Reader can show
   - it is a portfolio, a cover page around other files
+  - the browser keeps pages from making images, or can't, so the result would be noise
 
 ### Converting
 

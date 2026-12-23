@@ -32,6 +32,11 @@ export const turn = (bitmap: ImageBitmap, orientation: number): ImageBitmap => {
     orientation > 4 ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height)
   const brush = canvas.getContext("2d")
   if (brush === null) throw new Error("There is no canvas to turn the picture with.")
+  // A device may take a canvas that is too big for it, and leave it empty without an error.
+  const last = [canvas.width - 1, canvas.height - 1, 1, 1] as const
+  brush.fillRect(...last)
+  if (brush.getImageData(...last).data[3] !== 255) throw new Error("The canvas is too big.")
+  brush.clearRect(...last)
   brush.setTransform(matrix)
   brush.drawImage(bitmap, 0, 0)
   bitmap.close()
@@ -58,17 +63,4 @@ export const pixelsOf = (bitmap: ImageBitmap): Pixels => {
   const data = new Uint8ClampedArray(width * height * 4)
   for (const strip of strips(bitmap)) data.set(strip.data, strip.top * width * 4)
   return { width, height, data }
-}
-
-/**
- * Whether a canvas gives back what was drawn on it. Browsers set to resist tracking return noise
- * instead, which would end up in the picture.
- */
-export const canRead = (): boolean => {
-  const brush = new OffscreenCanvas(16, 16).getContext("2d")
-  if (brush === null) return false
-  brush.fillStyle = "rgb(12, 130, 240)"
-  brush.fillRect(0, 0, 16, 16)
-  const { data } = brush.getImageData(0, 0, 16, 16)
-  return data.every((value, index) => Math.abs(value - ([12, 130, 240, 255][index % 4] ?? 0)) < 3)
 }

@@ -4,6 +4,7 @@ import { FileUpload, type FileUploadProps } from "@trustytoolkit/design-system/f
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useReducer, useRef, useState } from "react"
 
@@ -149,7 +150,12 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
             },
           }}
           problems={refusals.map(({ file, problem }) =>
-            format(messages.problems[problem], { file }),
+            format(
+              problem === "failed" && isLacking()
+                ? messages.unsupported
+                : messages.problems[problem],
+              { file },
+            ),
           )}
           detail={detail}
         />

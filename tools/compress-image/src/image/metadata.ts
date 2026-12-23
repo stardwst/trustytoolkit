@@ -120,10 +120,32 @@ const pngChunk = (name: string, data: Uint8Array): Uint8Array => {
 /** The parts of a PNG that decide what it looks like. */
 const visible = new Set("IHDR PLTE tRNS IDAT IEND sRGB gAMA cHRM iCCP cICP sBIT".split(" "))
 
-const cleanPng = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+/** Where a format other than JPG notes how the picture is turned. */
+const notes = {
+  png: { name: "eXIf", chunksOf: pngChunks },
+  webp: { name: "EXIF", chunksOf: webpChunks },
+}
+
+/** The formats that not all browsers turn upright when the file says how. */
+type Noted = keyof typeof notes
+
+/** How a PNG or WebP says it is turned. */
+export const orientationIn = (bytes: Uint8Array, format: Noted): number => {
+  const { name, chunksOf } = notes[format]
+  try {
+    const exif = [...chunksOf(bytes)].find((chunk) => chunk.name === name)
+    return exif ? orientationOf(exif.data) : upright
+  } catch {
+    // It is cut off. The picture itself may well be fine.
+    return upright
+  }
+}
+
+const cleanPng = (
+  bytes: Uint8Array,
+  orientation = orientationIn(bytes, "png"),
+): Uint8Array<ArrayBuffer> => {
   const chunks = [...pngChunks(bytes)]
-  const exif = chunks.find(({ name }) => name === "eXIf")
-  const orientation = exif ? orientationOf(exif.data) : upright
   const [header, ...rest] = chunks
     .filter(({ name }) => visible.has(name))
     .map(({ start, end }) => bytes.subarray(start, end))
@@ -141,22 +163,18 @@ const webpChunk = (name: string, data: Uint8Array): Uint8Array => {
   return join([latin(name), size, data, new Uint8Array(data.length % 2)])
 }
 
-/** How a WebP says it is turned. Browsers don't look at this, though they do for the others. */
-export const webpOrientation = (bytes: Uint8Array): number => {
-  const exif = [...webpChunks(bytes)].find(({ name }) => name === "EXIF")
-  return exif ? orientationOf(exif.data) : upright
-}
-
 /**
- * Whether the file shows sideways in a browser although it says how to turn it, as browsers don't
- * look at that in a WebP. Such a file can't be handed back as it is.
+ * Whether the file shows sideways in browsers although it says how to turn it, as most don't look at
+ * that in a WebP. Such a file can't be handed back as it is.
  */
 export const isSideways = (bytes: Uint8Array, format: Format): boolean =>
-  format === "webp" && webpOrientation(bytes) !== upright
+  format === "webp" && orientationIn(bytes, format) !== upright
 
-const cleanWebp = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+const cleanWebp = (
+  bytes: Uint8Array,
+  orientation = orientationIn(bytes, "webp"),
+): Uint8Array<ArrayBuffer> => {
   const chunks = [...webpChunks(bytes)]
-  const orientation = webpOrientation(bytes)
   const parts = chunks
     .filter(({ name }) => ["VP8X", "ICCP", "ALPH", "VP8 ", "VP8L"].includes(name))
     .map(({ name, data }) => {
@@ -172,6 +190,10 @@ const cleanWebp = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   new DataView(size.buffer).setUint32(0, body.length, true)
   return join([latin("RIFF"), size, body])
 }
+
+/** The same picture in a file that doesn't say how to turn it, so that every browser leaves it be. */
+export const leveled = (bytes: Uint8Array, format: Noted): Uint8Array<ArrayBuffer> =>
+  format === "png" ? cleanPng(bytes, upright) : cleanWebp(bytes, upright)
 
 const cleaners = { jpeg: cleanJpeg, png: cleanPng, webp: cleanWebp }
 

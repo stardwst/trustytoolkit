@@ -1,6 +1,11 @@
+import { decode } from "@trustytoolkit/compress-image/image/decode"
+
 import { filterRows } from "./filter.ts"
 import { readJpeg } from "./jpeg.ts"
-import type { Bytes, Picture } from "./picture.ts"
+import type { Bytes, Format, Picture } from "./picture.ts"
+
+/** An image file with what is known about it. */
+export type Source = { file: Blob; bytes: Bytes; format: Exclude<Format, "heic"> }
 
 /** Some phones give up on a larger canvas, and hand back an empty one. */
 const largestCanvas = 16_000_000
@@ -65,8 +70,11 @@ const asRows = async (image: ImageBitmap): Promise<Picture> => {
 }
 
 /** Has the browser decode an image that a PDF can't hold as it is. Turns it upright, too. */
-export const redraw = async (file: Blob, { lossy }: { lossy: boolean }): Promise<Picture> => {
-  const image = await createImageBitmap(file)
+export const redraw = async (
+  { file, bytes, format }: Source,
+  { lossy }: { lossy: boolean },
+): Promise<Picture> => {
+  const image = await decode(file, bytes, format)
   try {
     const small = image.width * image.height <= largestCanvas
     return (lossy && small && (await asJpeg(image))) || (await asRows(image))
@@ -78,8 +86,8 @@ export const redraw = async (file: Blob, { lossy }: { lossy: boolean }): Promise
 const thumbnailSide = 120
 
 /** A small picture for the list. Fails if the browser can't decode the image. */
-export const shrink = async (file: Blob): Promise<Blob> => {
-  const image = await createImageBitmap(file)
+export const shrink = async ({ file, bytes, format }: Source): Promise<Blob> => {
+  const image = await decode(file, bytes, format)
   try {
     const scale = Math.min(1, thumbnailSide / Math.max(image.width, image.height))
     const width = Math.max(1, Math.round(image.width * scale))

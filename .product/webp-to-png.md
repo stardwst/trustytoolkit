@@ -25,6 +25,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
   - is damaged
   - is too big for the device
   - can't be read, or the converter didn't load
+  - needs something that the browser lacks, as an old one or one in Lockdown Mode may
 
 ### The PNGs
 

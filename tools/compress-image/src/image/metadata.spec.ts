@@ -4,7 +4,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { concat, exif, jpeg, png, webp } from "./fixtures.ts"
 import { pngChunks, webpChunks } from "./inspect.ts"
-import { clean, isSideways, webpOrientation } from "./metadata.ts"
+import { clean, isSideways, leveled, orientationIn } from "./metadata.ts"
 
 const read = (bytes: Uint8Array | undefined): string => String.fromCharCode(...(bytes ?? []))
 const place = "52.2297 N"
@@ -80,7 +80,7 @@ describe("clean", () => {
     it("keeps that, and nothing else", () => {
       const file = webp(["VP8X", concat([8], "012345678")], ["VP8 ", "photo"], ["EXIF", exif(6)])
       const cleaned = clean(file, "webp") ?? new Uint8Array()
-      expect(webpOrientation(cleaned)).toBe(6)
+      expect(orientationIn(cleaned, "webp")).toBe(6)
       expect(read(cleaned)).not.toContain(place)
       expect(isSideways(cleaned, "webp")).toBe(true)
     })
@@ -98,4 +98,29 @@ describe("clean", () => {
       expect(clean(png().subarray(0, 40), "png")).toBeUndefined()
     })
   })
+})
+
+describe("a picture that says how it is turned", () => {
+  const files = {
+    png: png([
+      ["iCCP", "P3"],
+      ["eXIf", exif(6)],
+    ]),
+    webp: webp(["VP8X", concat([8], "012345678")], ["VP8 ", "photo"], ["EXIF", exif(6)]),
+  }
+
+  for (const format of ["png", "webp"] as const) {
+    context(`when it is a ${format}`, () => {
+      it("no longer says so once it is leveled, and is otherwise the same", () => {
+        expect(orientationIn(files[format], format)).toBe(6)
+        const level = leveled(files[format], format)
+        expect(orientationIn(level, format)).toBe(1)
+        expect(read(level)).toContain(format === "png" ? "pixels" : "photo")
+      })
+
+      it("counts as upright if the end is missing", () => {
+        expect(orientationIn(files[format].subarray(0, 30), format)).toBe(1)
+      })
+    })
+  }
 })

@@ -15,7 +15,8 @@ private photos, limit how many they can do, or give little control over what is 
 - People drop images on **Choose images** or pick several at once, and can add more or remove some.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
   isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
-  the list. Its content decides what a file is, not its name.
+  the list, or that the browser blocks pages from reading images. Its content decides what a file
+  is, not its name.
 
 ### Compressing
 
@@ -35,14 +36,15 @@ private photos, limit how many they can do, or give little control over what is 
 - The page shows progress and stays responsive. Changing the setting ends the work and takes old
   results away. Adding or removing images also ends it, but finished ones stay.
 - If an image fails, the page says which one and why: the file can no longer be read or has changed,
-  part of the page didn't load, or it may be too big for the device. The others are still there, and
+  part of the page didn't load, the browser is old or in Lockdown Mode and lacks something that the
+  page needs, or it may be too big for the device. The others are still there, and
   people can try again.
 
 ### The Compressed Image
 
-- Transparency stays. A photo taken with the phone on its side is upright.
-- A WebP that only says how to turn it, which browsers don't follow, is always written anew to turn
-  it. Its file can then be larger than the original, and the page says that it was turned.
+- Transparency stays. A photo taken with the phone on its side is upright, in every browser.
+- A WebP that only says how to turn it, which most browsers don't follow, is always written anew to
+  turn it. Its file can then be larger than the original, and the page says that it was turned.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file.
 - A damaged file that still opens may be one whose notes can't be taken out. If it would have to be

@@ -1,3 +1,4 @@
+import { canReadCanvas } from "@trustytoolkit/utils/canvas"
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -17,7 +18,15 @@ import ParserWorker from "./parser.worker.ts?worker"
 import { resolutions, scaleFor, withResolution, type Quality } from "./resolution.ts"
 
 /** Why a file can't be converted. */
-export type Problem = "format" | "password" | "certificate" | "form" | "portfolio" | "damaged"
+export type Problem =
+  | "format"
+  | "password"
+  | "certificate"
+  | "form"
+  | "portfolio"
+  | "damaged"
+  /** The browser puts noise into what a page draws. */
+  | "blocked"
 
 export type Check = { problem: Problem } | { pages: number }
 
@@ -121,6 +130,7 @@ const withDocument = async <Result>(
 
 /** Finds out whether a file can be converted, and how many pages it has. */
 export const check = async (file: Blob): Promise<Check> => {
+  if (!canReadCanvas()) return { problem: "blocked" }
   try {
     return await withDocument(file, async (doc) => {
       await refuse(doc)
