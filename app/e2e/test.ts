@@ -11,15 +11,6 @@ type Fixtures = {
 export const it = base.extend<Fixtures>({
   expectAccessible: async ({ page }, use) => {
     await use(async () => {
-      // A button fades into its colors, and halfway there they hardly differ.
-      await page.evaluate(() =>
-        Promise.allSettled(
-          document
-            .getAnimations()
-            .filter((animation) => animation instanceof CSSTransition)
-            .map(({ finished }) => finished),
-        ),
-      )
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
         .analyze()

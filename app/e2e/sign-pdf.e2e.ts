@@ -153,6 +153,32 @@ describe("Sign PDF", () => {
     await expect(page.getByText("It isn't a certificate-based digital signature")).toBeVisible()
   })
 
+  context("when a PDF has opened, and can be signed from now on", () => {
+    it("shows the button for that in its colors at once, readable", async ({ page }) => {
+      const adding = button(page, "Add signature")
+      await page.evaluate(() => {
+        const looks = new Set<string>()
+        Object.assign(globalThis, { looks })
+        const look = () => {
+          const found = [...document.querySelectorAll<HTMLButtonElement>("button:enabled")].find(
+            ({ textContent }) => textContent === "Add signature",
+          )
+          if (found) {
+            const { color, backgroundColor } = getComputedStyle(found)
+            looks.add(`${color} on ${backgroundColor}`)
+          }
+          requestAnimationFrame(look)
+        }
+        look()
+      })
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await expect(adding).toBeEnabled()
+      await expect(adding).toHaveCSS("background-color", "rgb(0, 101, 95)")
+      const looks = await page.evaluate(() => [...Reflect.get(globalThis, "looks")])
+      expect(looks).toEqual(["rgb(255, 255, 255) on rgb(0, 101, 95)"])
+    })
+  })
+
   context("when a person draws their signature", () => {
     it("puts it on the page where they drag it", async ({ page, expectAccessible }) => {
       const file = await upload("Lease.pdf", await lease())
