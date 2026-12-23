@@ -55,6 +55,10 @@ const nameOf = (language: Locale) =>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`${title} | ${site.name}`}</title>
     <meta name="description" content={description} />
+    {
+      /* The page is centered, so painting it before its last part is there makes the title jump. */
+      !article && <link rel="expect" href="#footer" blocking="render" />
+    }
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {hidden ? (
       <meta name="robots" content="noindex" />
@@ -175,7 +179,7 @@ const nameOf = (language: Locale) =>
       )}
     </main>
 
-    <footer class="page-row min-h-16 text-xs sm:text-sm">
+    <footer id="footer" class="page-row min-h-16 text-xs sm:text-sm">
       <a data-clear href={source.url} class="py-2 text-muted hover:underline">
         {shell.siteSource}
         {source.commit && (
