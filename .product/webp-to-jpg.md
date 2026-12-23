@@ -32,6 +32,7 @@ they don't know.
   all as ZIP** puts them in one file, `jpg-images.zip`.
 - A JPG is called like its image: `photo.webp` becomes `photo.jpg`. Two that would have the same name
   are told apart by a number.
+- In the ZIP, a JPG is dated when the ZIP is made, so it doesn't say when the image was saved.
 - The image keeps its size in pixels and its colors. The quality is high enough that a difference is
   hard to see. There is no setting for it.
 - See-through areas turn white, as a JPG can't have them. The page says so when an image has any.

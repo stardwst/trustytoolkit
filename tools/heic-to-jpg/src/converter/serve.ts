@@ -28,7 +28,7 @@ const run = async (
     const files = job.entries.map(({ name, blob, modified }) => ({
       name,
       input: blob,
-      lastModified: new Date(modified),
+      lastModified: modified === undefined ? new Date() : new Date(modified),
     }))
     return { type: "zipped", blob: await downloadZip(files).blob() }
   }

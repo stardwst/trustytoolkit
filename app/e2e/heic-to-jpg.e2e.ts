@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 
 import type { Download, Page } from "@playwright/test"
 
+import { datedCopies, datesIn } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 const fixtures = new URL("../../tools/heic-to-jpg/fixtures/", import.meta.url)
@@ -99,6 +100,32 @@ describe("HEIC to JPG", () => {
       for (const name of ["arrow.jpg", "dogs-1.jpg", "dogs-2.jpg", "dogs-3.jpg"]) {
         expect(zip.includes(name)).toBe(true)
       }
+    })
+  })
+
+  context("when a person downloads photos with old file dates as a ZIP", () => {
+    it("dates them by their files only with the details", async ({ page }, info) => {
+      const taken = new Date(2019, 4, 4, 13, 14, 16)
+      // The second is before the first date that a ZIP can say.
+      const paths = [
+        ...(await datedCopies(info, arrow, taken, ["first.heic"])),
+        ...(await datedCopies(info, arrow, new Date(1970, 5, 1), ["second.heic"])),
+      ]
+      await page.locator('input[type="file"]').setInputFiles(paths)
+      await expect(page.getByText("2 JPGs are ready.")).toBeVisible({ timeout: 30_000 })
+      const zipped = async () => {
+        const all = await saved(page, () =>
+          page.getByRole("button", { name: "Download all as ZIP" }).click(),
+        )
+        return datesIn(await readFile(await all.path()))
+      }
+      const year = new Date().getFullYear()
+      expect((await zipped()).map((date) => date.getFullYear())).toEqual([year, year])
+      await page.getByRole("checkbox", { name: "Keep the date, location and camera" }).focus()
+      await page.keyboard.press("Space")
+      const [first, second] = await zipped()
+      expect(first).toEqual(taken)
+      expect(second?.getFullYear()).toBe(year)
     })
   })
 

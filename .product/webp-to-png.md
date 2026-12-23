@@ -32,6 +32,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
   all as ZIP** puts them in one file, `png-images.zip`.
 - A PNG is called like its image: `logo.webp` becomes `logo.png`. Two that would have the same name are
   told apart by a number.
+- In the ZIP, a PNG is dated when the ZIP is made, so it doesn't say when the image was saved.
 - Every pixel is exactly as in the WebP, with its transparency, also where it is only partly
   see-through. A color profile is kept.
 

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 
 import type { Page } from "@playwright/test"
 
+import { datedCopies, datesIn } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /** 64 by 48 pixels. The left is see-through, the middle partly, and the right solid. */
@@ -71,6 +72,19 @@ describe("WebP to JPG", () => {
       expect(all.name).toBe("jpg-images.zip")
       expect(all.bytes.includes("a.jpg")).toBe(true)
       expect(all.bytes.includes("b.jpg")).toBe(true)
+    })
+  })
+
+  context("when a person downloads images with old file dates as a ZIP", () => {
+    it("doesn't date them by their files", async ({ page }, info) => {
+      const paths = await datedCopies(info, sample, new Date(2019, 4, 4), ["a.webp", "b.webp"])
+      await page.locator('input[type="file"]').setInputFiles(paths)
+      await expect(page.getByText("2 JPGs are ready.")).toBeVisible()
+      const all = await download(page, () =>
+        page.getByRole("button", { name: "Download all as ZIP" }).click(),
+      )
+      const year = new Date().getFullYear()
+      expect(datesIn(all.bytes).map((date) => date.getFullYear())).toEqual([year, year])
     })
   })
 

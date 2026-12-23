@@ -74,6 +74,9 @@ const free = (stem: string, extension: string, taken: ReadonlySet<string>): stri
   return names.at(-1) ?? stem
 }
 
+/** ZIP dates start in 1980. An earlier one would come out as a date far in the future. */
+const zipCanSay = (time: number): boolean => new Date(time).getFullYear() >= 1980
+
 /**
  * The results to download, by the file they are from, in the order of the list. No two have the
  * same name, as they may end up in one folder.
@@ -91,10 +94,12 @@ export const entriesOf = (
         const stem = stemOf(file.name)
         const name = free(outputs.length > 1 ? `${stem}-${index + 1}` : stem, extension, taken)
         taken.add(name.toLowerCase())
+        const kept = detailed ? output.detailed : undefined
+        // The file's date is often when the photo was taken, so it is one of the details.
         return {
           name,
-          blob: (detailed && output.detailed) || output.blob,
-          modified: file.lastModified,
+          blob: kept ?? output.blob,
+          modified: kept && zipCanSay(file.lastModified) ? file.lastModified : undefined,
         }
       })
       return [file, entries]

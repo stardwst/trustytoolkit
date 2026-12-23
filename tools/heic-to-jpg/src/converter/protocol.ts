@@ -27,7 +27,8 @@ export type Converted = { outputs: Output[]; losses: Loss[] }
 
 export type Conversion = Converted | { problem: Problem }
 
-export type Entry = { name: string; blob: Blob; modified: number }
+/** `modified` is the date a ZIP gives the file. Without one it is the time it is packed. */
+export type Entry = { name: string; blob: Blob; modified?: number }
 
 /** What the page asks of the worker. Blobs are only references, so passing them copies nothing. */
 export type Job = { type: "convert"; file: File } | { type: "zip"; entries: Entry[] }

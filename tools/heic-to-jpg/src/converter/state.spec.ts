@@ -85,9 +85,32 @@ describe("the ZIP", () => {
 })
 
 describe("the results", () => {
-  it("are called like their files, and keep the time", () => {
-    const [[entry] = []] = [...entriesOf(after(listed(a), converted(a)), "jpg", false).values()]
-    expect(entry).toMatchObject({ name: "a.jpg", modified: 1 })
+  it("are called like their files", () => {
+    expect(namesOf(after(listed(a), converted(a)))).toEqual(["a.jpg"])
+  })
+
+  context("when they are dated", () => {
+    const detailed: Converted = {
+      outputs: [{ blob: new Blob(["bare"]), detailed: new Blob(["detailed"]) }],
+      losses: [],
+    }
+    const taken = new Date(2019, 4, 4).getTime()
+    const photo = new File(["p"], "p.heic", { lastModified: taken })
+    const dates = (file: File, keep: boolean, conversion = detailed) =>
+      [...entriesOf(after(listed(file), converted(file, conversion)), "jpg", keep).values()]
+        .flat()
+        .map(({ modified }) => modified)
+
+    it("don't give away their file's date, unless the details are kept", () => {
+      expect(dates(photo, false)).toEqual([undefined])
+      expect(dates(photo, true)).toEqual([taken])
+      expect(dates(photo, true, result())).toEqual([undefined])
+    })
+
+    it("leave out a date that a ZIP can't say", () => {
+      const old = new File(["o"], "o.heic", { lastModified: 0 })
+      expect(dates(old, true)).toEqual([undefined])
+    })
   })
 
   it("only lose the last ending", () => {

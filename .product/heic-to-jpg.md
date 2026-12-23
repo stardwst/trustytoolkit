@@ -44,6 +44,8 @@ photos uploaded, although they are private and often say where they were taken.
   accident.
 - **Keep the date, location and camera details in the JPGs** puts them back in. It appears when a
   photo has them, and works at once, without converting again.
+- In the ZIP, a JPG is dated when the ZIP is made, as a photo's file date is often when it was taken.
+  With the details kept, a JPG that has them gets its photo's file date.
 
 ### Privacy
 
