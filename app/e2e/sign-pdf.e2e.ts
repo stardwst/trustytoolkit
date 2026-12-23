@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from "node:child_process"
 import { readFile, rm, writeFile } from "node:fs/promises"
 
 import {
@@ -88,6 +89,55 @@ const signed = async (page: Page, name = "Lease-signed.pdf") => {
   expect(file.suggestedFilename()).toBe(name)
   const bytes = await readFile(await file.path())
   return { bytes, doc: await PDFDocument.load(bytes) }
+}
+
+/** A file that pdf-lib didn't write, with one of the things that other writers make. */
+const fixture = async (name: string): Promise<Upload> => ({
+  name: `${name}.pdf`,
+  mimeType: "application/pdf",
+  buffer: await readFile(new URL(`../../tools/sign-pdf/fixtures/${name}.pdf`, import.meta.url)),
+})
+
+/** Poppler, a reader that had no part in making the signed file. */
+const canRender = spawnSync("pdftoppm", ["-v"]).error === undefined
+
+type Point = { x: number; y: number }
+
+/** The first page as Poppler draws it, one pixel for each point. */
+const render = async (bytes: Uint8Array, path: string) => {
+  await writeFile(`${path}.pdf`, bytes)
+  execFileSync("pdftoppm", ["-q", "-r", "72", "-f", "1", "-singlefile", `${path}.pdf`, path])
+  const image = await readFile(`${path}.ppm`)
+  const [header = "", width = "", height = ""] =
+    /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(image.toString("latin1", 0, 40)) ?? []
+  const pixels = image.subarray(header.length)
+  return { width: Number(width), height: Number(height), pixels }
+}
+
+type Render = Awaited<ReturnType<typeof render>>
+
+/** The pixels in the dark blue of the signature's ink. */
+const inkIn = ({ width, height, pixels }: Render): Point[] =>
+  Array.from({ length: width * height }, (_, at) => at)
+    .filter((at) => (pixels[at * 3 + 2] ?? 0) - (pixels[at * 3] ?? 0) > 30)
+    .map((at) => ({ x: at % width, y: Math.floor(at / width) }))
+
+const boundsOf = (points: Point[]) => {
+  const across = points.map(({ x }) => x)
+  const down = points.map(({ y }) => y)
+  const [left, top] = [Math.min(...across), Math.min(...down)]
+  return { left, top, right: Math.max(...across) + 1, bottom: Math.max(...down) + 1 }
+}
+
+/** Where the preview shows a signature, in points from the top left of a page 600 points wide. */
+const shown = async (page: Page, name = "Signature 1") => {
+  const sheet = await page.getByRole("img", { name: /^Page 1 of/ }).boundingBox()
+  const box = await button(page, name).locator("svg").boundingBox()
+  if (sheet === null || box === null) throw new Error("It isn't on the screen.")
+  const scale = 600 / sheet.width
+  const left = (box.x - sheet.x) * scale
+  const top = (box.y - sheet.y) * scale
+  return { left, top, right: left + box.width * scale, bottom: top + box.height * scale }
 }
 
 describe("Sign PDF", () => {
@@ -326,6 +376,41 @@ describe("Sign PDF", () => {
       await button(page, "Previous page").click()
       await expect(announced("Page 2 of 3")).toBeAttached()
     })
+  })
+
+  context("when another writer left a page's coordinates changed", () => {
+    for (const name of ["stray-restore", "restore-in-comment"]) {
+      it(`signs where the preview shows it (${name})`, async ({ page }, testInfo) => {
+        it.skip(!canRender, "Poppler isn't installed.")
+        const file = await fixture(name)
+        await choose(page, file)
+        await button(page, "Add signature").click()
+        await typeSignature(page)
+        const expected = await shown(page)
+        const { bytes } = await signed(page, `${name}-signed.pdf`)
+
+        const before = await render(file.buffer, testInfo.outputPath("before"))
+        const after = await render(bytes, testInfo.outputPath("after"))
+        const found = boundsOf(inkIn(after))
+        for (const side of ["left", "top", "right", "bottom"] as const) {
+          expect(Math.abs(found[side] - expected[side]), side).toBeLessThan(3)
+        }
+        // The rest of the page looks as it did. The margin is for the ink's soft edges.
+        const changed = Array.from({ length: before.width * before.height }, (_, at) => at).filter(
+          (at) => {
+            const [x, y] = [at % before.width, Math.floor(at / before.width)]
+            const inside =
+              x >= found.left - 2 &&
+              x < found.right + 2 &&
+              y >= found.top - 2 &&
+              y < found.bottom + 2
+            const pixel = (image: Render) => image.pixels.subarray(at * 3, at * 3 + 3)
+            return !inside && !pixel(before).equals(pixel(after))
+          },
+        )
+        expect(changed).toEqual([])
+      })
+    }
   })
 
   context("when the PDF already has a digital signature", () => {

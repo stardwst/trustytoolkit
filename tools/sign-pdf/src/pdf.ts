@@ -22,6 +22,7 @@ import {
 } from "@cantoo/pdf-lib"
 
 import { boxAround, cornersOf, ink, type Art } from "./art.ts"
+import { savesOf } from "./content.ts"
 import { isDynamic, signaturesIn, uncover } from "./fields.ts"
 import { apply, type Matrix } from "./placement.ts"
 
@@ -136,22 +137,41 @@ const register = ({ context }: PDFDocument, { paths, box }: Art): PDFRef => {
 }
 
 /**
- * How many times a page saves its coordinates without restoring them. What is drawn after it would
- * end up elsewhere. pdf-lib makes up for one that is missing, but not for more.
+ * Makes a page's content safe to draw after, and says how many times it saves its coordinates without
+ * restoring them. So many are to be restored, or what is drawn next would end up elsewhere. A `Q`
+ * with nothing to restore would undo the `q` that pdf-lib puts around the content, so it is left out:
+ * readers pass over it, and the page looks the same without it.
  */
-const leftOpen = (page: PDFPage): number => {
+const settle = (page: PDFPage): number => {
+  const { context } = page.doc
   const contents = page.node.Contents()
-  const streams =
+  const entries =
     contents instanceof PDFArray
-      ? contents.asArray().map((_, index) => contents.lookup(index))
-      : [contents]
-  const code = streams
-    .filter((stream) => stream instanceof PDFRawStream)
-    .map((stream) => textOf(decodePDFRawStream(stream).decode()))
-    .join("\n")
-    .replace(/\((?:\\[^]|[^\\()])*\)/g, "()")
-  const count = (operator: RegExp) => code.match(operator)?.length ?? 0
-  return Math.max(count(/(?<!\S)q(?!\S)/g) - count(/(?<!\S)Q(?!\S)/g), 0)
+      ? contents.asArray()
+      : [page.node.get(PDFName.of("Contents"))].filter((entry) => entry !== undefined)
+  let length = 0
+  const streams = entries.map((entry) => {
+    const stream = context.lookup(entry)
+    const bytes =
+      stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : new Uint8Array()
+    const start = length
+    // With the line break that keeps one stream's last word apart from the next one's first.
+    length += bytes.length + 1
+    return { entry, bytes, start }
+  })
+  const { open, stray } = savesOf(streams.map(({ bytes }) => textOf(bytes)).join("\n"))
+  if (stray.length === 0) return open
+
+  const kept = streams.map(({ entry, bytes, start }) => {
+    const own = stray.map((at) => at - start).filter((at) => at >= 0 && at < bytes.length)
+    if (own.length === 0) return entry
+    const changed = bytes.slice()
+    own.forEach((at) => (changed[at] = " ".charCodeAt(0)))
+    // A new stream, as another page may have the old one too.
+    return context.register(context.flateStream(changed))
+  })
+  page.node.set(PDFName.of("Contents"), context.obj(kept))
+  return open
 }
 
 /** Whether the file ends as it should, so that a reader finds what is added after its end. */
@@ -194,7 +214,7 @@ export const sign = async (
   for (const [index, page] of doc.getPages().entries()) {
     const own = drawings.filter((drawing) => drawing.page === index)
     if (own.length === 0) continue
-    const open = leftOpen(page)
+    const open = settle(page)
     page.pushOperators(...Array.from({ length: open }, () => popGraphicsState()))
     uncover(
       page,

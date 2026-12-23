@@ -14,9 +14,22 @@ import {
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Art } from "./art.ts"
+import { savesOf } from "./content.ts"
 import { check, sign, type Drawing } from "./pdf.ts"
 
 const name = PDFName.of
+
+/** Files that pdf-lib didn't write. Each has one of the things that other writers make. */
+const fixtures = import.meta.glob<string>("../fixtures/*.pdf", {
+  query: "?inline",
+  import: "default",
+  eager: true,
+})
+
+const fixture = (file: string): Uint8Array => {
+  const [, data = ""] = (fixtures[`../fixtures/${file}.pdf`] ?? "").split(",")
+  return Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))
+}
 
 const pdf = async (build: (doc: PDFDocument, page: PDFPage) => void | Promise<void> = () => {}) => {
   const doc = await PDFDocument.create()
@@ -238,6 +251,18 @@ describe("sign", () => {
       expect(count("q") - count("Q")).toBe(1)
     })
   })
+
+  context.each(["stray-restore", "restore-in-comment"])(
+    "when another writer left a page unbalanced (%s)",
+    (file) => {
+      it("restores every save that is open, before it draws", async () => {
+        const result = await PDFDocument.load(await sign(fixture(file), [at(10, 20)]))
+        const [before = ""] = codeOf(result.getPage(0)).split("/Signature")
+        // Only the one that belongs to the signature itself is open, and no Q was without a q.
+        expect(savesOf(before)).toEqual({ open: 1, stray: [] })
+      })
+    },
+  )
 
   context("when the end of the file is broken", () => {
     it("writes the file anew, so that readers find the signature", async () => {
