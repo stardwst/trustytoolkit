@@ -63,10 +63,7 @@ describe("readPng", () => {
   context("when it says which way up it is", () => {
     // A TIFF file with one entry: orientation 6, a quarter turn.
     const exif = [
-      ...letters("II*\0"),
-      ...[8, 0, 0, 0, 1, 0],
-      ...[0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0],
-      ...[0, 0, 0, 0],
+      73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
     ]
 
     it("keeps that with the pixels", async () => {
