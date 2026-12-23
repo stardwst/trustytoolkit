@@ -1,0 +1,342 @@
+import { readFile, rm, writeFile } from "node:fs/promises"
+
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFString,
+  StandardFonts,
+} from "@cantoo/pdf-lib"
+import type { Locator, Page } from "@playwright/test"
+
+import { context, describe, expect, it, openTool } from "./test.ts"
+
+type Upload = { name: string; mimeType: string; buffer: Buffer }
+
+const upload = async (name: string, doc: PDFDocument): Promise<Upload> => ({
+  name,
+  mimeType: "application/pdf",
+  buffer: Buffer.from(await doc.save()),
+})
+
+/** Pages of 600 by 800 points, each with a place to sign and one for the date. */
+const lease = async (pages = 1): Promise<PDFDocument> => {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  Array.from({ length: pages }, () => doc.addPage([600, 800])).forEach((page) => {
+    page.drawText("Lease agreement", { x: 60, y: 720, size: 20, font })
+    page.drawText("Signature:", { x: 60, y: 200, size: 12, font })
+    page.drawText("Date:", { x: 360, y: 200, size: 12, font })
+  })
+  return doc
+}
+
+const choose = (page: Page, ...files: Upload[]) =>
+  page.locator('input[type="file"]').setInputFiles(files)
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+
+const centerOf = async (target: Locator): Promise<[number, number]> => {
+  const box = await target.boundingBox()
+  if (box === null) throw new Error("It isn't on the screen.")
+  return [box.x + box.width / 2, box.y + box.height / 2]
+}
+
+const drag = async (page: Page, target: Locator, x: number, y: number) => {
+  const [fromX, fromY] = await centerOf(target)
+  await page.mouse.move(fromX, fromY)
+  await page.mouse.down()
+  await page.mouse.move(fromX + x, fromY + y, { steps: 5 })
+  await page.mouse.up()
+}
+
+const typeSignature = async (page: Page, name = "Ann Lee") => {
+  await page.getByRole("textbox", { name: "Or type your name" }).fill(name)
+  await button(page, "Use signature").click()
+}
+
+const chooseLine = async (page: Page, line: string) => {
+  await page.getByRole("combobox", { name: "Put it by a line of text" }).click()
+  await page.getByRole("option", { name: line, exact: true }).click()
+}
+
+type Placed = { left: number; bottom: number }
+
+/** Where signatures and dates are on each page of a PDF, by the matrix each is drawn with. */
+const placedIn = (doc: PDFDocument): Placed[][] =>
+  doc.getPages().map(({ node }) => {
+    const contents = node.lookupMaybe(PDFName.of("Contents"), PDFArray)
+    const code = (contents?.asArray() ?? [])
+      .map((_, index) => contents?.lookup(index))
+      .filter((stream) => stream instanceof PDFRawStream)
+      .map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1"))
+      .join("\n")
+    return [...code.matchAll(/q\s+([-\d. ]+) cm\s+\/Signature\S* Do/g)].map(([, matrix = ""]) => {
+      const [, , , , left = 0, bottom = 0] = matrix.split(" ").map(Number)
+      return { left, bottom }
+    })
+  })
+
+const signed = async (page: Page, name = "Lease-signed.pdf") => {
+  await button(page, "Sign PDF").click()
+  await expect(page.getByText("Your PDF is ready.")).toBeVisible()
+  const download = page.waitForEvent("download")
+  await page.getByRole("link", { name: "Download" }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(name)
+  const bytes = await readFile(await file.path())
+  return { bytes, doc: await PDFDocument.load(bytes) }
+}
+
+describe("Sign PDF", () => {
+  it.beforeEach(async ({ page }) => {
+    await openTool(page, "/sign-pdf")
+  })
+
+  it("says that it isn't a digital signature", async ({ page }) => {
+    await expect(page.getByText("It isn't a certificate-based digital signature")).toBeVisible()
+  })
+
+  context("when a person draws their signature", () => {
+    it("puts it on the page where they drag it", async ({ page, expectAccessible }) => {
+      const file = await upload("Lease.pdf", await lease())
+      await choose(page, file)
+      await button(page, "Add signature").click()
+      await expect(page.getByRole("dialog", { name: "Your signature" })).toBeVisible()
+      await expect(button(page, "Use signature")).toBeDisabled()
+      const pad = page.getByRole("img", { name: "Area to draw your signature in" })
+      await drag(page, pad, 60, 20)
+      await expect(button(page, "Use signature")).toBeEnabled()
+      await expectAccessible()
+      await button(page, "Use signature").click()
+
+      const mark = button(page, "Signature 1")
+      await expect(mark).toBeFocused()
+      await expect(mark).toBeInViewport({ ratio: 1 })
+      await expectAccessible()
+      const [x, y] = await centerOf(mark)
+      await drag(page, mark, -40, -50)
+      const [movedX, movedY] = await centerOf(mark)
+      expect(movedX).toBeCloseTo(x - 40, 0)
+      expect(movedY).toBeCloseTo(y - 50, 0)
+
+      const { bytes, doc } = await signed(page)
+      expect(placedIn(doc)[0]).toHaveLength(1)
+      // All that was there before is untouched.
+      expect(bytes.subarray(0, file.buffer.length).equals(file.buffer)).toBe(true)
+      await expectAccessible()
+    })
+
+    it("lets them take back a stroke", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      const pad = page.getByRole("img", { name: "Area to draw your signature in" })
+      await drag(page, pad, 60, 20)
+      await button(page, "Undo").click()
+      await expect(button(page, "Use signature")).toBeDisabled()
+    })
+  })
+
+  context("when a person uses a finger", () => {
+    it("draws, and moves the signature, without scrolling the page", async ({ page, isMobile }) => {
+      it.skip(!isMobile, "Only a phone has touch here.")
+      const session = await page.context().newCDPSession(page)
+      const swipe = async (target: Locator, x: number, y: number) => {
+        const [fromX, fromY] = await centerOf(target)
+        const touch = (type: "touchStart" | "touchMove", share: number) =>
+          session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: [{ x: fromX + x * share, y: fromY + y * share }],
+          })
+        await touch("touchStart", 0)
+        await touch("touchMove", 0.3)
+        await touch("touchMove", 0.6)
+        await touch("touchMove", 1)
+        // The finger rests before it lifts. After a flick, the browser would ignore the next tap.
+        await page.waitForTimeout(150)
+        await touch("touchMove", 1)
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").tap()
+      await swipe(page.getByRole("img", { name: "Area to draw your signature in" }), 80, 20)
+      await button(page, "Use signature").tap()
+
+      const mark = button(page, "Signature 1")
+      const scrolled = await page.evaluate(() => window.scrollY)
+      const [x, y] = await centerOf(mark)
+      await swipe(mark, 50, -60)
+      const [movedX, movedY] = await centerOf(mark)
+      expect(movedX).toBeCloseTo(x + 50, 0)
+      expect(movedY).toBeCloseTo(y - 60, 0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+    })
+  })
+
+  context("when a person uses only the keyboard", () => {
+    it("lets them sign by what the page says", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").press("Enter")
+      await page.getByRole("textbox", { name: "Or type your name" }).pressSequentially("Zoë Łęcka")
+      await expect(button(page, "Use signature")).toBeEnabled()
+      await page.keyboard.press("Enter")
+
+      const mark = button(page, "Signature 1")
+      await expect(mark).toBeFocused()
+      const line = page.getByRole("combobox", { name: "Put it by a line of text" })
+      await line.press("Enter")
+      await page.keyboard.type("Sig")
+      await page.keyboard.press("Enter")
+      await expect(page.getByText(/Signature 1 is by “Signature:”/)).toBeAttached()
+
+      const before = placedIn((await signed(page)).doc)[0]?.[0]
+      await mark.press("Shift+ArrowRight")
+      await mark.press("ArrowUp")
+      await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
+      const after = placedIn((await signed(page)).doc)[0]?.[0]
+      expect((after?.left ?? 0) - (before?.left ?? 0)).toBeCloseTo(20, 1)
+      expect((after?.bottom ?? 0) - (before?.bottom ?? 0)).toBeCloseTo(2, 1)
+
+      await mark.press("Delete")
+      await expect(mark).toHaveCount(0)
+      await expect(button(page, "Add signature")).toBeFocused()
+      await expect(button(page, "Sign PDF")).toHaveCount(0)
+    })
+  })
+
+  context("when a contract has several places to sign", () => {
+    it("signs and dates each page that they choose", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease(3)))
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      await chooseLine(page, "Signature:")
+      await button(page, "Add date").click()
+      await expect(button(page, "Date 1")).toBeFocused()
+      await chooseLine(page, "Date:")
+      await page.getByRole("combobox", { name: "Date format" }).click()
+      await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
+
+      await page.getByRole("textbox", { name: "Page" }).fill("3")
+      await expect(page.getByRole("img", { name: "Page 3 of 3" })).toBeVisible()
+      await expect(button(page, "Signature 1")).toHaveCount(0)
+      await button(page, "Add signature").click()
+      await expect(button(page, "Signature 2")).toBeFocused()
+      await expect(page.getByText("On pages: 1 and 3")).toBeVisible()
+
+      const [first, second, third] = placedIn((await signed(page)).doc)
+      expect(first).toHaveLength(2)
+      expect(second).toEqual([])
+      expect(third).toHaveLength(1)
+    })
+  })
+
+  context("when a person resizes a signature", () => {
+    it("keeps its proportions", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      const drawing = button(page, "Signature 1").locator("svg")
+      const before = await drawing.boundingBox()
+      await drag(page, page.locator("[data-resize]"), 30, 10)
+      const after = await drawing.boundingBox()
+      expect(after?.width).toBeCloseTo((before?.width ?? 0) + 30, 0)
+      const ratioOf = (box: typeof before) => (box?.width ?? 0) / (box?.height ?? 1)
+      expect(ratioOf(after)).toBeCloseTo(ratioOf(before), 1)
+    })
+  })
+
+  context("when a person signs another PDF", () => {
+    it("keeps the signature, but not where it was", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      await expect(button(page, "Signature 1")).toBeVisible()
+      await choose(page, await upload("Annex.PDF", await lease()))
+      await expect(button(page, "Remove Annex.PDF")).toBeVisible()
+      await expect(button(page, "Signature 1")).toHaveCount(0)
+      await button(page, "Add signature").click()
+      await expect(button(page, "Signature 1")).toBeVisible()
+      await signed(page, "Annex-signed.pdf")
+    })
+  })
+
+  context("when the handwriting lacks a letter", () => {
+    it("says which, and suggests to draw", async ({ page, expectAccessible }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await page.getByRole("textbox", { name: "Or type your name" }).fill("山田")
+      await expect(page.getByText("The handwriting doesn't have “山” and “田”.")).toBeVisible()
+      await expect(button(page, "Use signature")).toBeDisabled()
+      await expectAccessible()
+    })
+  })
+
+  context("when the PDF already has a digital signature", () => {
+    it("warns that it won't be valid", async ({ page, expectAccessible }) => {
+      const doc = await lease()
+      const { context: objects } = doc
+      const field = objects.register(
+        objects.obj({
+          FT: "Sig",
+          T: PDFString.of("signature"),
+          V: { Type: "Sig", Name: PDFString.of("Ann") },
+        }),
+      )
+      doc.catalog.set(PDFName.of("AcroForm"), objects.obj({ Fields: [field], SigFlags: 3 }))
+      await choose(page, await upload("Lease.pdf", doc))
+      await expect(page.getByText("This PDF has a digital signature.")).toBeVisible()
+      await expectAccessible()
+    })
+  })
+
+  context("when a file can't be used", () => {
+    it("says why, and takes another one", async ({ page, expectAccessible }) => {
+      const locked = await lease()
+      await locked.encrypt({ userPassword: "secret", ownerPassword: "secret" })
+      await choose(page, await upload("locked.pdf", locked))
+      await expect(page.getByText("locked.pdf is protected with a password")).toBeVisible()
+      await expectAccessible()
+      const broken = { name: "broken.pdf", mimeType: "application/pdf" }
+      await choose(page, { ...broken, buffer: Buffer.from("%PDF-1.7 cut") })
+      await expect(page.getByText("broken.pdf is damaged")).toBeVisible()
+      await choose(page, { ...broken, name: "fake.pdf", buffer: Buffer.from("not a PDF") })
+      await expect(page.getByText("fake.pdf isn't a PDF")).toBeVisible()
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await expect(page.getByText("fake.pdf isn't a PDF")).toHaveCount(0)
+      await expect(button(page, "Add signature")).toBeEnabled()
+    })
+  })
+
+  context("when the file is gone by the time it is signed", () => {
+    it("says that it failed, and keeps the signature", async ({ page }, testInfo) => {
+      const path = testInfo.outputPath("Lease.pdf")
+      await writeFile(path, (await upload("Lease.pdf", await lease())).buffer)
+      await page.locator('input[type="file"]').setInputFiles(path)
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      await rm(path)
+      await button(page, "Sign PDF").click()
+      await expect(page.getByText("The PDF couldn't be signed.")).toBeVisible()
+      await expect(button(page, "Signature 1")).toBeVisible()
+    })
+  })
+
+  it("sends nothing anywhere", async ({ page }) => {
+    const sent: string[] = []
+    const problems: string[] = []
+    page.on("request", (request) => {
+      if (request.method() !== "GET") sent.push(request.url())
+    })
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text())
+    })
+    await choose(page, await upload("Lease.pdf", await lease()))
+    await button(page, "Add signature").click()
+    await typeSignature(page)
+    await signed(page)
+    expect(sent).toEqual([])
+    expect(problems).toEqual([])
+  })
+})
