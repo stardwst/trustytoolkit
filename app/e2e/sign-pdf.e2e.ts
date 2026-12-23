@@ -98,8 +98,11 @@ const fixture = async (name: string): Promise<Upload> => ({
   buffer: await readFile(new URL(`../../tools/sign-pdf/fixtures/${name}.pdf`, import.meta.url)),
 })
 
-/** Poppler, a reader that had no part in making the signed file. */
-const canRender = spawnSync("pdftoppm", ["-v"]).error === undefined
+/**
+ * Poppler, a reader that had no part in making the signed file. Not everyone who runs these tests has
+ * it, but CI does. If it is ever missing there, the tests that need it fail instead of being skipped.
+ */
+const usesPoppler = Boolean(process.env.CI) || spawnSync("pdftoppm", ["-v"]).error === undefined
 
 type Point = { x: number; y: number }
 
@@ -381,7 +384,7 @@ describe("Sign PDF", () => {
   context("when another writer left a page's coordinates changed", () => {
     for (const name of ["stray-restore", "restore-in-comment"]) {
       it(`signs where the preview shows it (${name})`, async ({ page }, testInfo) => {
-        it.skip(!canRender, "Poppler isn't installed.")
+        it.skip(!usesPoppler, "Poppler isn't installed.")
         const file = await fixture(name)
         await choose(page, file)
         await button(page, "Add signature").click()
@@ -436,14 +439,14 @@ describe("Sign PDF", () => {
       // What Poppler makes of it bears the notice out: none of the ink is left to see.
       const hidden = await signed(page, "text-box-signed.pdf")
       await expect(notice).toBeVisible()
-      if (canRender) {
+      if (usesPoppler) {
         expect(inkIn(await render(hidden.bytes, testInfo.outputPath("under")))).toEqual([])
       }
 
       await press("Shift+ArrowDown", 10)
       await expect(notice).toHaveCount(0)
       const clear = await signed(page, "text-box-signed.pdf")
-      if (canRender) {
+      if (usesPoppler) {
         expect(inkIn(await render(clear.bytes, testInfo.outputPath("clear")))).not.toEqual([])
       }
     })
