@@ -1,0 +1,85 @@
+import { crc32 } from "node:zlib"
+
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+
+import { concat, exif, jpeg, png, webp } from "./fixtures.ts"
+import { pngChunks, webpChunks } from "./inspect.ts"
+import { clean } from "./metadata.ts"
+
+const read = (bytes: Uint8Array | undefined): string => String.fromCharCode(...(bytes ?? []))
+const place = "52.2297 N"
+
+describe("clean", () => {
+  context("when the image is a JPG", () => {
+    it("takes out the place, notes and other pictures, and keeps the colors", () => {
+      const text = read(clean(jpeg({ after: "a video" }), "jpeg"))
+      for (const gone of [place, "xap", "MPF", "made by", "a video"]) {
+        expect(text).not.toContain(gone)
+      }
+      expect(text).toContain("JFIF")
+      expect(text).toContain("ICC_PROFILE\0P3")
+      expect(text.endsWith("\u0004\u00ff\0\u0005\u00ff\u00d0\u0006\u00ff\u00d9")).toBe(true)
+    })
+
+    it("changes nothing that is left when it is done again", () => {
+      const once = clean(jpeg({ orientation: 6 }), "jpeg")
+      expect(clean(once ?? new Uint8Array(), "jpeg")).toEqual(once)
+    })
+
+    it("still says how the camera was held", () => {
+      expect(read(clean(jpeg(), "jpeg"))).not.toContain("Exif")
+      expect(read(clean(jpeg({ orientation: 6 }), "jpeg"))).toContain(
+        "Exif\0\0MM\0*\0\0\0\u0008\0\u0001\u0001\u0012\0\u0003\0\0\0\u0001\0\u0006",
+      )
+    })
+  })
+
+  context("when the image is a PNG", () => {
+    const file = png([
+      ["iCCP", "P3"],
+      ["tEXt", "Comment by someone"],
+      ["eXIf", exif(3)],
+    ])
+
+    it("takes out notes, and keeps colors and orientation", () => {
+      const cleaned = clean(file, "png") ?? new Uint8Array()
+      const chunks = [...pngChunks(cleaned)]
+      expect(chunks.map(({ name }) => name)).toEqual(["IHDR", "eXIf", "iCCP", "IDAT", "IEND"])
+      expect(read(cleaned)).not.toContain(place)
+    })
+
+    it("gives the part it writes a valid checksum", () => {
+      const cleaned = clean(file, "png") ?? new Uint8Array()
+      const { start, end } = [...pngChunks(cleaned)].find(({ name }) => name === "eXIf")!
+      const view = new DataView(cleaned.buffer)
+      expect(view.getUint32(end - 4)).toBe(crc32(cleaned.subarray(start + 4, end - 4)))
+    })
+  })
+
+  context("when the image is a WebP", () => {
+    // Its header says that it has a color profile, EXIF and XMP.
+    const header = concat([0x20 | 8 | 4], "012345678")
+
+    it("takes out notes, and says so in its header", () => {
+      const file = webp(
+        ["VP8X", header],
+        ["ICCP", "P3 "],
+        ["VP8 ", "photo"],
+        ["EXIF", exif(1)],
+        ["XMP ", "<gps/>"],
+      )
+      const cleaned = clean(file, "webp") ?? new Uint8Array()
+      const chunks = [...webpChunks(cleaned)]
+      expect(chunks.map(({ name }) => name)).toEqual(["VP8X", "ICCP", "VP8 "])
+      expect(chunks[0]?.data[0]).toBe(0x20)
+      expect(new DataView(cleaned.buffer).getUint32(4, true)).toBe(cleaned.length - 8)
+    })
+  })
+
+  context("when a file isn't put together as it should be", () => {
+    it("gives nothing back, so that nobody takes it for clean", () => {
+      expect(clean(jpeg().subarray(0, -2), "jpeg")).toBeUndefined()
+      expect(clean(png().subarray(0, 40), "png")).toBeUndefined()
+    })
+  })
+})

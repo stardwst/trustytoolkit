@@ -1,0 +1,69 @@
+import { defineTool } from "@trustytoolkit/utils/tool"
+
+const tool = defineTool({
+  slug: "compress-image",
+  messages: {
+    en: {
+      title: "Compress Image",
+      description: "Make JPG, PNG and WebP images smaller in file size, in the same format.",
+      activeDescription: "Choose how small the files should get.",
+      privacy: {
+        label: "Your images stay on this device.",
+        explanation:
+          "Your browser compresses the images on this device. Trusty Toolkit never receives them. The new files leave out notes such as where and when a photo was taken. Closing or reloading this page clears the list. Your originals and any images you downloaded stay on your device.",
+      },
+      files: {
+        label: "Images",
+        choose: "Choose images",
+        prompt: "or drop JPG, PNG or WebP files here",
+        add: "Add another image",
+        single: "1 image",
+        multiple: "{count} images",
+        remove: "Remove",
+        removeFile: "Remove {file}",
+        rejected: "{file} can't be used.",
+        exists:
+          "The list already has a file with the same name and size as {file}. To add both, rename one.",
+      },
+      problems: {
+        format: "{file} isn't a JPG, PNG or WebP image.",
+        animated: "{file} is animated. Only still images can be compressed here.",
+        damaged: "{file} is damaged, or too big for this device.",
+        blocked:
+          "This browser blocks pages from reading images, so {file} can't be compressed. Allow canvas access for this site, or use another browser.",
+        unread: "{file} can't be read. Try to add it again.",
+      },
+      strength: {
+        label: "Compression",
+        light: { label: "Light", hint: "Looks the same" },
+        balanced: { label: "Balanced", hint: "Hard to tell apart" },
+        strong: { label: "Strong", hint: "Smallest, may look softer" },
+        limit: { label: "Size limit", hint: "Fits an upload limit" },
+      },
+      limit: {
+        label: "Largest size for each image, in KB",
+        hint: "1 MB is 1000 KB. If lower quality isn't enough, the image also gets fewer pixels.",
+        error: "Enter a whole number from 1 to 100000.",
+      },
+      compress: "Compress images",
+      checking: "Checking your images…",
+      compressing: "Compressing",
+      result: "Now {size}, {percent} smaller",
+      same: "Already as small as it gets at this setting",
+      under: "Already under the limit: {size}",
+      shrunk: "{dimensions} pixels, to fit the limit",
+      over: "Couldn't get under the limit. This is the smallest: {size}",
+      failedFile: "Couldn't be compressed. It may be too big for this device.",
+      done: "Your images are ready.",
+      doneSingle: "Your image is ready.",
+      failed: "Some images couldn't be compressed. You can try those again.",
+      download: "Download",
+      downloadFile: "Download {file}",
+      downloadAll: "Download all as ZIP",
+    },
+  },
+})
+
+export type Messages = typeof tool.messages.en
+
+export default tool

@@ -1,0 +1,177 @@
+import { pngChunks, startsWith, webpChunks, type Format } from "./inspect.ts"
+
+const upright = 1
+
+/** How a camera says the picture is turned: a number from 1, upright, to 8. */
+const orientationOf = (exif: Uint8Array): number => {
+  const tiff = startsWith(exif, "Exif\0\0") ? exif.subarray(6) : exif
+  if (tiff.length < 8) return upright
+  const little = tiff[0] === 0x49
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
+  const list = view.getUint32(4, little)
+  if (list + 2 > tiff.length) return upright
+  const count = view.getUint16(list, little)
+  for (let index = 0; index < count; index += 1) {
+    const entry = list + 2 + index * 12
+    if (entry + 12 > tiff.length) return upright
+    if (view.getUint16(entry, little) === 0x0112) {
+      const value = view.getUint16(entry + 8, little)
+      return value >= 1 && value <= 8 ? value : upright
+    }
+  }
+  return upright
+}
+
+/** Metadata that says how the picture is turned, and nothing else. */
+const turned = (orientation: number): Uint8Array<ArrayBuffer> => {
+  const tiff = new Uint8Array(26)
+  const view = new DataView(tiff.buffer)
+  view.setUint32(0, 0x4d4d002a)
+  view.setUint32(4, 8)
+  view.setUint16(8, 1)
+  view.setUint16(10, 0x0112)
+  view.setUint16(12, 3)
+  view.setUint32(14, 1)
+  view.setUint16(18, orientation)
+  return tiff
+}
+
+const latin = (value: string) => Uint8Array.from(value, (char) => char.charCodeAt(0))
+
+const join = (parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
+  const whole = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
+  let offset = 0
+  for (const part of parts) {
+    whole.set(part, offset)
+    offset += part.length
+  }
+  return whole
+}
+
+/** Where the picture's data ends: at the first marker that isn't part of it. */
+const scanEnd = (bytes: Uint8Array, start: number): number => {
+  let index = bytes.indexOf(0xff, start)
+  while (index !== -1) {
+    const next = bytes[index + 1] ?? 0
+    if (next !== 0 && next !== 0xff && (next < 0xd0 || next > 0xd7)) return index
+    index = bytes.indexOf(0xff, index + 1)
+  }
+  throw new RangeError("The JPG is cut short.")
+}
+
+/** `APP0` to `APP15`, which programs use as they like, and comments. */
+const isNote = (marker: number): boolean => (marker >= 0xe0 && marker <= 0xef) || marker === 0xfe
+
+/** The notes that a program needs to show the colors right. */
+const isColor = (marker: number, data: Uint8Array): boolean =>
+  (marker === 0xe0 && startsWith(data, "JFIF\0")) ||
+  (marker === 0xe2 && startsWith(data, "ICC_PROFILE\0")) ||
+  (marker === 0xee && startsWith(data, "Adobe"))
+
+const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const parts: Uint8Array[] = []
+  let orientation = upright
+  let index = 2
+  for (;;) {
+    if (bytes[index] !== 0xff) throw new RangeError("The JPG is damaged.")
+    const marker = bytes[index + 1]
+    if (marker === undefined) throw new RangeError("The JPG is cut short.")
+    if (marker === 0xff) {
+      index += 1
+      continue
+    }
+    // The end of the picture. Phones put videos and second pictures after it.
+    if (marker === 0xd9) break
+    const end = index + 2 + (((bytes[index + 2] ?? 0) << 8) | (bytes[index + 3] ?? 0))
+    if (end > bytes.length || end < index + 4) throw new RangeError("The JPG is cut short.")
+    const data = bytes.subarray(index + 4, end)
+    if (marker === 0xe1 && startsWith(data, "Exif\0\0")) orientation = orientationOf(data)
+    const kept = !isNote(marker) || isColor(marker, data)
+    const last = marker === 0xda ? scanEnd(bytes, end) : end
+    if (kept) parts.push(bytes.subarray(index, last))
+    index = last
+  }
+  const exif = join([Uint8Array.of(0xff, 0xe1, 0, 34), latin("Exif\0\0"), turned(orientation)])
+  return join([
+    Uint8Array.of(0xff, 0xd8),
+    ...(orientation === upright ? [] : [exif]),
+    ...parts,
+    Uint8Array.of(0xff, 0xd9),
+  ])
+}
+
+const checksum = (bytes: Uint8Array): number => {
+  let sum = -1
+  for (const byte of bytes) {
+    sum ^= byte
+    for (let bit = 0; bit < 8; bit += 1) sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0)
+  }
+  return ~sum
+}
+
+const pngChunk = (name: string, data: Uint8Array): Uint8Array => {
+  const chunk = join([new Uint8Array(4), latin(name), data, new Uint8Array(4)])
+  const view = new DataView(chunk.buffer)
+  view.setUint32(0, data.length)
+  view.setInt32(chunk.length - 4, checksum(chunk.subarray(4, -4)))
+  return chunk
+}
+
+/** The parts of a PNG that decide what it looks like. */
+const visible = new Set("IHDR PLTE tRNS IDAT IEND sRGB gAMA cHRM iCCP cICP sBIT".split(" "))
+
+const cleanPng = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const chunks = [...pngChunks(bytes)]
+  const exif = chunks.find(({ name }) => name === "eXIf")
+  const orientation = exif ? orientationOf(exif.data) : upright
+  const [header, ...rest] = chunks
+    .filter(({ name }) => visible.has(name))
+    .map(({ start, end }) => bytes.subarray(start, end))
+  return join([
+    bytes.subarray(0, 8),
+    header ?? new Uint8Array(),
+    ...(orientation === upright ? [] : [pngChunk("eXIf", turned(orientation))]),
+    ...rest,
+  ])
+}
+
+const webpChunk = (name: string, data: Uint8Array): Uint8Array => {
+  const size = new Uint8Array(4)
+  new DataView(size.buffer).setUint32(0, data.length, true)
+  return join([latin(name), size, data, new Uint8Array(data.length % 2)])
+}
+
+const cleanWebp = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const chunks = [...webpChunks(bytes)]
+  const exif = chunks.find(({ name }) => name === "EXIF")
+  const orientation = exif ? orientationOf(exif.data) : upright
+  const parts = chunks
+    .filter(({ name }) => ["VP8X", "ICCP", "ALPH", "VP8 ", "VP8L"].includes(name))
+    .map(({ name, data }) => {
+      if (name !== "VP8X") return webpChunk(name, data)
+      const flags = new Uint8Array(data)
+      // The header says which other parts there are: 8 stands for EXIF and 4 for XMP.
+      flags[0] = ((flags[0] ?? 0) & ~12) | (orientation === upright ? 0 : 8)
+      return webpChunk(name, flags)
+    })
+  if (orientation !== upright) parts.push(webpChunk("EXIF", turned(orientation)))
+  const body = join([latin("WEBP"), ...parts])
+  const size = new Uint8Array(4)
+  new DataView(size.buffer).setUint32(0, body.length, true)
+  return join([latin("RIFF"), size, body])
+}
+
+const cleaners = { jpeg: cleanJpeg, png: cleanPng, webp: cleanWebp }
+
+/**
+ * The same picture, bit for bit, without what was noted in the file: where and when it was taken,
+ * with what, a thumbnail, or a video that belongs to it. Colors and the way it is turned stay.
+ * `undefined` if the file isn't put together as it should be, though it may still open.
+ */
+export const clean = (bytes: Uint8Array, format: Format): Uint8Array<ArrayBuffer> | undefined => {
+  try {
+    return cleaners[format](bytes)
+  } catch {
+    return undefined
+  }
+}

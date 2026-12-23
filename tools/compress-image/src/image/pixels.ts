@@ -1,0 +1,45 @@
+export type Size = { width: number; height: number }
+
+/** Four bytes for each pixel: red, green, blue and how opaque it is. */
+export type Pixels = Size & { data: Uint8ClampedArray<ArrayBuffer> }
+
+/** Part of a picture, as high as a few of its rows. */
+export type Strip = Pixels & { top: number }
+
+/** iPhones refuse a canvas with more than 16 million pixels, so a picture passes through in parts. */
+const area = 4_000_000
+
+/** Reads a decoded picture from top to bottom, holding only a part of it at a time. */
+export const strips = function* (bitmap: ImageBitmap): Generator<Strip> {
+  const { width, height } = bitmap
+  const rows = Math.min(height, Math.max(1, Math.floor(area / width)))
+  const canvas = new OffscreenCanvas(width, rows)
+  const brush = canvas.getContext("2d", { willReadFrequently: true })
+  if (brush === null) throw new Error("There is no canvas to read the picture with.")
+  for (let top = 0; top < height; top += rows) {
+    const part = Math.min(rows, height - top)
+    brush.clearRect(0, 0, width, rows)
+    brush.drawImage(bitmap, 0, -top)
+    yield { top, width, height: part, data: brush.getImageData(0, 0, width, part).data }
+  }
+}
+
+export const pixelsOf = (bitmap: ImageBitmap): Pixels => {
+  const { width, height } = bitmap
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (const strip of strips(bitmap)) data.set(strip.data, strip.top * width * 4)
+  return { width, height, data }
+}
+
+/**
+ * Whether a canvas gives back what was drawn on it. Browsers set to resist tracking return noise
+ * instead, which would end up in the picture.
+ */
+export const canRead = (): boolean => {
+  const brush = new OffscreenCanvas(16, 16).getContext("2d")
+  if (brush === null) return false
+  brush.fillStyle = "rgb(12, 130, 240)"
+  brush.fillRect(0, 0, 16, 16)
+  const { data } = brush.getImageData(0, 0, 16, 16)
+  return data.every((value, index) => Math.abs(value - ([12, 130, 240, 255][index % 4] ?? 0)) < 3)
+}

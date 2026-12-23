@@ -1,0 +1,94 @@
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+
+import { compress, type Image, type Tools } from "./compress.ts"
+import type { Recipe } from "./image/encode.ts"
+import type { Kind } from "./image/inspect.ts"
+
+const photo: Kind = { format: "jpeg", lossless: false, palette: false }
+const graphic: Kind = { format: "png", lossless: true, palette: false }
+
+const image = (kind: Kind, size: number): Image => ({
+  kind,
+  original: new Uint8Array(size),
+  pixels: { width: 100, height: 100, data: new Uint8ClampedArray(40_000) },
+})
+
+const lossy = ({ width, height }: { width: number; height: number }, recipe: Recipe) => {
+  if (recipe.format === "png") return recipe.colors ? 0.5 * width * height : width * height
+  return recipe.quality === "lossless" ? 2000 : (recipe.quality / 100) * width * height
+}
+
+/** Codecs whose files are as large as a made-up rule says, so that the choices can be seen. */
+const tools = (packed = 1): Tools => ({
+  encode: (pixels, recipe) => Promise.resolve(new Uint8Array(Math.round(lossy(pixels, recipe)))),
+  repack: (bytes) => Promise.resolve(new Uint8Array(Math.round(bytes.length * packed))),
+  scale: (pixels, size) => ({ ...pixels, ...size }),
+})
+
+describe("compress", () => {
+  it("makes the file smaller the stronger it is", async () => {
+    const sizes = await Promise.all(
+      (["light", "balanced", "strong"] as const).map(async (strength) => {
+        const { blob } = await compress(image(photo, 20_000), { strength }, tools())
+        return blob.size
+      }),
+    )
+    expect(sizes).toEqual([8500, 7500, 5500])
+  })
+
+  context("when the file can hardly get smaller", () => {
+    it("keeps the original's pixels rather than make it larger or worse", async () => {
+      for (const size of [3000, 7600]) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(image(photo, size), { strength: "balanced" }, tools())
+        expect(result).toMatchObject({ kept: true, blob: { size } })
+      }
+    })
+  })
+
+  context("when a PNG is compressed lightly", () => {
+    it("only packs it more tightly", async () => {
+      const result = await compress(image(graphic, 20_000), { strength: "light" }, tools(0.8))
+      expect(result).toMatchObject({ kept: true, blob: { size: 16_000 } })
+    })
+  })
+
+  context("when a WebP was saved without loss", () => {
+    it("stays without loss if that is smaller", async () => {
+      const logo: Kind = { format: "webp", lossless: true, palette: false }
+      const result = await compress(image(logo, 9000), { strength: "strong" }, tools())
+      expect(result.blob.size).toBe(2000)
+    })
+  })
+
+  context("when there is a limit", () => {
+    it("leaves a file alone that is already under it", async () => {
+      const result = await compress(image(photo, 9000), { limit: 9000 }, tools())
+      expect(result).toMatchObject({ kept: true, fits: true, blob: { size: 9000 } })
+    })
+
+    it("lowers the quality first", async () => {
+      const result = await compress(image(photo, 20_000), { limit: 7000 }, tools())
+      expect(result).toMatchObject({ width: 100, height: 100, fits: true })
+      expect(result.blob.size).toBeLessThanOrEqual(7000)
+      expect(result.blob.size).toBeGreaterThan(6400)
+    })
+
+    it("then takes away pixels, and keeps the proportions", async () => {
+      for (const kind of [photo, graphic]) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(image(kind, 20_000), { limit: 1000 }, tools())
+        expect(result.fits).toBe(true)
+        expect(result.width).toBeLessThan(60)
+        expect(result.width).toBe(result.height)
+        expect(result.blob.size).toBeLessThanOrEqual(1000)
+      }
+    })
+
+    it("says so if nothing is small enough", async () => {
+      const heavy: Tools = { ...tools(), encode: () => Promise.resolve(new Uint8Array(500)) }
+      const result = await compress(image(photo, 20_000), { limit: 100 }, heavy)
+      expect(result).toMatchObject({ fits: false, blob: { size: 500 } })
+    })
+  })
+})

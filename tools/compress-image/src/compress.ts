@@ -1,0 +1,173 @@
+import type { Made } from "./batch/protocol.ts"
+import type { Recipe } from "./image/encode.ts"
+import { types, type Kind } from "./image/inspect.ts"
+import type { Pixels, Size } from "./image/pixels.ts"
+import { fit } from "./search.ts"
+
+type Bytes = Uint8Array<ArrayBuffer>
+
+export type Strength = "light" | "balanced" | "strong"
+
+/** How strongly to compress, or the most bytes that the file may have. */
+export type Goal = { strength: Strength } | { limit: number }
+
+export type Compressed = Made & {
+  /** Whether the picture is still the original's, pixel for pixel. */
+  kept: boolean
+  /** Only `false` if there was a limit and nothing was small enough for it. */
+  fits: boolean
+}
+
+/** What compressing needs from the codecs, so that a spec can do without them. */
+export type Tools = {
+  encode: (pixels: Pixels, recipe: Recipe) => Promise<Bytes | undefined>
+  repack: (bytes: Bytes) => Promise<Bytes>
+  scale: (pixels: Pixels, size: Size) => Pixels
+}
+
+export type Image = {
+  kind: Kind
+  pixels: Pixels
+  /** The file as it came, without its metadata if that could be taken out. */
+  original: Bytes
+}
+
+/** Below this the loss in quality isn't worth it: the new file has to be 5% smaller at least. */
+const worthwhile = 0.95
+
+const quality: Record<Strength, number> = { light: 85, balanced: 75, strong: 55 }
+
+const colors = {
+  balanced: { count: 256, quality: 90, least: 50 },
+  strong: { count: 128, quality: 65, least: 20 },
+}
+
+const smallest = (files: (Bytes | undefined)[]): Bytes | undefined =>
+  files
+    .filter((file) => file !== undefined)
+    .reduce<Bytes | undefined>(
+      (best, file) => (best && best.length <= file.length ? best : file),
+      undefined,
+    )
+
+const squeeze = async (
+  { kind, pixels, original }: Image,
+  strength: Strength,
+  { encode, repack }: Tools,
+): Promise<{ bytes: Bytes; kept: boolean }> => {
+  const lossy = async (): Promise<Bytes | undefined> => {
+    if (kind.format === "png") {
+      return strength === "light"
+        ? undefined
+        : encode(pixels, { format: "png", colors: colors[strength] })
+    }
+    // Flat graphics often get smaller without loss, where a lossy file would also blur them.
+    const lossless =
+      kind.format === "webp" && kind.lossless
+        ? await encode(pixels, { format: "webp", quality: "lossless" })
+        : undefined
+    if (lossless && strength === "light") return lossless
+    return smallest([
+      lossless,
+      await encode(pixels, { format: kind.format, quality: quality[strength] }),
+    ])
+  }
+
+  const result = await lossy()
+  if (result && result.length < original.length * worthwhile) return { bytes: result, kept: false }
+  // Packing a PNG more tightly changes no pixel, so every byte it saves is welcome.
+  const packed = kind.format === "png" ? await repack(original) : original
+  return { bytes: packed.length < original.length ? packed : original, kept: true }
+}
+
+type Try = { size: number; bytes: Bytes } & Size
+
+/** The sharpest settings that are tried for a limit, and those below which pixels go instead. */
+const best = 90
+const least = 50
+
+const fitLimit = async (
+  { kind, pixels, original }: Image,
+  limit: number,
+  { encode, repack, scale }: Tools,
+): Promise<Try & { kept: boolean }> => {
+  const { width, height } = pixels
+  const sized = (bytes: Bytes, size: Size = pixels): Try => ({
+    size: bytes.length,
+    bytes,
+    width: size.width,
+    height: size.height,
+  })
+  if (original.length <= limit) return { ...sized(original), kept: true }
+  if (kind.format === "png") {
+    const packed = await repack(original)
+    if (packed.length <= limit) return { ...sized(packed), kept: true }
+  }
+
+  const write = async (image: Pixels, setting: number): Promise<Try> => {
+    const recipe: Recipe =
+      kind.format === "png"
+        ? { format: "png", colors: { ...colors.balanced, least: 0 } }
+        : { format: kind.format, quality: setting }
+    const bytes = await encode(image, recipe)
+    if (bytes === undefined) throw new Error("The picture couldn't be written.")
+    return sized(bytes, image)
+  }
+
+  // The lowest quality comes first. If even that is too big, there is no use in trying better ones.
+  const rough = await write(pixels, least)
+  if (rough.size <= limit) {
+    if (kind.format === "png") return { ...rough, kept: false }
+    const full = await write(pixels, best)
+    if (full.size <= limit) return { ...full, kept: false }
+    const range = { low: least, best: rough, high: best, over: full.size, limit }
+    return { ...(await fit(range, (setting) => write(pixels, setting))), kept: false }
+  }
+
+  // Fewer pixels in decent quality look better than all of them in a bad one.
+  const shrink = (share: number): Promise<Try> =>
+    write(
+      scale(pixels, {
+        width: Math.max(1, Math.round(width * share)),
+        height: Math.max(1, Math.round(height * share)),
+      }),
+      quality.balanced,
+    )
+  const start = Math.min(0.9, Math.sqrt(limit / rough.size) * 0.9)
+  const small = await descend(shrink, start, limit)
+  if (small.size > limit) return { ...small, kept: false }
+  const range = { low: small.share, best: small, high: 1, over: rough.size, limit }
+  return { ...(await fit(range, shrink, 4)), kept: false }
+}
+
+/** Fewer pixels, until the file fits or there is next to nothing left to look at. */
+const descend = async (
+  shrink: (share: number) => Promise<Try>,
+  share: number,
+  limit: number,
+): Promise<Try & { share: number }> => {
+  const result = await shrink(share)
+  if (result.size <= limit || Math.max(result.width, result.height) < 32) {
+    return { ...result, share }
+  }
+  return descend(shrink, share * Math.min(0.8, Math.sqrt(limit / result.size)), limit)
+}
+
+/** Makes a file smaller in its own format. The result is never larger than what came in. */
+export const compress = async (image: Image, goal: Goal, tools: Tools): Promise<Compressed> => {
+  const { width, height } = image.pixels
+  const finish = (bytes: Bytes, size: Size, kept: boolean): Compressed => ({
+    format: image.kind.format,
+    blob: new Blob([bytes], { type: types[image.kind.format] }),
+    width: size.width,
+    height: size.height,
+    kept,
+    fits: !("limit" in goal) || bytes.length <= goal.limit,
+  })
+  if ("limit" in goal) {
+    const { bytes, kept, ...size } = await fitLimit(image, goal.limit, tools)
+    return finish(bytes, size, kept)
+  }
+  const { bytes, kept } = await squeeze(image, goal.strength, tools)
+  return finish(bytes, { width, height }, kept)
+}

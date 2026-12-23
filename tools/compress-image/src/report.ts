@@ -1,0 +1,28 @@
+import { format } from "@trustytoolkit/utils/i18n"
+
+import type { Compressed, Goal } from "./compress.ts"
+import type { Size } from "./image/pixels.ts"
+import { dimensions, fileSize } from "./image/words.ts"
+import type { Messages } from "./tool.ts"
+
+type Words = Pick<Messages, "result" | "same" | "under" | "shrunk" | "over">
+
+/** What to say about an image's result, as one or two short lines. */
+export const report = (
+  before: Size & { size: number },
+  { blob, width, height, fits }: Compressed,
+  goal: Goal | undefined,
+  words: Words,
+  locale: string,
+): string[] => {
+  const size = fileSize(blob.size, locale)
+  const saved = 1 - blob.size / before.size
+  const percent = new Intl.NumberFormat(locale, { style: "percent" }).format(saved)
+  const shrunk =
+    width === before.width && height === before.height
+      ? []
+      : [format(words.shrunk, { dimensions: dimensions({ width, height }) })]
+  if (!fits) return [format(words.over, { size }), ...shrunk]
+  if (saved >= 0.01) return [format(words.result, { size, percent }), ...shrunk]
+  return [goal && "limit" in goal ? format(words.under, { size }) : words.same]
+}
