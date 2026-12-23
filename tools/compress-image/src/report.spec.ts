@@ -35,6 +35,12 @@ describe("report", () => {
     })
   })
 
+  context("when turning the picture upright made the file larger", () => {
+    it("says why it was written anew", () => {
+      expect(say(made(2_500_000))).toEqual(["Turned upright, now 2.5 MB"])
+    })
+  })
+
   context("when the image had to lose pixels", () => {
     it("says how many are left", () => {
       expect(say(made(190_000, { width: 1200, height: 900 }), 200_000)).toEqual([

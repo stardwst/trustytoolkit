@@ -8,6 +8,7 @@ import {
   look,
   namesIn,
   place,
+  turnedWebp,
 } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
@@ -49,6 +50,24 @@ describe("Compress Image", () => {
       // Turned to the right, what was on top is on the right.
       expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
       expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when a WebP only says how to turn it", () => {
+    it("hands it over upright, also where the original would do", async ({ page }) => {
+      const size = { width: 320, height: 200, quality: 0.1 }
+      const flat = await draw(page, "side.webp", size)
+      await add(page, turnedWebp(flat))
+      for (const strength of ["Balanced", "Size limit"]) {
+        /* oxlint-disable no-await-in-loop */
+        await page.getByText(strength, { exact: true }).click()
+        await button(page, "Compress images").click()
+        const picture = await look(page, await download(page))
+        expect([picture.width, picture.height]).toEqual([200, 320])
+        expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+        expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+        /* oxlint-enable no-await-in-loop */
+      }
     })
   })
 

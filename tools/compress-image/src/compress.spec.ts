@@ -130,6 +130,26 @@ describe("compress", () => {
     })
   })
 
+  context("when the original shows sideways", () => {
+    const turned: Kind = { format: "webp", lossless: false, palette: false }
+    const sideways = { ...image(turned, 3000), sideways: true }
+
+    it("writes the picture anew, even if that makes the file larger", async () => {
+      for (const goal of [{ strength: "balanced" }, { limit: 10_000 }] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(sideways, goal, tools())
+        expect(result).toMatchObject({ kept: false, fits: true })
+        expect(result.blob.size).toBeGreaterThan(3000)
+      }
+    })
+
+    it("turns one saved without loss the same way, if that fits the limit", async () => {
+      const logo = { ...sideways, kind: { ...turned, lossless: true } }
+      const result = await compress(logo, { limit: 2500 }, tools())
+      expect(result.blob.size).toBe(2000)
+    })
+  })
+
   context("when there is a limit", () => {
     it("leaves a file alone that is already under it", async () => {
       const result = await compress(image(photo, 9000), { limit: 9000 }, tools())

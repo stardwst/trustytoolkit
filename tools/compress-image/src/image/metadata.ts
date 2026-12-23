@@ -147,6 +147,13 @@ export const webpOrientation = (bytes: Uint8Array): number => {
   return exif ? orientationOf(exif.data) : upright
 }
 
+/**
+ * Whether the file shows sideways in a browser although it says how to turn it, as browsers don't
+ * look at that in a WebP. Such a file can't be handed back as it is.
+ */
+export const isSideways = (bytes: Uint8Array, format: Format): boolean =>
+  format === "webp" && webpOrientation(bytes) !== upright
+
 const cleanWebp = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   const chunks = [...webpChunks(bytes)]
   const orientation = webpOrientation(bytes)

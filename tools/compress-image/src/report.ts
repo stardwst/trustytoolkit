@@ -5,12 +5,12 @@ import type { Size } from "./image/pixels.ts"
 import { dimensions, fileSize } from "./image/words.ts"
 import type { Messages } from "./tool.ts"
 
-type Words = Pick<Messages, "result" | "same" | "under" | "shrunk" | "over">
+type Words = Pick<Messages, "result" | "same" | "under" | "shrunk" | "over" | "turned">
 
 /** What to say about an image's result, as one or two short lines. */
 export const report = (
   before: Size & { size: number },
-  { blob, width, height, fits }: Compressed,
+  { blob, width, height, fits, kept }: Compressed,
   goal: Goal | undefined,
   words: Words,
   locale: string,
@@ -23,6 +23,8 @@ export const report = (
       ? []
       : [format(words.shrunk, { dimensions: dimensions({ width, height }) })]
   if (!fits) return [format(words.over, { size }), ...shrunk]
+  // Only a picture that had to be turned upright is written anew without getting smaller.
+  if (!kept && saved <= 0) return [format(words.turned, { size }), ...shrunk]
   if (saved >= 0.01) return [format(words.result, { size, percent }), ...shrunk]
   return [goal && "limit" in goal ? format(words.under, { size }) : words.same]
 }

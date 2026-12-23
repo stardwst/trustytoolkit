@@ -1,7 +1,7 @@
 import type { Made } from "@trustytoolkit/compress-image/batch/protocol"
 import { serve } from "@trustytoolkit/compress-image/batch/serve"
 import { encode } from "@trustytoolkit/compress-image/image/encode"
-import { clean } from "@trustytoolkit/compress-image/image/metadata"
+import { clean, isSideways } from "@trustytoolkit/compress-image/image/metadata"
 import { open } from "@trustytoolkit/compress-image/image/open"
 import { strips, type Size } from "@trustytoolkit/compress-image/image/pixels"
 import { scale } from "@trustytoolkit/compress-image/image/scale"
@@ -14,7 +14,7 @@ serve(async (file: File, size: Size): Promise<Made> => {
   const { bytes, kind, bitmap } = source
   const { width, height } = bitmap
   try {
-    const original = clean(bytes, kind.format)
+    const original = isSideways(bytes, kind.format) ? undefined : clean(bytes, kind.format)
     return await resize({ kind, width, height, bytes: bytes.length, original }, size, {
       encode,
       scale: (to) => scale({ width, height }, strips(bitmap), to),

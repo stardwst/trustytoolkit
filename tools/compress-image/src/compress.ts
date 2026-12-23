@@ -30,6 +30,8 @@ export type Image = {
   pixels: Pixels
   /** The file as it came, without its metadata if that could be taken out. */
   original: Bytes
+  /** Whether the original shows sideways, so that the picture is always written anew. */
+  sideways?: boolean
 }
 
 /** Below this the loss in quality isn't worth it: the new file has to be 5% smaller at least. */
@@ -76,7 +78,7 @@ const squeezePng = async (
 }
 
 const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
-  const { kind, pixels, original } = image
+  const { kind, pixels, original, sideways } = image
   if (kind.format === "png") return squeezePng(image, strength, tools)
   const { format } = kind
   const { encode } = tools
@@ -91,7 +93,7 @@ const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<
   }
 
   const result = await lossy()
-  return result && result.length < original.length * worthwhile
+  return result && (sideways || result.length < original.length * worthwhile)
     ? { bytes: result, kept: false }
     : { bytes: original, kept: true }
 }
@@ -103,7 +105,7 @@ const best = 90
 const least = 50
 
 const fitLimit = async (
-  { kind, pixels, original }: Image,
+  { kind, pixels, original, sideways }: Image,
   limit: number,
   { encode, repack, scale }: Tools,
 ): Promise<Try & { kept: boolean }> => {
@@ -114,7 +116,7 @@ const fitLimit = async (
     width: size.width,
     height: size.height,
   })
-  if (original.length <= limit) return { ...sized(original), kept: true }
+  if (original.length <= limit && !sideways) return { ...sized(original), kept: true }
   if (kind.format === "png") {
     const packed = await repack(original)
     if (packed.length <= limit) return { ...sized(packed), kept: true }
@@ -128,6 +130,12 @@ const fitLimit = async (
     const bytes = await encode(image, recipe)
     if (bytes === undefined) throw new Error("The picture couldn't be written.")
     return sized(bytes, image)
+  }
+
+  // Turning a picture that was saved without loss needn't cost it anything.
+  if (sideways && kind.format === "webp" && kind.lossless) {
+    const bytes = await encode(pixels, { format: "webp", quality: "lossless" })
+    if (bytes && bytes.length <= limit) return { ...sized(bytes), kept: false }
   }
 
   const sizeAt = (share: number, round = Math.round): Size => ({

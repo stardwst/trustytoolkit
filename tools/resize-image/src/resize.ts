@@ -9,7 +9,7 @@ export type Image = Size & {
   kind: Kind
   /** How large the file is as it came. */
   bytes: number
-  /** The file without its metadata, if that could be taken out. */
+  /** The file without its metadata, if it can be handed back like that. */
   original: Bytes | undefined
 }
 

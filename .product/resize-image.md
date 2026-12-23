@@ -42,7 +42,9 @@ Many sites that offer it want the photo uploaded first.
 ### The Resized Image
 
 - Transparency stays, and a photo taken with the phone on its side is upright.
-- Quality stays high. An image that already has the new size isn't compressed again.
+- Quality stays high. An image that already has the new size isn't compressed again. The exception
+  is a WebP that only says how to turn it, which browsers don't follow: it is written anew to turn it,
+  and its file can get larger.
 - What is noted in the file is left out, such as where and when a photo was taken.
 
 ### Privacy

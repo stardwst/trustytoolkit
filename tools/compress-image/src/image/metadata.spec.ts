@@ -4,7 +4,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { concat, exif, jpeg, png, webp } from "./fixtures.ts"
 import { pngChunks, webpChunks } from "./inspect.ts"
-import { clean, webpOrientation } from "./metadata.ts"
+import { clean, isSideways, webpOrientation } from "./metadata.ts"
 
 const read = (bytes: Uint8Array | undefined): string => String.fromCharCode(...(bytes ?? []))
 const place = "52.2297 N"
@@ -82,6 +82,13 @@ describe("clean", () => {
       const cleaned = clean(file, "webp") ?? new Uint8Array()
       expect(webpOrientation(cleaned)).toBe(6)
       expect(read(cleaned)).not.toContain(place)
+      expect(isSideways(cleaned, "webp")).toBe(true)
+    })
+
+    it("counts as sideways, unlike a JPG that browsers turn themselves", () => {
+      const level = webp(["VP8X", concat([8], "012345678")], ["VP8 ", "photo"], ["EXIF", exif(1)])
+      expect(isSideways(level, "webp")).toBe(false)
+      expect(isSideways(jpeg({ orientation: 6 }), "jpeg")).toBe(false)
     })
   })
 

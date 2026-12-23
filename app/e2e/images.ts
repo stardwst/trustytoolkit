@@ -11,13 +11,15 @@ type Drawing = {
   height: number
   /** `photo` has fine detail all over, and `logo` a red disc on a transparent ground. */
   look?: "photo" | "logo"
+  /** From 0 to 1, for JPG and WebP. */
+  quality?: number
 }
 
 /** An image drawn in the browser, so that the tests need no files of their own. */
 export const draw = async (
   page: Page,
   name: string,
-  { width, height, look = "photo" }: Drawing,
+  { width, height, look = "photo", quality = 0.95 }: Drawing,
 ): Promise<Upload> => {
   const ending = name.split(".").at(-1)
   const mimeType = `image/${ending === "jpg" ? "jpeg" : ending}`
@@ -46,14 +48,14 @@ export const draw = async (
         }
         brush.putImageData(image, 0, 0)
       }
-      const blob = await canvas.convertToBlob({ type: drawing.mimeType, quality: 0.95 })
+      const blob = await canvas.convertToBlob({ type: drawing.mimeType, quality: drawing.quality })
       const reader = new FileReader()
       return new Promise<string>((resolve) => {
         reader.addEventListener("load", () => resolve(String(reader.result)))
         reader.readAsDataURL(blob)
       })
     },
-    { width, height, look, mimeType },
+    { width, height, look, quality, mimeType },
   )
   return { name, mimeType, buffer: Buffer.from(text.slice(text.indexOf(",") + 1), "base64") }
 }
@@ -73,6 +75,25 @@ export const fromPhone = ({ buffer, ...file }: Upload, orientation = 6): Upload 
     ...file,
     buffer: Buffer.concat([buffer.subarray(0, 2), head, data, buffer.subarray(2)]),
   }
+}
+
+const riffChunk = (name: string, data: Buffer): Buffer => {
+  const head = Buffer.alloc(8)
+  head.write(name)
+  head.writeUInt32LE(data.length, 4)
+  return Buffer.concat([head, data, Buffer.alloc(data.length % 2)])
+}
+
+/** A WebP that was saved on its side, and says to turn it to the right. */
+export const turnedWebp = ({ buffer, ...file }: Upload): Upload => {
+  // The browser writes the longer header, which also says which other parts there are.
+  if (buffer.toString("latin1", 12, 16) !== "VP8X") throw new Error("The WebP has no header.")
+  const parts = Buffer.from(buffer.subarray(12))
+  parts.writeUInt8(parts.readUInt8(8) | 8, 8)
+  const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1])
+  const turn = Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0])
+  const exif = riffChunk("EXIF", Buffer.concat([tiff, turn]))
+  return { ...file, buffer: riffChunk("RIFF", Buffer.concat([Buffer.from("WEBP"), parts, exif])) }
 }
 
 export const add = (page: Page, ...files: Upload[]) =>

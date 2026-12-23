@@ -52,6 +52,7 @@ const tool = defineTool({
       same: "Already as small as it gets at this setting",
       under: "Already under the limit: {size}",
       shrunk: "{dimensions} pixels, to fit the limit",
+      turned: "Turned upright, now {size}",
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failedFile: "Couldn't be compressed. It may be too big for this device.",
       done: "Your images are ready.",
