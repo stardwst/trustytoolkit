@@ -1,5 +1,5 @@
-import { MakeError, type Failure } from "../image/failure.ts"
-import type { Check } from "../image/open.ts"
+import { MakeError, type Failure } from "../failure.ts"
+import type { Check } from "../open.ts"
 import type { Job, Made, Request, Response } from "./protocol.ts"
 
 type Pending<Result> = {

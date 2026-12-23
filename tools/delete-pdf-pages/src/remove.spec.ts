@@ -7,7 +7,7 @@ import {
   save,
   tableOf,
   widthsOf,
-} from "@trustytoolkit/split-pdf/pages/fixtures.ts"
+} from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { remove } from "./remove.ts"

@@ -22,9 +22,7 @@ const pdf = async (name: string, pages: number, password?: string) => {
 const fixture = async (name: string): Promise<Upload> => ({
   name: `${name}.pdf`,
   mimeType: "application/pdf",
-  buffer: await readFile(
-    new URL(`../../tools/split-pdf/src/pages/fixtures/${name}.pdf`, import.meta.url),
-  ),
+  buffer: await readFile(new URL(`../../pdf/src/document/fixtures/${name}.pdf`, import.meta.url)),
 })
 
 const choose = (page: Page, file: Upload) =>

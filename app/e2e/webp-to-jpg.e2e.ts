@@ -6,9 +6,7 @@ import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /** 64 by 48 pixels. The left is see-through, the middle partly, and the right solid. */
-const sample = await readFile(
-  new URL("../../tools/webp-to-jpg/fixtures/transparent.webp", import.meta.url),
-)
+const sample = await readFile(new URL("../../image/fixtures/transparent.webp", import.meta.url))
 
 /** The start of an animated WebP. */
 const animated = Buffer.from("RIFF\x1a\0\0\0WEBPANIM\x06\0\0\0\0\0\0\0\0\0", "latin1")

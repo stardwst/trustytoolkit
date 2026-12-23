@@ -1,8 +1,8 @@
+import type { Size } from "@trustytoolkit/image/pixels"
+import { dimensions, fileSize } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
 
 import type { Compressed, Goal } from "./compress.ts"
-import type { Size } from "./image/pixels.ts"
-import { dimensions, fileSize } from "./image/words.ts"
 import type { Messages } from "./tool.ts"
 
 type Words = Pick<Messages, "result" | "same" | "under" | "shrunk" | "over" | "turned">

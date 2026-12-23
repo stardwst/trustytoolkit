@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, type Reducer } from "react"
 
-import { MakeError, reasonOf } from "../image/failure.ts"
+import { MakeError, reasonOf } from "../failure.ts"
 import { createClient, type Client } from "./client.ts"
 import type { Made } from "./protocol.ts"
 import { initial, reduce, unchecked, waiting, type Action, type State } from "./state.ts"

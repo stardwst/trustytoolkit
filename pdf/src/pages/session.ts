@@ -1,4 +1,4 @@
-import type { About, Check, Problem } from "./document.ts"
+import type { About, Check, Problem } from "../document/document.ts"
 
 /** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
 export type Refusal = { file: string; problem: Problem | "unread" }

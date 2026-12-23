@@ -1,6 +1,6 @@
+import { contentOf, load, pdf, sample, save, sign, widthsOf } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
-import { contentOf, load, pdf, sample, save, sign, widthsOf } from "./pages/fixtures.ts"
 import { pack, split } from "./split.ts"
 
 const parts = [

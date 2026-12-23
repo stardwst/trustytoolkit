@@ -1,10 +1,10 @@
-import type { Made } from "@trustytoolkit/compress-image/batch/protocol"
-import { serve } from "@trustytoolkit/compress-image/batch/serve"
-import { encode } from "@trustytoolkit/compress-image/image/encode"
-import { clean, isSideways } from "@trustytoolkit/compress-image/image/metadata"
-import { reopen } from "@trustytoolkit/compress-image/image/open"
-import { strips, type Size } from "@trustytoolkit/compress-image/image/pixels"
-import { scale } from "@trustytoolkit/compress-image/image/scale"
+import type { Made } from "@trustytoolkit/image/batch/protocol"
+import { serve } from "@trustytoolkit/image/batch/serve"
+import { encode } from "@trustytoolkit/image/encode"
+import { clean, isSideways } from "@trustytoolkit/image/metadata"
+import { reopen } from "@trustytoolkit/image/open"
+import { strips, type Size } from "@trustytoolkit/image/pixels"
+import { scale } from "@trustytoolkit/image/scale"
 
 import { resize } from "./resize.ts"
 

@@ -1,6 +1,5 @@
+import { pageMessages } from "@trustytoolkit/pdf/pages/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
-
-import { pageMessages } from "./pages/messages.ts"
 
 const tool = defineTool({
   slug: "split-pdf",

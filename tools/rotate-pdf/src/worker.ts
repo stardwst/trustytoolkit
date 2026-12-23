@@ -1,5 +1,5 @@
-import { check, read } from "@trustytoolkit/split-pdf/pages/document.ts"
-import { serve } from "@trustytoolkit/split-pdf/pages/jobs.ts"
+import { check, read } from "@trustytoolkit/pdf/document"
+import { serve } from "@trustytoolkit/utils/worker"
 
 import { turn } from "./rotate.ts"
 import type { Turns } from "./turns.ts"

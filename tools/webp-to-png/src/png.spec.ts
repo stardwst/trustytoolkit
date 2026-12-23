@@ -1,6 +1,6 @@
 import { crc32, inflateSync } from "node:zlib"
 
-import type { Picture } from "@trustytoolkit/heic-to-jpg/picture"
+import type { Picture } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { encodePng, isPng } from "./png.ts"

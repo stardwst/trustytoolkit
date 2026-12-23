@@ -1,5 +1,5 @@
-import { pagesOf, write, type Range } from "./pages/ranges.ts"
-import { baseOf } from "./pages/session.ts"
+import { pagesOf, write, type Range } from "@trustytoolkit/pdf/pages/ranges"
+import { baseOf } from "@trustytoolkit/pdf/pages/session"
 
 /** One file with all chosen pages, one for each range, or one for each page. */
 export const modes = ["together", "ranges", "pages"] as const

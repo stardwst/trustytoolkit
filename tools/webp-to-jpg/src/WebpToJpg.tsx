@@ -1,5 +1,5 @@
-import { Converter } from "@trustytoolkit/heic-to-jpg/converter"
-import type { ConverterMessages } from "@trustytoolkit/heic-to-jpg/messages"
+import { Converter } from "@trustytoolkit/image/converter/Converter"
+import type { ConverterMessages } from "@trustytoolkit/image/converter/messages"
 
 type Props = { locale: string; messages: ConverterMessages }
 

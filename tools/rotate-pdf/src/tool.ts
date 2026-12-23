@@ -1,4 +1,4 @@
-import { pageMessages } from "@trustytoolkit/split-pdf/pages/messages.ts"
+import { pageMessages } from "@trustytoolkit/pdf/pages/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
 const { en } = pageMessages

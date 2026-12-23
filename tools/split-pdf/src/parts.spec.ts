@@ -1,6 +1,6 @@
+import type { Range } from "@trustytoolkit/pdf/pages/ranges"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import type { Range } from "./pages/ranges.ts"
 import { partsOf, type Mode } from "./parts.ts"
 
 const report = { file: "report.pdf", pages: 12 }

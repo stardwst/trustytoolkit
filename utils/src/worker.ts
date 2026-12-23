@@ -56,7 +56,7 @@ export type Client<Jobs> = {
 
 type Pending = { report: Report; resolve: (output: unknown) => void; fail: (error: Error) => void }
 
-/** Runs jobs in a worker, which starts, and loads the PDF library, with the first one. */
+/** Runs jobs in a worker, which starts, and loads what it needs, with the first one. */
 export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
   const pending = new Map<number, Pending>()
   let worker: Worker | undefined

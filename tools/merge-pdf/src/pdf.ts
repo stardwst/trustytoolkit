@@ -4,10 +4,10 @@ import {
   open,
   Unusable,
   type Problem as Unopened,
-} from "@trustytoolkit/split-pdf/pages/document.ts"
-import { refsIn } from "@trustytoolkit/split-pdf/pages/edit.ts"
-import { holdsUnread } from "@trustytoolkit/split-pdf/pages/lenient.ts"
-import { isSigned } from "@trustytoolkit/split-pdf/pages/signature.ts"
+} from "@trustytoolkit/pdf/document"
+import { refsIn } from "@trustytoolkit/pdf/edit"
+import { holdsUnread } from "@trustytoolkit/pdf/lenient"
+import { isSigned } from "@trustytoolkit/pdf/signature"
 
 import { flatten } from "./form.ts"
 import { hasHiddenLayers } from "./layers.ts"

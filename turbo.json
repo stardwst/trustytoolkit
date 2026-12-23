@@ -6,6 +6,10 @@
       "dependsOn": ["^build", "//#fonts"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/image/**",
+        "!$TURBO_ROOT$/image/node_modules/**",
+        "$TURBO_ROOT$/pdf/**",
+        "!$TURBO_ROOT$/pdf/node_modules/**",
         "$TURBO_ROOT$/tools/**",
         "!$TURBO_ROOT$/tools/*/node_modules/**",
         "$TURBO_ROOT$/LICENSE",
@@ -22,6 +26,8 @@
       "dependsOn": ["^test"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/image/package.json",
+        "$TURBO_ROOT$/pdf/package.json",
         "$TURBO_ROOT$/tools/*/package.json",
         "$TURBO_ROOT$/utils/fonts/**",
         "$TURBO_ROOT$/LICENSE",

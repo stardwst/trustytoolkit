@@ -76,7 +76,7 @@ describe("Delete PDF Pages", () => {
 
   context("when nothing tells what each page needs", () => {
     it("says that parts of deleted pages may be left", async ({ page, expectAccessible }) => {
-      const name = "../../tools/split-pdf/src/pages/fixtures/predictor-tiff.pdf"
+      const name = "../../pdf/src/document/fixtures/predictor-tiff.pdf"
       const buffer = await readFile(new URL(name, import.meta.url))
       const file = { name: "report.pdf", mimeType: "application/pdf", buffer }
       await page.locator('input[type="file"]').setInputFiles([file])

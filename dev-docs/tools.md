@@ -15,7 +15,12 @@ does is described in its PRD, in `.product/`.
   change.
 - **Tool** owns the task, messages, optional artwork, worker and state. Compose shared controls
   in `Tool.astro` or its React island. A tool needs no page styles or background listeners.
+- **Image** opens, scales and writes images. It also has the parts that several tools show: a list of
+  images to work on, and a converter.
+- **PDF** opens, changes and writes PDFs, and has the page picker that several tools show.
 - **Utils** defines the metadata contract and shared non-UI helpers.
+
+A tool never imports from another tool. What two of them need goes into one of the shared packages.
 
 ## Add a tool
 

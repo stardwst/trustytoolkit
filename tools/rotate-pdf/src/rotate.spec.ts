@@ -9,7 +9,7 @@ import {
   save,
   sign,
   tableOf,
-} from "@trustytoolkit/split-pdf/pages/fixtures.ts"
+} from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { turn } from "./rotate.ts"

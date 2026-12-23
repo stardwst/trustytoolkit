@@ -1,6 +1,5 @@
+import type { ConverterMessages } from "@trustytoolkit/image/converter/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
-
-import type { ConverterMessages } from "./converter/messages.ts"
 
 export default defineTool<ConverterMessages>({
   slug: "heic-to-jpg",

@@ -1,5 +1,5 @@
-import { decodeAsStored } from "@trustytoolkit/compress-image/image/decode"
-import { turning } from "@trustytoolkit/compress-image/image/pixels"
+import { decodeAsStored } from "@trustytoolkit/image/decode"
+import { turning } from "@trustytoolkit/image/pixels"
 
 import { filterRows } from "./filter.ts"
 import { readJpeg } from "./jpeg.ts"

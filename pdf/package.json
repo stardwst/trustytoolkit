@@ -1,0 +1,43 @@
+{
+  "name": "@trustytoolkit/pdf",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./document": "./src/document/document.ts",
+    "./edit": "./src/document/edit.ts",
+    "./fixtures": "./src/document/fixtures.ts",
+    "./lenient": "./src/document/lenient.ts",
+    "./pick": "./src/document/pick.ts",
+    "./signature": "./src/document/signature.ts",
+    "./write": "./src/document/write.ts",
+    "./pages/PagePicker": "./src/pages/PagePicker.tsx",
+    "./pages/PdfUpload": "./src/pages/PdfUpload.tsx",
+    "./pages/Result": "./src/pages/Result.tsx",
+    "./pages/messages": "./src/pages/messages.ts",
+    "./pages/ranges": "./src/pages/ranges.ts",
+    "./pages/session": "./src/pages/session.ts",
+    "./pages/usePdf": "./src/pages/usePdf.ts",
+    "./pages/useRanges": "./src/pages/useRanges.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "catalog:",
+    "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/utils": "workspace:*",
+    "pdfjs-dist": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

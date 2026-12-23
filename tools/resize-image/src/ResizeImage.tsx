@@ -1,14 +1,3 @@
-import {
-  DownloadLink,
-  Downloads,
-  type Download,
-} from "@trustytoolkit/compress-image/batch/Downloads"
-import type { Made } from "@trustytoolkit/compress-image/batch/protocol"
-import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/compress-image/batch/state"
-import { useBatch } from "@trustytoolkit/compress-image/batch/useBatch"
-import { rename } from "@trustytoolkit/compress-image/image/names"
-import type { Size } from "@trustytoolkit/compress-image/image/pixels"
-import { dimensions, fileSize } from "@trustytoolkit/compress-image/image/words"
 import { Button } from "@trustytoolkit/design-system/button"
 import { Checkbox } from "@trustytoolkit/design-system/checkbox"
 import { Choice } from "@trustytoolkit/design-system/choice"
@@ -17,6 +6,13 @@ import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { DownloadLink, Downloads, type Download } from "@trustytoolkit/image/batch/Downloads"
+import type { Made } from "@trustytoolkit/image/batch/protocol"
+import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/image/batch/state"
+import { useBatch } from "@trustytoolkit/image/batch/useBatch"
+import { rename } from "@trustytoolkit/image/names"
+import type { Size } from "@trustytoolkit/image/pixels"
+import { dimensions, fileSize } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useId, useMemo, useState } from "react"
 
