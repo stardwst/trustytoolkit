@@ -58,6 +58,17 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when the page has more to say about a file", () => {
+    it("says it in that file's row", async () => {
+      render(
+        <FileUpload messages={messages} detail={({ name }) => <a href="#done">Get {name}</a>} />,
+      )
+      await pick(cat)
+      const row = (await screen.findByText("cat.png")).closest("li")
+      expect(row?.contains(screen.getByRole("link", { name: "Get cat.png" }))).toBe(true)
+    })
+  })
+
   context("when a person removes a file", () => {
     it("takes the file off the list", async () => {
       render(<FileUpload messages={messages} />)

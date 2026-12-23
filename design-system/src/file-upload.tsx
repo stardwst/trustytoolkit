@@ -5,7 +5,14 @@ import {
 } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 export type OrderMessages = {
   /** Names the button for screen readers: `Move {file} up`. */
@@ -40,6 +47,8 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   messages: FileUploadMessages
   /** What turned out to be wrong with files after they were picked, in full sentences. */
   problems?: string[]
+  /** What a file's row says or offers under its name and size, such as its result. */
+  detail?: (file: File) => ReactNode
 }
 
 /** A held key would go on to press whatever gets focus next. */
@@ -82,9 +91,10 @@ const MoveButton = ({ label, step, disabled, onClick }: MoveButtonProps) => (
   </button>
 )
 
-type FileListProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
+type PickerProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
+type FileListProps = PickerProps & Pick<FileUploadProps, "detail">
 
-const FileList = ({ messages, dropzone }: FileListProps) => {
+const FileList = ({ messages, dropzone, detail }: FileListProps) => {
   const { acceptedFiles: files, setFiles } = useFileUploadContext()
   const removes = useRef<(HTMLButtonElement | null)[]>([])
   const orders = useRef<(HTMLDivElement | null)[]>([])
@@ -165,6 +175,7 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
                 <Ark.ItemSizeText className="text-sm text-muted" />
+                {detail?.(file)}
               </div>
               <div className="flex shrink-0 justify-end">
                 {messages.order && (
@@ -222,7 +233,7 @@ const Folder = () => (
   </svg>
 )
 
-const Picker = ({ messages, dropzone }: FileListProps) => {
+const Picker = ({ messages, dropzone }: PickerProps) => {
   const { acceptedFiles } = useFileUploadContext()
   const populated = acceptedFiles.length > 0
   const label = populated
@@ -261,7 +272,13 @@ const Picker = ({ messages, dropzone }: FileListProps) => {
 }
 
 /** A place to drop or pick files, and the list of those picked. */
-export const FileUpload = ({ messages, problems, className, ...props }: FileUploadProps) => {
+export const FileUpload = ({
+  messages,
+  problems,
+  detail,
+  className,
+  ...props
+}: FileUploadProps) => {
   const dropzone = useRef<HTMLDivElement>(null)
 
   return (
@@ -275,7 +292,7 @@ export const FileUpload = ({ messages, problems, className, ...props }: FileUplo
       {...props}
     >
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
-      <FileList messages={messages} dropzone={dropzone} />
+      <FileList messages={messages} dropzone={dropzone} detail={detail} />
       <Picker messages={messages} dropzone={dropzone} />
       <Ark.Context>
         {({ rejectedFiles }) => (
