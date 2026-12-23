@@ -551,6 +551,9 @@ importers:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
+      '@trustytoolkit/split-pdf':
+        specifier: workspace:*
+        version: link:../split-pdf
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils

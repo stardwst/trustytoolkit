@@ -11,6 +11,7 @@
   "dependencies": {
     "@cantoo/pdf-lib": "catalog:",
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/split-pdf": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"

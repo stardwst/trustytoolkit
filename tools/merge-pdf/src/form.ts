@@ -13,7 +13,6 @@ import {
   PDFOptionList,
   PDFRawStream,
   PDFRef,
-  PDFSignature,
   PDFStream,
   PDFString,
   PDFTextField,
@@ -33,21 +32,6 @@ const noViewFlag = 32
 const formOf = (doc: PDFDocument) => doc.catalog.lookupMaybe(name("AcroForm"), PDFDict)
 
 const isTrue = (value: unknown) => value === PDFBool.True
-
-/** Whether merging would break a digital signature. An empty signature field has nothing to break. */
-export const isSigned = (doc: PDFDocument): boolean =>
-  formOf(doc) !== undefined &&
-  doc
-    .getForm()
-    .getFields()
-    .some(
-      (field) =>
-        field instanceof PDFSignature && field.acroField.dict.lookup(name("V")) !== undefined,
-    )
-
-/** An XFA form that a reader draws by itself. Its only page says that the reader is too old. */
-export const isDynamic = (doc: PDFDocument): boolean =>
-  formOf(doc)?.has(name("XFA")) === true && isTrue(doc.catalog.lookup(name("NeedsRendering")))
 
 const numbersOf = (array: PDFArray | undefined): number[] =>
   array?.asArray().map((_, index) => array.lookup(index, PDFNumber).asNumber()) ?? []
