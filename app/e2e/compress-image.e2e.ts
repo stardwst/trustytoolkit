@@ -198,3 +198,26 @@ describe("Compress Image", () => {
     })
   })
 })
+
+// Without the content security policy, which would stop the request before the check could see it.
+describe("the check that nothing is sent", () => {
+  it.use({ bypassCSP: true })
+
+  it("fails on a request to another origin, from the page or a worker", async ({ page }) => {
+    await openTool(page, "/compress-image")
+    await page.context().route("https://elsewhere.test/**", (route) => route.fulfill({ body: "" }))
+    const ask = "fetch('https://elsewhere.test/?name=beach.jpg', { mode: 'no-cors' })"
+    const inWorker = `new Promise((resolve) => {
+      const code = URL.createObjectURL(new Blob([${JSON.stringify(`${ask}.then(() => postMessage(0))`)}]))
+      new Worker(code).addEventListener("message", resolve)
+    })`
+    for (const script of [ask, inWorker]) {
+      /* oxlint-disable no-await-in-loop */
+      const check = expectNothingSent(page, async () => {
+        await page.evaluate(script)
+      })
+      await expect(check).rejects.toThrow("elsewhere.test")
+      /* oxlint-enable no-await-in-loop */
+    }
+  })
+})

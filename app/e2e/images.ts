@@ -154,11 +154,19 @@ export const namesIn = ({ buffer }: Upload): string[] => {
   return names
 }
 
-/** Fails if the page sent anything while `work` was going on. */
+/**
+ * Fails if the work sends anything: a request to another origin, whatever it asks for, as its
+ * address alone can carry data away, or anything but a GET to the site itself.
+ */
 export const expectNothingSent = async (page: Page, work: () => Promise<void>): Promise<void> => {
   const sent: string[] = []
-  page.on("request", (request) => {
-    if (request.method() !== "GET") sent.push(request.url())
+  const own = new URL(page.url()).origin
+  // The context also sees what a worker asks for.
+  page.context().on("request", (request) => {
+    const { protocol, origin } = new URL(request.url())
+    // A `data:` address holds its content itself, and goes nowhere.
+    const elsewhere = protocol !== "data:" && origin !== own
+    if (elsewhere || request.method() !== "GET") sent.push(request.url())
   })
   await work()
   expect(sent).toEqual([])
