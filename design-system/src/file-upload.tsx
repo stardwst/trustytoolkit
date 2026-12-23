@@ -239,6 +239,23 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
   )
 }
 
+type Duplicate = { onReplace: (file: File) => void }
+
+/** Where one file is taken, one with the same name and size as it takes its place too. */
+const Replacer = ({ onReplace }: Duplicate) => {
+  const { rejectedFiles, clearRejectedFiles } = useFileUploadContext()
+
+  // Ark takes it for the file that is listed already, and turns it away.
+  useLayoutEffect(() => {
+    const same = rejectedFiles.find(({ errors }) => errors.includes("FILE_EXISTS"))
+    if (same === undefined) return
+    clearRejectedFiles()
+    onReplace(same.file)
+  }, [rejectedFiles, clearRejectedFiles, onReplace])
+
+  return null
+}
+
 const Folder = () => (
   <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
     <path d="M2 23V5h9l3 3h10v15Z" fill="#11897e" stroke="#90f5df" strokeWidth="1.5" />
@@ -299,6 +316,8 @@ export const FileUpload = ({
   ...props
 }: FileUploadProps) => {
   const dropzone = useRef<HTMLDivElement>(null)
+  const single = (props.maxFiles ?? 1) === 1
+  const replace = (file: File) => props.onFileAccept?.({ files: [file] })
 
   return (
     <Ark.Root
@@ -311,6 +330,7 @@ export const FileUpload = ({
       {...props}
     >
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
+      {single && <Replacer onReplace={replace} />}
       <FileList messages={messages} dropzone={dropzone} thumbnail={thumbnail} detail={detail} />
       <Picker messages={messages} dropzone={dropzone} />
       <Ark.Context>
