@@ -51,7 +51,8 @@ const holdsPrivateData = (dict: PDFDict): boolean => {
     type === name("Template") ||
     type === name("Catalog") ||
     dict.lookup(name("Subtype")) === name("Form") ||
-    dict.lookup(name("Subtype")) === name("Image")
+    dict.lookup(name("Subtype")) === name("Image") ||
+    dict.has(name("PatternType"))
   )
 }
 

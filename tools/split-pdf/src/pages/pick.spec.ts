@@ -699,6 +699,20 @@ describe("what a program keeps besides the pages", () => {
     expect(content).toContain("<dc:title>Report \u00c5\u00bc</dc:title>")
   })
 
+  it("doesn't come along with a pattern either", async () => {
+    const doc = await pdf(1, ({ context: objects }, [page]) => {
+      const data = objects.register(objects.stream("% SECRET"))
+      const box = { BBox: [0, 0, 9, 9], XStep: 9, YStep: 9, Resources: {} }
+      const kind = { PatternType: 1, PaintType: 1, TilingType: 1, ...box }
+      const pattern = objects.stream("% PATTERN", { ...kind, PieceInfo: { Editor: data } })
+      page?.node.set(name("Resources"), objects.obj({ Pattern: { P1: objects.register(pattern) } }))
+      page?.node.set(name("Contents"), objects.register(objects.stream("/P1 scn")))
+    })
+    const content = contentOf(await pick(doc, [1]))
+    expect(content).toContain("% PATTERN")
+    expect(content).not.toContain("SECRET")
+  })
+
   it("doesn't come along with a picture either", async () => {
     const doc = await pdf(1, ({ context: objects }, [page]) => {
       const data = objects.register(objects.stream("% SECRET"))
