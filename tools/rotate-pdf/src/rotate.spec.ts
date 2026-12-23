@@ -5,6 +5,7 @@ import {
   contentOf,
   load,
   pdf,
+  sample,
   save,
   sign,
 } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
@@ -36,6 +37,20 @@ describe("turn", () => {
       expect(anglesOf(await load(await turn(await save(doc), new Map([[1, 90]]))))).toEqual([
         180, 90,
       ])
+    })
+  })
+
+  context("when the document lists a page twice", () => {
+    it.each([
+      { turns: [1, 2, 3], angles: [90, 90, 90] },
+      { turns: [1], angles: [90, 0, 0] },
+      { turns: [3], angles: [0, 0, 90] },
+    ])("turns each place by itself: $turns", async ({ turns, angles }) => {
+      const turned = await turn(
+        await sample("page-listed-twice.pdf"),
+        new Map(turns.map((page) => [page, 90])),
+      )
+      expect(anglesOf(await load(turned))).toEqual(angles)
     })
   })
 
