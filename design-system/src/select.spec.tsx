@@ -12,6 +12,8 @@ const formats = [
 const highlighted = async (name: string) => {
   const option = await screen.findByRole("option", { name })
   await waitFor(() => expect(option.hasAttribute("data-highlighted")).toBe(true))
+  // It shows that before it has the keyboard, and until then a key goes to the button.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox")))
 }
 
 describe("Select", () => {
