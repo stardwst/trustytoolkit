@@ -25,16 +25,19 @@
   --font-mono: ui-monospace, monospace;
 }
 
-/* A name of its own, so that only hovering fades. See `.action-primary`. */
+/* A name of its own, so that only hovering fades. See `.action-primary`. The initial value can't refer
+   to a token, and is never seen: `:root` sets the accent color, which everything inherits. */
 @property --action-color {
   syntax: "<color>";
-  inherits: false;
-  initial-value: #00655f;
+  inherits: true;
+  initial-value: transparent;
 }
 
 @layer base {
   :root {
     color-scheme: light;
+    /* Not on the button, as one that turns primary would then fade in from the initial value. */
+    --action-color: var(--color-accent);
   }
 
   body {
@@ -77,7 +80,6 @@
     min-height: 56px;
     padding: 8px 34px;
     color: var(--color-surface);
-    --action-color: var(--color-accent);
     background-color: var(--action-color);
     border: 1px solid var(--color-action-edge);
     box-shadow: var(--shadow-action);

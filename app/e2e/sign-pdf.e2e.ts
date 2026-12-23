@@ -174,8 +174,9 @@ describe("Sign PDF", () => {
       await choose(page, await upload("Lease.pdf", await lease()))
       await expect(adding).toBeEnabled()
       await expect(adding).toHaveCSS("background-color", "rgb(0, 101, 95)")
-      const looks = await page.evaluate(() => [...Reflect.get(globalThis, "looks")])
-      expect(looks).toEqual(["rgb(255, 255, 255) on rgb(0, 101, 95)"])
+      // The first frame with it may still be on its way. Whatever a frame has shown stays in the list.
+      const looks = () => page.evaluate(() => [...Reflect.get(globalThis, "looks")])
+      await expect.poll(looks).toEqual(["rgb(255, 255, 255) on rgb(0, 101, 95)"])
     })
   })
 
