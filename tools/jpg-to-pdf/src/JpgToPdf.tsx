@@ -101,8 +101,8 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
     if (stalled) return messages.unloaded
     if (outcome.step === "done") return messages.done
     if (outcome.step === "failed") {
-      if (isLacking()) return messages.unsupported
-      return outcome.unloaded ? messages.unloaded : messages.failed
+      if (outcome.unloaded) return messages.unloaded
+      return isLacking("CompressionStream") ? messages.unsupported : messages.failed
     }
     return ""
   }

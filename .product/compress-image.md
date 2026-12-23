@@ -15,8 +15,10 @@ private photos, limit how many they can do, or give little control over what is 
 - People drop images on **Choose images** or pick several at once, and can add more or remove some.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
   isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
-  the list, or that the browser blocks pages from reading images. Its content decides what a file
-  is, not its name.
+  the list, or that the browser blocks pages from reading images or is too old to work on them. Its
+  content decides what a file is, not its name.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
+  offers to try again.
 
 ### Compressing
 

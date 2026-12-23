@@ -92,9 +92,11 @@ export const CompressPdf = ({ locale, messages }: Props) => {
       case "same":
         return strength === "balanced" ? messages.sameBalanced : messages.same
       case "failed":
-        return isLacking() ? messages.unsupported : messages.failed
+        return isLacking("WebAssembly", "CompressionStream")
+          ? messages.unsupported
+          : messages.failed
       case "unloaded":
-        return isLacking() ? messages.unsupported : messages.unloaded
+        return isLacking("WebAssembly") ? messages.unsupported : messages.unloaded
       default:
         return ""
     }

@@ -16,7 +16,9 @@ Many sites that offer it want the photo uploaded first.
 - Each image shows its width and height as people see it, also if the phone was held on its side.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
   isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
-  the list, or that the browser blocks pages from reading images.
+  the list, or that the browser blocks pages from reading images or is too old to work on them.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
+  offers to try again.
 
 ### Setting the Size
 

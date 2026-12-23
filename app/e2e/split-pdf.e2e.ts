@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
+import type { Upload } from "./images.ts"
+import { takeAway } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /** A PDF whose pages have widths of 101, 102 and so on, which tell them apart. */
@@ -14,8 +16,6 @@ const pdf = async (name: string, pages: number, password?: string) => {
   if (password !== undefined) await doc.encrypt({ userPassword: password, ownerPassword: password })
   return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
 }
-
-type Upload = Awaited<ReturnType<typeof pdf>>
 
 const choose = (page: Page, file: Upload) =>
   page.locator('input[type="file"]').setInputFiles([file])
@@ -142,7 +142,7 @@ describe("Split PDF", () => {
   context("when the browser hides what is on a canvas", () => {
     it("shows no previews, rather than noise, and still splits", async ({ page }) => {
       await page.addInitScript(() => {
-        OffscreenCanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
+        CanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
           new ImageData(width, height)
       })
       await openTool(page, "/split-pdf")
@@ -152,6 +152,15 @@ describe("Split PDF", () => {
       expect(await widths(await download(page))).toEqual([102])
       await expect(page.getByRole("checkbox")).toHaveCount(3)
       await expect(page.getByRole("listitem").locator("img")).toHaveCount(0)
+    })
+  })
+
+  context("when the browser has no canvas off the page", () => {
+    it("still shows previews, as they don't need it", async ({ page }) => {
+      await takeAway(page, "OffscreenCanvas")
+      await openTool(page, "/split-pdf")
+      await choose(page, await pdf("report.pdf", 3))
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(3)
     })
   })
 

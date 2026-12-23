@@ -1,4 +1,4 @@
-import { canReadCanvas } from "@trustytoolkit/utils/canvas"
+import { canReadPageCanvas } from "@trustytoolkit/utils/canvas"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 
 /** The longest side of a preview, in the page's own pixels. */
@@ -58,7 +58,7 @@ export const createPreviews = (file: File): Previews => {
 
   const load = async () => {
     // Such a browser gives noise instead, which is worse than no picture.
-    if (!canReadCanvas()) throw new Error("The browser hides what is drawn.")
+    if (!canReadPageCanvas()) throw new Error("The browser hides what is drawn.")
     // The library is large, so it comes only with the first file.
     const { openPdf } = await import("./pdfjs.ts")
     return openPdf(file)

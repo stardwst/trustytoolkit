@@ -32,6 +32,8 @@ const tool = defineTool({
         damaged: "{file} is damaged.",
         blocked:
           "This browser blocks pages from making images, so {file} can't be converted. Allow canvas access for this site, or use another browser.",
+        unsupported:
+          "This browser is too old to work on images, so {file} can't be converted. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
       count: { single: "1 page", multiple: "{count} pages" },

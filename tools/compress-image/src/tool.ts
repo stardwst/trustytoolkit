@@ -31,6 +31,8 @@ const tool = defineTool({
         damaged: "{file} is damaged, or too big for this device.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be compressed. Allow canvas access for this site, or use another browser.",
+        unsupported:
+          "This browser is too old to work on images, so {file} can't be compressed. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
       strength: {

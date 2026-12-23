@@ -23,7 +23,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
   - isn't a JPG, PNG or WebP image
   - is a HEIC photo under another name
   - is damaged
-  - has to be drawn anew, which the browser blocks or can't do. JPGs and most PNGs don't need that
+  - has to be drawn anew, which the browser blocks or is too old to do. JPGs and most PNGs don't need
+    that
   - has the same name and size as one in the list
 
 ### Choosing Pages

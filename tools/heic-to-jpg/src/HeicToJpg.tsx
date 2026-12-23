@@ -12,6 +12,7 @@ export const HeicToJpg = (props: Props) => (
     {...props}
     accept={{ "image/heic": names, "image/heif": names }}
     extension="jpg"
+    needs={["WebAssembly", "OffscreenCanvas"]}
     start={start}
   />
 )

@@ -31,5 +31,7 @@ export class MakeError extends Error {
 
 export const reasonOf = (error: unknown): Failure => {
   const reason = error instanceof MakeError ? error.reason : "device"
-  return (reason === "load" || reason === "device") && isLacking() ? "unsupported" : reason
+  return (reason === "load" || reason === "device") && isLacking("WebAssembly")
+    ? "unsupported"
+    : reason
 }

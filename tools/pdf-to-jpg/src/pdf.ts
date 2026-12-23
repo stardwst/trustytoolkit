@@ -1,4 +1,4 @@
-import { canReadCanvas } from "@trustytoolkit/utils/canvas"
+import { canvasProblem } from "@trustytoolkit/utils/canvas"
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -27,6 +27,8 @@ export type Problem =
   | "damaged"
   /** The browser puts noise into what a page draws. */
   | "blocked"
+  /** The browser is too old to draw off the page. */
+  | "unsupported"
 
 export type Check = { problem: Problem } | { pages: number }
 
@@ -130,7 +132,8 @@ const withDocument = async <Result>(
 
 /** Finds out whether a file can be converted, and how many pages it has. */
 export const check = async (file: Blob): Promise<Check> => {
-  if (!canReadCanvas()) return { problem: "blocked" }
+  const problem = canvasProblem()
+  if (problem !== undefined) return { problem }
   try {
     return await withDocument(file, async (doc) => {
       await refuse(doc)

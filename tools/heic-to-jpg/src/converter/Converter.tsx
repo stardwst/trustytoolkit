@@ -4,7 +4,7 @@ import { FileUpload, type FileUploadProps } from "@trustytoolkit/design-system/f
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
-import { isLacking } from "@trustytoolkit/utils/browser"
+import { isLacking, type Part } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useReducer, useRef, useState } from "react"
 
@@ -28,12 +28,14 @@ type Props = {
   accept: FileUploadProps["accept"]
   /** What the results' names end in. */
   extension: string
+  /** What the conversion can't do without. */
+  needs: readonly Part[]
   /** Starts the worker with the tool's own conversion. */
   start: () => Worker
 }
 
 /** Converts each file as soon as it is added, and offers the results one by one or together. */
-export const Converter = ({ locale, messages, accept, extension, start }: Props) => {
+export const Converter = ({ locale, messages, accept, extension, needs, start }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const [detailed, setDetailed] = useState(false)
   const { files, refusals, results, zip } = state
@@ -151,7 +153,7 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
           }}
           problems={refusals.map(({ file, problem }) =>
             format(
-              problem === "failed" && isLacking()
+              problem === "failed" && isLacking(...needs)
                 ? messages.unsupported
                 : messages.problems[problem],
               { file },

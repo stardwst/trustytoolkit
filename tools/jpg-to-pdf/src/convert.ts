@@ -1,4 +1,4 @@
-import { canReadCanvas } from "@trustytoolkit/utils/canvas"
+import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { createWriter } from "./document.ts"
 import { redraw, shrink, type Source } from "./draw.ts"
@@ -8,7 +8,7 @@ import { formatOf, uprightSize, type Bytes, type Format, type Picture } from "./
 import { isWholePng, readPng } from "./png.ts"
 
 /** Why an image can't be used. */
-export type Problem = "format" | "heic" | "damaged" | "blocked"
+export type Problem = "format" | "heic" | "damaged" | "blocked" | "unsupported"
 
 export type Check = { problem: Problem } | { thumbnail: Blob }
 
@@ -44,11 +44,11 @@ export const check = async (file: Blob): Promise<Check> => {
   if (format === "heic") return { problem: "heic" }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
   const source = { file, bytes, format }
-  const isReadable = canReadCanvas()
-  if (!isReadable && (await readWhole(source)) === undefined) return { problem: "blocked" }
+  const problem = canvasProblem()
+  if (problem !== undefined && (await readWhole(source)) === undefined) return { problem }
   try {
-    if (isReadable) return { thumbnail: await shrink(source) }
-    // A small picture would be noise, so the list gets the image itself.
+    if (problem === undefined) return { thumbnail: await shrink(source) }
+    // There is no small picture, or only noise, so the list gets the image itself.
     ;(await createImageBitmap(file)).close()
     return { thumbnail: file }
   } catch {
