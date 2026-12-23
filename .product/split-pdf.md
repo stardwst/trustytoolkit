@@ -65,8 +65,13 @@ the whole document to get that part, though it is often private.
 - In rare files, nothing tells for certain which pictures and fonts a page needs. The new file then
   keeps all that the original lists for that page, also those of pages that weren't chosen. The
   page says so when the file is made.
-- A font that pages share keeps all its letters. They show which letters the whole document uses, but
-  not its words.
+- A font that pages share keeps all its letters. They show which letters the whole document uses, and
+  often in the order in which they first appear, which can give away a word from another page.
+- When two pages are cut from one sheet, such as a scan of an open book, each half still holds the
+  other, hidden outside its edges.
+- What belongs to the document as a whole stays in every new file: its scripts and actions, hidden
+  pages kept as templates, and drawings kept under a name. Any of these may repeat something from
+  another page.
 - A bookmark that leads to no page at all stays in every new file.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
 

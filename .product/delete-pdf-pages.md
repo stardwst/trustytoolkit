@@ -50,8 +50,12 @@ together with the very pages that they want to keep private.
 - In rare files, nothing tells for certain which pictures and fonts a page needs. The new file then
   keeps all that the original lists for the pages that stay, which can include a picture from a
   deleted page. The page says so when the file is made.
-- A font that pages share keeps all its letters. They show which letters the whole document used, but
-  not its words.
+- A font that pages share keeps all its letters. They show which letters the whole document used, and
+  often in the order in which they first appeared, which can give away a word from a deleted page.
+- When two pages are cut from one sheet, such as a scan of an open book, each half holds the other,
+  hidden outside its edges. Deleting one doesn't take it out of the other.
+- What belongs to the document as a whole stays: its scripts and actions, hidden pages kept as
+  templates, and drawings kept under a name. Any of these may repeat something from a deleted page.
 - A bookmark that leads to no page at all stays.
 - The names of all layers stay, also of layers that only deleted pages used.
 - Links to deleted pages are taken out, but a table of contents still names them.
