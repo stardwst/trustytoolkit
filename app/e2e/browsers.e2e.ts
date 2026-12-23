@@ -106,7 +106,10 @@ describe("A tool in a browser that can't do its work", () => {
         await openTool(page, `/${tool}`)
         await page.locator('input[type="file"]').setInputFiles([upload])
         await start?.(page)
-        await expect(page.getByText("lacks something the page needs")).toBeVisible()
+        // Compress PDF loads its whole engine before it finds out.
+        await expect(page.getByText("lacks something the page needs")).toBeVisible({
+          timeout: 20_000,
+        })
         await expect(page.getByText("Check your connection")).toHaveCount(0)
       })
     }
