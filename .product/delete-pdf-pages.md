@@ -1,0 +1,65 @@
+# Delete PDF Pages
+
+Removes pages from a PDF and saves the rest, in the browser, at `/delete-pdf-pages`.
+
+## Problem
+
+People want to send a PDF without some of its pages: the blank backs of a scan, a cover sheet, or
+pages that the other person shouldn't see. Free tools online ask them to upload the document,
+together with the very pages that they want to keep private.
+
+## Behavior
+
+### Choosing Pages
+
+- People choose one PDF, or drop it on the page. **Choose another PDF** replaces it.
+- The file is checked first. One that can't be used is named, with the reason: it isn't a PDF, is
+  damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
+  portfolio, a cover page around other files.
+- Every page is shown with its number and a small preview, which appears as people get to it.
+- People choose the pages to delete by clicking or touching them, with a keyboard, or by typing
+  numbers and ranges, such as `1-3, 7`. Chosen pages are crossed out and fade.
+- The page says how many pages will be left. At least one has to stay.
+
+### Deleting
+
+- The result is one PDF with the other pages, in their order, named after the original, such as
+  `report-edited.pdf`. The original file stays as it is.
+- Changing the choice ends work that is going on and takes an old result away.
+- If deleting fails, the page says so and keeps the choice, so that people can try again.
+
+### The New File
+
+- Deleted pages are taken out of the file, not just hidden. So are what was filled into forms on
+  them, notes on them, and the text that screen readers would read.
+- The other pages keep their size, rotation and quality. Their links, bookmarks and forms still
+  work, and hidden layers stay hidden. No watermark is added.
+
+### Privacy
+
+- The PDF never leaves the device. There is no account, and no limit on how often the tool is used.
+
+## Limits
+
+- Files attached to the PDF stay in it, and the page says so. They may repeat what was on a deleted
+  page, such as the data of an electronic invoice.
+- What design programs, such as Illustrator, keep to edit the file again is taken out, as it can
+  hold every page. So are the small pictures of pages in the document's details.
+- The document's title and other details about it stay. So does the name of a chapter whose own page
+  is deleted, if bookmarks below it stay.
+- If a page that stays is drawn in a way that hides which pictures or fonts it needs, the new file
+  keeps all that the original lists for that page. In rare files, this can include a picture from a
+  deleted page.
+- The names of all layers stay, also of layers that only deleted pages used.
+- Links to deleted pages are taken out, but a table of contents still names them.
+- Digital signatures are no longer valid, because the document changes. The page says this when the
+  PDF is signed. What a signature looks like stays on its page.
+- There is no set limit on file size, but a device with little memory may not manage very large files.
+
+## Out of Scope
+
+- **Blacking out parts of a page.** Removing single words safely is a job of its own.
+- **Finding blank pages.** A nearly empty page may still matter, so people choose for themselves.
+- **Moving or turning pages.** These are jobs for tools of their own.
+- **Unlocking PDFs.** This includes files that open without a password but restrict changes, as
+  deleting would remove a restriction that their author set.

@@ -1,0 +1,75 @@
+# Split PDF
+
+Takes pages out of a PDF, as one new PDF or as several, in the browser, at `/split-pdf`.
+
+## Problem
+
+People often need only a part of a PDF: one chapter of a report, a single payslip from a year's
+worth, or each invoice of one long scan as a file of its own. Free tools online ask them to upload
+the whole document to get that part, though it is often private.
+
+## Behavior
+
+### Choosing Pages
+
+- People choose one PDF, or drop it on the page. **Choose another PDF** replaces it.
+- The file is checked first. One that can't be used is named, with the reason: it isn't a PDF, is
+  damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
+  portfolio, a cover page around other files.
+- Every page is shown with its number and a small preview. Previews appear as people get to them,
+  so long documents open quickly. A page whose preview can't be drawn can still be chosen.
+- People choose pages by clicking or touching them, or by typing numbers and ranges, such as
+  `1-3, 7`. `5-` means page 5 and all after it. Both ways always show the same choice.
+- Holding Shift chooses all pages in between. With a keyboard, the arrow keys move between pages,
+  and Space chooses one.
+- If what was typed can't be understood, or the PDF has no such page, the page says so.
+
+### Splitting
+
+- There are three ways to save the pages:
+  - **One PDF** has all chosen pages.
+  - **A PDF per range** makes a file of each range, in the order they were typed. Ranges may overlap.
+  - **A PDF per page** makes a file of each chosen page, or of every page if none is chosen.
+- The page says how many files there will be. Several files come in one zip file.
+- Files are named after the original and their pages, such as `report-01-03.pdf`, so that they
+  sort in the right order.
+- The page shows progress and stays responsive. Changing anything ends a split that is going on
+  and takes an old result away.
+- If splitting fails, the page says so and keeps the choice, so that people can try again.
+
+### The New Files
+
+- Pages keep their size, rotation and quality. No watermark is added.
+- Forms can still be filled in, hidden layers stay hidden, and the structure that helps screen
+  readers stays.
+- Links and bookmarks still work if the page they lead to is in the same file.
+- Pages that weren't chosen aren't in the new files, not even out of sight.
+
+### Privacy
+
+- The PDF never leaves the device. There is no account, and no limit on how often the tool is used.
+
+## Limits
+
+- Pages stay in the order of the document, also when they are typed in another.
+- Links to pages that aren't in the same file are taken out. A bookmark of such a page goes too,
+  unless it has others below it that stay.
+- Digital signatures are no longer valid, because the document changes. The page says this when the
+  PDF is signed. What a signature looks like stays on its page.
+- What design programs, such as Illustrator, keep to edit the file again isn't in the new files,
+  as it can hold every page. Neither are the small pictures of pages in the file's details.
+- The names of all layers are in every new file, also of layers that only pages in other files
+  use.
+- Files attached to the PDF aren't in the new files, and the page says so. Nothing tells which
+  pages they belong to.
+- If a page is drawn in a way that hides which pictures or fonts it needs, the new file keeps all
+  that the original lists for that page.
+- There is no set limit on file size, but a device with little memory may not manage very large files.
+
+## Out of Scope
+
+- **Changing the order of pages.** That needs a page for arranging, and suits a tool of its own.
+- **Splitting by file size, by bookmarks or every few pages.** Ranges cover the common cases.
+- **Unlocking PDFs.** This includes files that open without a password but restrict changes, as
+  splitting would remove a restriction that their author set.
+- **Several PDFs at once.** Each needs its own choice of pages.

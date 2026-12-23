@@ -1,0 +1,44 @@
+import { defineTool } from "@trustytoolkit/utils/tool"
+
+import { pageMessages } from "./pages/messages.ts"
+
+const tool = defineTool({
+  slug: "split-pdf",
+  messages: {
+    en: {
+      ...pageMessages.en,
+      title: "Split PDF",
+      description: "Take pages out of a PDF, or split it into several files.",
+      activeDescription: "Choose the pages you want and how to save them.",
+      privacy: {
+        label: "Your file stays on this device.",
+        explanation:
+          "Your browser shows and splits the PDF on this device. Trusty Toolkit never receives the file. Closing or reloading this page clears it. Your original and any files you downloaded stay on your device.",
+      },
+      mode: {
+        label: "Save as",
+        together: { label: "One PDF", hint: "All chosen pages in one file" },
+        ranges: { label: "A PDF per range", hint: "1-3, 7 makes two files" },
+        pages: { label: "A PDF per page", hint: "Choose none to get every page" },
+      },
+      attachments:
+        "This PDF has other files attached to it. They won't be in the files you make here.",
+      signature: "This PDF is signed. The digital signature won't be valid in the files you make.",
+      single: "This PDF has only one page, so there is nothing to split.",
+      missing: "Choose at least one page.",
+      one: "You will get one PDF.",
+      several: "You will get {count} PDFs in a zip file.",
+      make: "Split PDF",
+      making: "Splitting",
+      done: {
+        one: "Your PDF is ready.",
+        several: "Your {count} PDFs are ready, in one zip file.",
+      },
+      failed: "The PDF couldn't be split. It may be too big for this device. Try again.",
+    },
+  },
+})
+
+export type Messages = typeof tool.messages.en
+
+export default tool
