@@ -22,6 +22,9 @@ export type Structure = {
   edit: (edit: Edit, pages: Iterable<PDFRef>) => { root?: PDFRef; isGone: (ref: PDFRef) => boolean }
 }
 
+/** What an element says by itself: in place of what it shows, or about it. */
+const words = ["Alt", "ActualText", "E", "T"]
+
 const none: Structure = { edit: () => ({ isGone: () => false }) }
 
 const refOf = (value: PDFObject | undefined): PDFRef | undefined =>
@@ -99,9 +102,14 @@ export const structureOf = ({ catalog, context }: PDFDocument): Structure => {
     }
     return found
   }
-  // Such as an empty cell, without which a table's columns would be off.
+  // Such as an empty cell, without which a table's columns would be off. Not one with words, which
+  // may well be about a page that is gone, as nothing says which page it belongs to.
   const filled = withParents(pagesOf.keys())
-  const isEmpty = (ref: PDFRef) => parents.has(ref) && !filled.has(ref)
+  const hasWords = (ref: PDFRef): boolean => {
+    const element = context.lookup(ref)
+    return element instanceof PDFDict && words.some((key) => element.has(name(key)))
+  }
+  const isEmpty = (ref: PDFRef) => parents.has(ref) && !filled.has(ref) && !hasWords(ref)
 
   // Which elements the pieces of a page belong to.
   const pieces = new Map(

@@ -295,6 +295,15 @@ describe("the structure for screen readers", () => {
   })
 })
 
+describe("words that the structure has about no page in particular", () => {
+  it("don't stay, while an empty part without words does", async () => {
+    const picked = await pickSample("structure-words.pdf", [1])
+    const content = contentOf(picked)
+    expect(content).not.toContain("SECRET")
+    expect(content).toContain("/S /TD")
+  })
+})
+
 describe("page numbers of the document's own", () => {
   it("stay with their pages", async () => {
     const doc = await pdf(6, ({ catalog, context: objects }) => {
