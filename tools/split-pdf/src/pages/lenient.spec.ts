@@ -31,6 +31,11 @@ describe("reading an object with a flaw", () => {
     ["a sign inside a number", "<</X[1 12-34 2]/A foo>>", "<< /X [ 1 12-34 2 ] /A null >>"],
     ["a dot without digits", "<</X . /A foo>>", "<< /X . /A null >>"],
     ["a second dot in a number", "<</X 1.2.3/A foo>>", "<< /X 1.2.3 /A null >>"],
+    [
+      "a number that is too long",
+      `<</X ${"9".repeat(400)}/A foo>>`,
+      `<< /X ${"9".repeat(400)} /A null >>`,
+    ],
     ["letters in a number", "<</X 1e3/A 1>>", "<< /X 1e3 /A 1 >>"],
   ])("leaves %s as it is", (_, text, expected) => {
     expect(written(text)).toBe(expected)

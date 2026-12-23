@@ -361,6 +361,12 @@ describe("a number that readers don't agree on", () => {
   })
 })
 
+describe("a page with words that don't belong there", () => {
+  it("keeps what it shows", async () => {
+    expect(contentOf(await pickSample("stray-words.pdf", [1]))).toContain("(One) Tj ET")
+  })
+})
+
 describe("a stream with a flaw and no line break before its text", () => {
   it("keeps its text", async () => {
     const picked = await pickSample("stream-without-line-break.pdf", [1])

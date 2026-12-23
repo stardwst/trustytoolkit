@@ -57,7 +57,8 @@ const { parseNumberOrRef } = own
 const mended: { parseName: (this: Parser) => PDFName; parseNumberOrRef: Parse } = {
   /** pdf-lib decodes the codes in a name twice, so that `/C#2320`, which is `C#20`, became `C `. */
   parseName() {
-    this.bytes.next()
+    // This has to fail for a word that isn't a name, so that the object is read leniently instead.
+    this.bytes.assertNext(code("/"))
     let written = ""
     while (!this.bytes.done() && !breaks.has(this.bytes.peek())) {
       written += String.fromCharCode(this.bytes.next())
@@ -73,14 +74,17 @@ const mended: { parseName: (this: Parser) => PDFName; parseNumberOrRef: Parse } 
     const start = this.bytes.offset()
     const isOdd = passNumber(this.bytes)
     const stop = this.bytes.offset()
-    if (isOdd) return PDFInvalidObject.of(this.bytes.slice(start, stop))
+    const word = () => this.bytes.slice(start, stop)
+    if (isOdd) return PDFInvalidObject.of(word())
     this.bytes.moveTo(start)
     try {
       return parseNumberOrRef.call(this)
     } catch {
-      // It looks for a reference, such as `1 0 R`, and gives up if a number like that comes next.
       this.bytes.moveTo(stop)
-      return PDFNumber.of(Number(lettersOf(this.bytes.slice(start, stop))))
+      const value = Number(lettersOf(word()))
+      // It gives up on hundreds of digits. It also does if a number like those above comes next, as
+      // it looks for a reference, such as `1 0 R`.
+      return Number.isFinite(value) ? PDFNumber.of(value) : PDFInvalidObject.of(word())
     }
   },
 }

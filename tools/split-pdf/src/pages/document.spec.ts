@@ -99,6 +99,7 @@ describe("check", () => {
       "unreadable-outlines.pdf",
       "unreadable-annotations.pdf",
       "unreadable-object-stream.pdf",
+      "stray-words-object-stream.pdf",
     ])("says that it is damaged, rather than lose it: %s", async (file) => {
       expect(await check(await sample(file))).toEqual({ problem: "damaged" })
     })
