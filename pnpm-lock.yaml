@@ -314,7 +314,7 @@ importers:
       '@ark-ui/react':
         specifier: 'catalog:'
         version: 5.40.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fontsource-variable/ubuntu-sans':
+      '@fontsource-variable/reddit-sans':
         specifier: ^5.3.1
         version: 5.3.1
       '@trustytoolkit/utils':
@@ -1366,8 +1366,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@fontsource-variable/ubuntu-sans@5.3.1':
-    resolution: {integrity: sha512-UdRwjw7X83UJofYiMocPw1m5PZquX50DctmU4Tz1IvyND/abcTNrJ3tRmGbGLS0zTd5R2V/0xgYQ7KHbHsT5NQ==}
+  '@fontsource-variable/reddit-sans@5.3.1':
+    resolution: {integrity: sha512-RxZVR5U1C7D5GOWgE9V1X1EfzFudSEzOg7Oo/2CPxo3nlYAUSddH9S3CTB1EwofBcozrbesVPlV5eTXPo6xVew==}
 
   '@fontsource/caveat@5.3.1':
     resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
@@ -5540,7 +5540,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@fontsource-variable/ubuntu-sans@5.3.1': {}
+  '@fontsource-variable/reddit-sans@5.3.1': {}
 
   '@fontsource/caveat@5.3.1': {}
 

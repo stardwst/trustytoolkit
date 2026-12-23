@@ -81,11 +81,11 @@ export const contents: Record<string, Contents> = {
       },
     ],
   },
-  "@fontsource-variable/ubuntu-sans": {
+  "@fontsource-variable/reddit-sans": {
     reviewed: "5.3.1",
-    // The package leaves the line out. This one is in the font files.
-    copyright: ["Copyright 2011, 2022, 2023 Canonical Ltd."],
-    source: github("canonical/Ubuntu-Sans-fonts"),
+    // The package runs its two lines together. This one is in the font files.
+    copyright: ["Copyright (c) 2020-2023, Reddit, Inc. (https://github.com/reddit/redditsans)"],
+    source: github("reddit/redditsans"),
     files: ["files/*.woff2"],
   },
   "@fontsource/caveat": {
