@@ -11,7 +11,7 @@ import {
 // oxlint-disable-next-line import/default
 import Parser from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker"
 
-import { Assets } from "./assets.ts"
+import { createAssets } from "./assets.ts"
 import { Canvases, Filters } from "./canvas.ts"
 import { resolutions, scaleFor, withResolution, type Quality } from "./resolution.ts"
 
@@ -42,9 +42,10 @@ const load = async (file: Blob) => {
   // Reading the file goes on in a worker of its own while this one draws.
   GlobalWorkerOptions.workerPort ??= new Parser()
   const data = new Uint8Array(await file.arrayBuffer())
+  const assets = createAssets()
   const task = getDocument({
     data,
-    BinaryDataFactory: Assets,
+    BinaryDataFactory: assets.Factory,
     useWorkerFetch: false,
     // The same standard fonts everywhere. Which ones a device has differs a lot.
     useSystemFonts: false,
@@ -55,7 +56,7 @@ const load = async (file: Blob) => {
     verbosity: VerbosityLevel.ERRORS,
   })
   try {
-    return { doc: await task.promise, close: () => task.destroy() }
+    return { doc: await task.promise, assets, close: () => task.destroy() }
   } catch (error) {
     await task.destroy()
     throw new Unusable(error instanceof PasswordException ? "password" : "damaged")
@@ -74,14 +75,16 @@ const refuse = async (doc: PDFDocumentProxy): Promise<void> => {
   if (info.IsXFAPresent && !info.IsAcroFormPresent) throw new Unusable("form")
 }
 
+type Assets = ReturnType<typeof createAssets>
+
 /** Opens a file for as long as `use` takes. */
 const withDocument = async <Result>(
   file: Blob,
-  use: (doc: PDFDocumentProxy) => Promise<Result>,
+  use: (doc: PDFDocumentProxy, assets: Assets) => Promise<Result>,
 ): Promise<Result> => {
-  const { doc, close } = await load(file)
+  const { doc, assets, close } = await load(file)
   try {
-    return await use(doc)
+    return await use(doc, assets)
   } finally {
     await close()
   }
@@ -141,7 +144,7 @@ export const convert = (
   quality: Quality,
   report: (share: number) => void,
 ): Promise<Picture[]> =>
-  withDocument(file, async (doc) => {
+  withDocument(file, async (doc, assets) => {
     const pictures: Picture[] = []
     for (let number = 1; number <= doc.numPages; number += 1) {
       // One at a time, on purpose: only one page is in memory.
@@ -150,6 +153,7 @@ export const convert = (
       // oxlint-disable-next-line no-await-in-loop
       pictures.push(await draw(page, quality))
       page.cleanup()
+      if (!assets.complete()) throw new Error("Something needed to draw the page is missing.")
       report(number / doc.numPages)
     }
     return pictures

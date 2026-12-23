@@ -15,13 +15,34 @@ const addresses = new Map(
   ).map(([path, address]) => [path.slice(path.lastIndexOf("/") + 1), address]),
 )
 
-/** How pdf.js asks for one of them. */
-export class Assets {
-  async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
-    const address = addresses.get(filename)
-    if (address === undefined) throw new Error(`${filename} isn't part of the site.`)
-    const response = await fetch(address)
-    if (!response.ok) throw new Error(`${filename} couldn't be loaded.`)
-    return new Uint8Array(await response.arrayBuffer())
+/**
+ * Loads them for one document. pdf.js leaves out what it can't draw without a word, so `complete`
+ * tells whether everything it asked for came.
+ */
+export const createAssets = () => {
+  let failed = false
+
+  const load = async (address: string): Promise<Uint8Array> => {
+    try {
+      const response = await fetch(address)
+      if (!response.ok) throw new Error(`${address} couldn't be loaded.`)
+      return new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      failed = true
+      throw error
+    }
+  }
+
+  return {
+    /** What pdf.js calls. */
+    Factory: class {
+      async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
+        const address = addresses.get(filename)
+        // A file can ask for something that doesn't exist. pdf.js makes do without it.
+        if (address === undefined) throw new Error(`${filename} isn't part of the site.`)
+        return load(address)
+      }
+    },
+    complete: () => !failed,
   }
 }

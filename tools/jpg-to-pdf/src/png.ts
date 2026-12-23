@@ -17,6 +17,18 @@ const chunksOf = (bytes: Bytes): Chunk[] => {
   return chunks
 }
 
+/** The last part of every PNG, which is always the same. Other data may follow it. */
+const ending = [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]
+
+/** Whether the image goes on to its end. Some browsers show a cut one anyway, with a part missing. */
+export const isWholePng = (bytes: Bytes): boolean => {
+  const last = chunksOf(bytes).at(-1)?.data
+  if (last === undefined) return false
+  // After the last part's checksum, and the length of the ending.
+  const at = last.byteOffset - bytes.byteOffset + last.length + 8
+  return ending.every((byte, index) => bytes[at + index] === byte)
+}
+
 const colorTypes = { gray: 0, rgb: 2, palette: 3 } as const
 
 /** The profile, still deflated, as both formats store it. It comes after a name and a zero. */

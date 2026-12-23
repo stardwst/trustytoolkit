@@ -26,7 +26,9 @@ document to a site they don't know.
   **high**, 300, for printing. Normal is the default.
 - The page shows progress and stays responsive while it works, also with hundreds of pages.
 - Changing the file or the quality ends work that is going on and takes old images away.
-- If it fails, the page says so and keeps the file, so that people can try again.
+- If it fails, the page says so and keeps the file, so that people can try again. That includes a lost
+  connection: some files need a font or a decoder from the site, and an image never comes out with
+  something missing because of that.
 
 ### The Images
 

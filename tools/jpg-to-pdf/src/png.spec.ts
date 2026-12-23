@@ -1,7 +1,7 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Bytes } from "./picture.ts"
-import { readPng } from "./png.ts"
+import { isWholePng, readPng } from "./png.ts"
 
 const letters = (text: string): number[] => [...text].map((letter) => letter.charCodeAt(0))
 
@@ -25,8 +25,10 @@ const chunk = (type: string, data: Iterable<number>): number[] => {
 const header = (type: number, { bits = 8, interlaced = 0 } = {}) =>
   chunk("IHDR", [0, 0, 1, 44, 0, 0, 0, 200, bits, type, 0, 0, interlaced])
 
+const iend = [0, 0, 0, 0, ...letters("IEND"), 0xae, 0x42, 0x60, 0x82]
+
 const png = (...chunks: number[][]): Bytes =>
-  new Uint8Array([0x89, ...letters("PNG\r\n\x1a\n"), ...chunks.flat(), ...chunk("IEND", [])])
+  new Uint8Array([0x89, ...letters("PNG\r\n\x1a\n"), ...chunks.flat(), ...iend])
 
 const deflate = async (bytes: number[]): Promise<number[]> => {
   const stream = new Blob([new Uint8Array(bytes)]).stream()
@@ -92,5 +94,20 @@ describe("readPng", () => {
       expect(await readPng(png(header(2)))).toBeUndefined()
       expect(await readPng(png())).toBeUndefined()
     })
+  })
+})
+
+describe("isWholePng", () => {
+  const whole = png(header(2), chunk("IDAT", [1, 2, 3]))
+
+  it("looks for the end of the image", () => {
+    expect(isWholePng(whole)).toBe(true)
+    expect(isWholePng(new Uint8Array([...whole, 1, 2, 3]))).toBe(true)
+  })
+
+  it("notices when a download was cut off, wherever that was", () => {
+    for (let length = 0; length < whole.length; length += 1) {
+      expect(isWholePng(whole.subarray(0, length)), `${length}`).toBe(false)
+    }
   })
 })

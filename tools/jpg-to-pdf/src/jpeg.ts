@@ -54,6 +54,12 @@ const segmentsOf = (bytes: Uint8Array): Segment[] => {
   return segments
 }
 
+/** Whether the image goes on to its end. Some browsers show a cut one anyway, with a gray part. */
+export const isWholeJpeg = (bytes: Uint8Array): boolean => {
+  const end = segmentsOf(bytes).at(-1)?.end
+  return end !== undefined && bytes[end] === 0xff && bytes[end + 1] === marker.end
+}
+
 const startsWith = (bytes: Uint8Array, name: string): boolean =>
   [...name].every((letter, index) => bytes[index] === letter.charCodeAt(0))
 

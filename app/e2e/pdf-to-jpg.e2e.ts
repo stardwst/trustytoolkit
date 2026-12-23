@@ -114,8 +114,8 @@ describe("PDF to JPG", () => {
       await button(page, "Convert to JPG").click()
       await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
 
-      await page.getByRole("combobox", { name: "Image quality" }).click()
-      await page.getByRole("option", { name: "High, for printing (300 DPI)" }).click()
+      await page.getByText("300 DPI, for printing").click()
+      await expect(page.getByRole("radio", { name: "High" })).toBeChecked()
       await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
       await button(page, "Convert to JPG").click()
       const file = await download(page, "Download")
@@ -135,6 +135,21 @@ describe("PDF to JPG", () => {
       await expect(page.getByText("Very large pages have fewer dots per inch")).toBeVisible()
       const { width, height } = await look(page, await download(page, "Download"))
       expect(width * height).toBeLessThan(16_100_000)
+    })
+  })
+
+  context("when the connection drops before a font has loaded", () => {
+    it("says that it failed, and works on the next try", async ({ page, context: browser }) => {
+      await add(page, await pdf("scan.pdf", [a4]))
+      await expect(button(page, "Convert to JPG")).toBeEnabled()
+      await browser.route("**/LiberationSans-*", (route) => route.abort())
+      await button(page, "Convert to JPG").click()
+      await expect(page.getByText("The PDF couldn't be converted.")).toBeVisible()
+      await expect(button(page, "Remove scan.pdf")).toBeVisible()
+
+      await browser.unroute("**/LiberationSans-*")
+      await button(page, "Convert to JPG").click()
+      expect(await look(page, await download(page, "Download"))).toMatchObject({ hasText: true })
     })
   })
 

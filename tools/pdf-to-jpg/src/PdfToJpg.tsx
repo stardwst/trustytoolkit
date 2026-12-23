@@ -1,8 +1,8 @@
 import { Button } from "@trustytoolkit/design-system/button"
+import { Choice } from "@trustytoolkit/design-system/choice"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Select } from "@trustytoolkit/design-system/select"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
@@ -121,11 +121,11 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
         />
         {active && (
           <>
-            <Select
+            <Choice
               label={messages.quality.label}
-              items={qualities.map((value) => ({ value, label: messages.quality[value] }))}
-              value={[quality]}
-              onValueChange={({ value: [value] }) =>
+              items={qualities.map((value) => ({ value, ...messages.quality[value] }))}
+              value={quality}
+              onValueChange={({ value }) =>
                 set(qualities.find((other) => other === value) ?? quality)
               }
             />

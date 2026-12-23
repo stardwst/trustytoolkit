@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { readJpeg } from "./jpeg.ts"
+import { isWholeJpeg, readJpeg } from "./jpeg.ts"
 import type { Bytes } from "./picture.ts"
 
 const letters = (text: string): number[] => [...text].map((letter) => letter.charCodeAt(0))
@@ -125,12 +125,6 @@ describe("readJpeg", () => {
     })
   })
 
-  context("when the end is missing", () => {
-    it("adds it, as readers look for it", async () => {
-      expect((await dataOf(jpeg(frame(), pixels))).slice(-2)).toEqual(end)
-    })
-  })
-
   context("when a PDF can't hold it", () => {
     it("leaves it to someone else", () => {
       expect(readJpeg(jpeg(frame(3, 0xc3), pixels, end))).toBeUndefined()
@@ -138,5 +132,19 @@ describe("readJpeg", () => {
       expect(readJpeg(jpeg(jfif, frame()))).toBeUndefined()
       expect(readJpeg(new Uint8Array())).toBeUndefined()
     })
+  })
+})
+
+describe("isWholeJpeg", () => {
+  it("looks for the end of the image, whatever comes after it", () => {
+    expect(isWholeJpeg(jpeg(jfif, frame(), pixels, end))).toBe(true)
+    expect(isWholeJpeg(jpeg(jfif, frame(), pixels, end, letters("a video")))).toBe(true)
+  })
+
+  it("notices when a download was cut off, wherever that was", () => {
+    const whole = jpeg(jfif, frame(), pixels, end)
+    for (let length = 0; length < whole.length; length += 1) {
+      expect(isWholeJpeg(whole.subarray(0, length)), `${length}`).toBe(false)
+    }
   })
 })

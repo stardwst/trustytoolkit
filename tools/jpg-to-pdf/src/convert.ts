@@ -1,9 +1,9 @@
 import { createWriter } from "./document.ts"
 import { redraw, shrink } from "./draw.ts"
-import { readJpeg } from "./jpeg.ts"
+import { isWholeJpeg, readJpeg } from "./jpeg.ts"
 import { layOut, placement, type Settings } from "./layout.ts"
-import { formatOf, uprightSize, type Bytes, type Picture } from "./picture.ts"
-import { readPng } from "./png.ts"
+import { formatOf, uprightSize, type Bytes, type Format, type Picture } from "./picture.ts"
+import { isWholePng, readPng } from "./png.ts"
 
 /** Why an image can't be used. */
 export type Problem = "format" | "heic" | "damaged"
@@ -11,9 +11,6 @@ export type Problem = "format" | "heic" | "damaged"
 export type Check = { problem: Problem } | { thumbnail: Blob }
 
 const read = async (file: Blob): Promise<Bytes> => new Uint8Array(await file.arrayBuffer())
-
-/** A file's first kilobyte says what it is. */
-const formatIn = async (file: Blob) => formatOf(await read(file.slice(0, 1024)))
 
 /** WebP is two formats in one: one for photos, and one that keeps every pixel. */
 const keepsPixels = (bytes: Bytes): boolean => {
@@ -27,10 +24,17 @@ const keepsPixels = (bytes: Bytes): boolean => {
   return false
 }
 
+const isWhole = (bytes: Bytes, format: Format): boolean => {
+  if (format === "jpeg") return isWholeJpeg(bytes)
+  return format !== "png" || isWholePng(bytes)
+}
+
 export const check = async (file: Blob): Promise<Check> => {
-  const format = await formatIn(file)
+  const bytes = await read(file)
+  const format = formatOf(bytes)
   if (format === undefined) return { problem: "format" }
   if (format === "heic") return { problem: "heic" }
+  if (!isWhole(bytes, format)) return { problem: "damaged" }
   try {
     return { thumbnail: await shrink(file) }
   } catch {

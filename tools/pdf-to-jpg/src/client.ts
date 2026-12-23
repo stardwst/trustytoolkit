@@ -62,7 +62,11 @@ export const createClient = (): Client => {
     },
     convert: async (file, quality, report) => {
       const response = await run({ type: "convert", file, quality }, report)
-      if (response.type !== "converted") throw new Error("The file couldn't be converted.")
+      if (response.type !== "converted") {
+        // pdf.js remembers what it couldn't load. The next try starts afresh.
+        stop()
+        throw new Error("The file couldn't be converted.")
+      }
       return response.result
     },
     stop,

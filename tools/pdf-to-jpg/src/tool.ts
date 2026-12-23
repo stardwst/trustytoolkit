@@ -34,8 +34,8 @@ const tool = defineTool({
       count: { single: "1 page", multiple: "{count} pages" },
       quality: {
         label: "Image quality",
-        normal: "Normal, for screens (150 DPI)",
-        high: "High, for printing (300 DPI)",
+        normal: { label: "Normal", hint: "150 DPI, for screens" },
+        high: { label: "High", hint: "300 DPI, for printing" },
       },
       convert: "Convert to JPG",
       checking: "Checking your file…",
@@ -49,7 +49,7 @@ const tool = defineTool({
       page: "Page {number}",
       downloadPage: "Download page {number}",
       failed:
-        "The PDF couldn't be converted. It may be too big for this device. Try again, or pick normal quality.",
+        "The PDF couldn't be converted. Check your connection and try again. If the file is very big, normal quality may work.",
     },
   },
 })
