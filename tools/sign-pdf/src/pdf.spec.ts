@@ -181,6 +181,18 @@ describe("check", () => {
   })
 })
 
+describe("check, on a form that unlocks features of Adobe Reader", () => {
+  it("warns that they are likely to be switched off", async () => {
+    expect(await check(fixture("usage-rights"))).toEqual({ pages: 3, warnings: ["rights"] })
+  })
+
+  it("knows the older kind of the rights too", async () => {
+    const doc = await pdf()
+    doc.catalog.set(name("Perms"), doc.context.obj({ UR: { Type: "Sig" } }))
+    expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["rights"] })
+  })
+})
+
 describe("sign", () => {
   it("leaves every byte of the file as it was, and adds to its end", async () => {
     const bytes = await (await withField(false)).save()

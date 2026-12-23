@@ -76,6 +76,15 @@ export const signaturesIn = (doc: PDFDocument): { signed: boolean; unsigned: boo
   return { signed: fields.some(isSigned), unsigned: fields.some((field) => !isSigned(field)) }
 }
 
+/**
+ * Whether Adobe's software has unlocked features of Adobe Reader for this file, such as saving a
+ * filled-in form. Reader switches them off once the file has been changed by another program.
+ */
+export const hasUsageRights = (doc: PDFDocument): boolean => {
+  const rights = doc.catalog.lookup(name("Perms"))
+  return rights instanceof PDFDict && (rights.has(name("UR3")) || rights.has(name("UR")))
+}
+
 const numbersOf = (array: PDFArray | undefined): number[] =>
   array?.asArray().map((_, index) => array.lookup(index, PDFNumber).asNumber()) ?? []
 

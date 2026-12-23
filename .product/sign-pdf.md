@@ -63,6 +63,9 @@ the signature are among the most private things they have, so an upload is the w
   this.
 - A PDF that already has a digital signature loses its validity. The page says this when one is
   opened. It also says when a PDF has a field for a digital signature, as this doesn't fill it in.
+- A PDF can unlock features in Adobe Reader, such as saving a filled-in form. The change is likely
+  to switch them off, so that the form can't be filled in or saved there anymore. The page says this
+  when one is opened.
 - A comment or a stamp that someone added on top of a page can cover a signature.
 - A scan has no text, so its lines can't be picked. Dragging, buttons and keys still work.
 - Screen readers don't announce the signature in the signed file.

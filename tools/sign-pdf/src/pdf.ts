@@ -23,7 +23,7 @@ import {
 
 import { boxAround, cornersOf, ink, type Art } from "./art.ts"
 import { savesOf } from "./content.ts"
-import { isDynamic, signaturesIn, uncover } from "./fields.ts"
+import { hasUsageRights, isDynamic, signaturesIn, uncover } from "./fields.ts"
 import { apply, type Matrix } from "./placement.ts"
 
 /** Why a file can't be signed. */
@@ -31,9 +31,10 @@ export type Problem = "format" | "password" | "form" | "portfolio" | "damaged"
 
 /**
  * What a person should know before they sign: the file has a digital signature, which won't survive
- * the change, or a place for one, which this isn't.
+ * the change, or a place for one, which this isn't, or features of Adobe Reader that the change is
+ * likely to switch off.
  */
-export type Warning = "signed" | "unsigned"
+export type Warning = "signed" | "unsigned" | "rights"
 
 export type Check = { problem: Problem } | { pages: number; warnings: Warning[] }
 
@@ -81,6 +82,7 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
       warnings: [
         ...(signed ? ["signed" as const] : []),
         ...(unsigned ? ["unsigned" as const] : []),
+        ...(hasUsageRights(doc) ? ["rights" as const] : []),
       ],
     }
   } catch (error) {

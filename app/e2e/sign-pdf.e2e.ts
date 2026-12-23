@@ -431,6 +431,14 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when the PDF unlocks features of Adobe Reader", () => {
+    it("warns that they are likely to be switched off", async ({ page, expectAccessible }) => {
+      await choose(page, await fixture("usage-rights"))
+      await expect(page.getByText("This PDF unlocks extra features in Adobe Reader")).toBeVisible()
+      await expectAccessible()
+    })
+  })
+
   context("when a file can't be used", () => {
     it("says why, and takes another one", async ({ page, expectAccessible }) => {
       const locked = await lease()

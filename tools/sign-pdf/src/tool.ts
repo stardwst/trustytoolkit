@@ -37,6 +37,8 @@ const tool = defineTool({
           "This PDF has a digital signature. It won't be valid anymore once you add yours, because that changes the document.",
         unsigned:
           "This PDF has a field for a certificate-based digital signature. This tool can't fill it in. Ask whoever sent the PDF if a picture of your signature is enough.",
+        rights:
+          "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. Adding your signature changes the document, so Adobe Reader is likely to switch them off. If you need to fill in the form there, do that and save it first.",
       },
       opening: "Opening your PDF…",
       page: {
