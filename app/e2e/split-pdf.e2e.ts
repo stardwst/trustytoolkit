@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
+import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
 import type { Upload } from "./images.ts"
 import { takeAway } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
@@ -161,6 +162,15 @@ describe("Split PDF", () => {
       await openTool(page, "/split-pdf")
       await choose(page, await pdf("report.pdf", 3))
       await expect(page.getByRole("listitem").locator("img")).toHaveCount(3)
+    })
+  })
+
+  context("when a page uses the common fonts without bringing them along", () => {
+    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
+      const fonts = fontsAskedFor(page)
+      await choose(page, await withCommonFonts())
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(1)
+      expect(fonts()).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
     })
   })
 

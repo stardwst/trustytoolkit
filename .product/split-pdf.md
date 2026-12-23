@@ -17,8 +17,9 @@ the whole document to get that part, though it is often private.
   damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
   portfolio, a cover page around other files.
 - Every page is shown with its number and a small preview. Previews appear as people get to them,
-  so long documents open quickly. A page whose preview can't be drawn, as in a
-  browser that hides what a page draws, can still be chosen.
+  so long documents open quickly. They look the same on every device, also where a file leaves the
+  fonts to the reader. A page whose preview can't be drawn, as in a browser that hides what a page
+  draws, can still be chosen.
 - People choose pages by clicking or touching them, or by typing numbers and ranges, such as
   `1-3, 7`. `5-` means page 5 and all after it. Both ways always show the same choice.
 - Holding Shift chooses all pages in between. With a keyboard, the arrow keys move between pages,
