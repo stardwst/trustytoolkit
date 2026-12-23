@@ -72,3 +72,33 @@ export const hideCanvas = async (page: Page): Promise<void> => {
     await route.fulfill({ response, body: noise + (await response.text()) })
   })
 }
+
+/** Keeps WebAssembly from running, as a browser does that is set up to be strict. */
+export const refuseWebAssembly = async (page: Page): Promise<void> => {
+  await page.context().route(/^http.*\/(_astro\/worker[^/]*\.js|[\w-]+)$/, async (route) => {
+    const response = await route.fetch()
+    const policy = "script-src 'self' 'unsafe-inline'"
+    const headers = { ...response.headers(), "content-security-policy": policy }
+    await route.fulfill({ response, headers })
+  })
+}
+
+/** Gives canvases a limit, as phones have one. What is drawn on a larger one is lost. */
+export const limitCanvas = async (page: Page, pixels: number): Promise<void> => {
+  const code = `
+    const brush = OffscreenCanvasRenderingContext2D.prototype
+    const draw = brush.drawImage
+    brush.drawImage = function (...rest) {
+      if (this.canvas.width * this.canvas.height <= ${pixels}) draw.apply(this, rest)
+    };
+    const read = brush.getImageData
+    brush.getImageData = function (x, y, width, height) {
+      const isLost = this.canvas.width * this.canvas.height > ${pixels}
+      return isLost ? new ImageData(width, height) : read.call(this, x, y, width, height)
+    };
+  `
+  await page.context().route(/\/_astro\/worker[^/]*\.js$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: code + (await response.text()) })
+  })
+}

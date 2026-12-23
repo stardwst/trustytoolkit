@@ -1,8 +1,9 @@
-import { decode } from "@trustytoolkit/compress-image/image/decode"
+import { decodeAsStored } from "@trustytoolkit/compress-image/image/decode"
+import { turning } from "@trustytoolkit/compress-image/image/pixels"
 
 import { filterRows } from "./filter.ts"
 import { readJpeg } from "./jpeg.ts"
-import type { Bytes, Format, Picture } from "./picture.ts"
+import { uprightSize, type Bytes, type Format, type Orientation, type Picture } from "./picture.ts"
 
 /** An image file with what is known about it. */
 export type Source = { file: Blob; bytes: Bytes; format: Exclude<Format, "heic"> }
@@ -25,10 +26,11 @@ const contextOf = (width: number, height: number) => {
 const paint = (
   context: OffscreenCanvasRenderingContext2D,
   image: ImageBitmap,
-  { y = 0, width = image.width, height = image.height } = {},
+  { y = 0, width = image.width, height = image.height, orientation = 1 } = {},
 ) => {
   context.fillStyle = "white"
   context.fillRect(0, 0, context.canvas.width, context.canvas.height)
+  context.setTransform(turning(orientation, { width, height }))
   context.drawImage(image, 0, y, width, height)
 }
 
@@ -69,15 +71,22 @@ const asRows = async (image: ImageBitmap): Promise<Picture> => {
   }
 }
 
-/** Has the browser decode an image that a PDF can't hold as it is. Turns it upright, too. */
-export const redraw = async (
-  { file, bytes, format }: Source,
-  { lossy }: { lossy: boolean },
-): Promise<Picture> => {
-  const image = await decode(file, bytes, format)
+/** The browser's own picture of an image, and how it is still to be turned. */
+const decode = async ({ file, bytes, format }: Source) => {
+  const { bitmap, orientation } = await decodeAsStored(file, bytes, format)
+  return { image: bitmap, orientation: orientation as Orientation }
+}
+
+/**
+ * Has the browser decode an image that a PDF can't hold as it is. The PDF turns it upright, as doing
+ * that here would take a canvas that is too large for some phones.
+ */
+export const redraw = async (source: Source, { lossy }: { lossy: boolean }): Promise<Picture> => {
+  const { image, orientation } = await decode(source)
   try {
     const small = image.width * image.height <= largestCanvas
-    return (lossy && small && (await asJpeg(image))) || (await asRows(image))
+    const picture = (lossy && small && (await asJpeg(image))) || (await asRows(image))
+    return { ...picture, orientation }
   } finally {
     image.close()
   }
@@ -86,15 +95,16 @@ export const redraw = async (
 const thumbnailSide = 120
 
 /** A small picture for the list. Fails if the browser can't decode the image. */
-export const shrink = async ({ file, bytes, format }: Source): Promise<Blob> => {
-  const image = await decode(file, bytes, format)
+export const shrink = async (source: Source): Promise<Blob> => {
+  const { image, orientation } = await decode(source)
   try {
     const scale = Math.min(1, thumbnailSide / Math.max(image.width, image.height))
     const width = Math.max(1, Math.round(image.width * scale))
     const height = Math.max(1, Math.round(image.height * scale))
-    const context = contextOf(width, height)
+    const upright = uprightSize({ width, height, orientation })
+    const context = contextOf(upright.width, upright.height)
     context.imageSmoothingQuality = "high"
-    paint(context, image, { width, height })
+    paint(context, image, { width, height, orientation })
     return await context.canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })
   } finally {
     image.close()

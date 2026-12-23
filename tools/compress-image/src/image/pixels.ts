@@ -23,6 +23,10 @@ const turns: Record<number, (w: number, h: number) => DOMMatrix2DInit> = {
   8: (w) => ({ a: 0, b: -1, c: 1, d: 0, e: 0, f: w }),
 }
 
+/** What to set on a canvas so that a picture drawn on it at this size comes out upright. */
+export const turning = (orientation: number, { width, height }: Size): DOMMatrix2DInit =>
+  turns[orientation]?.(width, height) ?? {}
+
 /** Turns a picture upright where the browser didn't. */
 export const turn = (bitmap: ImageBitmap, orientation: number): ImageBitmap => {
   const { width, height } = bitmap
