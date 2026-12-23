@@ -225,6 +225,23 @@ describe("PDF to JPG", () => {
     })
   })
 
+  context("when a PDF has been converted, and somebody leaves the page", () => {
+    // Taking a font out of a worker can crash the tab in WebKit once the worker ends.
+    it("still has the fonts of the PDF, so that the tab survives", async ({ page }) => {
+      await add(page, await pdf("scan.pdf", [a4]))
+      await button(page, "Convert to JPG").click()
+      await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
+      const sizes = await Promise.all(
+        page
+          .workers()
+          .map((worker) => worker.evaluate(() => Reflect.get(globalThis, "fonts")?.size)),
+      )
+      expect(Math.max(...sizes)).toBeGreaterThan(0)
+      await page.reload()
+      await expect(page.getByText("scan.pdf")).toHaveCount(0)
+    })
+  })
+
   context("when a person picks another quality or file", () => {
     it("takes the outdated images away", async ({ page }) => {
       await add(page, await pdf("scan.pdf", [a4]))

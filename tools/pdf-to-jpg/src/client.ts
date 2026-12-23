@@ -23,15 +23,23 @@ export type Client = {
   stop: () => void
 }
 
+/**
+ * How many conversions a worker does. The fonts of each stay in its memory, which `fonts.ts` explains,
+ * but a new worker for each would cost more: WebKit takes long to clear up after one.
+ */
+const conversions = 10
+
 /** Runs jobs in a Web Worker, which starts, and loads pdf.js, with the first one. */
 export const createClient = (): Client => {
   const pending = new Map<number, Pending>()
   let worker: Worker | undefined
   let count = 0
+  let converted = 0
 
   const end = (reason?: Reason) => {
     worker?.terminate()
     worker = undefined
+    converted = 0
     const jobs = [...pending.values()]
     pending.clear()
     jobs.forEach(({ fail }) => fail(reason))
@@ -86,6 +94,8 @@ export const createClient = (): Client => {
         const page = response.type === "failed" ? response.page : undefined
         throw new Failure(page === undefined ? undefined : { page })
       }
+      converted += 1
+      if (converted === conversions) end()
       return response.result
     },
     stop: () => end(),
