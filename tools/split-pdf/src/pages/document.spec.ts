@@ -2,7 +2,7 @@ import { PDFBool, PDFName, PDFString } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { check } from "./document.ts"
-import { pdf, save, sign } from "./fixtures.ts"
+import { pdf, sample, save, sign } from "./fixtures.ts"
 
 const name = PDFName.of
 const sound = { pages: 1, signed: false, attachments: false }
@@ -77,5 +77,14 @@ describe("check", () => {
       })
       expect(await check(await save(doc))).toEqual({ problem: "form" })
     })
+  })
+
+  context("when a part that a tool would keep is there but can't be read", () => {
+    it.each(["unreadable-form.pdf", "unreadable-outlines.pdf", "unreadable-annotations.pdf"])(
+      "says that it is damaged, rather than lose it: %s",
+      async (file) => {
+        expect(await check(await sample(file))).toEqual({ problem: "damaged" })
+      },
+    )
   })
 })
