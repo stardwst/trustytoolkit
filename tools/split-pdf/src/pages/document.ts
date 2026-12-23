@@ -9,6 +9,7 @@ import {
 } from "@cantoo/pdf-lib"
 
 import { isComplete } from "./complete.ts"
+import { repairReferences } from "./references.ts"
 import { isSigned } from "./signature.ts"
 import { readAgain, traceable } from "./streams.ts"
 import { tidy } from "./tidy.ts"
@@ -53,6 +54,7 @@ const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
     throw new Unusable(error instanceof EncryptedPDFError ? "password" : "damaged")
   }
   if (!readAgain(doc.context, file)) throw new Unusable("damaged")
+  repairReferences(doc.context)
   return doc
 }
 

@@ -163,6 +163,17 @@ describe("an optional entry that isn't what it should be", () => {
   })
 })
 
+describe("a reference that gets the generation wrong", () => {
+  it.each(["generation-in-reference.pdf", "generation-in-object.pdf", "generation-left-over.pdf"])(
+    "still leads to the object with its number, in %s",
+    async (file) => {
+      const picked = await pickSample(file, [1])
+      const [annotation] = annotationsOf(picked, 1)
+      expect(annotation?.lookup(name("Subtype"))).toBe(name("Square"))
+    },
+  )
+})
+
 describe("links", () => {
   it("still lead to websites and to pages that are there", async () => {
     const doc = await pdf(3, (_, [first, second, third]) => {

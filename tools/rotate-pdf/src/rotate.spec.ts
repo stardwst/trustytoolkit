@@ -72,6 +72,17 @@ describe("turn", () => {
     expect(used).toContain(root)
   })
 
+  context("when a reference gets the generation wrong", () => {
+    it.each([
+      "generation-in-reference.pdf",
+      "generation-in-object.pdf",
+      "generation-left-over.pdf",
+    ])("keeps the object that has its number, in %s", async (file) => {
+      const turned = await load(await turn(await sample(file), new Map([[1, 90]])))
+      expect(contentOf(turned)).toContain("/Subtype /Square")
+    })
+  })
+
   it("keeps links, forms and attached files", async () => {
     const doc = await pdf(2, async (built, [first, second]) => {
       if (!first || !second) return

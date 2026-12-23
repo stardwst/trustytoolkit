@@ -22,18 +22,31 @@ const isIndex = (object: PDFObject): boolean => {
   return type === name("XRef") || type === name("ObjStm")
 }
 
+/** Everything that an object leads to by itself, added to `refs`. */
+const collect = (object: PDFObject, refs: Set<PDFRef>): void => {
+  if (object instanceof PDFRef) refs.add(object)
+  else if (object instanceof PDFDict) object.values().forEach((value) => collect(value, refs))
+  else if (object instanceof PDFArray) object.asArray().forEach((value) => collect(value, refs))
+  else if (object instanceof PDFStream) collect(object.dict, refs)
+  else if (object instanceof PDFInvalidObject) refsIn(object).forEach((ref) => refs.add(ref))
+}
+
 /**
  * The objects to write. A number that was freed and used again has a higher generation then.
- * pdf-lib keeps what had the number before as well, which nothing can lead to anymore.
+ * pdf-lib keeps what had the number before as well, which stays only if something still leads to it.
  */
 const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
   const objects = context.enumerateIndirectObjects()
   const latest = new Map<number, number>()
-  objects.forEach(([{ objectNumber, generationNumber }]) => {
+  const wanted = new Set<PDFRef>()
+  objects.forEach(([{ objectNumber, generationNumber }, object]) => {
     latest.set(objectNumber, Math.max(latest.get(objectNumber) ?? 0, generationNumber))
+    collect(object, wanted)
   })
   return objects.filter(
-    ([ref, object]) => ref.generationNumber === latest.get(ref.objectNumber) && !isIndex(object),
+    ([ref, object]) =>
+      (ref.generationNumber === latest.get(ref.objectNumber) || wanted.has(ref)) &&
+      !isIndex(object),
   )
 }
 
@@ -53,21 +66,28 @@ export type Numbered = {
 export const renumber = (context: PDFContext): Numbered => {
   const live = liveOf(context)
   // What is written so wrongly that pdf-lib keeps it as it is can't be changed, so what it leads to
-  // keeps its number.
+  // keeps its number: the object that it names, or the one that has that number.
   const fixed = new Set(
     live.flatMap(([, object]) => (object instanceof PDFInvalidObject ? refsIn(object) : [])),
   )
-  const taken = new Set([...fixed].map((ref) => ref.objectNumber))
+  const named = new Set([...fixed].map(({ objectNumber }) => objectNumber))
+  const kept = new Map<number, PDFRef>()
+  live.forEach(([ref]) => {
+    const other = kept.get(ref.objectNumber)
+    if (named.has(ref.objectNumber) && !(other && fixed.has(other))) {
+      kept.set(ref.objectNumber, ref)
+    }
+  })
 
   const refs = new Map<PDFRef, PDFRef>()
   let last = 0
   live.forEach(([ref]) => {
-    if (fixed.has(ref)) {
+    if (kept.get(ref.objectNumber) === ref) {
       refs.set(ref, ref)
       return
     }
     do last += 1
-    while (taken.has(last))
+    while (kept.has(last))
     refs.set(ref, PDFRef.of(last))
   })
 
