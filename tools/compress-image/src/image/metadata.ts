@@ -164,11 +164,11 @@ const webpChunk = (name: string, data: Uint8Array): Uint8Array => {
 }
 
 /**
- * Whether the file shows sideways in browsers although it says how to turn it, as most don't look at
- * that in a WebP. Such a file can't be handed back as it is.
+ * Whether the file shows sideways in some browsers although it says how to turn it: most don't look
+ * at that in a WebP, and some not in a PNG. Such a file can't be handed back as it is.
  */
 export const isSideways = (bytes: Uint8Array, format: Format): boolean =>
-  format === "webp" && orientationIn(bytes, format) !== upright
+  format !== "jpeg" && orientationIn(bytes, format) !== upright
 
 const cleanWebp = (
   bytes: Uint8Array,

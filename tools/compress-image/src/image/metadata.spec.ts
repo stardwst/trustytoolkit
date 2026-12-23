@@ -92,6 +92,14 @@ describe("clean", () => {
     })
   })
 
+  context("when a PNG says that it is turned", () => {
+    it("counts as sideways too, as not every browser turns it", () => {
+      expect(isSideways(png([["eXIf", exif(6)]]), "png")).toBe(true)
+      expect(isSideways(png([["eXIf", exif(1)]]), "png")).toBe(false)
+      expect(isSideways(png(), "png")).toBe(false)
+    })
+  })
+
   context("when a file isn't put together as it should be", () => {
     it("gives nothing back, so that nobody takes it for clean", () => {
       expect(clean(jpeg().subarray(0, -2), "jpeg")).toBeUndefined()

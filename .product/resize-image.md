@@ -46,8 +46,8 @@ Many sites that offer it want the photo uploaded first.
 
 - Transparency stays, and a photo taken with the phone on its side is upright, in every browser.
 - Quality stays high. An image that already has the new size isn't compressed again. The exception
-  is a WebP that only says how to turn it, which most browsers don't follow: it is written anew to
-  turn it, and its file can get larger.
+  is a PNG or WebP that only says how to turn it, which not every browser follows: it is written anew
+  to turn it, and its file can get larger.
 - What is noted in the file is left out, such as where and when a photo was taken.
 
 ### Privacy

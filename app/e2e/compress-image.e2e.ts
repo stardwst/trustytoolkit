@@ -83,6 +83,24 @@ describe("Compress Image", () => {
     })
   })
 
+  context("when a PNG only says how to turn it, and can't get smaller", () => {
+    it("is upright nevertheless, and the page says what was done", async ({ page }) => {
+      const flat = await draw(page, "side.png", { width: 40, height: 20, look: "logo" })
+      await add(page, turnedPng(flat))
+      for (const strength of ["Light", "Size limit"]) {
+        /* oxlint-disable no-await-in-loop */
+        await page.getByText(strength, { exact: true }).click()
+        await button(page, "Compress images").click()
+        const file = await download(page)
+        // Nothing is left that a browser could follow or not.
+        expect(file.buffer.includes("eXIf")).toBe(false)
+        const picture = await look(page, file)
+        expect([picture.width, picture.height]).toEqual([20, 40])
+        /* oxlint-enable no-await-in-loop */
+      }
+    })
+  })
+
   context("when a person compresses several images", () => {
     it("gives each on its own and all in one ZIP", async ({ page }) => {
       const photo = await draw(page, "a.jpg", { width: 300, height: 200 })

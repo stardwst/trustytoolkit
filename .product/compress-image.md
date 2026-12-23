@@ -21,15 +21,15 @@ private photos, limit how many they can do, or give little control over what is 
 ### Compressing
 
 - People choose how strongly to compress, for all images at once:
-  - **Light** looks the same. A PNG keeps every pixel exactly.
+  - **Light** looks the same. A PNG keeps every pixel exactly, unless it has to be turned.
   - **Balanced**, the default, is hard to tell from the original.
   - **Strong** gives the smallest file. The loss may show.
   - **Size limit** takes a number in KB, for a form that sets one. Quality is lowered first. If that
     isn't enough, the image also gets fewer pixels, and the page says how many are left.
 - Each image shows its size before and after, and how much smaller it is.
-- An image stays in its format. A file never comes back larger, apart from a WebP that had to be
-  turned: when compressing would save less than
-  5%, the picture is left as it is, and the page says so if nothing could be saved.
+- An image stays in its format. A file never comes back larger, apart from a PNG or WebP that had to
+  be turned: when compressing would save less than 5%, the picture is left as it is, and the page says
+  so if nothing could be saved.
 - A stronger setting never gives a larger file than a lighter one.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes
   `photo-compressed.jpg`.
@@ -43,8 +43,8 @@ private photos, limit how many they can do, or give little control over what is 
 ### The Compressed Image
 
 - Transparency stays. A photo taken with the phone on its side is upright, in every browser.
-- A WebP that only says how to turn it, which most browsers don't follow, is always written anew to
-  turn it. Its file can then be larger than the original, and the page says that it was turned.
+- A PNG or WebP that only says how to turn it, which not every browser follows, is always written anew
+  to turn it. Its file can then be larger than the original, and the page says that it was turned.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file.
 - A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
