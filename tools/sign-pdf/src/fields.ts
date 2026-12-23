@@ -145,19 +145,20 @@ const paints = (annotation: PDFDict): boolean => {
   return (kind === name("Square") || kind === name("Circle")) && annotation.has(name("IC"))
 }
 
+/** What can't be made sense of is no reason to turn a file away. */
+const orNone = <Found>(find: () => Found[]): Found[] => {
+  try {
+    return find()
+  } catch {
+    return []
+  }
+}
+
 /**
  * Where a page has something on top of it that hides what is drawn there, and that signing leaves as
  * it is: a comment, a stamp, or the box of a digital signature. Fields are seen to by `uncover`.
  */
 export const coversOf = (page: PDFPage): Box[] => {
-  // What can't be made sense of is no reason to turn the file away.
-  const orNone = <Found>(find: () => Found[]): Found[] => {
-    try {
-      return find()
-    } catch {
-      return []
-    }
-  }
   return orNone(() => dictionariesIn(page.node.Annots())).flatMap((annotation) =>
     orNone(() => {
       const kind = annotation.lookup(name("Subtype"))
