@@ -3,7 +3,7 @@
   "globalDependencies": ["tsconfig.base.json", "tsconfig.astro.json"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "//#fonts"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/image/**",
@@ -18,7 +18,7 @@
       "env": ["GITHUB_SHA", "WORKERS_CI_COMMIT_SHA"],
       "outputs": ["dist/**"]
     },
-    "dev": { "cache": false, "persistent": true },
+    "dev": { "dependsOn": ["//#fonts"], "cache": false, "persistent": true },
     "preview": { "dependsOn": ["build"], "cache": false, "persistent": true },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^test"] },
@@ -40,11 +40,32 @@
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "lighthouse": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["CHROME_PATH"] },
+    "//#fonts": {
+      "inputs": [
+        "devscripts/fonts/**",
+        "design-system/src/fonts.ts",
+        "utils/src/i18n.ts",
+        "pnpm-lock.yaml"
+      ],
+      "outputs": ["design-system/fonts/**"]
+    },
     "//#typecheck:devscripts": {
-      "inputs": ["devscripts/**", "tsconfig*.json", "vitest.config.ts"]
+      "inputs": [
+        "devscripts/**",
+        "design-system/src/fonts.ts",
+        "utils/src/i18n.ts",
+        "tsconfig*.json",
+        "vitest.config.ts"
+      ]
     },
     "//#test:devscripts": {
-      "inputs": ["devscripts/**", "vitest.config.ts", ".github/pull_request_template.md"]
+      "inputs": [
+        "devscripts/**",
+        "design-system/src/fonts.ts",
+        "vitest.config.ts",
+        ".github/pull_request_template.md",
+        "pnpm-lock.yaml"
+      ]
     }
   }
 }

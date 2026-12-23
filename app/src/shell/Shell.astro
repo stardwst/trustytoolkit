@@ -6,6 +6,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 import { messages } from "../messages/index.ts"
 import { site } from "../site.ts"
 import { source } from "../source.ts"
+import { fontsOf } from "./fonts.ts"
 import {
   alternatesOf,
   canonicalOf,
@@ -43,6 +44,8 @@ const {
 } = Astro.props
 const { shell } = messages[locale]
 const canonical = canonicalOf(locale, page)
+const fonts = fontsOf(locale)
+Astro.csp?.insertStyleHash(fonts.hash)
 // Each language by its own name, so that its readers recognize it.
 const nameOf = (language: Locale) =>
   new Intl.DisplayNames([language], { type: "language" }).of(language)
@@ -59,6 +62,7 @@ const nameOf = (language: Locale) =>
       /* The page is centered, so painting it before its last part is there makes the title jump. */
       !article && <link rel="expect" href="#footer" blocking="render" />
     }
+    <style is:inline set:html={fonts.styles} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {hidden ? (
       <meta name="robots" content="noindex" />

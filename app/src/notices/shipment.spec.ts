@@ -32,6 +32,14 @@ describe("note", () => {
     })
   })
 
+  it("finds the package that a font was made from", () => {
+    expect(noted(`${root}design-system/fonts/google-sans-latin.woff2`)).toEqual({
+      packages: ["@fontsource-variable/google-sans"],
+      files: ["@fontsource-variable/google-sans/files/google-sans-latin.woff2"],
+      unknown: [],
+    })
+  })
+
   it("knows what the bundler adds, and leaves out what is ours", () => {
     const ids = ["\0vite/preload-helper.js", "\0rolldown/runtime.js", `${root}app/src/site.ts`]
     expect(noted(...ids)).toEqual({ packages: ["vite", "rolldown"], files: [], unknown: [] })

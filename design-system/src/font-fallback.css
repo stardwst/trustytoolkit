@@ -1,26 +1,27 @@
 /*
- * Stand-ins for Reddit Sans until its file arrives: fonts of the device, scaled to take up the same
+ * Stand-ins for Google Sans until its file arrives: fonts of the device, scaled to take up the same
  * room, so that the page doesn't jump when the real font replaces them. Android has no Arial, so
  * Roboto has faces of its own. Redo the numbers when the interface font changes:
  *
- * - size-adjust: average letter width of Reddit Sans / that of the local font. Each is the sum of
- *   the advance widths (hmtx) of the text of all the pages, per em. Weights 400 and 650, as those
- *   are the most used:    Reddit Sans 0.4508 and 0.4643
- *                         Arial       0.4555 and 0.4867 (Liberation Sans and Arimo have its widths)
- *                         Roboto      0.4503 and 0.4575
- * - ascent-override and descent-override: those of Reddit Sans (hhea: 1.0098 and 0.2891 em) divided
+ * - size-adjust: average letter width of Google Sans / that of the local font. Each is the sum of
+ *   the advance widths (hmtx) of the text of all the pages but /licenses, per em. Weights 400 and
+ *   650, as those are the most used, of the file that `pnpm fonts` makes:
+ *                         Google Sans 0.4591 and 0.4891
+ *                         Arial       0.4529 and 0.4848 (Liberation Sans and Arimo have its widths)
+ *                         Roboto      0.4480 and 0.4554
+ * - ascent-override and descent-override: those of Google Sans (hhea: 0.966 and 0.286 em) divided
  *   by size-adjust, which scales them too. Its line gap is 0.
- * - unicode-range: the one of Reddit Sans' latin file. Letters it lacks keep the font they had.
+ * - unicode-range: the one of Google Sans' latin file. Letters it lacks keep the font they had.
  */
 @font-face {
-  font-family: "Reddit Sans Arial";
+  font-family: "Google Sans Arial";
   font-weight: 400;
   src:
     local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"),
     local("Arimo"), local("Arimo Regular"), local("Arimo-Regular");
-  size-adjust: 98.98%;
-  ascent-override: 102.02%;
-  descent-override: 29.21%;
+  size-adjust: 101.37%;
+  ascent-override: 95.3%;
+  descent-override: 28.21%;
   line-gap-override: 0%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
@@ -28,14 +29,14 @@
 }
 
 @font-face {
-  font-family: "Reddit Sans Arial";
+  font-family: "Google Sans Arial";
   font-weight: 700;
   src:
     local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"),
     local("LiberationSans-Bold"), local("Arimo Bold"), local("Arimo-Bold");
-  size-adjust: 95.39%;
-  ascent-override: 105.86%;
-  descent-override: 30.31%;
+  size-adjust: 100.9%;
+  ascent-override: 95.74%;
+  descent-override: 28.35%;
   line-gap-override: 0%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
@@ -43,12 +44,12 @@
 }
 
 @font-face {
-  font-family: "Reddit Sans Roboto";
+  font-family: "Google Sans Roboto";
   font-weight: 400;
   src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular");
-  size-adjust: 100.11%;
-  ascent-override: 100.87%;
-  descent-override: 28.88%;
+  size-adjust: 102.46%;
+  ascent-override: 94.28%;
+  descent-override: 27.91%;
   line-gap-override: 0%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
@@ -56,12 +57,12 @@
 }
 
 @font-face {
-  font-family: "Reddit Sans Roboto";
+  font-family: "Google Sans Roboto";
   font-weight: 700;
   src: local("Roboto Bold"), local("Roboto-Bold");
-  size-adjust: 101.49%;
-  ascent-override: 99.5%;
-  descent-override: 28.49%;
+  size-adjust: 107.39%;
+  ascent-override: 89.95%;
+  descent-override: 26.63%;
   line-gap-override: 0%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,

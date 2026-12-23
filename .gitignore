@@ -9,6 +9,9 @@ build/
 out/
 *.tsbuildinfo
 
+# Made by `pnpm fonts`
+design-system/fonts/
+
 # Tests
 coverage/
 .nyc_output/

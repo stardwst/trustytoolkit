@@ -40,7 +40,7 @@ export const PagePicker = ({ file, ranges, messages, children, ...grid }: Props)
           spellCheck={false}
         />
       </Field>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="outline" onClick={() => ranges.set(everyPage(count))}>
           {messages.all}
         </Button>

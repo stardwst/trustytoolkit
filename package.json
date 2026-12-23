@@ -12,6 +12,7 @@
   "type": "module",
   "scripts": {
     "dev": "turbo run dev",
+    "fonts": "node devscripts/fonts/main.mts",
     "build": "turbo run build",
     "preview": "turbo run preview",
     "format": "oxfmt",
@@ -30,6 +31,7 @@
     "@types/node": "catalog:",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
+    "subset-font": "^2.10.0",
     "turbo": "^2.11.17",
     "typescript": "catalog:",
     "vitest": "catalog:"
