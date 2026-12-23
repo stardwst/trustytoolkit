@@ -5,6 +5,9 @@ import type { Contents, Work } from "./contents.ts"
 /** Fonts, WebAssembly and other files that aren't code, whose license the code around them hides. */
 const opaque = /\.(?:wasm|woff2?|ttf|otf|pfb|bcmap|icc|bin|onnx|json)$/
 
+/** Files that people could have made elsewhere, among those that are served as they are. */
+const foreign = /\.(?:[cm]?js|css)$/
+
 /** What bundlers add of their own, and which package it comes from. */
 const helpers = [
   [/^(?:\0?vite\/|__vite)/, "vite"],
@@ -27,9 +30,13 @@ export const emptyShipment = (): Shipment => ({
   unknown: new Set(),
 })
 
+const withSlashes = (path: string): string => path.replaceAll("\\", "/")
+
 /** Notes where a module or a file of the build comes from. `root` is the repository's folder. */
 export const note = (shipment: Shipment, id: string, root: string): void => {
-  const [path = ""] = id.split("?")
+  // Windows has paths with backslashes, and the bundler's have none.
+  const [path = ""] = withSlashes(id).split("?")
+  const ours = withSlashes(root)
   const [, name, inside = ""] =
     /.*\/node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(path) ?? []
   if (name !== undefined) {
@@ -39,8 +46,13 @@ export const note = (shipment: Shipment, id: string, root: string): void => {
   }
   const helper = helpers.find(([pattern]) => pattern.test(path))?.[1]
   if (helper !== undefined) shipment.packages.add(helper)
-  else if (!path.replace(/^\0/, "").startsWith(root)) shipment.unknown.add(id)
-  else if (opaque.test(path)) shipment.files.add(path.slice(path.indexOf(root) + root.length))
+  else if (!path.replace(/^\0/, "").startsWith(ours)) shipment.unknown.add(id)
+  else if (opaque.test(path)) shipment.files.add(path.slice(path.indexOf(ours) + ours.length))
+}
+
+/** Notes a file that the build only copies, by its path in the repository. */
+export const noteCopied = (shipment: Shipment, path: string): void => {
+  if (opaque.test(path) || foreign.test(path)) shipment.files.add(withSlashes(path))
 }
 
 type Known = {

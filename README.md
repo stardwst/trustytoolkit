@@ -23,4 +23,5 @@ Trusty Toolkit is under the [GNU Affero General Public License, version 3 only](
 
 It comes with software and fonts by other people, under licenses of their own. The site names all of
 them at [/licenses](https://trustytoolkit.com/licenses). That page is made from the installed
-packages and from [app/src/notices](app/src/notices), and the build fails if it misses something.
+packages and from [app/src/notices](app/src/notices), and the build fails if a package has no
+notice there. [What that check can't see](dev-docs/tools.md#other-peoples-software) is up to us.

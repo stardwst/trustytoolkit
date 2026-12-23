@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { emptyShipment, note, problemsOf } from "./shipment.ts"
+import { emptyShipment, note, noteCopied, problemsOf } from "./shipment.ts"
 
 const root = "/work/site/"
 
@@ -37,8 +37,35 @@ describe("note", () => {
     expect(noted(...ids)).toEqual({ packages: ["vite", "rolldown"], files: [], unknown: [] })
   })
 
+  it("understands paths on Windows", () => {
+    const shipment = emptyShipment()
+    const windows = "C:\\work\\site\\"
+    note(shipment, "C:/work/site/app/src/site.ts", windows)
+    note(shipment, "C:\\work\\site\\utils\\fonts\\a.ttf", windows)
+    note(shipment, "C:\\work\\site\\node_modules\\pages\\pages.wasm", windows)
+    expect(shipment).toEqual({
+      packages: new Set(["pages"]),
+      files: new Set(["utils/fonts/a.ttf", "pages/pages.wasm"]),
+      unknown: new Set(),
+    })
+  })
+
   it("keeps what it can't place", () => {
     expect(noted("\0somebody/helper.js").unknown).toEqual(["\0somebody/helper.js"])
+  })
+})
+
+describe("noteCopied", () => {
+  it("keeps what somebody else could have made", () => {
+    const shipment = emptyShipment()
+    for (const name of ["a.wasm", "lib/b.min.js", "c.woff2", "d.css", "favicon.svg", "robots.txt"])
+      noteCopied(shipment, `app/public/${name}`)
+    expect([...shipment.files]).toEqual([
+      "app/public/a.wasm",
+      "app/public/lib/b.min.js",
+      "app/public/c.woff2",
+      "app/public/d.css",
+    ])
   })
 })
 

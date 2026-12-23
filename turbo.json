@@ -8,6 +8,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/tools/**",
         "!$TURBO_ROOT$/tools/*/node_modules/**",
+        "$TURBO_ROOT$/LICENSE",
         "$TURBO_ROOT$/pnpm-lock.yaml"
       ],
       "env": ["GITHUB_SHA", "WORKERS_CI_COMMIT_SHA"],

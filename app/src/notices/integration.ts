@@ -1,14 +1,17 @@
-import { existsSync, realpathSync } from "node:fs"
-import { resolve } from "node:path"
+import { existsSync, readdirSync, realpathSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { AstroIntegration } from "astro"
 
 import { contents, vendored } from "./contents.ts"
 import { packages } from "./packages.ts"
-import { emptyShipment, note, problemsOf } from "./shipment.ts"
+import { emptyShipment, note, noteCopied, problemsOf } from "./shipment.ts"
 
 const root = fileURLToPath(new URL("../../../", import.meta.url))
+
+/** What Astro serves as it is, so the bundler never sees it. */
+const copied = join("app", "public")
 
 /** Files of the workspace's own packages are found through a link in `node_modules`. */
 const realPath = (path: string): string => {
@@ -47,6 +50,9 @@ export const checkNotices = (): AstroIntegration => {
         updateConfig({ vite: { plugins: [watch], worker: { plugins: () => [watch] } } })
       },
       "astro:build:done": () => {
+        for (const file of readdirSync(join(root, copied), { recursive: true, encoding: "utf8" })) {
+          noteCopied(shipment, join(copied, file))
+        }
         const problems = problemsOf(shipment, { packages, contents, vendored })
         if (problems.length > 0) {
           throw new Error(

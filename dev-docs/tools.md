@@ -177,6 +177,19 @@ be under a license that AGPL-3.0-only allows. `pnpm build` compares the site wit
 - When a described package gets a new version, look at what is in it again, and then change
   `reviewed`.
 - A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+- Describe other people's files that are in this repository under `vendored` in `contents.ts`. The
+  build notices fonts, WebAssembly and data files, and in `app/public` also scripts and styles.
+
+The build can't see these, so look out for them in reviews:
+
+- Styles that a CSS file takes from a package with `@import`. A spec notices the package, but only if
+  it is in `dependencies`.
+- What a package puts into the HTML while a page is built, such as an icon, a script or a text. The
+  same spec notices the package.
+- Packages in `devDependencies` that reach the browser in one of these two ways.
+- Other people's code that is copied into a file of ours, and pictures.
+- What is inside of a package or a WebAssembly file, beyond what `contents.ts` says. Go through the
+  notices in each source file that is compiled: a library's own license can leave some out.
 
 ## Deploying
 
