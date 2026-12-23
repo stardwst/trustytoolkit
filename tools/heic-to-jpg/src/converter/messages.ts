@@ -25,6 +25,8 @@ export type ConverterMessages = ToolMessages & {
   /** Offers to copy date, place and camera. Left out, results never have them. */
   keepDetails?: string
   converting: string
+  /** Read out by screen readers: `Converting {file}`. */
+  convertingFile: string
   waiting: string
   done: string
   /** With more than one result: `{count} JPGs are ready`. */

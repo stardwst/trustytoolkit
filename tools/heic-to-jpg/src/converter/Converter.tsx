@@ -182,6 +182,11 @@ export const Converter = ({ locale, messages, accept, extension, start }: Props)
           </Actions>
         )}
         <Status>{status()}</Status>
+        {/* The list shows which file is being converted. This says it to screen readers, and is
+            always there, as they miss what a region has when it first appears. */}
+        <output className="sr-only">
+          {current && format(messages.convertingFile, { file: current.name })}
+        </output>
       </Workspace>
     </LocaleProvider>
   )

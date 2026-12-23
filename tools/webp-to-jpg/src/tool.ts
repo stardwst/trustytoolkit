@@ -42,6 +42,7 @@ export default defineTool<ConverterMessages>({
           "An image has hidden details, such as a date or location. They aren't copied to the JPG.",
       },
       converting: "Converting",
+      convertingFile: "Converting {file}",
       waiting: "Waiting",
       done: "Your JPG is ready.",
       allDone: "{count} JPGs are ready.",

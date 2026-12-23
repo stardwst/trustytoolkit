@@ -15,7 +15,8 @@ photos uploaded, although they are private and often say where they were taken.
 - People drop files that end in `.heic`, `.heif` or `.hif` on **Choose HEIC photos**, or pick several
   at once. **Add more photos** takes more of them later.
 - Each photo is converted as soon as it is added, one after another, in the order of the list. The
-  page says which one is being converted, shows progress and stays responsive.
+  page says which one is being converted, to screen readers too, shows progress and stays
+  responsive.
 - A photo that is removed is no longer converted, and its JPG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:

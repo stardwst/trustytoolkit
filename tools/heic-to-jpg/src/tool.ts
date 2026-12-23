@@ -46,6 +46,7 @@ export default defineTool<ConverterMessages>({
       },
       keepDetails: "Keep the date, location and camera details in the JPGs",
       converting: "Converting",
+      convertingFile: "Converting {file}",
       waiting: "Waiting",
       done: "Your JPG is ready.",
       allDone: "{count} JPGs are ready.",

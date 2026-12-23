@@ -15,7 +15,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
 - People drop WebP files on **Choose WebP images**, or pick several at once. **Add more images** takes
   more of them later.
 - Each image is converted as soon as it is added, one after another, in the order of the list. The
-  page shows progress and stays responsive.
+  page shows progress and stays responsive. Screen readers are told which one is being converted.
 - An image that is removed is no longer converted, and its PNG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:

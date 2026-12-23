@@ -185,6 +185,24 @@ describe("HEIC to JPG", () => {
     })
   })
 
+  context("while a photo is converted", () => {
+    it("tells screen readers which one", async ({ page }) => {
+      const decoder = Promise.withResolvers<void>()
+      // A worker's requests are only seen on the context.
+      await page.context().route("**/*.wasm", async (route) => {
+        await decoder.promise
+        await route.continue()
+      })
+      const announced = page.locator("output.sr-only")
+      await expect(announced).toBeEmpty()
+      await add(page, heic("dogs.heic", several))
+      await expect(announced).toHaveText("Converting dogs.heic")
+      decoder.resolve()
+      await expect(page.getByText("3 JPGs are ready.")).toBeVisible()
+      await expect(announced).toBeEmpty()
+    })
+  })
+
   context("when some files can't be converted", () => {
     it("says why, and converts the others", async ({ page, expectAccessible }) => {
       await add(
