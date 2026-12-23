@@ -35,6 +35,7 @@ type EditorProps = { file: File; about: About; pdf: Pdf<Jobs>; messages: Message
 
 const Editor = ({ file, about, pdf, messages }: EditorProps) => {
   const [turns, setTurns] = useState<Turns>(new Map())
+  const [last, setLast] = useState<{ direction: Direction; count: number }>()
   // Which pages are chosen only matters for the next turn, so it leaves a finished PDF alone.
   const ranges = useRanges(about.pages, () => {})
   const { angles, page: name } = messages.turn
@@ -42,6 +43,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
   const turn = (direction: Direction) => {
     const pages = ranges.pages.size > 0 ? ranges.pages : pagesOf(everyPage(about.pages))
     setTurns(turnPages(turns, pages, direction))
+    setLast({ direction, count: (last?.count ?? 0) + 1 })
     pdf.change()
   }
 
@@ -89,6 +91,10 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
           ))}
         </Actions>
       </PagePicker>
+      {/* The count of turned pages may stay the same. A new element is read out all the same. */}
+      <output className="sr-only">
+        {last && <span key={last.count}>{messages.turn.done[last.direction]}</span>}
+      </output>
       <Result
         outcome={pdf.outcome}
         messages={messages}

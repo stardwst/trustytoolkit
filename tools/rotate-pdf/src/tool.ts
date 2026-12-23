@@ -27,6 +27,8 @@ const tool = defineTool({
         /** Added to a page's name for screen readers. */
         angles: { 90: "turned right", 180: "turned upside down", 270: "turned left" },
         page: "Page {page}, {angle}",
+        /** Said to screen readers after each turn. */
+        done: { left: "Turned left.", right: "Turned right." },
       },
       signature: "This PDF is signed. The digital signature won't be valid in the new PDF.",
       missing: "Turn the pages first.",

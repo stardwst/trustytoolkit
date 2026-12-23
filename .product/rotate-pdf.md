@@ -21,7 +21,7 @@ Free tools online ask people to upload the scan, which is often a private docume
 - With no page chosen, all pages turn. People choose some by clicking or touching them, with a
   keyboard, or by typing numbers and ranges, such as `1-3, 7`.
 - Pages can be turned in several steps, each with other pages chosen.
-- Screen readers say how each page is turned.
+- Screen readers say how each page is turned, and announce every turn.
 
 ### Saving
 

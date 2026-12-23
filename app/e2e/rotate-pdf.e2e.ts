@@ -64,6 +64,19 @@ describe("Rotate PDF", () => {
     })
   })
 
+  context("when pages are turned a second time", () => {
+    it("says so again to screen readers, though as many are turned", async ({ page }) => {
+      await page.locator('input[type="file"]').setInputFiles([await scan()])
+      const said = page.getByRole("status").getByText("Turned right.")
+      await button(page, "Turn right").click()
+      const first = await said.elementHandle()
+      await button(page, "Turn right").click()
+      // A screen reader reads what is new in a status, not what stays.
+      await expect.poll(() => first?.evaluate((node) => node.isConnected)).toBe(false)
+      await expect(said).toBeAttached()
+    })
+  })
+
   context("when pages are turned back", () => {
     it("has nothing left to save", async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await scan()])
