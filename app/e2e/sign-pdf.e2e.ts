@@ -275,6 +275,34 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a device is too slow to keep up with the person", () => {
+    it("leaves the keyboard where they went after a choice", async ({ page }) => {
+      await page.addInitScript(() => {
+        const frame = globalThis.requestAnimationFrame
+        globalThis.requestAnimationFrame = (callback) =>
+          frame(() => void setTimeout(() => frame(callback), 150))
+      })
+      await openTool(page, "/sign-pdf")
+      await choose(page, await upload("Lease.pdf", await lease(3)))
+      await button(page, "Add date").click()
+      const formats = page.getByRole("combobox", { name: "Date format" })
+      await formats.click()
+      await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
+      const field = page.getByRole("textbox", { name: "Page" })
+      await field.click()
+      // Long enough for the list to have taken it back.
+      await page.waitForTimeout(700)
+      await expect(field).toBeFocused()
+
+      await formats.press("Enter")
+      await expect(page.getByRole("listbox")).toBeFocused()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Tab")
+      await page.waitForTimeout(700)
+      await expect(page.getByRole("combobox", { name: "Put it by a line of text" })).toBeFocused()
+    })
+  })
+
   context("when a contract has several places to sign", () => {
     it("signs and dates each page that they choose", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease(3)))
@@ -287,8 +315,6 @@ describe("Sign PDF", () => {
       const formats = page.getByRole("combobox", { name: "Date format" })
       await formats.click()
       await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
-      // It gets the keyboard back a moment later, and would take it from the next field.
-      await expect(formats).toBeFocused()
 
       await page.getByRole("textbox", { name: "Page" }).fill("3")
       await expect(page.getByRole("img", { name: "Page 3 of 3" })).toBeVisible()
