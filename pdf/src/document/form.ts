@@ -30,6 +30,20 @@ export const dictionariesIn = (array: PDFArray | undefined): PDFDict[] =>
     return found instanceof PDFDict ? [found] : []
   }) ?? []
 
+/** What a field says itself, or the field that it is a part of. */
+export const inherited = (field: PDFDict, key: string): unknown => {
+  const seen = new Set<PDFDict>()
+  let holder: PDFDict | undefined = field
+  while (holder !== undefined && !seen.has(holder)) {
+    seen.add(holder)
+    const value = holder.lookup(name(key))
+    if (value !== undefined) return value
+    const parent: unknown = holder.lookup(name("Parent"))
+    holder = parent instanceof PDFDict ? parent : undefined
+  }
+  return undefined
+}
+
 /** What a field looks like now. A checkbox has one appearance for each of its states. */
 export const appearanceOf = (widget: PDFDict): PDFRef | undefined => {
   const normal = widget.lookupMaybe(name("AP"), PDFDict)?.get(name("N"))

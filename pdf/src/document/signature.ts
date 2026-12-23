@@ -1,47 +1,40 @@
-import {
-  PDFArray,
-  PDFDict,
-  PDFName,
-  PDFNumber,
-  PDFRef,
-  PDFStream,
-  type PDFDocument,
-} from "@cantoo/pdf-lib"
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream, type PDFDocument } from "@cantoo/pdf-lib"
 
-import { formOf } from "./form.ts"
+import { dictionariesIn, formOf, inherited } from "./form.ts"
 
 const name = PDFName.of
 
 /** An annotation's flags: it is printed, and people can't change or move it by accident. */
 const fixed = 4 | 64 | 128
 
-const refsIn = (array: PDFArray | undefined): PDFRef[] =>
-  array?.asArray().filter((value) => value instanceof PDFRef) ?? []
-
 /** Every field that has been signed, along with where it is shown. An empty one doesn't count. */
-const signaturesOf = (doc: PDFDocument): Set<PDFRef> => {
-  const signed = new Set<PDFRef>()
-  const seen = new Set<PDFRef>()
-  const open = refsIn(formOf(doc)?.lookupMaybe(name("Fields"), PDFArray)).map((ref) => ({
-    ref,
+const signaturesOf = (doc: PDFDocument): Set<PDFDict> => {
+  const signed = new Set<PDFDict>()
+  const seen = new Set<PDFDict>()
+  const open = dictionariesIn(formOf(doc)?.lookupMaybe(name("Fields"), PDFArray)).map((field) => ({
+    field,
     type: undefined as unknown,
     value: undefined as unknown,
   }))
   while (open.length > 0) {
     const next = open.pop()
-    if (next === undefined || seen.has(next.ref)) continue
-    seen.add(next.ref)
-    const field = doc.context.lookup(next.ref)
-    if (!(field instanceof PDFDict)) continue
+    if (next === undefined || seen.has(next.field)) continue
+    const { field } = next
+    seen.add(field)
     // A field's kids are of its type and have its value.
     const type = field.lookup(name("FT")) ?? next.type
     const value = field.lookup(name("V")) ?? next.value
-    if (type === name("Sig") && value !== undefined) signed.add(next.ref)
+    if (type === name("Sig") && value !== undefined) signed.add(field)
     const kids = field.lookup(name("Kids"))
-    if (kids instanceof PDFArray) refsIn(kids).forEach((ref) => open.push({ ref, type, value }))
+    if (!(kids instanceof PDFArray)) continue
+    dictionariesIn(kids).forEach((kid) => open.push({ field: kid, type, value }))
   }
   return signed
 }
+
+/** A field that is written in place is there twice: in the form, and once more on its page. */
+const showsSignature = (annotation: PDFDict): boolean =>
+  inherited(annotation, "FT") === name("Sig") && inherited(annotation, "V") !== undefined
 
 export const isSigned = (doc: PDFDocument): boolean => signaturesOf(doc).size > 0
 
@@ -66,22 +59,25 @@ export const unsign = (doc: PDFDocument): void => {
   const signed = signaturesOf(doc)
   if (signed.size === 0) return
   const without = (array: PDFArray, dropped: ReadonlySet<unknown>): PDFArray =>
-    doc.context.obj(array.asArray().filter((value) => !dropped.has(value)))
+    doc.context.obj(array.asArray().filter((_, index) => !dropped.has(array.lookup(index))))
+  const pages = doc.getPages().map(({ node }) => ({ node, annotations: node.Annots() }))
+  // Found first, as they are only known by their fields, which are about to change.
+  const shown = pages
+    .flatMap(({ annotations }) => dictionariesIn(annotations))
+    .filter(showsSignature)
 
-  const blank = new Set<PDFRef>()
-  signed.forEach((ref) => {
-    const field = doc.context.lookup(ref, PDFDict)
+  const blank = new Set<PDFDict>()
+  new Set([...signed, ...shown]).forEach((field) => {
     const parent = field.lookupMaybe(name("Parent"), PDFDict)
     const siblings = parent?.lookupMaybe(name("Kids"), PDFArray)
     if (siblings !== undefined) parent?.set(name("Kids"), without(siblings, signed))
     if (isDrawn(field)) toStamp(field)
-    else blank.add(ref)
+    else blank.add(field)
   })
-  doc.getPages().forEach(({ node }) => {
-    const annotations = node.Annots()
-    if (annotations?.asArray().some((value) => value instanceof PDFRef && blank.has(value))) {
-      node.set(name("Annots"), without(annotations, blank))
-    }
+  pages.forEach(({ node, annotations }) => {
+    if (annotations === undefined) return
+    if (!dictionariesIn(annotations).some((annotation) => blank.has(annotation))) return
+    node.set(name("Annots"), without(annotations, blank))
   })
 
   const form = formOf(doc)

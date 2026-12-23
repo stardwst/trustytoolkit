@@ -15,26 +15,12 @@ import {
   type PDFDocument,
   type PDFPage,
 } from "@cantoo/pdf-lib"
-import { appearanceOf, dictionariesIn, formOf, isVisible } from "@trustytoolkit/pdf/form"
+import { appearanceOf, dictionariesIn, formOf, inherited, isVisible } from "@trustytoolkit/pdf/form"
 
 import { boxAround, cornersOf, type Box, type Point } from "./art.ts"
 import { apply } from "./placement.ts"
 
 const name = PDFName.of
-
-/** What a field says itself, or the field that it is a part of. */
-const inherited = (field: PDFDict, key: string): unknown => {
-  const seen = new Set<PDFDict>()
-  let holder: PDFDict | undefined = field
-  while (holder !== undefined && !seen.has(holder)) {
-    seen.add(holder)
-    const value = holder.lookup(name(key))
-    if (value !== undefined) return value
-    const parent: unknown = holder.lookup(name("Parent"))
-    holder = parent instanceof PDFDict ? parent : undefined
-  }
-  return undefined
-}
 
 const fieldsOf = (doc: PDFDocument): PDFDict[] => {
   const seen = new Set<PDFDict>()
