@@ -170,6 +170,12 @@ catalogs:
     '@cantoo/pdf-lib':
       specifier: ^2.11.1
       version: 2.11.1
+    '@jsquash/jpeg':
+      specifier: ^1.6.0
+      version: 1.6.0
+    '@jsquash/webp':
+      specifier: ^1.5.0
+      version: 1.5.0
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
@@ -185,6 +191,9 @@ catalogs:
     client-zip:
       specifier: ^2.6.0
       version: 2.6.0
+    libheif-js:
+      specifier: ^1.23.7
+      version: 1.23.7
     pdfjs-dist:
       specifier: ^6.5.438
       version: 6.5.438
@@ -324,6 +333,49 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/heic-to-jpg:
+    dependencies:
+      '@jsquash/jpeg':
+        specifier: 'catalog:'
+        version: 1.6.0
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      client-zip:
+        specifier: 'catalog:'
+        version: 2.6.0
+      libheif-js:
+        specifier: 'catalog:'
+        version: 1.23.7
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -472,6 +524,86 @@ importers:
       '@types/opentype.js':
         specifier: ^1.3.10
         version: 1.3.10
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/webp-to-jpg:
+    dependencies:
+      '@jsquash/webp':
+        specifier: 'catalog:'
+        version: 1.5.0
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/heic-to-jpg':
+        specifier: workspace:*
+        version: link:../heic-to-jpg
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/webp-to-png:
+    dependencies:
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/heic-to-jpg':
+        specifier: workspace:*
+        version: link:../heic-to-jpg
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      '@trustytoolkit/webp-to-jpg':
+        specifier: workspace:*
+        version: link:../webp-to-jpg
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -1365,6 +1497,12 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
+
+  '@jsquash/jpeg@1.6.0':
+    resolution: {integrity: sha512-zwN46Awh1VM6gXlIcALwb5WzqK5H2e6+Awcs1QP8AvS8ohsK/sbE4esvmH4jhlhW7+CgiUUww66vg0aTnlSIMA==}
+
+  '@jsquash/webp@1.5.0':
+    resolution: {integrity: sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw==}
 
   '@lhci/cli@0.18.0':
     resolution: {integrity: sha512-Y6774RbOx1Dj5sNSt5GDaJAuJySTJOeqM4ec/4kKqpBh79VCXEbv2a+vSg/+A7qIGOd5wJIjXOshw7SH7CezCQ==}
@@ -3443,6 +3581,10 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
+  libheif-js@1.23.7:
+    resolution: {integrity: sha512-jX25Uc3WYfIG3w3FJAMOIsW+H1mbnjcTA9S0E+a272o4WKQNgUBXMhWpPFijvwzHU2D0nKVuNx0zJY4qYk0dwg==}
+    engines: {node: '>=8.0.0'}
+
   lighthouse-logger@2.0.2:
     resolution: {integrity: sha512-vWl2+u5jgOQuZR55Z1WM0XDdrJT6mzMP8zHUct7xTlWhuQs+eV0g+QL0RQdFjT54zVmbhLCP8vIVpy1wGn/gCg==}
 
@@ -4527,6 +4669,9 @@ packages:
     resolution: {integrity: sha512-4Nsy8K5Tr6SPDH9jhKJOHf7ChDrc1zufZTVSF7x72hwuEXBqxqk9G6cK+K2NRUtB3iELRJqjXb4JPDMBjMTl2Q==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
+  wasm-feature-detect@1.10.1:
+    resolution: {integrity: sha512-+wz9+WpMKgQ7H1tm41nJbFwAvwX4DqY0jNY8Blw5Qe6hHg1yhCJ+AqU0R4lgX7p3pyo8irYIl1+mMNoBwSj2Zg==}
+
   wcwidth@1.0.1:
     resolution: {integrity: sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg==}
 
@@ -5409,6 +5554,12 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@jsquash/jpeg@1.6.0': {}
+
+  '@jsquash/webp@1.5.0':
+    dependencies:
+      wasm-feature-detect: 1.10.1
 
   '@lhci/cli@0.18.0(@types/node@26.6.12)(supports-color@10.2.2)':
     dependencies:
@@ -7595,6 +7746,8 @@ snapshots:
 
   kleur@4.1.5: {}
 
+  libheif-js@1.23.7: {}
+
   lighthouse-logger@2.0.2(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
@@ -8688,6 +8841,8 @@ snapshots:
   w3c-xmlserializer@6.0.0:
     dependencies:
       xml-name-validator: 5.0.0
+
+  wasm-feature-detect@1.10.1: {}
 
   wcwidth@1.0.1:
     dependencies:
