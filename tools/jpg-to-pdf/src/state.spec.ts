@@ -1,6 +1,14 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { canConvert, initial, nameOf, reduce, type Action, type State } from "./state.ts"
+import {
+  canConvert,
+  initial,
+  isChecking,
+  nameOf,
+  reduce,
+  type Action,
+  type State,
+} from "./state.ts"
 
 const a = new File(["a"], "a.jpg")
 const b = new File(["b"], "b.png")
@@ -66,6 +74,29 @@ describe("a check", () => {
 
   it("is made again for an image that comes back", () => {
     expect(canConvert(reduce(reduce(finished, listed(b)), listed(b, a)))).toBe(false)
+  })
+})
+
+describe("a check", () => {
+  context("when the tool's own code doesn't come", () => {
+    const stalled = after(listed(a, b), checked(a), { type: "stalled", file: b })
+
+    it("keeps the list, and stops waiting", () => {
+      expect(stalled.files).toEqual([a, b])
+      expect(stalled.refusals).toEqual([])
+      expect(isChecking(stalled)).toBe(false)
+      expect(canConvert(stalled)).toBe(false)
+    })
+
+    it("can be made again", () => {
+      expect(isChecking(reduce(stalled, { type: "retried" }))).toBe(true)
+      expect(isChecking(reduce(stalled, listed(a, b, new File(["c"], "c.jpg"))))).toBe(true)
+    })
+
+    it("is no longer awaited once the image is removed", () => {
+      expect(reduce(stalled, listed(a))).toMatchObject({ stalled: false })
+      expect(reduce(stalled, listed(b))).toMatchObject({ stalled: true })
+    })
   })
 })
 

@@ -16,6 +16,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
   images**. JPG, PNG and WebP work.
 - Each image is listed with a small picture, its name and its size, in the order of the pages.
   People can move it up or down, with a mouse, by touch or with a keyboard, and can remove it.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
+  offers to try again.
 - Each file is checked as it is added. One that can't be used is named, with the reason, and the
   others stay in the list. The reasons are that the file:
   - isn't a JPG, PNG or WebP image

@@ -6,7 +6,7 @@ import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspa
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
-import { createClient, type Client } from "./client.ts"
+import { createClient, Unloaded, type Client } from "./client.ts"
 import type { Settings } from "./layout.ts"
 import { PageSettings } from "./PageSettings.tsx"
 import {
@@ -30,7 +30,7 @@ const accepted = {
 
 export const JpgToPdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { files, thumbnails, refusals, settings, outcome } = state
+  const { files, thumbnails, refusals, stalled, settings, outcome } = state
   const active = files.length > 0
   const client = useRef<Client>(null)
   const hint = useId()
@@ -46,13 +46,15 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
   const check = async (file: File) => {
-    const found = await work()
-      .check(file)
-      .then((result): Checked =>
-        "problem" in result ? result : { thumbnail: URL.createObjectURL(result.thumbnail) },
-      )
-      .catch((): Checked => ({ problem: "unread" }))
-    dispatch({ type: "checked", file, check: found })
+    try {
+      const result = await work().check(file)
+      const found: Checked =
+        "problem" in result ? result : { thumbnail: URL.createObjectURL(result.thumbnail) }
+      dispatch({ type: "checked", file, check: found })
+    } catch (error) {
+      if (error instanceof Unloaded) dispatch({ type: "stalled", file })
+      else dispatch({ type: "checked", file, check: { problem: "unread" } })
+    }
   }
 
   const interrupt = () => {
@@ -65,7 +67,15 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
     files
       .filter((file) => !next.includes(file))
       .forEach((file) => URL.revokeObjectURL(thumbnails.get(file) ?? ""))
-    next.filter((file) => !files.includes(file)).forEach(check)
+    const added = next.filter((file) => !files.includes(file))
+    // Once more are added, those that couldn't be checked get another try too.
+    const waiting = stalled && added.length > 0
+    next.filter((file) => (waiting ? !thumbnails.has(file) : added.includes(file))).forEach(check)
+  }
+
+  const retry = () => {
+    dispatch({ type: "retried" })
+    files.filter((file) => !thumbnails.has(file)).forEach(check)
   }
 
   const set = (changed: Partial<Settings>) => {
@@ -81,14 +91,15 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
         dispatch({ type: "went", outcome: { step: "converting", share } }),
       )
       .then((blob): Outcome => ({ step: "done", url: URL.createObjectURL(blob) }))
-      .catch((): Outcome => ({ step: "failed" }))
+      .catch((error: unknown): Outcome => ({ step: "failed", unloaded: error instanceof Unloaded }))
     dispatch({ type: "went", outcome: result })
   }
 
   const status = () => {
     if (isChecking(state)) return messages.checking
+    if (stalled) return messages.unloaded
     if (outcome.step === "done") return messages.done
-    if (outcome.step === "failed") return messages.failed
+    if (outcome.step === "failed") return outcome.unloaded ? messages.unloaded : messages.failed
     return ""
   }
 
@@ -117,8 +128,9 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
           <>
             <PageSettings messages={messages} settings={settings} onChange={set} />
             <Actions>
+              {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button
-                variant={outcome.step === "done" ? "outline" : "solid"}
+                variant={outcome.step === "done" || stalled ? "outline" : "solid"}
                 onClick={convert}
                 disabled={!canConvert(state) || outcome.step === "converting"}
                 aria-describedby={hint}

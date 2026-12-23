@@ -54,6 +54,8 @@ const tool = defineTool({
       converting: "Creating the PDF",
       done: "Your PDF is ready.",
       download: "Download",
+      retry: "Try again",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
       failed: "The PDF couldn't be created. The images may be too big for this device. Try again.",
     },
   },

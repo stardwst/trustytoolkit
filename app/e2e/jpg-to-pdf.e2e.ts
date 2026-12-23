@@ -215,6 +215,29 @@ describe("JPG to PDF", () => {
     })
   })
 
+  context("when the tool's own code can't be loaded", () => {
+    it("keeps the list, and checks it on the next try", async ({
+      page,
+      context: browser,
+      expectAccessible,
+    }) => {
+      const files = [await image(page, "a.jpg", 400, 200), await image(page, "b.jpg", 200, 200)]
+      await browser.setOffline(true)
+      await add(page, ...files)
+      await expect(page.getByText("The tool couldn't be loaded.")).toBeVisible()
+      await expect(button(page, "Remove a.jpg")).toBeVisible()
+      await expect(button(page, "Remove b.jpg")).toBeVisible()
+      await expect(button(page, "Create PDF")).toBeDisabled()
+      await expectAccessible()
+
+      await browser.setOffline(false)
+      await button(page, "Try again").click()
+      await expect(page.locator("li img")).toHaveCount(2)
+      await button(page, "Create PDF").click()
+      expect(sizes((await downloaded(page)).doc)).toHaveLength(2)
+    })
+  })
+
   context("when an image is gone by the time of the conversion", () => {
     it("says that it failed, and keeps the list", async ({ page }, testInfo) => {
       const paths = await Promise.all(

@@ -11,12 +11,15 @@ export type Outcome =
   | { step: "idle" }
   | { step: "converting"; share: number }
   | { step: "done"; url: string }
-  | { step: "failed" }
+  /** `unloaded` if the tool's own code didn't come. */
+  | { step: "failed"; unloaded?: boolean }
 
 export type State = {
   files: File[]
-  /** The images that can be used, with their small pictures. The others are still being checked. */
+  /** The images that can be used, with their small pictures. The others are yet to be checked. */
   thumbnails: ReadonlyMap<File, string>
+  /** They can't be checked for now, as the tool's own code didn't come. */
+  stalled: boolean
   refusals: Refusal[]
   settings: Settings
   outcome: Outcome
@@ -25,6 +28,9 @@ export type State = {
 export type Action =
   | { type: "listed"; files: File[] }
   | { type: "checked"; file: File; check: Checked }
+  /** A check couldn't start. */
+  | { type: "stalled"; file: File }
+  | { type: "retried" }
   | { type: "set"; settings: Partial<Settings> }
   | { type: "started" }
   /** What the conversion reports back. */
@@ -34,6 +40,7 @@ export const initial: State = {
   files: [],
   thumbnails: new Map(),
   refusals: [],
+  stalled: false,
   settings: defaults,
   outcome: { step: "idle" },
 }
@@ -49,6 +56,8 @@ export const reduce = (state: State, action: Action): State => {
         files,
         thumbnails: new Map([...state.thumbnails].filter(([file]) => files.includes(file))),
         refusals: added ? [] : state.refusals,
+        // New files get another try, and with no unchecked one left there is nothing to wait for.
+        stalled: state.stalled && !added && files.some((file) => !state.thumbnails.has(file)),
         outcome: { step: "idle" },
       }
     }
@@ -65,6 +74,10 @@ export const reduce = (state: State, action: Action): State => {
       }
       return { ...state, thumbnails: new Map([...state.thumbnails, [file, check.thumbnail]]) }
     }
+    case "stalled":
+      return state.files.includes(action.file) ? { ...state, stalled: true } : state
+    case "retried":
+      return { ...state, stalled: false }
     case "set":
       return {
         ...state,
@@ -79,10 +92,12 @@ export const reduce = (state: State, action: Action): State => {
   }
 }
 
-export const isChecking = ({ files, thumbnails }: State): boolean =>
+const isUnchecked = ({ files, thumbnails }: State): boolean =>
   files.some((file) => !thumbnails.has(file))
 
-export const canConvert = (state: State): boolean => state.files.length > 0 && !isChecking(state)
+export const isChecking = (state: State): boolean => !state.stalled && isUnchecked(state)
+
+export const canConvert = (state: State): boolean => state.files.length > 0 && !isUnchecked(state)
 
 /** One image gives its name to the PDF. */
 export const nameOf = (files: File[]): string => {
