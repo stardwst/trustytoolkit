@@ -12,7 +12,18 @@ import {
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { check, open } from "./document.ts"
-import { addField, addLink, contentOf, hex, load, pdf, sample, save, widthsOf } from "./fixtures.ts"
+import {
+  addField,
+  addLink,
+  bytesOf,
+  contentOf,
+  hex,
+  load,
+  pdf,
+  sample,
+  save,
+  widthsOf,
+} from "./fixtures.ts"
 import { createPicker, type Options } from "./pick.ts"
 import { write } from "./write.ts"
 
@@ -146,6 +157,41 @@ describe("the pictures that a page needs", () => {
     })
   })
 
+  // Bytes that are letters in one set, and none or a space in another, or a code for a code's sign.
+  context("when its name isn't in plain letters", () => {
+    it.each(["byte-82", "byte-a0", "utf-8"])(
+      "are found, and no others, with name-%s.pdf",
+      async (file) => {
+        const content = contentOf(await pickSample(`name-${file}.pdf`, [1]))
+        expect(content).toContain("% FIRST")
+        expect(content).not.toContain("% SECRET")
+      },
+    )
+  })
+
+  context("when a drawing has a list of its own that lacks one", () => {
+    it("are also those that readers then take from the page's list", async () => {
+      const content = contentOf(await pickSample("shared-list-lacking.pdf", [1]))
+      expect(content).toContain("% FIRST")
+      expect(content).not.toContain("% SECRET")
+    })
+  })
+
+  context("when a graphics state has both a mask and a font", () => {
+    it("are also those that the font's letters show", async () => {
+      const content = contentOf(await pickSample("shared-list-state.pdf", [1]))
+      expect(content).toContain("% FIRST")
+      expect(content).not.toContain("% SECRET")
+    })
+  })
+
+  context("when one that it doesn't show is named like a default color", () => {
+    it("aren't that one", async () => {
+      const content = contentOf(await pickSample("shared-list-default.pdf", [1]))
+      expect(content).not.toContain("% SECRET")
+    })
+  })
+
   context("when a drawing with a list of its own shows one without", () => {
     it("are also those that the inner one takes from the page's list", async () => {
       expect(picturesOf(await pickSample("shared-list-nested.pdf", [1]))).toEqual(["One", "Outer"])
@@ -244,6 +290,19 @@ describe("what may be left of other pages", () => {
 
     it("isn't reported if no page is left out", async () => {
       expect(await isUnclear("predictor-tiff.pdf", [0, 1])).toBe(false)
+    })
+  })
+
+  context("when something that a page draws with can't be read", () => {
+    it.each(["shared-list-unreadable-state.pdf", "shared-list-unreadable-list.pdf"])(
+      "is reported, as it may lead to anything: %s",
+      async (file) => {
+        expect(await isUnclear(file, [0])).toBe(true)
+      },
+    )
+
+    it("isn't reported if that leads nowhere", async () => {
+      expect(await isUnclear("shared-list-empty-array.pdf", [0])).toBe(false)
     })
   })
 
@@ -610,5 +669,18 @@ describe("what a program keeps besides the pages", () => {
     expect(content).not.toMatch(/PieceInfo|DPart|URLS|Thumbnails/)
     // The rest of the description stays, byte for byte.
     expect(content).toContain("<dc:title>Report \u00c5\u00bc</dc:title>")
+  })
+
+  it("doesn't come along with a picture either", async () => {
+    const doc = await pdf(1, ({ context: objects }, [page]) => {
+      const data = objects.register(objects.stream("% SECRET"))
+      const picture = { Type: "XObject", Subtype: "Image", Width: 1, Height: 1 }
+      const image = objects.stream("% PICTURE", { ...picture, PieceInfo: { Editor: data } })
+      page?.node.setXObject(name("Picture"), objects.register(image))
+      page?.node.set(name("Contents"), objects.register(objects.stream("/Picture Do")))
+    })
+    const content = contentOf(await pick(doc, [1]))
+    expect(content).toContain("% PICTURE")
+    expect(content).not.toContain("SECRET")
   })
 })

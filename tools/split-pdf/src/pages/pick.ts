@@ -1,6 +1,7 @@
 import {
   PDFArray,
   PDFDict,
+  PDFInvalidObject,
   PDFName,
   PDFPageLeaf,
   PDFPageTree,
@@ -10,7 +11,7 @@ import {
   type PDFObject,
 } from "@cantoo/pdf-lib"
 
-import { createDraft } from "./edit.ts"
+import { createDraft, refsIn } from "./edit.ts"
 import { fieldsOf } from "./fields.ts"
 import { labelsOf } from "./labels.ts"
 import { outlineOf } from "./outline.ts"
@@ -106,7 +107,10 @@ export const createPicker = (doc: PDFDocument): Picker => {
     })
     const draft = createDraft(context, kept, cut, (object) => {
       const shorter = resources.shorten(object)
-      isUnclear ||= resources.isUnclear(object)
+      // What can't be read may lead to something that only other pages have.
+      isUnclear ||=
+        resources.isUnclear(object) ||
+        (object instanceof PDFInvalidObject && refsIn(object).length > 0)
       return shorter
     })
     const form = fields.edit(draft, shown)

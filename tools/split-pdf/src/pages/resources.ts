@@ -1,6 +1,7 @@
 import {
   PDFArray,
   PDFDict,
+  PDFInvalidObject,
   PDFName,
   PDFRawStream,
   PDFStream,
@@ -9,6 +10,8 @@ import {
   type PDFPageLeaf,
 } from "@cantoo/pdf-lib"
 
+import { refsIn } from "./edit.ts"
+import { lettersOf, nameOf } from "./names.ts"
 import { decode } from "./streams.ts"
 
 const name = PDFName.of
@@ -22,75 +25,97 @@ export type Resources = {
   /** A form's list, for fields that have none. They name its fonts, so those stay. */
   ofForm: (list: PDFObject, annotations: readonly PDFObject[]) => PDFObject
   /**
-   * Whether a page or another thing keeps its whole list, because its code can't be read. Then
-   * nothing tells what in the list only other pages need.
+   * Whether a page or another thing keeps its whole list, because its code, or something that it
+   * draws with, can't be read. Then nothing tells what in the list only other pages need.
    */
   isUnclear: (owner: PDFObject) => boolean
 }
 
 const kinds = ["XObject", "Font", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties"]
-// A null byte is a space in a PDF's code.
+// These bytes are the only spaces in a PDF's code. `\s` has one more, which may be in a name.
 // oxlint-disable-next-line no-control-regex
-const mention = /\/([^\s\0/()<>[\]{}%]+)/g
+const mention = /\/([^\0\t\n\f\r /()<>[\]{}%]+)/g
 
-/** Every name in a page's code, as `asString` gives them. Throws if the code can't be read. */
-const mentionsIn = (contents: PDFObject | undefined, context: PDFContext): Set<string> => {
-  const found = context.lookup(contents)
-  const streams =
-    found instanceof PDFArray ? found.asArray().map((ref) => context.lookup(ref)) : [found]
+/** Every name in some code, as `asString` gives them. Throws if the code can't be read. */
+const mentionsIn = (
+  code: readonly (PDFObject | undefined)[],
+  context: PDFContext,
+): ReadonlySet<string> => {
+  const streams = code.flatMap((contents) => {
+    const found = context.lookup(contents)
+    return found instanceof PDFArray ? found.asArray().map((ref) => context.lookup(ref)) : [found]
+  })
   const names = new Set<string>()
   for (const stream of streams) {
     if (stream === undefined) continue
     if (!(stream instanceof PDFRawStream)) throw new Error("The code can't be read.")
-    const code = new TextDecoder("latin1").decode(decode(stream))
-    for (const [, text = ""] of code.matchAll(mention)) names.add(text)
+    for (const [, text = ""] of lettersOf(decode(stream)).matchAll(mention)) names.add(text)
   }
   // The same name may be written in several ways, with codes in place of letters.
-  return new Set([...names].map((text) => name(text.replace(/#[\da-f]{2}/gi, upper)).asString()))
+  return new Set([...names].map((text) => nameOf(text).asString()))
 }
 
-const upper = (text: string): string => text.toUpperCase()
+/** Whether something isn't what it should be and leads to other objects, so it can't be ruled out. */
+const isStray = (object: PDFObject): boolean =>
+  !(object instanceof PDFDict) && refsIn(object).length > 0
 
-/** Some lists have defaults, which are used without being mentioned. */
-const isMentioned = (key: PDFName, names: ReadonlySet<string>): boolean =>
-  names.has(key.asString()) || key.asString().startsWith("/Default")
-
-const valuesIn = (list: PDFObject | undefined, context: PDFContext): PDFObject[] => {
-  const resources = context.lookup(list)
-  if (!(resources instanceof PDFDict)) return []
-  return kinds.flatMap((kind) => {
-    const group = resources.lookup(name(kind))
-    return group instanceof PDFDict ? group.values() : []
-  })
+/** What a list has of one kind. Throws if that can't be told. */
+const entriesIn = (list: PDFDict, kind: string): [PDFName, PDFObject][] => {
+  const group = list.lookup(name(kind))
+  if (group === undefined) return []
+  if (isStray(group)) throw new Error("The list can't be read.")
+  return group instanceof PDFDict ? group.entries() : []
 }
 
-/** What annotations look like, where that is drawn with the resources of something else. */
-const dependentLooks = (annotations: readonly PDFObject[], context: PDFContext): PDFStream[] => {
+/** What annotations look like. */
+const looksOf = (annotations: readonly PDFObject[], context: PDFContext): PDFStream[] => {
   const streamsIn = (value: PDFObject | undefined): PDFStream[] => {
     const found = context.lookup(value)
     if (found instanceof PDFStream) return [found]
     // One for each state, such as those of a checkbox.
     return found instanceof PDFDict ? found.values().flatMap(streamsIn) : []
   }
-  return annotations
-    .flatMap((value) => {
-      const annotation = context.lookup(value)
-      return annotation instanceof PDFDict ? streamsIn(annotation.get(name("AP"))) : []
-    })
-    .filter(({ dict }) => !dict.has(name("Resources")))
+  return annotations.flatMap((value) => {
+    const annotation = context.lookup(value)
+    return annotation instanceof PDFDict ? streamsIn(annotation.get(name("AP"))) : []
+  })
 }
 
-/** The code of something with a list of its own, if it is one: a drawing, a pattern or a font. */
+/** The code of something that draws: a drawing, a pattern or a font. */
 const codeOf = (object: PDFObject): PDFObject[] | undefined => {
   const dict = object instanceof PDFStream ? object.dict : object
-  if (!(dict instanceof PDFDict) || !dict.has(name("Resources"))) return undefined
-  if (object instanceof PDFStream) return [object]
+  if (!(dict instanceof PDFDict)) return undefined
   // A Type3 font draws each letter.
   const letters = dict.lookup(name("CharProcs"))
   if (letters instanceof PDFDict) return letters.values()
+  if (object instanceof PDFStream) {
+    const isDrawing =
+      dict.has(name("Resources")) ||
+      dict.has(name("PatternType")) ||
+      dict.lookup(name("Subtype")) === name("Form")
+    return isDrawing ? [object] : undefined
+  }
   // A page to make others from, which isn't one of the document's own.
   const contents = dict.get(name("Contents"))
   return dict.lookup(name("Type")) === name("Template") && contents ? [contents] : undefined
+}
+
+/** What draws in an entry of a list: the entry itself, or what a graphics state leads to. */
+const drawersIn = (value: PDFObject | undefined, context: PDFContext): PDFObject[] => {
+  if (value === undefined) return []
+  const object = context.lookup(value)
+  if (object instanceof PDFInvalidObject) throw new Error("The entry can't be read.")
+  if (object === undefined) return []
+  if (codeOf(object) !== undefined) return [object]
+  if (!(object instanceof PDFDict)) return []
+  // A graphics state may have a mask that is a drawing, and a font. A pattern may have such a state.
+  const mask = object.lookup(name("SMask"))
+  const font = object.lookup(name("Font"))
+  return [
+    mask instanceof PDFDict ? mask.get(name("G")) : undefined,
+    font instanceof PDFArray && font.size() > 0 ? font.get(0) : undefined,
+    object.has(name("PatternType")) ? object.get(name("ExtGState")) : undefined,
+  ].flatMap((next) => drawersIn(next, context))
 }
 
 /**
@@ -103,81 +128,87 @@ export const createResources = (context: PDFContext): Resources => {
   const shortened = new Map<PDFObject, PDFObject>()
   const unclear = new Set<PDFObject>()
 
-  /**
-   * The code in something that a page draws with, where it has no list of its own. It then uses the
-   * page's, so what it mentions is needed too.
-   */
-  const guestsIn = (value: PDFObject | undefined, seen: Set<PDFObject>): PDFObject[] => {
-    const object = context.lookup(value)
-    const dict = object instanceof PDFStream ? object.dict : object
-    if (object === undefined || !(dict instanceof PDFDict) || seen.has(object)) return []
-    seen.add(object)
-    // A graphics state may have a mask that is a drawing, and a font.
-    const mask = dict.lookup(name("SMask"))
-    if (mask instanceof PDFDict) return guestsIn(mask.get(name("G")), seen)
-    const font = dict.lookup(name("Font"))
-    if (font instanceof PDFArray && font.size() > 0) return guestsIn(font.get(0), seen)
+  /** The names that something uses though its own list doesn't have them. */
+  const missing = new Map<PDFObject, ReadonlySet<string>>()
 
-    if (dict.has(name("Resources"))) {
-      const own = shorten(object)
-      const { dict: shorter } = own instanceof PDFStream ? own : { dict: own }
-      const list = shorter instanceof PDFDict ? shorter.get(name("Resources")) : undefined
-      return valuesIn(list, context).flatMap((inner) => guestsIn(inner, seen))
+  /**
+   * The names that something leaves to the list of what draws it. That is all of them if it has no
+   * list of its own. If it has one that lacks a name, readers look there too.
+   */
+  const borrowedBy = (drawer: PDFObject): Iterable<string> => {
+    const dict = drawer instanceof PDFStream ? drawer.dict : drawer
+    if (dict instanceof PDFDict && dict.has(name("Resources"))) {
+      shorten(drawer)
+      return missing.get(drawer) ?? []
     }
-    const letters = dict.lookup(name("CharProcs"))
-    if (letters instanceof PDFDict) return letters.values()
-    const isDrawing = dict.lookup(name("Subtype")) === name("Form") || dict.has(name("PatternType"))
-    return object instanceof PDFStream && isDrawing ? [object] : []
+    return mentionsIn(codeOf(drawer) ?? [], context)
   }
 
+  /** A list with only what is used by `code`, by the drawers that `code` leads to, and by `guests`. */
   const shortenList = (
     owner: PDFObject,
     list: PDFObject | undefined,
-    code: () => (PDFObject | undefined)[],
+    code: readonly (PDFObject | undefined)[],
+    guests: readonly PDFObject[] = [],
     whole: readonly string[] = [],
   ): PDFObject | undefined => {
     const resources = context.lookup(list)
-    if (!(resources instanceof PDFDict)) return list
-    const names = new Set<string>()
-    const usedOf = (kind: string): [PDFName, PDFObject][] => {
-      const group = resources.lookup(name(kind))
-      if (!(group instanceof PDFDict)) return []
-      return group.entries().filter(([key]) => whole.includes(kind) || isMentioned(key, names))
-    }
-
-    const seen = new Set<PDFObject>()
-    try {
-      let next = code()
-      while (next.length > 0) {
-        next.forEach((contents) =>
-          mentionsIn(contents, context).forEach((mentioned) => names.add(mentioned)),
-        )
-        next = kinds.flatMap(usedOf).flatMap(([, value]) => guestsIn(value, seen))
-      }
-    } catch {
-      if (valuesIn(list, context).length > 0) unclear.add(owner)
+    if (!(resources instanceof PDFDict)) {
+      if (resources !== undefined && isStray(resources)) unclear.add(owner)
       return list
     }
 
+    const names = new Set<string>()
+    const add = (more: Iterable<string>) => {
+      for (const text of more) names.add(text)
+    }
+    const isUsed = (kind: string, key: PDFName): boolean =>
+      whole.includes(kind) ||
+      names.has(key.asString()) ||
+      // These are used without being mentioned.
+      (kind === "ColorSpace" && key.asString().startsWith("/Default"))
+    const usedOf = (kind: string) => entriesIn(resources, kind).filter(([key]) => isUsed(kind, key))
+
+    try {
+      const seen = new Set<PDFObject>()
+      add(mentionsIn(code, context))
+      let drawers = guests
+      let count = -1
+      // What is drawn with may mention more of the list, which may again.
+      while (drawers.length > 0 || names.size > count) {
+        count = names.size
+        drawers.forEach((drawer) => add(borrowedBy(drawer)))
+        drawers = kinds
+          .flatMap(usedOf)
+          .flatMap(([, value]) => drawersIn(value, context))
+          .filter((drawer) => !seen.has(drawer) && seen.add(drawer))
+      }
+    } catch {
+      unclear.add(owner)
+      return list
+    }
+
+    const own = new Set(
+      kinds.flatMap((kind) => entriesIn(resources, kind).map(([key]) => key.asString())),
+    )
+    missing.set(owner, new Set([...names].filter((text) => !own.has(text))))
     const copy = PDFDict.fromMapWithContext(new Map(resources.entries()), context)
     let isShorter = false
     kinds.forEach((kind) => {
-      const group = resources.lookup(name(kind))
-      if (!(group instanceof PDFDict)) return
+      if (!(resources.lookup(name(kind)) instanceof PDFDict)) return
       const used = usedOf(kind)
-      isShorter ||= used.length < group.keys().length
+      isShorter ||= used.length < entriesIn(resources, kind).length
       copy.set(name(kind), PDFDict.fromMapWithContext(new Map(used), context))
     })
     return isShorter ? copy : list
   }
 
   const shortenOwn = (object: PDFObject): PDFObject => {
-    const code = codeOf(object)
-    if (code === undefined) return object
     const before = object instanceof PDFStream ? object.dict : object
-    if (!(before instanceof PDFDict)) return object
+    const code = codeOf(object)
+    if (code === undefined || !(before instanceof PDFDict)) return object
     const list = before.get(name("Resources"))
-    const shorter = shortenList(object, list, () => code)
+    const shorter = shortenList(object, list, code)
     if (shorter === undefined || shorter === list) return object
     const dict = PDFDict.fromMapWithContext(new Map(before.entries()), context)
     dict.set(name("Resources"), shorter)
@@ -187,7 +218,9 @@ export const createResources = (context: PDFContext): Resources => {
 
   const shorten = (object: PDFObject): PDFObject => {
     const known = shortened.get(object)
-    if (known !== undefined || codeOf(object) === undefined) return known ?? object
+    if (known !== undefined) return known
+    const dict = object instanceof PDFStream ? object.dict : object
+    if (!(dict instanceof PDFDict) || !dict.has(name("Resources"))) return object
     // Two drawings may list each other.
     shortened.set(object, object)
     const result = shortenOwn(object)
@@ -199,17 +232,14 @@ export const createResources = (context: PDFContext): Resources => {
     of: (page) => {
       if (!pages.has(page)) {
         const list = page.getInheritableAttribute(name("Resources"))
-        const looks = () => dependentLooks(page.Annots()?.asArray() ?? [], context)
-        pages.set(
-          page,
-          shortenList(page, list, () => [page.get(name("Contents")), ...looks()]),
-        )
+        const looks = looksOf(page.Annots()?.asArray() ?? [], context)
+        pages.set(page, shortenList(page, list, [page.get(name("Contents"))], looks))
       }
       return pages.get(page)
     },
     shorten,
     ofForm: (list, annotations) =>
-      shortenList(list, list, () => dependentLooks(annotations, context), ["Font"]) ?? list,
+      shortenList(list, list, [], looksOf(annotations, context), ["Font"]) ?? list,
     isUnclear: (owner) => unclear.has(owner),
   }
 }
