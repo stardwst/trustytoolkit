@@ -1,4 +1,4 @@
-import type { PDFRef } from "@cantoo/pdf-lib"
+import { PDFRef } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import * as mupdf from "mupdf"
 
@@ -148,6 +148,16 @@ describe("compress", () => {
       expect(page.getWidgets().map((field) => [field.getName(), field.getValue()])).toEqual([
         ["name", "Ann"],
       ])
+    })
+  })
+
+  context("when a page lists an annotation that was never written", () => {
+    it("compresses it, as nothing is lost", async () => {
+      const bytes = await pdf((doc, page) => {
+        place(page, image(doc, photo(side, side, 3), [side, side], {}), 144, 144)
+        page.node.set(name("Annots"), doc.context.obj([PDFRef.of(9999)]))
+      })
+      expect(factsOf(imageOf(await compressed(bytes)))[0]).toBe("300")
     })
   })
 

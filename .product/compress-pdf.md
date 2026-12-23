@@ -19,6 +19,8 @@ most sites that do this ask people to upload them, or limit how much they can do
   while it lasts. If the download fails, the page says that too, and the file stays for another try.
 - A file that can't be used is named, with the reason: it isn't a PDF, is damaged, is protected with
   a password, or can't be read.
+- A file counts as damaged when something that a page needs can't be read, such as its text, a font
+  or a picture, even if the file opens elsewhere. So does one that was cut off.
 
 ### Compressing
 
@@ -34,6 +36,8 @@ most sites that do this ask people to upload them, or limit how much they can do
 
 ### The Compressed File
 
+- Nothing that could be read in the original is left out. The page checks that each page of the
+  result still has what it had, and offers no download otherwise.
 - Text stays text: sharp, selectable and searchable. Pages are never turned into pictures.
 - Links, bookmarks, forms and what was filled into them, layers, attachments and the structure for
   screen readers stay as they were.

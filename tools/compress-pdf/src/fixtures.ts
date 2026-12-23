@@ -62,4 +62,10 @@ export const pdf = async (
   return doc.save()
 }
 
+/** A file as text, one letter for each byte, to break it in a chosen place. */
+export const textOf = (bytes: Uint8Array): string => new TextDecoder("latin1").decode(bytes)
+
+export const bytesOf = (text: string): Uint8Array =>
+  Uint8Array.from(text, (letter) => letter.charCodeAt(0))
+
 export const name = PDFName.of

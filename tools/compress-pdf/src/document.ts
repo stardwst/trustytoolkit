@@ -1,5 +1,7 @@
 import * as mupdf from "mupdf"
 
+import { isWhole } from "./pages.ts"
+
 /** Why a file can't be compressed. */
 export type Problem = "format" | "password" | "damaged"
 
@@ -23,34 +25,37 @@ const headerRange = 1024
 const isPdf = (bytes: Uint8Array): boolean =>
   new TextDecoder("latin1").decode(bytes.subarray(0, headerRange)).includes("%PDF-")
 
-const hasLostEntry = (holder: mupdf.PDFObject): boolean => {
-  let lost = false
-  holder.forEach((value) => {
-    lost ||= value.isIndirect() && value.isNull()
-  })
-  return lost
-}
+const isAt = (bytes: Uint8Array, at: number, word: string): boolean =>
+  [...word].every((letter, index) => bytes[at + index] === letter.charCodeAt(0))
 
-/** Whether what a page draws, and draws with, is there. */
-const isWhole = (page: mupdf.PDFObject): boolean => {
-  if (!page.isDictionary()) return false
-  const contents = page.get("Contents")
-  if (contents.isIndirect() && contents.isNull()) return false
-  if (contents.isArray() && hasLostEntry(contents)) return false
-  const resources = page.getInheritable("Resources")
-  // A blank page. MuPDF can't look anything up in what isn't there.
-  if (resources.isNull()) return true
-  return ["XObject", "Font"].every((kind) => !hasLostEntry(resources.get(kind)))
+/** What starts the data of a stream is a line of its own. A file may also end right there. */
+const lineEnds: ReadonlySet<number | undefined> = new Set([10, 13, undefined])
+
+/**
+ * Whether the file ends in the middle of a stream. MuPDF keeps the part that is there, such as half
+ * of a font or of a photo.
+ */
+const isCutShort = (bytes: Uint8Array): boolean => {
+  for (let at = bytes.length - 6; at >= 0; at -= 1) {
+    if (!isAt(bytes, at, "stream")) continue
+    if (isAt(bytes, at - 3, "end")) return false
+    if (lineEnds.has(bytes[at + 6])) return true
+  }
+  return false
 }
 
 /**
  * A file that was cut off, or has a mistake in it, may still open, but without some of its pages or
  * their contents. What MuPDF can't read would be missing from the compressed file.
  */
-const isComplete = (doc: mupdf.PDFDocument): boolean => {
+const isComplete = (doc: mupdf.PDFDocument, bytes: Uint8Array): boolean => {
+  // Only a file that MuPDF had to repair can have been cut off.
+  if (doc.wasRepaired() && isCutShort(bytes)) return false
   const count = doc.countPages()
   const pages = Array.from({ length: count }, (_, index) => doc.findPage(index))
-  return count > 0 && pages.every(isWhole)
+  // Pages share fonts and images, which are only looked at once.
+  const look = { doc, bytes, seen: new Set<number>() }
+  return count > 0 && pages.every((page) => isWhole(page, look))
 }
 
 const parse = (bytes: Uint8Array): mupdf.PDFDocument => {
@@ -69,7 +74,7 @@ export const open = (bytes: Uint8Array): mupdf.PDFDocument => {
   const doc = parse(bytes)
   if (!doc.getTrailer().get("Encrypt").isNull()) throw new Unusable("password")
   try {
-    if (isComplete(doc)) return doc
+    if (isComplete(doc, bytes)) return doc
   } catch {
     // A page is missing.
   }

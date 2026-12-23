@@ -1,7 +1,8 @@
 import type * as mupdf from "mupdf"
 
-import { dropReaderRights, open } from "./document.ts"
+import { dropReaderRights, open, Unusable } from "./document.ts"
 import { compressImages, type Setting } from "./images.ts"
+import { keeps, outline } from "./pages.ts"
 
 export type Strength = "balanced" | "strong"
 
@@ -42,6 +43,17 @@ const packNotes = async (doc: mupdf.PDFDocument): Promise<void> => {
 }
 
 /**
+ * Reads a result again, and throws unless each page still has what it had. A file with content lost
+ * must never be offered.
+ */
+const verify = (result: Uint8Array, before: readonly string[]): void => {
+  const doc = open(result)
+  const isKept = keeps(doc, before)
+  doc.destroy()
+  if (!isKept) throw new Unusable("damaged")
+}
+
+/**
  * Makes a PDF smaller without touching its text, links or form. Returns nothing if the result
  * wouldn't be clearly smaller. `report` gets the share that is done, from 0 to 1.
  */
@@ -51,6 +63,7 @@ export const compress = async (
   report: (share: number) => void = () => {},
 ): Promise<Uint8Array<ArrayBuffer> | undefined> => {
   const doc = open(bytes)
+  const before = outline(doc)
   dropReaderRights(doc)
   compressImages(doc, settings[strength], (share) => report(share * imageShare))
   await packNotes(doc)
@@ -59,6 +72,8 @@ export const compress = async (
   const result = new Uint8Array(saved.asUint8Array())
   saved.destroy()
   doc.destroy()
+  const isSmaller = result.length < bytes.length * worthwhileShare
+  if (isSmaller) verify(result, before)
   report(1)
-  return result.length < bytes.length * worthwhileShare ? result : undefined
+  return isSmaller ? result : undefined
 }
