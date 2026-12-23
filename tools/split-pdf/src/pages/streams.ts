@@ -2,8 +2,10 @@ import {
   decodePDFRawStream,
   PDFArray,
   PDFDict,
+  PDFInvalidObject,
   PDFName,
   PDFNumber,
+  PDFObjectParser,
   PDFRawStream,
   PDFRef,
   type PDFContext,
@@ -97,22 +99,74 @@ export const traceable = (bytes: Uint8Array): Uint8Array => {
   return view
 }
 
+/** The bytes that a stream of this length has in a file from `start`, if it ends there. */
+const contentsAt = (file: Uint8Array, start: number, length: unknown): Uint8Array | undefined => {
+  if (!(length instanceof PDFNumber)) return undefined
+  const stop = start + length.asNumber()
+  const after = new TextDecoder("latin1").decode(file.subarray(stop, stop + 32))
+  return end.test(after) ? file.subarray(start, stop) : undefined
+}
+
 /**
  * pdf-lib can't use a stream's length when that is an object of its own, and looks for where the
  * stream ends instead. It takes a last byte that looks like the end of a line for one, so a byte is
  * lost. This reads such streams again, now that their lengths are known.
  */
-export const restoreLengths = (context: PDFContext, file: Uint8Array): void => {
+const restoreLengths = (context: PDFContext, file: Uint8Array): void => {
   context.enumerateIndirectObjects().forEach(([ref, stream]) => {
     if (!(stream instanceof PDFRawStream)) return
     const { dict, contents } = stream
     if (!(dict.get(name("Length")) instanceof PDFRef) || contents.buffer !== file.buffer) return
     const length = dict.lookup(name("Length"))
     if (!(length instanceof PDFNumber) || length.asNumber() === contents.length) return
-    const start = contents.byteOffset - file.byteOffset
-    const stop = start + length.asNumber()
-    const after = new TextDecoder("latin1").decode(file.subarray(stop, stop + 32))
     // A wrong length would be worse than the guess.
-    if (end.test(after)) context.assign(ref, PDFRawStream.of(dict, file.subarray(start, stop)))
+    const exact = contentsAt(file, contents.byteOffset - file.byteOffset, length)
+    if (exact !== undefined) context.assign(ref, PDFRawStream.of(dict, exact))
   })
+}
+
+/** Where a stream's text begins, after its dictionary. */
+const keyword = />>[\0\t\n\f\r ]*stream *(?:\r\n|\r|\n)/
+const objectStream = /\/Type[\0\t\n\f\r ]*\/ObjStm\b/
+
+const dictOf = (bytes: Uint8Array, context: PDFContext): PDFDict | undefined => {
+  try {
+    const object = PDFObjectParser.forBytes(bytes, context).parseObject()
+    return object instanceof PDFDict ? object : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A stream whose text has a word such as "stream" in it, with a length that is an object of its own,
+ * is one that pdf-lib can't find the end of. It keeps such an object as it is, without reading it.
+ * With the length known, it can be read after all. Says false if objects were lost: those of an
+ * object stream that pdf-lib stopped reading somewhere in the middle.
+ */
+const restoreUnread = (context: PDFContext, file: Uint8Array): boolean =>
+  context.enumerateIndirectObjects().every(([ref, object]) => {
+    if (!(object instanceof PDFInvalidObject)) return true
+    // pdf-lib keeps it to itself, but it is what says where in the file the object is.
+    const { data } = object as unknown as { data: Uint8Array }
+    const match = keyword.exec(new TextDecoder("latin1").decode(data))
+    if (match === null) return true
+    // One letter is one byte here, so places in the text are places in the file.
+    const head = data.subarray(0, match.index + 2)
+    if (objectStream.test(new TextDecoder("latin1").decode(head))) return false
+    const dict = dictOf(head, context)
+    if (dict === undefined || data.buffer !== file.buffer) return true
+    const start = data.byteOffset - file.byteOffset + match.index + match[0].length
+    const contents = contentsAt(file, start, dict.lookup(name("Length")))
+    if (contents !== undefined) context.assign(ref, PDFRawStream.of(dict, contents))
+    return true
+  })
+
+/**
+ * Reads again what pdf-lib got wrong in the first pass through a file, which has to be `traceable`.
+ * Says false if a part of the file can't be read, so that using it would lose that part.
+ */
+export const readAgain = (context: PDFContext, file: Uint8Array): boolean => {
+  restoreLengths(context, file)
+  return restoreUnread(context, file)
 }

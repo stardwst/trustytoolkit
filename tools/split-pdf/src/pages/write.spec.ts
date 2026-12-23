@@ -88,14 +88,22 @@ describe("writing a document", () => {
 
   context("when an object is written so wrongly that it can't be changed", () => {
     it("leaves the numbers that it leads to as they are", async () => {
-      // A stream whose text has the word "stream", with its length in object 50.
-      const doc = await open(await sample("unreadable-stream.pdf"))
-      const file = await write(doc.context)
-      expect(await textOf(file)).toContain("/Length 50 0 R")
-      const { used, misplaced, wanted } = await tableOf(file)
+      // An annotation that pdf-lib can't read, which shows the drawing in object 50.
+      const doc = await open(await sample("unreadable-annotation.pdf"))
+      const { used, misplaced, wanted } = await tableOf(await write(doc.context))
       expect(used).toContain(50)
       expect(misplaced).toEqual([])
       expect([...wanted].filter((number) => !used.has(number))).toEqual([])
+    })
+  })
+
+  context("when pdf-lib couldn't find the end of a stream at first", () => {
+    it("numbers it from 1 on like the rest, once its length is known", async () => {
+      const file = await pack(await sample("word-stream.pdf"), [{ name: "a.pdf", pages: [200] }])
+      const { size, misplaced } = await tableOf(file)
+      expect(misplaced).toEqual([])
+      expect(size).toBeLessThan(20)
+      expect(contentOf(await load(file))).toContain("(Upstream)")
     })
   })
 })

@@ -80,11 +80,17 @@ describe("check", () => {
   })
 
   context("when a part that a tool would keep is there but can't be read", () => {
-    it.each(["unreadable-form.pdf", "unreadable-outlines.pdf", "unreadable-annotations.pdf"])(
-      "says that it is damaged, rather than lose it: %s",
-      async (file) => {
-        expect(await check(await sample(file))).toEqual({ problem: "damaged" })
-      },
-    )
+    it.each([
+      "unreadable-form.pdf",
+      "unreadable-outlines.pdf",
+      "unreadable-annotations.pdf",
+      "unreadable-object-stream.pdf",
+    ])("says that it is damaged, rather than lose it: %s", async (file) => {
+      expect(await check(await sample(file))).toEqual({ problem: "damaged" })
+    })
+
+    it("takes the same object stream when all of it can be read", async () => {
+      expect(await check(await sample("object-stream.pdf"))).toEqual({ ...sound, pages: 2 })
+    })
   })
 })

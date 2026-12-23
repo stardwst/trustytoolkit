@@ -10,7 +10,7 @@ import {
 
 import { isComplete } from "./complete.ts"
 import { isSigned } from "./signature.ts"
-import { restoreLengths, traceable } from "./streams.ts"
+import { readAgain, traceable } from "./streams.ts"
 import { tidy } from "./tidy.ts"
 import { entriesOf } from "./tree.ts"
 
@@ -42,17 +42,18 @@ const isPdf = (bytes: Uint8Array): boolean =>
 const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   if (!isPdf(bytes)) throw new Unusable("format")
   const file = traceable(bytes)
+  let doc: PDFDocument
   try {
-    const doc = await PDFDocument.load(file, {
+    doc = await PDFDocument.load(file, {
       parseSpeed: ParseSpeeds.Fastest,
       updateMetadata: false,
       preserveXFA: true,
     })
-    restoreLengths(doc.context, file)
-    return doc
   } catch (error) {
     throw new Unusable(error instanceof EncryptedPDFError ? "password" : "damaged")
   }
+  if (!readAgain(doc.context, file)) throw new Unusable("damaged")
+  return doc
 }
 
 /** An XFA form that a reader draws by itself. Its only page says that the reader is too old. */
