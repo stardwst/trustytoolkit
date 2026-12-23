@@ -5,7 +5,14 @@ import {
 } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 export type OrderMessages = {
   /** Names the button for screen readers: `Move {file} up`. */
@@ -42,6 +49,8 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   problems?: string[]
   /** An image's address, to show in the list in place of the file icon. The tool makes it small. */
   thumbnail?: (file: File) => string | undefined
+  /** What a file's row says or offers under its name and size, such as its result. */
+  detail?: (file: File) => ReactNode
 }
 
 /** A held key would go on to press whatever gets focus next. */
@@ -110,9 +119,9 @@ const Thumbnail = ({ url }: { url: string | undefined }) => (
 
 type PickerProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
 
-type FileListProps = PickerProps & Pick<FileUploadProps, "thumbnail">
+type FileListProps = PickerProps & Pick<FileUploadProps, "thumbnail" | "detail">
 
-const FileList = ({ messages, dropzone, thumbnail }: FileListProps) => {
+const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
   const { acceptedFiles: files, setFiles } = useFileUploadContext()
   const removes = useRef<(HTMLButtonElement | null)[]>([])
   const orders = useRef<(HTMLDivElement | null)[]>([])
@@ -184,6 +193,7 @@ const FileList = ({ messages, dropzone, thumbnail }: FileListProps) => {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
                 <Ark.ItemSizeText className="text-sm text-muted" />
+                {detail?.(file)}
               </div>
               <div className="flex shrink-0 justify-end">
                 {messages.order && (
@@ -284,6 +294,7 @@ export const FileUpload = ({
   messages,
   problems,
   thumbnail,
+  detail,
   className,
   ...props
 }: FileUploadProps) => {
@@ -300,7 +311,7 @@ export const FileUpload = ({
       {...props}
     >
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
-      <FileList messages={messages} dropzone={dropzone} thumbnail={thumbnail} />
+      <FileList messages={messages} dropzone={dropzone} thumbnail={thumbnail} detail={detail} />
       <Picker messages={messages} dropzone={dropzone} />
       <Ark.Context>
         {({ rejectedFiles }) => (
