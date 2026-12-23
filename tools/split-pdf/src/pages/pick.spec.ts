@@ -115,6 +115,35 @@ describe("picking pages", () => {
   })
 })
 
+/** The names of the pictures and drawings that the first page comes with. */
+const picturesOf = (doc: PDFDocument): string[] =>
+  doc
+    .getPage(0)
+    .node.Resources()
+    ?.lookup(name("XObject"), PDFDict)
+    .keys()
+    .map((key) => key.decodeText()) ?? []
+
+describe("the pictures that a page needs", () => {
+  context("when its code is stored as differences between bytes", () => {
+    it("are found, and no others", async () => {
+      expect(picturesOf(await pickSample("predictor.pdf", [1]))).toEqual(["Im1"])
+    })
+  })
+
+  context("when its code is stored in a way that can't be read for certain", () => {
+    it("are all that it lists", async () => {
+      expect(picturesOf(await pickSample("predictor-tiff.pdf", [1]))).toEqual(["Im1", "Im2"])
+    })
+  })
+
+  context("when a soft mask is a drawing without a list of its own", () => {
+    it("are all that it lists", async () => {
+      expect(picturesOf(await pickSample("soft-mask.pdf", [1]))).toEqual(["Im1"])
+    })
+  })
+})
+
 describe("links", () => {
   it("still lead to websites and to pages that are there", async () => {
     const doc = await pdf(3, (_, [first, second, third]) => {

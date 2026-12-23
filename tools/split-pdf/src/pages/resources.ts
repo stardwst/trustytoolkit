@@ -1,5 +1,4 @@
 import {
-  decodePDFRawStream,
   PDFArray,
   PDFDict,
   PDFName,
@@ -11,6 +10,8 @@ import {
   type PDFPageLeaf,
 } from "@cantoo/pdf-lib"
 
+import { decode } from "./streams.ts"
+
 const name = PDFName.of
 
 /** What a page draws with, without what it only shares a list with. */
@@ -21,7 +22,9 @@ export type Resources = {
 }
 
 const kinds = ["XObject", "Font", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties"]
-const mention = /\/([^\s/()<>[\]{}%]+)/g
+// A null byte is a space in a PDF's code.
+// oxlint-disable-next-line no-control-regex
+const mention = /\/([^\s\0/()<>[\]{}%]+)/g
 
 /** Every name in a page's code. Throws if the code can't be read. */
 const mentionsIn = (contents: PDFObject | undefined, context: PDFContext): Set<string> => {
@@ -32,7 +35,7 @@ const mentionsIn = (contents: PDFObject | undefined, context: PDFContext): Set<s
   for (const stream of streams) {
     if (stream === undefined) continue
     if (!(stream instanceof PDFRawStream)) throw new Error("The code can't be read.")
-    const code = new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode())
+    const code = new TextDecoder("latin1").decode(decode(stream))
     for (const [, text = ""] of code.matchAll(mention)) names.add(text)
   }
   return names
@@ -47,7 +50,11 @@ const isMentioned = (key: PDFName, names: ReadonlySet<string>): boolean => {
 /** Draws with its page's resources, so it may use any of them. */
 const isDependent = (object: unknown): boolean => {
   const dict = object instanceof PDFStream ? object.dict : object
-  if (!(dict instanceof PDFDict) || dict.has(name("Resources"))) return false
+  if (!(dict instanceof PDFDict)) return false
+  // A graphics state whose soft mask is a drawing.
+  const mask = dict.lookup(name("SMask"))
+  if (mask instanceof PDFDict && isDependent(mask.lookup(name("G")))) return true
+  if (dict.has(name("Resources"))) return false
   return (
     dict.lookup(name("Subtype")) === name("Form") ||
     dict.lookup(name("Subtype")) === name("Type3") ||

@@ -1,4 +1,6 @@
-import { decodePDFRawStream, PDFDict, PDFName, PDFRawStream } from "@cantoo/pdf-lib"
+import { PDFDict, PDFName, PDFRawStream } from "@cantoo/pdf-lib"
+
+import { decode } from "./streams.ts"
 
 const name = PDFName.of
 
@@ -14,7 +16,7 @@ export const withoutThumbnails = (stream: PDFRawStream): PDFRawStream => {
   let text: string
   try {
     // One letter for each byte, so that the rest is written back as it was.
-    text = Array.from(decodePDFRawStream(stream).decode(), (byte) =>
+    text = Array.from(decode(stream), (byte) =>
       String.fromCharCode(byte),
     ).join("")
   } catch {
