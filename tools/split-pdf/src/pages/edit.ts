@@ -50,14 +50,16 @@ const holdsPrivateData = (dict: PDFDict): boolean => {
     type === name("Page") ||
     type === name("Template") ||
     type === name("Catalog") ||
-    dict.lookup(name("Subtype")) === name("Form")
+    dict.lookup(name("Subtype")) === name("Form") ||
+    dict.lookup(name("Subtype")) === name("Image") ||
+    dict.has(name("PatternType"))
   )
 }
 
 const reference = /(\d+)\s+(\d+)\s+R\b/g
 
 /** What an object leads to that is written so wrongly that pdf-lib keeps it as it is. */
-export const refsIn = (object: PDFInvalidObject): PDFRef[] => {
+export const refsIn = (object: PDFObject): PDFRef[] => {
   const bytes = new Uint8Array(object.sizeInBytes())
   object.copyBytesInto(bytes, 0)
   const text = new TextDecoder("latin1").decode(bytes)
@@ -70,6 +72,8 @@ export const createDraft = (
   source: PDFContext,
   kept: ReadonlySet<PDFRef>,
   cut: ReadonlySet<PDFRef>,
+  /** Takes out of an object what it only shares a list with. */
+  shorten: (object: PDFObject) => PDFObject,
 ): Draft => {
   const changed = new Map<PDFRef, PDFObject>()
   let last = source.largestObjectNumber
@@ -87,12 +91,16 @@ export const createDraft = (
     }
 
     /** The same object, or a copy without what is gone. */
-    const clean = <T extends PDFObject>(object: T): PDFObject => {
+    const clean = (whole: PDFObject): PDFObject => {
+      const object = shorten(whole)
       if (object instanceof PDFDict) {
         const before = object.entries()
         const isPrivate = (key: PDFName) => key === name("PieceInfo") && holdsPrivateData(object)
+        // A field's parent is another field. A wrong number may make it a picture of another page.
+        const isWrong = (key: PDFName, value: PDFObject) =>
+          key === name("Parent") && source.lookup(value) instanceof PDFStream
         const after = before
-          .filter(([key, value]) => !isPrivate(key) && isUsable(value))
+          .filter(([key, value]) => !isPrivate(key) && !isWrong(key, value) && isUsable(value))
           .map(([key, value]) => [key, clean(value)] as const)
         const isSame =
           after.length === before.length &&

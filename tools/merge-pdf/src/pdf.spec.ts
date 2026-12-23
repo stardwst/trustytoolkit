@@ -2,13 +2,16 @@ import {
   decodePDFRawStream,
   degrees,
   PDFBool,
+  PDFDict,
   PDFDocument,
   PDFHexString,
   PDFName,
   PDFRawStream,
   PDFString,
+  type PDFObject,
   type PDFPage,
 } from "@cantoo/pdf-lib"
+import { sample } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { check, merge } from "./pdf.ts"
@@ -174,6 +177,43 @@ describe("check", () => {
   })
 })
 
+describe("check of a file with flaws", () => {
+  context("when an optional entry isn't what it should be", () => {
+    it.each([
+      "wrong-form-empty-array.pdf",
+      "wrong-names-empty-array.pdf",
+      "wrong-linked-files-dictionary.pdf",
+      "wrong-outlines-empty-array.pdf",
+      "wrong-rotation-missing.pdf",
+    ])("takes it for one that isn't there: %s", async (file) => {
+      expect(await check(await sample(file))).toEqual({ losses: [] })
+    })
+  })
+
+  context("when something that a merge leaves behind can't be read", () => {
+    it.each(["unreadable-outlines.pdf", "unreadable-bookmark.pdf"])(
+      "lets the file through: %s",
+      async (file) => {
+        expect(await check(await sample(file))).toEqual({ losses: [] })
+      },
+    )
+  })
+
+  context("when something that a merge would keep can't be read", () => {
+    it.each([
+      "unreadable-annotation.pdf",
+      "unreadable-annotations.pdf",
+      "unreadable-field.pdf",
+      "unreadable-form.pdf",
+      "unreadable-object-stream.pdf",
+      // Copied as it is, it would lead to whatever has those numbers in the merged file.
+      "unreadable-state.pdf",
+    ])("says that the file is damaged, rather than lose it: %s", async (file) => {
+      expect(await check(await sample(file))).toEqual({ problem: "damaged" })
+    })
+  })
+})
+
 describe("check of a file with layers", () => {
   type Layer = { hidden?: boolean; policy?: string; onScreen?: string }
 
@@ -260,6 +300,68 @@ describe("merge", () => {
     const report = vi.fn<(share: number) => void>()
     await merge([reading(bytes), reading(bytes), reading(bytes)], report)
     expect(report.mock.calls.flat()).toEqual([0.25, 0.5, 0.75, 1])
+  })
+
+  context("when a stream's length is an object of its own", () => {
+    /** What is between the words that a program without pdf-lib would look for. */
+    const streamsIn = (file: Uint8Array): string[] =>
+      Buffer.from(file)
+        .toString("latin1")
+        .split(/(?<!end)stream\n/)
+        .slice(1)
+        .flatMap((part) => part.split("\nendstream").slice(0, 1))
+
+    it("keeps every byte, also a last one that looks like the end of a line", async () => {
+      const source = await sample("indirect-length.pdf")
+      const stream = streamsIn(source).find((text) => text.endsWith("\r"))
+      expect(stream).toBeDefined()
+      expect(streamsIn(await merge([reading(source), reading(source)]))).toContain(stream)
+    })
+
+    it("finds its end, also if its text says that it is a stream", async () => {
+      const doc = await merged(await sample("word-stream-wrong-length.pdf"))
+      expect(drawn(doc)).toContain("BT /F1 18 Tf 20 100 Td (Upstream) Tj ET")
+    })
+  })
+
+  context("when a reference gets the generation wrong", () => {
+    it.each([
+      "generation-in-reference.pdf",
+      "generation-in-object.pdf",
+      "generation-left-over.pdf",
+    ])("keeps the object that has its number, in %s", async (file) => {
+      expect(subtypes((await merged(await sample(file))).getPage(0))).toEqual(["Square"])
+    })
+  })
+
+  context("when an object has a flaw that readers pass over", () => {
+    const partOf = (doc: PDFDocument, page: number, ...path: string[]) =>
+      path.reduce<PDFObject | undefined>((object, key) => {
+        const dict = object instanceof PDFRawStream ? object.dict : object
+        return dict instanceof PDFDict ? dict.lookup(name(key)) : undefined
+      }, doc.getPage(page).node)
+
+    it("still leads to what it did in its own file", async () => {
+      const file = await sample("odd-annotation.pdf")
+      const doc = await merged(await (await pdf()).save(), file)
+      const note = doc.getPage(1).node.Annots()?.lookup(0, PDFDict)
+      expect(String(note?.lookup(name("AP"), PDFDict).lookup(name("N")))).toContain(
+        "/BBox [ 0 0 150 60 ]",
+      )
+    })
+
+    it("keeps the numbers that readers don't agree on as they are", async () => {
+      const file = await merge([async () => sample("odd-numbers.pdf")])
+      const text = Buffer.from(file).toString("latin1")
+      expect(text).toContain("/MediaBox [ 0 0 3-00 200 ]")
+      expect(text).toContain("/BBox [ 0 0 60.5.5 --60 ]")
+    })
+
+    it("does so for a font whose name has a space", async () => {
+      const doc = await merged(await (await pdf()).save(), await sample("odd-font.pdf"))
+      const encoding = partOf(doc, 1, "Resources", "Font", "F1", "Encoding")
+      expect(String(encoding)).toContain("/Differences [ 79 /Q ]")
+    })
   })
 
   context("when files have forms with the same fields", () => {

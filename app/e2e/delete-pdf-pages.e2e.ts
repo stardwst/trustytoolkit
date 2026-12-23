@@ -74,6 +74,19 @@ describe("Delete PDF Pages", () => {
     })
   })
 
+  context("when nothing tells what each page needs", () => {
+    it("says that parts of deleted pages may be left", async ({ page, expectAccessible }) => {
+      const name = "../../tools/split-pdf/src/pages/fixtures/predictor-tiff.pdf"
+      const buffer = await readFile(new URL(name, import.meta.url))
+      const file = { name: "report.pdf", mimeType: "application/pdf", buffer }
+      await page.locator('input[type="file"]').setInputFiles([file])
+      await tile(page, 2).click()
+      await button(page, "Delete pages").click()
+      await expect(page.getByText("may still contain parts of the pages you deleted")).toBeVisible()
+      await expectAccessible()
+    })
+  })
+
   context("when a PDF has hundreds of pages", () => {
     it("draws only those that are looked at", async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await report(400)])

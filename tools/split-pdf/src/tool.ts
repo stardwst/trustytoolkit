@@ -34,6 +34,11 @@ const tool = defineTool({
         one: "Your PDF is ready.",
         several: "Your {count} PDFs are ready, in one zip file.",
       },
+      unclear: {
+        one: "This PDF may still contain parts of the pages you left out. The original doesn't show clearly what each page needs, so don't rely on this file to keep them private.",
+        several:
+          "Some of these PDFs may still contain parts of pages that aren't in them. The original doesn't show clearly what each page needs, so don't rely on these files to keep them private.",
+      },
       failed: "The PDF couldn't be split. It may be too big for this device. Try again.",
     },
   },

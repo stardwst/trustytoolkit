@@ -30,7 +30,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
 
   const remove = () =>
     pdf.make(async (run) => ({
-      blob: await run("remove", { file, pages }),
+      ...(await run("remove", { file, pages })),
       name: `${baseOf(file.name)}-edited.pdf`,
     }))
 

@@ -1,5 +1,4 @@
 import {
-  PDFInvalidObject,
   PDFNumber,
   PDFObjectStream,
   PDFRawStream,
@@ -10,6 +9,7 @@ import {
   type PDFObject,
 } from "@cantoo/pdf-lib"
 
+import { holdsUnread } from "./lenient.ts"
 import { renumber } from "./renumber.ts"
 
 /** How many objects are compressed together. A reader has to unpack all of them to get one. */
@@ -18,9 +18,7 @@ const groupSize = 100
 const encoder = new TextEncoder()
 
 const canCompress = ([ref, object]: [PDFRef, PDFObject]): boolean =>
-  ref.generationNumber === 0 &&
-  !(object instanceof PDFStream) &&
-  !(object instanceof PDFInvalidObject)
+  ref.generationNumber === 0 && !(object instanceof PDFStream) && !holdsUnread(object)
 
 /** Older versions, which some archives insist on, don't have compressed objects. */
 const allowsCompression = (header: PDFHeader): boolean => {
@@ -86,6 +84,9 @@ const bytesOf = (object: PDFObject): Uint8Array<ArrayBuffer> => {
   object.copyBytesInto(bytes, 0)
   return bytes
 }
+
+/** A finished file, and whether something of the pages that aren't in it may be left in it. */
+export type Written = { blob: Blob; mayHoldMore: boolean }
 
 /**
  * Writes a document. pdf-lib's own way takes minutes for one with many objects, as it looks through

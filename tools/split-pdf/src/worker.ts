@@ -1,5 +1,6 @@
 import { check, read } from "./pages/document.ts"
 import { serve } from "./pages/jobs.ts"
+import type { Written } from "./pages/write.ts"
 import type { Part } from "./parts.ts"
 import { pack } from "./split.ts"
 
@@ -8,7 +9,7 @@ const jobs = {
   split: async (
     { file, parts }: { file: File; parts: Part[] },
     report: (share: number) => void,
-  ): Promise<Blob> => pack(await read(file), parts, report),
+  ): Promise<Written> => pack(await read(file), parts, report),
 }
 
 export type Jobs = typeof jobs

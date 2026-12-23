@@ -1,6 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Actions, Status } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status } from "@trustytoolkit/design-system/workspace"
 import { useId } from "react"
 
 import type { Outcome } from "./session.ts"
@@ -15,6 +15,8 @@ type Props = {
     failed: string
     unloaded: string
     download: string
+    /** What to say if something of the pages that were left out may still be in the result. */
+    unclear?: string
   }
   /** What the button will do, or what is missing before it can. */
   hint: string
@@ -50,6 +52,9 @@ export const Result = ({ outcome, messages, hint, isReady, onMake }: Props) => {
         )}
       </Actions>
       <Status id={id}>{status[outcome.step]}</Status>
+      <Notices
+        messages={isDone && outcome.made.mayHoldMore && messages.unclear ? [messages.unclear] : []}
+      />
       {outcome.step === "working" && (
         <Progress label={messages.making} value={Math.round(outcome.share * 100)} />
       )}

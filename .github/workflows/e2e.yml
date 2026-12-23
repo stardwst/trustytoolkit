@@ -59,6 +59,10 @@ jobs:
             install
           }
 
+      # Sign PDF's tests compare what it makes with how another reader draws it.
+      - name: Install Poppler
+        run: sudo apt-get install --yes --no-install-recommends poppler-utils
+
       - name: Test
         run: pnpm test:e2e -- ${{ matrix.projects }}
 

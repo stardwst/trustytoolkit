@@ -71,7 +71,7 @@ describe("writing a document", () => {
       async (version) => {
         const source = await sample("long-old.pdf")
         source.set(new TextEncoder().encode(`%PDF-${version}`))
-        const file = await pack(source, [{ name: "a.pdf", pages: [100, 200] }])
+        const { blob: file } = await pack(source, [{ name: "a.pdf", pages: [100, 200] }])
         const { size, lines, used, misplaced, wanted, root } = await tableOf(file)
         // One line for every number below the size, the first of which nothing has.
         expect(lines).toEqual(Array.from({ length: size }, (_, number) => number))
@@ -90,22 +90,30 @@ describe("writing a document", () => {
 
   context("when an object is written so wrongly that it can't be changed", () => {
     it("leaves the numbers that it leads to as they are", async () => {
-      // An annotation that pdf-lib can't read, which shows the drawing in object 50.
-      const doc = await open(await sample("unreadable-annotation.pdf"))
-      const { used, misplaced, wanted } = await tableOf(await write(doc.context))
+      // A graphics state that pdf-lib can't read. It leads to object 50, and to 7, which isn't there.
+      const doc = await open(await sample("unreadable-state.pdf"))
+      const { used, misplaced } = await tableOf(await write(doc.context))
       expect(used).toContain(50)
+      expect(used).not.toContain(7)
       expect(misplaced).toEqual([])
-      expect([...wanted].filter((number) => !used.has(number))).toEqual([])
     })
   })
 
   context("when pdf-lib couldn't find the end of a stream at first", () => {
     it("numbers it from 1 on like the rest, once its length is known", async () => {
-      const file = await pack(await sample("word-stream.pdf"), [{ name: "a.pdf", pages: [200] }])
+      const { blob: file } = await pack(await sample("word-stream.pdf"), [
+        { name: "a.pdf", pages: [200] },
+      ])
       const { size, misplaced } = await tableOf(file)
       expect(misplaced).toEqual([])
       expect(size).toBeLessThan(20)
       expect(contentOf(await load(file))).toContain("(Upstream)")
+    })
+
+    it("goes by where the stream ends if its length is wrong", async () => {
+      const doc = await open(await sample("word-stream-wrong-length.pdf"))
+      const content = contentOf(await load(await write(doc.context)))
+      expect(content).toContain("BT /F1 18 Tf 20 100 Td (Upstream) Tj ET")
     })
   })
 
@@ -117,7 +125,8 @@ describe("writing a document", () => {
       },
       {
         how: "for some",
-        written: async () => pack(await withIdReference(), [{ name: "a", pages: [2] }]),
+        written: async () =>
+          (await pack(await withIdReference(), [{ name: "a", pages: [2] }])).blob,
       },
     ])("holds it itself, $how", async ({ written }) => {
       expect(await textOf(await written())).toMatch(/\/ID \[ <00112233[0-9a-f]+> <0011/)

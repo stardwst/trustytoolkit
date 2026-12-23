@@ -1,5 +1,6 @@
 import { PDFDict, PDFName, PDFRawStream } from "@cantoo/pdf-lib"
 
+import { lettersOf } from "./names.ts"
 import { decode } from "./streams.ts"
 
 const name = PDFName.of
@@ -12,7 +13,7 @@ const strip = (stream: PDFRawStream): PDFRawStream => {
   let text: string
   try {
     // One letter for each byte, so that the rest is written back as it was.
-    text = Array.from(decode(stream), (byte) => String.fromCharCode(byte)).join("")
+    text = lettersOf(decode(stream))
   } catch {
     return stream
   }

@@ -1,6 +1,7 @@
 import {
   PDFArray,
   PDFDict,
+  PDFInvalidObject,
   PDFName,
   PDFPageLeaf,
   PDFPageTree,
@@ -10,7 +11,7 @@ import {
   type PDFObject,
 } from "@cantoo/pdf-lib"
 
-import { createDraft } from "./edit.ts"
+import { createDraft, refsIn } from "./edit.ts"
 import { fieldsOf } from "./fields.ts"
 import { labelsOf } from "./labels.ts"
 import { outlineOf } from "./outline.ts"
@@ -28,7 +29,16 @@ export type Options = {
   attachments: boolean
 }
 
-export type Picker = (pages: readonly number[], options: Options) => PDFContext
+export type Picked = {
+  file: PDFContext
+  /**
+   * Whether something of the pages that were left out may still be in it. That is so if a page's code
+   * can't be read, as it then keeps all pictures and fonts that the document lists for it.
+   */
+  mayHoldMore: boolean
+}
+
+export type Picker = (pages: readonly number[], options: Options) => Picked
 
 const isPageObject = (object: unknown) =>
   object instanceof PDFPageLeaf || object instanceof PDFPageTree
@@ -91,7 +101,18 @@ export const createPicker = (doc: PDFDocument): Picker => {
       annotations.set(ref, left)
     })
 
-    const draft = createDraft(context, kept, cut)
+    let isUnclear = picked.some(({ node }) => {
+      resources.of(node)
+      return resources.isUnclear(node)
+    })
+    const draft = createDraft(context, kept, cut, (object) => {
+      const shorter = resources.shorten(object)
+      // What can't be read may lead to something that only other pages have.
+      isUnclear ||=
+        resources.isUnclear(object) ||
+        (object instanceof PDFInvalidObject && refsIn(object).length > 0)
+      return shorter
+    })
     const form = fields.edit(draft, shown)
     const tags = structure.edit(draft, kept)
 
@@ -112,12 +133,16 @@ export const createPicker = (doc: PDFDocument): Picker => {
       page.delete(name("DPart"))
       draft.change(ref, page)
     })
-    resources.changed.forEach((stream, ref) => draft.change(ref, stream))
 
     const root = draft.copy(catalog)
     root.set(name("Pages"), groupRef)
     setOrDelete(root, "Outlines", outline(draft))
     setOrDelete(root, "PageLabels", labels(pages))
+    const defaults = form.form?.get(name("DR"))
+    if (defaults !== undefined) {
+      form.form?.set(name("DR"), resources.ofForm(defaults, [...annotations.values()].flat()))
+      isUnclear ||= resources.isUnclear(defaults)
+    }
     setOrDelete(root, "AcroForm", form.form)
     setOrDelete(root, "StructTreeRoot", tags.root)
     if (tags.root === undefined) root.delete(name("MarkInfo"))
@@ -155,6 +180,7 @@ export const createPicker = (doc: PDFDocument): Picker => {
       if (owner !== undefined && !kept.has(owner)) return true
       return !kept.has(ref) && isPageObject(context.lookup(ref))
     }
-    return draft.finish(draft.add(root), isGone)
+    const file = draft.finish(draft.add(root), isGone)
+    return { file, mayHoldMore: isUnclear && picked.length < sheets.length }
   }
 }

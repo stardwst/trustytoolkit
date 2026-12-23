@@ -4,7 +4,12 @@ import type { About, Check, Problem } from "./document.ts"
 export type Refusal = { file: string; problem: Problem | "unread" }
 
 /** A finished file, ready to be downloaded. */
-export type Made = { url: string; name: string }
+export type Made = {
+  url: string
+  name: string
+  /** Whether something of the pages that were left out may still be in it. */
+  mayHoldMore?: boolean
+}
 
 export type Outcome =
   | { step: "idle" }
