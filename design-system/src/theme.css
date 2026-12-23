@@ -1,4 +1,4 @@
-@import "@fontsource-variable/ubuntu-sans";
+@import "@fontsource-variable/reddit-sans";
 
 @theme {
   --color-*: initial;
@@ -18,7 +18,7 @@
   --shadow-action: inset 0 1px #ffffff38, 0 2px #003d3a, 0 6px 12px -5px #00474059;
   --shadow-action-hover: inset 0 1px #ffffff40, 0 2px #003d3a, 0 8px 15px -5px #00474066;
   --shadow-action-pressed: inset 0 2px 3px #002c2c50;
-  --font-sans: "Ubuntu Sans Variable", "Ubuntu Sans", Ubuntu, Arial, sans-serif;
+  --font-sans: "Reddit Sans Variable", "Reddit Sans", Arial, sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 

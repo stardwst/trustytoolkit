@@ -6,7 +6,7 @@ const redistribution = /Redistribution and use in source and binary forms/
 
 /**
  * The licenses of what the site may ship, by SPDX identifier. All of them let their software be part
- * of a work under AGPL-3.0-only, except for the two that say otherwise. Don't add one without
+ * of a work under AGPL-3.0-only, except for the one that says otherwise. Don't add one without
  * checking that: GPL-2.0-only, for example, doesn't.
  */
 export const terms: Record<string, Terms> = {
@@ -34,8 +34,6 @@ export const terms: Record<string, Terms> = {
   softSurfer: { says: /This code may be freely used and modified for any purpose/ },
   "Unicode-3.0": { says: /UNICODE LICENSE V3/, full: "Unicode-3.0" },
   "Unicode-TOU": { says: /unicode\.org\/copyright\.html/ },
-  // For fonts only, as files of their own. Its text doesn't allow putting them under another license.
-  "UFL-1.0": { says: /UBUNTU FONT LICENCE Version 1\.0/ },
   Zlib: { says: /This software is provided 'as-is'/ },
 }
 
