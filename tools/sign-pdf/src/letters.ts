@@ -2,9 +2,6 @@ import type { Font } from "opentype.js"
 
 import { boxAround, type Art, type Point } from "./art.ts"
 
-/** Loads a part of the handwriting font. Each has the letters of some languages. */
-export type LoadFont = () => Promise<Font>
-
 /** `missing` are the letters that the font doesn't have. */
 export type Writing = { art: Art } | { missing: string[] }
 
@@ -12,19 +9,12 @@ const size = 100
 
 const has = (font: Font, letter: string) => font.charToGlyphIndex(letter) > 0
 
-/** The parts that a text takes, in order. A part is loaded only when those before it lack a letter. */
-const fontsFor = async (letters: string[], loads: readonly LoadFont[]): Promise<Font[]> => {
-  const [load, ...others] = loads
-  if (load === undefined || letters.length === 0) return []
-  const font = await load()
-  const rest = letters.filter((letter) => !has(font, letter))
-  return [font, ...(await fontsFor(rest, others))]
-}
-
-/** Sets a text in handwriting, as outlines, so that nobody needs the font to see it. */
-export const write = async (text: string, loads: readonly LoadFont[]): Promise<Writing> => {
+/**
+ * Sets a text in handwriting, as outlines, so that nobody needs the font to see it. Each of the fonts
+ * has the letters of some languages.
+ */
+export const write = (text: string, fonts: readonly Font[]): Writing => {
   const letters = Array.from(text.normalize("NFC").trim().replace(/\s+/g, " "))
-  const fonts = await fontsFor(letters, loads)
   const missing = letters.filter((letter) => !fonts.some((font) => has(font, letter)))
   if (missing.length > 0) return { missing: [...new Set(missing)] }
 

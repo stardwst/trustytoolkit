@@ -11,6 +11,7 @@ out/
 
 # Made by `pnpm fonts`
 design-system/fonts/
+tools/sign-pdf/fonts/
 
 # Tests
 coverage/

@@ -59,6 +59,9 @@ the signature are among the most private things they have, so an upload is the w
 
 - The file and the signature never leave the device. The signature isn't remembered: it is there for
   the next PDF, and gone once the page is closed or reloaded.
+- What people type stays on the device too. The first letter of a name, or a date, loads the whole
+  handwriting font at once, whichever letters it has, so that the site learns nothing about the name.
+  People who draw load none of it.
 - There is no account, no watermark, and no limit on how often the tool is used.
 
 ## Limits
