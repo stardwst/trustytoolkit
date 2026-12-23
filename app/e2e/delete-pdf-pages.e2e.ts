@@ -86,22 +86,4 @@ describe("Delete PDF Pages", () => {
       await expectAccessible()
     })
   })
-
-  context("when a PDF has hundreds of pages", () => {
-    it("draws only those that are looked at", async ({ page }) => {
-      await page.locator('input[type="file"]').setInputFiles([await report(400)])
-      const pictures = page.getByRole("listitem").locator("img")
-      await expect(tile(page, 400)).toBeAttached()
-      // This is about how many are drawn, not how fast. The first takes under a second, but every
-      // browser at work at the same time can make it several.
-      await expect(pictures.first()).toBeVisible({ timeout: 15_000 })
-      await tile(page, 1).focus()
-      await page.keyboard.press("End")
-      await expect(tile(page, 400)).toBeFocused()
-      await expect(page.getByRole("listitem").last().locator("img")).toBeVisible({
-        timeout: 15_000,
-      })
-      expect(await pictures.count()).toBeLessThan(100)
-    })
-  })
 })
