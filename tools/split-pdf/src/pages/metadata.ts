@@ -7,11 +7,7 @@ const name = PDFName.of
 /** Small pictures of pages, which design programs put into the XML that describes a file. */
 const thumbnails = /<((?:xmp|xap):Thumbnails)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1\s*>)/g
 
-/**
- * A description without pictures of pages in it, as they may show pages that are gone. Returns the
- * same stream if it has none.
- */
-export const withoutThumbnails = (stream: PDFRawStream): PDFRawStream => {
+const strip = (stream: PDFRawStream): PDFRawStream => {
   if (stream.dict.lookup(name("Subtype")) !== name("XML")) return stream
   let text: string
   try {
@@ -29,4 +25,17 @@ export const withoutThumbnails = (stream: PDFRawStream): PDFRawStream => {
     dict,
     Uint8Array.from(rest, (letter) => letter.charCodeAt(0)),
   )
+}
+
+const stripped = new WeakMap<PDFRawStream, PDFRawStream>()
+
+/**
+ * A description without pictures of pages in it, as they may show pages that are gone. Returns the
+ * same stream if it has none. A document split into many files asks about the same one for each, and
+ * it may be long, so each is read once.
+ */
+export const withoutThumbnails = (stream: PDFRawStream): PDFRawStream => {
+  const result = stripped.get(stream) ?? strip(stream)
+  stripped.set(stream, result)
+  return result
 }
