@@ -60,6 +60,28 @@ describe("readPng", () => {
     })
   })
 
+  context("when it says which way up it is", () => {
+    // A TIFF file with one entry: orientation 6, a quarter turn.
+    const exif = [
+      ...letters("II*\0"),
+      ...[8, 0, 0, 0, 1, 0],
+      ...[0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0],
+      ...[0, 0, 0, 0],
+    ]
+
+    it("keeps that with the pixels", async () => {
+      const turned = png(header(2), chunk("eXIf", exif), chunk("IDAT", [1]))
+      expect((await readPng(turned))?.orientation).toBe(6)
+      const plain = png(header(2), chunk("IDAT", [1]))
+      expect((await readPng(plain))?.orientation).toBe(1)
+    })
+
+    it("takes one that is cut off for upright", async () => {
+      const cut = png(header(2), chunk("eXIf", exif.slice(0, 9)), chunk("IDAT", [1]))
+      expect((await readPng(cut))?.orientation).toBe(1)
+    })
+  })
+
   context("when it has a color profile", () => {
     const profile = (space: string) => [
       ...Array.from({ length: 16 }, () => 0),

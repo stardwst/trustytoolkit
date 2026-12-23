@@ -69,11 +69,11 @@ const orientationTag = 0x0112
 
 const isOrientation = (value: number): value is Orientation => value >= 1 && value <= 8
 
-const orientationOf = (exif: Uint8Array | undefined): Orientation => {
-  if (exif === undefined) return 1
-  // After "Exif\0\0".
-  const view = new DataView(exif.buffer, exif.byteOffset + 6, exif.byteLength - 6)
+/** Reads which way up a photo is from its Exif data, which is laid out as a TIFF file. */
+export const orientationOf = (tiff: Uint8Array | undefined): Orientation => {
+  if (tiff === undefined) return 1
   try {
+    const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
     const little = view.getUint16(0) === 0x4949
     const directory = view.getUint32(4, little)
     const count = view.getUint16(directory, little)
@@ -151,7 +151,12 @@ export const readJpeg = (bytes: Bytes): Picture | undefined => {
   return {
     width,
     height,
-    orientation: orientationOf(all(marker.exif).find((part) => startsWith(part, "Exif\0\0"))),
+    // The TIFF file comes after "Exif\0\0".
+    orientation: orientationOf(
+      all(marker.exif)
+        .find((part) => startsWith(part, "Exif\0\0"))
+        ?.subarray(6),
+    ),
     bits,
     color: {
       space,

@@ -1,4 +1,4 @@
-import { suits } from "./jpeg.ts"
+import { orientationOf, suits } from "./jpeg.ts"
 import type { Bytes, Picture } from "./picture.ts"
 
 type Chunk = { type: string; data: Bytes }
@@ -62,7 +62,7 @@ export const readPng = async (bytes: Bytes): Promise<Picture | undefined> => {
   const picture = {
     width: view.getUint32(0),
     height: view.getUint32(4),
-    orientation: 1,
+    orientation: orientationOf(find("eXIf")?.data),
     bits,
     inverted: false,
     encoding: "rows",

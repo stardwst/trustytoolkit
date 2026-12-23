@@ -1,4 +1,5 @@
 import { readFile, rm, writeFile } from "node:fs/promises"
+import { crc32, deflateSync } from "node:zlib"
 
 import { PDFDocument, PDFRawStream } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
@@ -38,6 +39,36 @@ const sideways = ({ buffer, ...file }: Upload): Upload => {
   return {
     ...file,
     buffer: Buffer.concat([buffer.subarray(0, 2), head, content, buffer.subarray(2)]),
+  }
+}
+
+/** A part of a PNG: its length, its kind, what is in it, and a checksum of the last two. */
+const chunk = (type: string, data: Buffer): Buffer => {
+  const content = Buffer.concat([Buffer.from(type), data])
+  const [length, checksum] = [Buffer.alloc(4), Buffer.alloc(4)]
+  length.writeUInt32BE(data.length)
+  checksum.writeUInt32BE(crc32(content))
+  return Buffer.concat([length, content, checksum])
+}
+
+/**
+ * An opaque PNG of 40 by 20 black pixels, which goes into the PDF as it is, unlike the browser's
+ * own. It says that it was held sideways.
+ */
+const turned = (name: string): Upload => {
+  const header = Buffer.from([0, 0, 0, 40, 0, 0, 0, 20, 8, 2, 0, 0, 0])
+  const rows = deflateSync(Buffer.alloc((1 + 40 * 3) * 20))
+  const exif = Buffer.from("49492a00080000000100120103000100000006000000", "hex")
+  return {
+    name,
+    mimeType: types.png,
+    buffer: Buffer.concat([
+      Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+      chunk("IHDR", header),
+      chunk("eXIf", exif),
+      chunk("IDAT", rows),
+      chunk("IEND", Buffer.alloc(0)),
+    ]),
   }
 }
 
@@ -117,6 +148,17 @@ describe("JPG to PDF", () => {
         .flatMap(([, object]) => (object instanceof PDFRawStream ? [object.contents] : []))
       const pixels = upright.buffer.subarray(upright.buffer.indexOf(Buffer.from([0xff, 0xda])))
       expect(streams.some((stream) => Buffer.from(stream).includes(pixels))).toBe(true)
+    })
+  })
+
+  context("when a PNG says that it is sideways", () => {
+    it("turns its page as the list shows it", async ({ page }) => {
+      await add(page, turned("scan.png"))
+      const shown = page.locator("li img")
+      await expect(shown).toHaveJSProperty("naturalWidth", 20)
+      await expect(shown).toHaveJSProperty("naturalHeight", 40)
+      await button(page, "Create PDF").click()
+      expect(sizes((await downloaded(page, "scan.pdf")).doc)).toEqual([[15, 30]])
     })
   })
 
