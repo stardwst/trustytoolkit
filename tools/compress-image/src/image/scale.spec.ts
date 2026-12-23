@@ -62,7 +62,7 @@ describe("scale", () => {
         const gray = x >= 17 && x < 47 && y >= 17 && y < 47 ? detail : ground
         return [gray, gray, gray, 255]
       })
-    const reds = ({ data }: Pixels) => [...data.filter((_, index) => index % 4 === 0)]
+    const reds = ({ data }: Pixels) => data.filter((_, index) => index % 4 === 0)
 
     it("draws no halo around it, smaller or larger", () => {
       for (const [ground, detail] of [
