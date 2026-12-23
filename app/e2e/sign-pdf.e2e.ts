@@ -493,6 +493,17 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when readers open a file that can't be changed safely", () => {
+    it("suggests to print it to a new one", async ({ page }) => {
+      // One of its pages doesn't say that it is a page, so not every library counts it.
+      await choose(page, await fixture("page-without-type"))
+      await expect(
+        page.getByText("page-without-type.pdf is damaged, or made in a way"),
+      ).toBeVisible()
+      await expect(page.getByText("print it to a new PDF first")).toBeVisible()
+    })
+  })
+
   context("when the file is gone by the time it is signed", () => {
     it("says that it failed, and keeps the signature", async ({ page }, testInfo) => {
       const path = testInfo.outputPath("Lease.pdf")

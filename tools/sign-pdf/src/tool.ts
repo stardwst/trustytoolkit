@@ -29,7 +29,8 @@ const tool = defineTool({
         password: "{file} is protected with a password. Remove the protection first.",
         form: "{file} is a form that only Adobe Reader can show. Print it to a new PDF there first.",
         portfolio: "{file} is a collection of other files. Take out the one to sign first.",
-        damaged: "{file} is damaged.",
+        damaged:
+          "{file} is damaged, or made in a way that this tool can't safely change. If a PDF reader opens it, print it to a new PDF first.",
         unread: "{file} can't be opened. Try to add it again.",
       },
       warnings: {
