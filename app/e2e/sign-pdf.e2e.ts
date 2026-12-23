@@ -84,6 +84,22 @@ const placedIn = (doc: PDFDocument): Placed[][] =>
     })
   })
 
+/** What the page asks the server for, from now on. */
+const requestsFrom = (page: Page): string[] => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+  return asked
+}
+
+/** The names of all that isn't a program. */
+const fontsIn = (paths: string[]): string[] =>
+  paths
+    .filter((path) => !path.endsWith(".js"))
+    .map((path) => path.replace(/^\/_astro\/|\..*/g, ""))
+    .toSorted()
+
+const handwriting = ["caveat-cyrillic", "caveat-cyrillic-ext", "caveat-latin", "caveat-latin-ext"]
+
 /** Where each line or curve of some SVG path data ends. */
 const pointsOf = (path: string): number[][] =>
   [...path.matchAll(/[MLQC]([^MLQCZ]*)/g)].map(([, values = ""]) =>
@@ -498,20 +514,6 @@ describe("Sign PDF", () => {
   })
 
   context("when a person types their name", () => {
-    /** What the page asks the server for, from now on. */
-    const requestsFrom = (page: Page): string[] => {
-      const asked: string[] = []
-      page.on("request", (request) => asked.push(new URL(request.url()).pathname))
-      return asked
-    }
-
-    const handwriting = [
-      "caveat-cyrillic",
-      "caveat-cyrillic-ext",
-      "caveat-latin",
-      "caveat-latin-ext",
-    ]
-
     for (const [language, name, lacks] of [
       ["English", "Ann Lee"],
       ["Polish", "Łucja Żak"],
@@ -529,10 +531,8 @@ describe("Sign PDF", () => {
         if (lacks) await expect(page.getByText(`doesn't have ${lacks}.`)).toBeVisible()
         else await expect(button(page, "Use signature")).toBeEnabled()
         await page.waitForLoadState("networkidle")
-        const fonts = asked.filter((path) => !path.endsWith(".js"))
-        expect(fonts.map((path) => path.replace(/^\/_astro\/|\..*/g, "")).toSorted()).toEqual(
-          handwriting,
-        )
+        const fonts = fontsIn(asked)
+        expect(fonts).toEqual(handwriting)
         // The program that reads them, which is the same for everyone.
         expect(asked.length - fonts.length).toBeLessThanOrEqual(1)
 
@@ -567,6 +567,18 @@ describe("Sign PDF", () => {
       await button(page, "Use signature").click()
       await signed(page)
       expect(asked.filter((path) => path.includes("caveat"))).toEqual([])
+    })
+  })
+
+  context("when a person adds a date", () => {
+    it("asks the server for the same as for a name", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await expect(button(page, "Add date")).toBeEnabled()
+      await page.waitForLoadState("networkidle")
+      const asked = requestsFrom(page)
+      await button(page, "Add date").click()
+      await expect(button(page, "Date 1")).toBeVisible()
+      expect(fontsIn(asked)).toEqual(handwriting)
     })
   })
 
