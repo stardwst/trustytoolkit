@@ -153,6 +153,15 @@ describe("FileUpload", () => {
       await pick(cat)
       expect((await screen.findByRole("status")).textContent).toBe("cat.png is too big")
     })
+
+    it("can lead to somewhere that takes the file", async () => {
+      const reasons = {
+        FILE_TOO_LARGE: ({ name }: File) => <a href="/shrink">Make {name} smaller</a>,
+      }
+      render(<FileUpload messages={{ ...messages, reasons }} maxFileSize={1} />)
+      await pick(cat)
+      expect(await screen.findByRole("link", { name: "Make cat.png smaller" })).toBeTruthy()
+    })
   })
 
   context("when something is wrong with a file after all", () => {
