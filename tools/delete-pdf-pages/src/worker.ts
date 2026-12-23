@@ -1,5 +1,5 @@
-import { check, read } from "@trustytoolkit/split-pdf/pages/document.ts"
-import type { Written } from "@trustytoolkit/split-pdf/pages/write.ts"
+import { check, read } from "@trustytoolkit/pdf/document"
+import type { Written } from "@trustytoolkit/pdf/write"
 import { serve } from "@trustytoolkit/utils/worker"
 
 import { remove } from "./remove.ts"

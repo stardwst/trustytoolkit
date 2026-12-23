@@ -1,7 +1,7 @@
-import { open } from "@trustytoolkit/split-pdf/pages/document.ts"
-import { createPicker } from "@trustytoolkit/split-pdf/pages/pick.ts"
-import { unsign } from "@trustytoolkit/split-pdf/pages/signature.ts"
-import { write, type Written } from "@trustytoolkit/split-pdf/pages/write.ts"
+import { open } from "@trustytoolkit/pdf/document"
+import { createPicker } from "@trustytoolkit/pdf/pick"
+import { unsign } from "@trustytoolkit/pdf/signature"
+import { write, type Written } from "@trustytoolkit/pdf/write"
 
 /** Makes a PDF without the given pages, counted from 1. Nothing that was on them stays in it. */
 export const remove = async (bytes: Uint8Array, pages: ReadonlySet<number>): Promise<Written> => {

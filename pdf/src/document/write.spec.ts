@@ -1,14 +1,25 @@
 import { PDFHeader } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { pack } from "../split.ts"
 import { open } from "./document.ts"
 import { bytesOf, contentOf, hex, load, pdf, sample, tableOf, widthsOf } from "./fixtures.ts"
+import { createPicker } from "./pick.ts"
 import { write } from "./write.ts"
 
 const withIdReference = () => sample("id-as-reference.pdf")
 
 const textOf = async (blob: Blob) => new TextDecoder("latin1").decode(await bytesOf(blob))
+
+/** A new file with some of the pages, which count from 1. */
+const taken = async (source: Uint8Array, pages: number[]): Promise<Blob> => {
+  const pick = createPicker(await open(source))
+  return write(
+    pick(
+      pages.map((page) => page - 1),
+      { attachments: false },
+    ).file,
+  )
+}
 
 describe("writing a document", () => {
   it("makes a file with the same contents", async () => {
@@ -71,7 +82,7 @@ describe("writing a document", () => {
       async (version) => {
         const source = await sample("long-old.pdf")
         source.set(new TextEncoder().encode(`%PDF-${version}`))
-        const { blob: file } = await pack(source, [{ name: "a.pdf", pages: [100, 200] }])
+        const file = await taken(source, [100, 200])
         const { size, lines, used, misplaced, wanted, root } = await tableOf(file)
         // One line for every number below the size, the first of which nothing has.
         expect(lines).toEqual(Array.from({ length: size }, (_, number) => number))
@@ -101,9 +112,7 @@ describe("writing a document", () => {
 
   context("when pdf-lib couldn't find the end of a stream at first", () => {
     it("numbers it from 1 on like the rest, once its length is known", async () => {
-      const { blob: file } = await pack(await sample("word-stream.pdf"), [
-        { name: "a.pdf", pages: [200] },
-      ])
+      const file = await taken(await sample("word-stream.pdf"), [200])
       const { size, misplaced } = await tableOf(file)
       expect(misplaced).toEqual([])
       expect(size).toBeLessThan(20)
@@ -125,8 +134,7 @@ describe("writing a document", () => {
       },
       {
         how: "for some",
-        written: async () =>
-          (await pack(await withIdReference(), [{ name: "a", pages: [2] }])).blob,
+        written: async () => taken(await withIdReference(), [2]),
       },
     ])("holds it itself, $how", async ({ written }) => {
       expect(await textOf(await written())).toMatch(/\/ID \[ <00112233[0-9a-f]+> <0011/)

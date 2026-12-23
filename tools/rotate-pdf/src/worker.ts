@@ -1,4 +1,4 @@
-import { check, read } from "@trustytoolkit/split-pdf/pages/document.ts"
+import { check, read } from "@trustytoolkit/pdf/document"
 import { serve } from "@trustytoolkit/utils/worker"
 
 import { turn } from "./rotate.ts"

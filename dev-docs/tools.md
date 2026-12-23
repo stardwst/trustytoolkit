@@ -14,6 +14,7 @@ does is described in its PRD, in `.product/`.
   and `Workspace`. Improve a shared control here so every tool gets the change.
 - **Tool** owns the task, messages, optional artwork, worker and state. Compose shared controls
   in `Tool.astro` or its React island. A tool needs no page styles or background listeners.
+- **PDF** opens, changes and writes PDFs, and has the page picker that several tools show.
 - **Utils** defines the metadata contract and shared non-UI helpers.
 
 ## Add a tool

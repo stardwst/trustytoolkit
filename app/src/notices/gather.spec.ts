@@ -209,7 +209,7 @@ describe("the notices", () => {
 
   // A package with styles only isn't in the bundler's report. This is where it is noticed.
   it("know every package that the app and the tools depend on", () => {
-    const workspaces = ["app", "design-system", "utils"].concat(
+    const workspaces = ["app", "design-system", "pdf", "utils"].concat(
       readdirSync(join(root, "tools")).map((tool) => `tools/${tool}`),
     )
     const needed = workspaces.flatMap((folder) =>

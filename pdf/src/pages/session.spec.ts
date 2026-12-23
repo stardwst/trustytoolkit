@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import type { Check } from "./document.ts"
+import type { Check } from "../document/document.ts"
 import { baseOf, initial, reduce, type Action, type Session } from "./session.ts"
 
 const a = new File(["a"], "a.pdf")

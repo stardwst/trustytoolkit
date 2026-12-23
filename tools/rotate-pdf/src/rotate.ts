@@ -1,7 +1,7 @@
 import { PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, type PDFContext } from "@cantoo/pdf-lib"
-import { open } from "@trustytoolkit/split-pdf/pages/document.ts"
-import { unsign } from "@trustytoolkit/split-pdf/pages/signature.ts"
-import { write } from "@trustytoolkit/split-pdf/pages/write.ts"
+import { open } from "@trustytoolkit/pdf/document"
+import { unsign } from "@trustytoolkit/pdf/signature"
+import { write } from "@trustytoolkit/pdf/write"
 
 import type { Turns } from "./turns.ts"
 
