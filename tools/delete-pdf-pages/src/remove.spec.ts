@@ -3,6 +3,7 @@ import {
   hex,
   load,
   pdf,
+  sample,
   save,
   widthsOf,
 } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
@@ -20,6 +21,11 @@ describe("remove", () => {
     const doc = await load(await remove(await save(await pdf(3)), new Set([2])))
     expect(contentOf(doc)).toContain(hex("Page 1"))
     expect(contentOf(doc)).not.toContain(hex("Page 2"))
+  })
+
+  it("takes out what a design program kept of them", async () => {
+    const source = await sample("private-data.pdf")
+    expect(contentOf(await load(await remove(source, new Set([2]))))).not.toContain("SECRET")
   })
 
   it("keeps the files attached to the document", async () => {
