@@ -67,7 +67,9 @@ export const compress = async (
   dropReaderRights(doc)
   compressImages(doc, settings[strength], (share) => report(share * imageShare))
   await packNotes(doc)
-  const saved = doc.saveToBuffer("garbage=deduplicate,compress,objstms=yes")
+  // Not `deduplicate`: it makes one object of equal annotations on several pages, which a PDF can't
+  // have, and there is no way to leave them out of it.
+  const saved = doc.saveToBuffer("garbage=compact,compress,objstms=yes")
   // A copy, as MuPDF's own memory is about to be used for something else.
   const result = new Uint8Array(saved.asUint8Array())
   saved.destroy()

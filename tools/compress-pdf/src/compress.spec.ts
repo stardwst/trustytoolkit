@@ -235,6 +235,34 @@ describe("compress", () => {
     })
   })
 
+  context("when a field looks the same on several pages", () => {
+    it("keeps an annotation of its own on each of them", async () => {
+      const bytes = await pdf((doc, page) => {
+        place(page, image(doc, photo(side, side, 3), [side, side], {}), 144, 144)
+        const { context: objects } = doc
+        const pages = [page, doc.addPage(), doc.addPage()]
+        const field = objects.nextRef()
+        const widgets = pages.map((target) => {
+          const widget = objects.register(
+            objects.obj({
+              Type: "Annot",
+              Subtype: "Widget",
+              Parent: field,
+              Rect: [20, 300, 170, 320],
+            }),
+          )
+          target.node.addAnnot(widget)
+          return widget
+        })
+        objects.assign(field, objects.obj({ FT: "Tx", T: PDFString.of("name"), Kids: widgets }))
+        doc.catalog.set(name("AcroForm"), objects.obj({ Fields: [field] }))
+      })
+      const doc = await compressed(bytes)
+      const numbers = [0, 1, 2].map((at) => doc.findPage(at).get("Annots", 0).asIndirect())
+      expect(new Set(numbers).size).toBe(3)
+    })
+  })
+
   context("when pictures come with long notes from a design program", () => {
     it("packs the notes, but leaves those about the document readable", async () => {
       const notes = `<x:xmpmeta>${"<rdf:li>saved</rdf:li>".repeat(2000)}</x:xmpmeta>`
