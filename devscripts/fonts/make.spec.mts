@@ -6,7 +6,7 @@ import subsetFont from "subset-font"
 import { afterEach, beforeEach } from "vitest"
 
 import { context, describe, expect, it } from "../test.mts"
-import { makeFonts } from "./make.mts"
+import { makeFonts, makeHandwriting } from "./make.mts"
 
 let folder = ""
 
@@ -60,5 +60,20 @@ describe("makeFonts", () => {
     const first = await made("google-sans-latin.woff2")
     await makeFonts(["en"], folder)
     expect(first.equals(await made("google-sans-latin.woff2"))).toBe(true)
+  })
+})
+
+describe("makeHandwriting", () => {
+  it("makes one small file for each part", async () => {
+    await makeHandwriting(folder)
+    const names = await readdir(folder)
+    expect(names.toSorted()).toEqual([
+      "caveat-cyrillic-ext.woff",
+      "caveat-cyrillic.woff",
+      "caveat-latin-ext.woff",
+      "caveat-latin.woff",
+    ])
+    const sizes = await Promise.all(names.map(async (name) => (await made(name)).length))
+    expect(sizes.reduce((sum, size) => sum + size)).toBeLessThan(115_000)
   })
 })

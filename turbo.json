@@ -34,6 +34,7 @@
         "$TURBO_ROOT$/pnpm-lock.yaml"
       ]
     },
+    "@trustytoolkit/sign-pdf#test": { "dependsOn": ["^test", "//#fonts"] },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
@@ -47,7 +48,7 @@
         "utils/src/i18n.ts",
         "pnpm-lock.yaml"
       ],
-      "outputs": ["design-system/fonts/**"]
+      "outputs": ["design-system/fonts/**", "tools/sign-pdf/fonts/**"]
     },
     "//#typecheck:devscripts": {
       "inputs": [

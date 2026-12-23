@@ -15,6 +15,9 @@ that files stay on the device, so `facesOf` in `design-system/src/fonts.ts` give
 that its language needs, and the device's fonts draw everything else. An E2E test watches over this.
 A page's own text should use every part that the page offers, so that a name adds no request.
 
+The same goes for any other font that draws what people type or open: Sign PDF loads all parts of its
+handwriting together, whatever the name is.
+
 `pnpm fonts` makes the files in `design-system/fonts/` from the npm package, for the languages in
 `locales`. `pnpm dev` and `pnpm build` run it first. It is needed because the package's small files
 have the drawing for headings, with spaces too narrow for our small text. The script keeps the one
