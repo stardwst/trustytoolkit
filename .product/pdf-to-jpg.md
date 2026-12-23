@@ -55,7 +55,7 @@ document to a site they don't know.
   dots in all. The page says so when it happens.
 - Text becomes part of the picture. It can't be searched, copied or enlarged without getting blurry.
 - Where a PDF doesn't bring its own fonts, similar ones are used, so letters may look a little
-  different.
+  different. The one for Arial and Helvetica has no non-breaking hyphen, so that is left blank.
 - Layers that are hidden in the PDF stay hidden.
 - There is no set limit on size, but a device with little memory may not manage very large files.
 

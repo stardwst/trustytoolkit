@@ -1,0 +1,57 @@
+---
+import type { Notice } from "./gather.ts"
+import { fullTexts } from "./terms.ts"
+
+type Props = {
+  notice: Notice
+  words: { source: string; terms: string; contains: string }
+}
+
+const { notice, words } = Astro.props
+const { names, license, copyright, source, text, parts } = notice
+---
+
+<details>
+  <summary class="cursor-pointer py-3 hover:text-accent">
+    <span class="font-semibold">{names.join(", ")}</span> <span class="text-muted">{license}</span>
+  </summary>
+  <div class="space-y-3 pb-5 pl-4 text-sm">
+    <ul>
+      {copyright.map((line) => (
+        <li>{line}</li>
+      ))}
+    </ul>
+    <p>
+      {words.source}{" "}
+      <a class="underline" href={source}>
+        {source}
+      </a>
+    </p>
+    {notice.fullTexts.length > 0 && (
+      <p>
+        {words.terms}{" "}
+        {notice.fullTexts.map((id, index) => (
+          <>
+            {index > 0 && ", "}
+            <a class="underline" href={`#${id}`}>
+              {fullTexts[id]}
+            </a>
+          </>
+        ))}
+      </p>
+    )}
+    {text && <pre class="font-mono text-xs whitespace-pre-wrap">{text}</pre>}
+    {parts.length > 0 && (
+      <>
+        <p>{words.contains}</p>
+        <ul class="divide-y divide-line border-y border-line">
+          {parts.map((part) => (
+            <li>
+              <Astro.self notice={part} {words} />
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+  </div>
+</details>

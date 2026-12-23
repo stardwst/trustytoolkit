@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite"
 import { defaultLocale, locales } from "@trustytoolkit/utils/i18n"
 import { defineConfig } from "astro/config"
 
+import { checkNotices } from "./src/notices/integration.ts"
 import { site } from "./src/site.ts"
 
 export default defineConfig({
@@ -12,7 +13,7 @@ export default defineConfig({
   trailingSlash: "never",
   build: { format: "file" },
   i18n: { defaultLocale, locales: [...locales] },
-  integrations: [react(), sitemap()],
+  integrations: [react(), sitemap(), checkNotices()],
   // What may run on a page. Astro adds a hash for each script and style it writes into the page.
   // Where a page may send data is in public/_headers, which covers Web Workers too.
   security: {
