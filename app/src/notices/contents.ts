@@ -36,7 +36,7 @@ const emscripten = (version?: string): Work => ({
 
 const rust: Work = {
   name: "Rust's standard library",
-  license: "MIT",
+  license: "MIT AND Unicode-3.0",
   source: github("rust-lang/rust"),
   shared: "rust",
 }
@@ -45,7 +45,8 @@ const jpegCredit = "This software is based in part on the work of the Independen
 
 /**
  * What is inside of packages: libraries compiled to WebAssembly, copied code, and fonts. The list
- * comes from their sources and from the names left in the compiled files. Every font, WebAssembly
+ * comes from their sources, file by file, and from the names left in the compiled files. A library's
+ * own LICENSE can leave out what single files say. Every font, WebAssembly
  * or data file that reaches the browser has to be in somebody's `files`.
  */
 export const contents: Record<string, Contents> = {
@@ -104,17 +105,22 @@ export const contents: Record<string, Contents> = {
         license: "IJG AND BSD-3-Clause AND Zlib",
         copyright: [
           jpegCredit,
-          "Copyright (C) 1991-2016, Thomas G. Lane, Guido Vollbeding",
-          "Copyright (C) 2009-2017, D. R. Commander",
-          "Copyright (C) 2014, Mozilla Corporation",
-          "Copyright (C) 2015, Google, Inc.",
-          "Copyright 2009 Pierre Ossman for Cendio AB",
-          "Copyright (C) 1999-2006, MIYASAKA Masaru",
+          "Copyright (C) 2009-2017 D. R. Commander",
+          "Copyright (C) 2011-2016 Siarhei Siamashka",
+          "Copyright (C) 2015-2016 Matthieu Darbois",
+          "Copyright (C) 2015 Google, Inc.",
+          "Copyright (C) 2014 Mozilla Corporation",
+          "Copyright (C) 2013-2014 MIPS Technologies, Inc.",
+          "Copyright (C) 2013 Linaro Limited",
+          "Copyright (C) 2009-2011 Nokia Corporation and/or its subsidiary(-ies)",
+          "Copyright (C) 2009 Pierre Ossman for Cendio AB",
+          "Copyright (C) 1999-2006 MIYASAKA Masaru",
+          "Copyright (C) 1991-2016 Thomas G. Lane, Guido Vollbeding",
         ],
         source: github("mozilla/mozjpeg"),
         text: "mozjpeg",
       },
-      emscripten("2.0.34"),
+      emscripten("3.1.57"),
     ],
   },
   "@jsquash/oxipng": {
@@ -166,7 +172,8 @@ export const contents: Record<string, Contents> = {
         source: "https://chromium.googlesource.com/webm/libwebp",
         text: "libwebp",
       },
-      emscripten("2.0.34"),
+      // Nothing says which one. The script around the decoder has a form that only these write.
+      emscripten("3.1.31 to 3.1.36"),
     ],
   },
   culori: {
@@ -268,6 +275,8 @@ export const contents: Record<string, Contents> = {
           "Portions of this software are copyright © 2026 The FreeType Project (www.freetype.org). All rights reserved.",
           "Copyright 2000 Computing Research Labs, New Mexico State University",
           "Copyright 2001-2015 Francesco Zappa Nardelli",
+          "Copyright 2006-2014 Adobe Systems Incorporated",
+          "Copyright 2013 by Google, Inc.",
         ],
         source: "https://freetype.org",
         text: "freetype",
@@ -275,13 +284,13 @@ export const contents: Record<string, Contents> = {
       {
         name: "HarfBuzz",
         version: "13.0.1",
-        license: "MIT-Modern-Variant",
+        license: "MIT-Modern-Variant AND MIT AND ISC AND Unicode-3.0",
         source: github("harfbuzz/harfbuzz"),
         text: "harfbuzz",
       },
       {
         name: "Little CMS, as changed by Artifex",
-        license: "MIT",
+        license: "MIT AND softSurfer",
         source: github("ArtifexSoftware/thirdparty-lcms2"),
         text: "lcms2",
       },
@@ -317,9 +326,13 @@ export const contents: Record<string, Contents> = {
       {
         name: "Gumbo",
         version: "0.10.1",
-        license: "Apache-2.0",
-        copyright: ["Copyright 2010, 2011 Google Inc."],
+        license: "Apache-2.0 AND MIT",
+        copyright: [
+          "Copyright 2010, 2011 Google Inc.",
+          "Copyright (c) 2008-2009 Bjoern Hoehrmann <bjoern@hoehrmann.de>",
+        ],
         source: github("ArtifexSoftware/thirdparty-gumbo-parser"),
+        text: "gumbo",
       },
       {
         name: "cmark-gfm",
@@ -394,6 +407,10 @@ export const contents: Record<string, Contents> = {
       {
         name: "PDFium's JBIG2 decoder",
         license: "BSD-3-Clause AND Apache-2.0",
+        copyright: [
+          "Copyright 2014 The PDFium Authors",
+          "Original code copyright 2014 Foxit Software Inc. http://www.foxitsoftware.com",
+        ],
         source: "https://pdfium.googlesource.com/pdfium/",
         text: "./wasm/LICENSE_JBIG2",
         files: ["wasm/jbig2.wasm"],
@@ -408,7 +425,8 @@ export const contents: Record<string, Contents> = {
         name: "OpenJPEG",
         license: "BSD-2-Clause",
         source: github("uclouvain/openjpeg"),
-        text: "./wasm/LICENSE_OPENJPEG",
+        // The package's own file has less: OpenJPEG leaves out what some of its files say.
+        text: "openjpeg",
         files: ["wasm/openjpeg.wasm"],
       },
       {

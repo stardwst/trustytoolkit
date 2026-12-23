@@ -30,6 +30,9 @@ export const terms: Record<string, Terms> = {
   "MIT-Modern-Variant": { says: /without written agreement and without license or royalty fees/ },
   // For fonts only. They stay under it when they come with other software, or inside of it.
   "OFL-1.1": { says: /SIL OPEN FONT LICENSE/i },
+  // For one function. It asks only to keep its notice.
+  softSurfer: { says: /This code may be freely used and modified for any purpose/ },
+  "Unicode-3.0": { says: /UNICODE LICENSE V3/, full: "Unicode-3.0" },
   "Unicode-TOU": { says: /unicode\.org\/copyright\.html/ },
   // For fonts only, as files of their own. Its text doesn't allow putting them under another license.
   "UFL-1.0": { says: /UBUNTU FONT LICENCE Version 1\.0/ },
@@ -42,6 +45,7 @@ export const fullTexts = {
   "GPL-3.0": "GNU General Public License, version 3",
   "LGPL-3.0": "GNU Lesser General Public License, version 3",
   "Apache-2.0": "Apache License, version 2.0",
+  "Unicode-3.0": "Unicode License v3",
   emscripten: "Emscripten, musl and LLVM",
   rust: "Rust's standard library",
 }

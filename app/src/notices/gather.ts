@@ -75,14 +75,27 @@ export const webAddress = (repository: Manifest["repository"]): string | undefin
   return name === undefined ? undefined : `https://github.com/${name.replace(/\.git$/, "")}`
 }
 
-/** The lines of a license that say whose work it is. Some licenses have one about themselves. */
+/** Where somebody's name starts: "Copyright (c)", "(C) 1995", or "copyright 2001" in a sentence. */
+const claim =
+  /(?:copyright\s+(?:\(c\)|©|\[?\d{4})|(?:\(c\)|©)\s+\d{4}|copyright (?=.*all rights reserved)).*/i
+
+/** What is left of a claim without its words and years is the name. */
+const isNamed = (line: string): boolean =>
+  /\p{L}/u.test(line.replace(/copyright|\(c\)|\bby\b/gi, ""))
+
+/** The parts of a license that say whose work it is. Some licenses have one about themselves. */
 export const copyrightIn = (text: string): string[] => {
-  const lines = text
-    .split("\n")
-    .map((line) => line.replace(/^(?:[\s*%/]|Copyright: )+/, "").trim())
-    .filter((line) => /^(?:copyright (?:\(c\)|©|\[?\d{4})|(?:\(c\)|©) \d{4})/i.test(line))
+  const lines = text.split("\n").map((line) => line.replace(/^[\s*%/]+/, "").trim())
+  const claims = lines
+    .flatMap((line, index) => {
+      const [found] = claim.exec(line) ?? []
+      if (found === undefined) return []
+      // The name can be on the next line.
+      return [isNamed(found) ? found : `${found} ${lines[index + 1] ?? ""}`.trim()]
+    })
+    .map((line) => line.replace(/ (?:or|and (?:is )?licensed.*)$|:$/, "").replace(/^c/, "C"))
     .filter((line) => !/Free Software Foundation|<year>|\[yyyy\]/.test(line))
-  return [...new Set(lines)]
+  return [...new Set(claims)]
 }
 
 const tidy = (text: string): string => text.replaceAll("\r\n", "\n").trim()
@@ -133,7 +146,9 @@ const noticeOf = (work: Work, folder: string, read: Read): Notice => {
     parts: [],
   }
   complete(notice)
-  return shared === undefined ? notice : { ...notice, text: undefined, fullTexts: [shared] }
+  return shared === undefined
+    ? notice
+    : { ...notice, text: undefined, fullTexts: [shared, ...notice.fullTexts] }
 }
 
 /** Joins what a package says about itself with what `contents` knows about it. */

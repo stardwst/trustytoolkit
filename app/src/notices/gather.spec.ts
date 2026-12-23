@@ -50,6 +50,27 @@ describe("copyrightIn", () => {
     ])
   })
 
+  it("finds names that are on the next line or in a sentence", () => {
+    const text = [
+      "Digitized data copyright (c) 2010 Ann Lee",
+      "Copyright (c) 2016--2023",
+      "    Bo and others",
+      "Copyright © 1993,2004 Cy or",
+      "Copyright © 2003-2011 Di",
+      "The sorting (src/sort.c) is Copyright © 2011",
+      "Ed and is licensed under an MIT-style license.",
+      "Copyright Flo, Inc. and others. All rights reserved.",
+    ]
+    expect(copyrightIn(text.join("\n"))).toEqual([
+      "Copyright (c) 2010 Ann Lee",
+      "Copyright (c) 2016--2023 Bo and others",
+      "Copyright © 1993,2004 Cy",
+      "Copyright © 2003-2011 Di",
+      "Copyright © 2011 Ed",
+      "Copyright Flo, Inc. and others. All rights reserved.",
+    ])
+  })
+
   it("leaves out who wrote the license, blanks, and other sentences", () => {
     const text = [
       "Copyright (C) 2007 Free Software Foundation, Inc.",
@@ -160,6 +181,18 @@ describe("the notices", () => {
     expect(partsOf("mupdf")).toContain("FreeType 2.14.3")
     expect(partsOf("libheif-js")).toContain("libde265 1.0.15")
     expect(partsOf("libimagequant-wasm")).toContain("libimagequant 4.4.1")
+  })
+
+  it("name whose code is in single files of a library that has other terms", () => {
+    const named = (name: string) =>
+      notices
+        .flatMap(({ parts }) => parts)
+        .filter(({ names }) => names[0]?.startsWith(name))
+        .map(({ copyright }) => copyright.join())
+    expect(named("Gumbo")).toEqual([expect.stringContaining("Bjoern Hoehrmann")])
+    expect(named("Smaller parts of MuPDF")).toEqual([expect.stringContaining("Michael Amprimo")])
+    const openJpeg = expect.stringMatching(/Aous Naman.*Kakadu Software.*New South Wales/)
+    expect(named("OpenJPEG")).toEqual([openJpeg, openJpeg])
   })
 
   it("use every text there is", () => {
