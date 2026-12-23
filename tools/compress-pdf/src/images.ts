@@ -76,6 +76,24 @@ const isReplaceable = (image: mupdf.PDFObject): boolean =>
   image.get("Length").asNumber() >= smallestStream &&
   spaceOf(image) !== undefined
 
+const isFourInks = (space: mupdf.PDFObject): boolean =>
+  isName(space, "DeviceCMYK", "CMYK") ||
+  (space.isArray() &&
+    isName(space.get(0), "ICCBased") &&
+    space.get(1).isDictionary() &&
+    space.get(1).get("N").valueOf() === 4)
+
+/** Whether a document has pictures made for print, which are turned into the colors of a screen. */
+export const hasPrintImages = (doc: mupdf.PDFDocument): boolean => {
+  for (let number = 1; number < doc.countObjects(); number += 1) {
+    const object = doc.newIndirect(number)
+    if (!isReplaceable(object)) continue
+    const space = spaceOf(object)
+    if (space !== undefined && isFourInks(space)) return true
+  }
+  return false
+}
+
 const larger = (one: Size | undefined, other: Size): Size => ({
   width: Math.max(one?.width ?? 0, other.width),
   height: Math.max(one?.height ?? 0, other.height),

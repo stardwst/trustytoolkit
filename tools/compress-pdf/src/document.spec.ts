@@ -193,6 +193,16 @@ describe("check", () => {
     })
   })
 
+  context("when a file has pictures in the four inks of a printer", () => {
+    it("says that their colors would change", async () => {
+      const bytes = await pdf((doc, page) => {
+        const content = { ColorSpace: "DeviceCMYK" }
+        place(page, image(doc, photo(100, 100, 4), [100, 100], content), 100, 100)
+      })
+      expect(check(bytes)).toEqual({ losses: ["print"] })
+    })
+  })
+
   context("when only Adobe Reader was given rights in a file", () => {
     const withRights = () =>
       pdf((doc) => {

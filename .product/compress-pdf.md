@@ -62,7 +62,8 @@ most sites that do this ask people to upload them, or limit how much they can do
   or less. Documents that are mostly text or forms usually lose 10 to 40%. Black and white scans and
   files that were compressed before may not get smaller, and the page then says so.
 - What was made for a printing press is meant for a screen afterwards: its photos change from four
-  inks to the three colors of a screen. They look the same there, but a print shop may not want them.
+  inks to the three colors of a screen. Their colors can shift slightly on the way, mostly greens and
+  oranges, and a print shop may not want them. The page says this when a file has such pictures.
 - A digital signature is no longer valid, because compressing changes the document. The page says
   this when the file is signed.
 - A file that promises to follow an archiving standard, such as PDF/A, may no longer do so.

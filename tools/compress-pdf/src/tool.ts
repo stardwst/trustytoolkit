@@ -41,6 +41,8 @@ const tool = defineTool({
       checking: "Checking your file…",
       losses: {
         signature: "This file is signed. Its digital signature won't be valid after compressing.",
+        print:
+          "This file has pictures in printing colors. Compressing may turn them into screen colors, which can shift slightly.",
       },
       compressing: "Compressing",
       done: "{before} is now {after}, {saving}% smaller.",

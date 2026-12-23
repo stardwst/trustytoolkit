@@ -1,12 +1,13 @@
 import * as mupdf from "mupdf"
 
+import { hasPrintImages } from "./images.ts"
 import { isWhole } from "./pages.ts"
 
 /** Why a file can't be compressed. */
 export type Problem = "format" | "password" | "damaged"
 
 /** What a file loses by being compressed, though it can be. */
-export type Loss = "signature"
+export type Loss = "signature" | "print"
 
 export type Check = { problem: Problem } | { losses: Loss[] }
 
@@ -103,7 +104,9 @@ export const dropReaderRights = (doc: mupdf.PDFDocument): void => {
 export const check = (bytes: Uint8Array): Check => {
   try {
     const doc = open(bytes)
-    const losses: Loss[] = isSigned(doc) ? ["signature"] : []
+    const losses: Loss[] = []
+    if (isSigned(doc)) losses.push("signature")
+    if (hasPrintImages(doc)) losses.push("print")
     doc.destroy()
     return { losses }
   } catch (error) {
