@@ -5,6 +5,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
 import { messages } from "../messages/index.ts"
 import { site } from "../site.ts"
+import { source } from "../source.ts"
 import {
   alternatesOf,
   canonicalOf,
@@ -21,6 +22,8 @@ type Props = ToolMessages & {
   page?: string
   /** The languages this page exists in. */
   locales: readonly Locale[]
+  /** Whether the page is something to read, and not a tool. */
+  article?: boolean
   /** Keeps the page out of search results. */
   hidden?: boolean
 }
@@ -35,6 +38,7 @@ const {
   privacy,
   page,
   locales,
+  article = false,
   hidden = false,
 } = Astro.props
 const { shell } = messages[locale]
@@ -51,6 +55,10 @@ const nameOf = (language: Locale) =>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`${title} | ${site.name}`}</title>
     <meta name="description" content={description} />
+    {
+      /* The page is centered, so painting it before its last part is there makes the title jump. */
+      !article && <link rel="expect" href="#footer" blocking="render" />
+    }
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {hidden ? (
       <meta name="robots" content="noindex" />
@@ -75,7 +83,7 @@ const nameOf = (language: Locale) =>
         <script
           is:inline
           type="application/ld+json"
-          set:html={scriptJson(structuredDataOf({ locale, title, description, page }))}
+          set:html={scriptJson(structuredDataOf({ locale, title, description, page, article }))}
         />
       </>
     )}
@@ -171,13 +179,15 @@ const nameOf = (language: Locale) =>
       )}
     </main>
 
-    <footer class="page-row min-h-16 text-xs sm:text-sm">
-      <a
-        data-clear
-        href={site.repository + "/blob/main/LICENSE"}
-        class="py-2 text-muted hover:underline"
-      >
-        {shell.license}
+    <footer id="footer" class="page-row min-h-16 text-xs sm:text-sm">
+      <a data-clear href={source.url} class="py-2 text-muted hover:underline">
+        {shell.siteSource}
+        {source.commit && (
+          <span class="sr-only sm:not-sr-only">{` ${source.commit.slice(0, 7)}`}</span>
+        )}
+      </a>
+      <a data-clear href={localePath(locale, "licenses")} class="py-2 text-muted hover:underline">
+        {shell.licenses}
       </a>
       {locales.length > 1 && (
         <nav data-clear aria-label={shell.languages}>

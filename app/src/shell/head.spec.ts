@@ -39,6 +39,14 @@ describe("structuredDataOf", () => {
       })
     })
   })
+
+  context("when the page is a text", () => {
+    it("describes a page, and offers nothing", () => {
+      const data = structuredDataOf({ ...text, page: "licenses", article: true })
+      expect(data).toMatchObject({ "@type": "WebPage", url: "https://trustytoolkit.com/licenses" })
+      expect(data).not.toHaveProperty("offers")
+    })
+  })
 })
 
 describe("scriptJson", () => {
