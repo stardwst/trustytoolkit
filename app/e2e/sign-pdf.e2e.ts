@@ -249,6 +249,8 @@ describe("Sign PDF", () => {
   context("when a person uses only the keyboard", () => {
     it("lets them sign by what the page says", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
+      // It is there before it can be used, and a key press doesn't wait for that by itself.
+      await expect(button(page, "Add signature")).toBeEnabled()
       await button(page, "Add signature").press("Enter")
       await page.getByRole("textbox", { name: "Or type your name" }).pressSequentially("Zoë Łęcka")
       await expect(button(page, "Use signature")).toBeEnabled()

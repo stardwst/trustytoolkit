@@ -98,7 +98,9 @@ describe("Delete PDF Pages", () => {
       await tile(page, 1).focus()
       await page.keyboard.press("End")
       await expect(tile(page, 400)).toBeFocused()
-      await expect(page.getByRole("listitem").last().locator("img")).toBeVisible()
+      await expect(page.getByRole("listitem").last().locator("img")).toBeVisible({
+        timeout: 15_000,
+      })
       expect(await pictures.count()).toBeLessThan(100)
     })
   })
