@@ -13,7 +13,9 @@ a watermark.
 
 ### Adding Files
 
-- People drop PDF files on the marked area or pick them, several at once, and can add more later.
+- People drop PDFs on **Choose PDF files** or pick several at once. The illustration gives way
+  to the list, where **Add another PDF** accepts more files. Removing the last file restores the
+  initial view.
 - The files are listed in the order they will be merged, each with its name and size.
 - People can move a file up or down, with a mouse, by touch or with a keyboard, and can remove it.
 - Each file is checked as it is added. One that can't be used is named, with the reason, and the
@@ -27,8 +29,8 @@ a watermark.
 
 ### Merging
 
-- Merging takes at least two files. Until then, and while files are being checked, the button is off
-  and the page says why.
+- **Merge PDFs** appears once a file is listed. It stays disabled until two or more files are
+  ready. The page explains when another file is needed or checks are running.
 - The page shows progress and stays responsive while it works.
 - The result is one PDF, `merged.pdf`, with every page of every file in the listed order. People
   download it with a button.
@@ -47,6 +49,8 @@ a watermark.
 ### Privacy
 
 - Files never leave the device. They are gone from the page once it is closed or reloaded.
+- People can read how local processing works from the privacy button or footer. Closing the
+  explanation returns them to their files.
 - There is no account, and no limit on how often the tool is used.
 
 ## Limits

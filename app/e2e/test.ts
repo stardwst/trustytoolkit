@@ -30,10 +30,7 @@ export const context = it.describe
 /** Opens a tool and waits until React runs it. What is done to its page before that is lost. */
 export const openTool = async (page: Page, path: string): Promise<void> => {
   await page.goto(path)
-  await page.waitForFunction(() => {
-    const element = document.querySelector("astro-island button")
-    return element !== null && Object.keys(element).some((key) => key.startsWith("__reactProps"))
-  })
+  await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
 }
 
 const locations = (sitemap: string): string[] => {

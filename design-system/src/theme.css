@@ -1,18 +1,24 @@
-/*
- * A wireframe until the real design arrives: white surfaces, black text and lines, square corners
- * and system fonts. Tailwind's own palette, radii and shadows are removed, so the only colors that
- * exist are the ones named here, and changing them restyles every tool.
- */
+@import "@fontsource-variable/ubuntu-sans";
+
 @theme {
   --color-*: initial;
-  --color-surface: #ffffff;
-  --color-ink: #000000;
-  --color-muted: #595959;
+  --color-canvas: #edfaf8;
+  --color-surface: #fff;
+  --color-ink: #062f37;
+  --color-muted: #375e66;
+  --color-accent: #00655f;
+  --color-accent-hover: #005651;
+  --color-pattern: #007d77;
+  --color-action-edge: #004c48;
+  --color-line: #b6dcd7;
+  --color-danger: #9c3025;
 
   --radius-*: initial;
   --shadow-*: initial;
-
-  --font-sans: system-ui, sans-serif;
+  --shadow-action: inset 0 1px #ffffff38, 0 2px #003d3a, 0 6px 12px -5px #00474059;
+  --shadow-action-hover: inset 0 1px #ffffff40, 0 2px #003d3a, 0 8px 15px -5px #00474066;
+  --shadow-action-pressed: inset 0 2px 3px #002c2c50;
+  --font-sans: "Ubuntu Sans Variable", "Ubuntu Sans", Ubuntu, Arial, sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 
@@ -21,17 +27,8 @@
     color-scheme: light;
   }
 
-  /* High contrast mode replaces every color but the system's own, and with it what is only drawn. */
-  @media (forced-colors: active) {
-    :root {
-      --color-surface: Canvas;
-      --color-ink: CanvasText;
-      --color-muted: CanvasText;
-    }
-  }
-
   body {
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
   }
@@ -39,11 +36,80 @@
   *,
   ::before,
   ::after {
-    border-color: var(--color-ink);
+    border-color: var(--color-muted);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    :root {
+      --color-canvas: Canvas;
+      --color-surface: Canvas;
+      --color-ink: CanvasText;
+      --color-muted: CanvasText;
+      --color-line: CanvasText;
+      --color-accent: LinkText;
+      --color-danger: CanvasText;
+    }
+  }
+}
+
+@layer components {
+  /* Buttons, download links and the visible face of the file picker share this treatment. */
+  .action-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    min-height: 56px;
+    padding: 8px 34px;
+    color: var(--color-surface);
+    background-color: var(--color-accent);
+    border: 1px solid var(--color-action-edge);
+    box-shadow: var(--shadow-action);
+    font-size: 18px;
+    font-weight: 620;
+    letter-spacing: -0.3px;
+  }
+
+  @media (forced-colors: none) {
+    .action-primary:not(:disabled):is(:hover, :focus-visible),
+    :focus-visible > .action-primary {
+      background-color: var(--color-accent-hover);
+      box-shadow: var(--shadow-action-hover);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .action-primary {
+      background-color: ButtonFace;
+      color: ButtonText;
+      border-color: ButtonText;
+      box-shadow: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .action-primary {
+      transition:
+        background-color 150ms,
+        transform 150ms,
+        box-shadow 150ms;
+    }
+    .action-primary:not(:disabled):active {
+      transform: translateY(2px);
+      box-shadow: var(--shadow-action-pressed);
+    }
+  }
+
+  @media (max-width: 890px) {
+    .action-primary {
+      min-height: 49px;
+      font-size: 16px;
+      padding-inline: 24px;
+    }
   }
 }

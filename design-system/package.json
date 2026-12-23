@@ -9,6 +9,8 @@
   ],
   "exports": {
     "./theme.css": "./src/theme.css",
+    "./dot-matrix": "./src/dot-matrix.ts",
+    "./workspace": "./src/workspace.tsx",
     "./button": "./src/button.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./field": "./src/field.tsx",
@@ -23,6 +25,7 @@
   },
   "dependencies": {
     "@ark-ui/react": "catalog:",
+    "@fontsource-variable/ubuntu-sans": "^5.3.1",
     "@trustytoolkit/utils": "workspace:*"
   },
   "devDependencies": {

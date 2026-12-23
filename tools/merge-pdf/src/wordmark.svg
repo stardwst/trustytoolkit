@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 428 80" role="img" aria-labelledby="name">
+  <title id="name">Merge PDF</title>
+  <!-- The M is one folded strip. Each return face catches less light. -->
+  <g>
+    <path fill="#007269" d="M1 65V11L15 3V57Z"/>
+    <path fill="#053d42" d="M1 11L15 3V33Z"/>
+    <path fill="#18c6aa" d="M1 11L15 3L40 42L26 50Z"/>
+    <path fill="#009b8c" d="M26 50L55 3L69 11L40 58Z"/>
+    <path fill="#006962" d="M26 50L40 42V58Z"/>
+    <path fill="#004e50" d="M55 3L69 11V65L55 57Z"/>
+    <path fill="#062f37" d="M55 3L69 11L55 34Z"/>
+  </g>
+  <g fill="#062f37" fill-rule="evenodd">
+    <path id="e" d="M75 41C75 27 84 17 98 17S120 27 120 41V45H88C89 51 93 54 100 54C105 54 109 52 113 49L119 57C114 62 107 65 99 65C84 65 75 55 75 41ZM88 36H107C106 30 103 27 98 27S89 30 88 36Z"/>
+    <path d="M126 64V18H139V26C142 20 147 17 154 17V30H151C144 30 139 34 139 43V64Z"/>
+    <path d="M191 18H204V57C204 72 195 79 179 79C171 79 164 77 158 73L163 64C168 67 173 68 179 68C187 68 191 64 191 58V55C187 59 183 61 176 61C164 61 156 52 156 39S164 17 176 17C183 17 188 20 191 24ZM169 39C169 46 174 50 180 50S191 46 191 39S186 28 180 28S169 32 169 39Z"/>
+    <use href="#e" x="134"/>
+  </g>
+  <g fill="#00655f" fill-rule="evenodd">
+    <path d="M273 64V5H298Q319 5 319 26Q319 47 297 47H287V64ZM287 35H296Q305 35 305 26T296 17H287Z"/>
+    <path d="M325 64V5H346C367 5 378 16 378 34S367 64 346 64ZM339 52H346C357 52 364 46 364 34S357 17 346 17H339Z"/>
+    <path d="M384 64V5H426V17H398V30H422V42H398V64Z"/>
+  </g>
+</svg>

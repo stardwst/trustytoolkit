@@ -1,15 +1,27 @@
 import { defineTool } from "@trustytoolkit/utils/tool"
 
+import wordmark from "./wordmark.svg?url"
+
 const tool = defineTool({
   slug: "merge-pdf",
   messages: {
     en: {
       title: "Merge PDF",
-      description:
-        "Combine PDF files into one, for free. It happens in your browser, so your files never leave your device.",
+      wordmark,
+      description: "Combine two or more PDFs into one file.",
+      activeDescription: "Arrange the files in the order you want them to appear.",
+      privacy: {
+        label: "Your files stay on this device.",
+        explanation:
+          "Your browser checks and merges the PDFs on this device. Trusty Toolkit never receives the files. Closing or reloading this page clears the list. Your originals and any PDFs you downloaded stay on your device.",
+      },
       files: {
         label: "PDF files",
-        prompt: "Drop PDF files here, or click to choose them",
+        choose: "Choose PDF files",
+        prompt: "or drop PDFs here",
+        add: "Add another PDF",
+        single: "1 file",
+        multiple: "{count} files",
         remove: "Remove",
         removeFile: "Remove {file}",
         rejected: "{file} can't be used.",
@@ -30,7 +42,7 @@ const tool = defineTool({
         damaged: "{file} is damaged.",
         unread: "{file} can't be read. Try to add it again.",
       },
-      merge: "Merge",
+      merge: "Merge PDFs",
       few: "Add at least two files to merge them.",
       checking: "Checking your files…",
       losses: {

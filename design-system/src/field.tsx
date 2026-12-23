@@ -15,12 +15,12 @@ export const Field = ({ label, hint, error, className, children, ...props }: Fie
     <Ark.Label className="font-medium">{label}</Ark.Label>
     {children}
     {hint && <Ark.HelperText className="text-sm text-muted">{hint}</Ark.HelperText>}
-    {error && <Ark.ErrorText className="text-sm font-medium">{error}</Ark.ErrorText>}
+    {error && <Ark.ErrorText className="text-sm font-medium text-danger">{error}</Ark.ErrorText>}
   </Ark.Root>
 )
 
 const control =
-  "w-full border bg-surface px-3 placeholder:text-muted disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted aria-invalid:border-2"
+  "w-full border bg-surface px-3 placeholder:text-muted disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted aria-invalid:border-danger"
 
 export const Input = ({ className, ...props }: Ark.InputProps) => (
   <Ark.Input className={cn(control, "min-h-11", className)} {...props} />

@@ -10,4 +10,8 @@ export const catalog = createCatalog(
     eager: true,
     import: "default",
   }),
+  import.meta.glob<AstroComponentFactory>("../../../tools/*/src/Illustration.astro", {
+    eager: true,
+    import: "default",
+  }),
 )

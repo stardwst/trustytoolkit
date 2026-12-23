@@ -4,6 +4,12 @@ import type { Translations } from "./i18n.ts"
 export type ToolMessages = {
   title: string
   description: string
+  /** Optional, language-specific image URL. The readable title is always required. */
+  wordmark?: string
+  /** Replaces the introduction when the tool enters its working state. */
+  activeDescription?: string
+  /** Only make a privacy claim if it is true for this tool. */
+  privacy?: { label: string; explanation: string }
 }
 
 /** What a tool tells the shell about itself, as the default export of its `src/tool.ts`. */
