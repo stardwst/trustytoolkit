@@ -177,3 +177,13 @@ be under a license that AGPL-3.0-only allows. `pnpm build` compares the site wit
 - When a described package gets a new version, look at what is in it again, and then change
   `reviewed`.
 - A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+
+## Deploying
+
+The footer links to the source of the running version, as AGPL-3.0 requires. A build takes the commit
+from `WORKERS_CI_COMMIT_SHA` (Cloudflare's builds) or `GITHUB_SHA`, and otherwise from git. It links to
+the repository if there is no commit or something isn't committed.
+
+Deploy only commits that are pushed to the public repository. From any other, the link leads to a
+page that doesn't exist, or to source that isn't what runs. When you build on your own machine to
+deploy, use `pnpm build --force`: without it, Turborepo can reuse a build of an earlier commit.

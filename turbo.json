@@ -10,6 +10,7 @@
         "!$TURBO_ROOT$/tools/*/node_modules/**",
         "$TURBO_ROOT$/pnpm-lock.yaml"
       ],
+      "env": ["GITHUB_SHA", "WORKERS_CI_COMMIT_SHA"],
       "outputs": ["dist/**"]
     },
     "dev": { "cache": false, "persistent": true },

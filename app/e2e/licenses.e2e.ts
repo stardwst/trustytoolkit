@@ -54,10 +54,15 @@ describe("the page about licenses", () => {
       it("leads to the site's source and the licenses", async ({ page }) => {
         await page.goto(path)
         const footer = page.getByRole("contentinfo")
-        await expect(footer.getByRole("link", { name: "Source (AGPL-3.0)" })).toHaveAttribute(
-          "href",
-          repository,
-        )
+        const source = footer.getByRole("link", { name: "Source (AGPL-3.0)" })
+        const address = (await source.getAttribute("href")) ?? ""
+        const [start, commit] = address.split("/tree/")
+        expect(start).toBe(repository)
+        // A build with changes that aren't committed has no commit to lead to.
+        if (commit !== undefined) {
+          expect(commit).toMatch(/^[0-9a-f]{40}$/)
+          await expect(source).toHaveAccessibleName(`Source (AGPL-3.0) ${commit.slice(0, 7)}`)
+        }
         await expect(footer.getByRole("link", { name: "Licenses" })).toHaveAttribute(
           "href",
           "/licenses",

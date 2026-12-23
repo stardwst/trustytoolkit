@@ -5,6 +5,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
 import { messages } from "../messages/index.ts"
 import { site } from "../site.ts"
+import { source } from "../source.ts"
 import {
   alternatesOf,
   canonicalOf,
@@ -175,8 +176,11 @@ const nameOf = (language: Locale) =>
     </main>
 
     <footer class="page-row min-h-16 text-xs sm:text-sm">
-      <a data-clear href={site.repository} class="py-2 text-muted hover:underline">
+      <a data-clear href={source.url} class="py-2 text-muted hover:underline">
         {shell.siteSource}
+        {source.commit && (
+          <span class="sr-only sm:not-sr-only">{` ${source.commit.slice(0, 7)}`}</span>
+        )}
       </a>
       <a data-clear href={localePath(locale, "licenses")} class="py-2 text-muted hover:underline">
         {shell.licenses}

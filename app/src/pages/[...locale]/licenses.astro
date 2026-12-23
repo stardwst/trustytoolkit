@@ -8,7 +8,7 @@ import { messages } from "../../messages/index.ts"
 import { gather } from "../../notices/gather.ts"
 import Notice from "../../notices/Notice.astro"
 import Shell from "../../shell/Shell.astro"
-import { site } from "../../site.ts"
+import { source } from "../../source.ts"
 
 export const getStaticPaths = () =>
   locales.map((locale) => ({
@@ -32,7 +32,7 @@ const { notices, texts } = gather(fileURLToPath(new URL("../", root)))
   <div class="text-left">
     <p>
       {licenses.own}{" "}
-      <a class="underline" href={site.repository}>
+      <a class="underline" href={source.url}>
         {licenses.ownSource}
       </a>
     </p>
