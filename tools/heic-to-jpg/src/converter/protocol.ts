@@ -1,0 +1,50 @@
+/** Why a file can't be converted. */
+export type Problem =
+  /** It isn't what its tool converts. */
+  | "format"
+  /** It already is what its tool converts to, under the wrong name. */
+  | "already"
+  | "animated"
+  | "damaged"
+  /** The device has too little memory for it, or its browser can't hold a picture this big. */
+  | "size"
+  /** The browser can't open it, such as a file deleted since it was picked. */
+  | "unread"
+  /** Anything else, such as a converter that didn't load. */
+  | "failed"
+
+/** What a result has less of than the file it is from. */
+export type Loss = "transparency" | "details" | "several" | "hdr"
+
+export type Output = {
+  blob: Blob
+  /** The same picture with the date, place and camera from the original, where it has them. */
+  detailed?: Blob
+}
+
+/** A file can hold several pictures. Each becomes an output. */
+export type Converted = { outputs: Output[]; losses: Loss[] }
+
+export type Conversion = Converted | { problem: Problem }
+
+export type Entry = { name: string; blob: Blob; modified: number }
+
+/** What the page asks of the worker. Blobs are only references, so passing them copies nothing. */
+export type Job = { type: "convert"; file: File } | { type: "zip"; entries: Entry[] }
+
+export type Response =
+  | { type: "converted"; conversion: Conversion }
+  | { type: "zipped"; blob: Blob }
+  /** The worker may be in any state now, so it isn't used again. */
+  | { type: "failed" }
+
+/** Thrown while converting, to say what is wrong with the file. */
+export class Refusal extends Error {
+  readonly problem: Problem
+
+  constructor(problem: Problem) {
+    super(problem)
+    this.name = "Refusal"
+    this.problem = problem
+  }
+}

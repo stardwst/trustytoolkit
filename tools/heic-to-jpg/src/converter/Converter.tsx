@@ -1,0 +1,179 @@
+import { Button } from "@trustytoolkit/design-system/button"
+import { Checkbox } from "@trustytoolkit/design-system/checkbox"
+import { FileUpload, type FileUploadProps } from "@trustytoolkit/design-system/file-upload"
+import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { Progress } from "@trustytoolkit/design-system/progress"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { format } from "@trustytoolkit/utils/i18n"
+import { useEffect, useReducer, useRef, useState } from "react"
+
+import { createClient, type Client } from "./client.ts"
+import { DownloadLink, save } from "./download.tsx"
+import type { ConverterMessages } from "./messages.ts"
+import {
+  currentOf,
+  entriesOf,
+  hasDetails,
+  initial,
+  isConverting,
+  lossesOf,
+  reduce,
+} from "./state.ts"
+
+type Props = {
+  locale: string
+  messages: ConverterMessages
+  accept: FileUploadProps["accept"]
+  /** What the results' names end in. */
+  extension: string
+  /** Starts the worker with the tool's own conversion. */
+  start: () => Worker
+}
+
+/** Converts each file as soon as it is added, and offers the results one by one or together. */
+export const Converter = ({ locale, messages, accept, extension, start }: Props) => {
+  const [state, dispatch] = useReducer(reduce, initial)
+  const [detailed, setDetailed] = useState(false)
+  const { files, refusals, results, zip } = state
+  const client = useRef<Client>(null)
+  const jobs = useRef(new Map<File, AbortController>())
+  const packing = useRef<AbortController>(null)
+
+  const work = (): Client => {
+    client.current ??= createClient(start)
+    return client.current
+  }
+
+  useEffect(() => {
+    const running = jobs.current
+    return () => {
+      running.forEach((job) => job.abort())
+      packing.current?.abort()
+    }
+  }, [])
+
+  const convert = async (file: File) => {
+    const job = new AbortController()
+    jobs.current.set(file, job)
+    const conversion = await work()
+      .convert(file, job.signal)
+      .catch(() => undefined)
+    // It was taken off the list.
+    if (conversion === undefined) return
+    jobs.current.delete(file)
+    dispatch({ type: "converted", file, conversion })
+  }
+
+  const list = (next: File[]) => {
+    packing.current?.abort()
+    files
+      .filter((file) => !next.includes(file))
+      .forEach((file) => {
+        jobs.current.get(file)?.abort()
+        jobs.current.delete(file)
+      })
+    dispatch({ type: "listed", files: next })
+    next.filter((file) => !files.includes(file)).forEach(convert)
+  }
+
+  const converting = isConverting(state)
+  const named = entriesOf(state, extension, detailed)
+  const entries = [...named.values()].flat()
+  const [first] = entries
+
+  const saveAll = async () => {
+    const job = new AbortController()
+    packing.current = job
+    dispatch({ type: "zip", step: "packing" })
+    try {
+      save(await work().zip(entries, job.signal), `${messages.archive}.zip`)
+      dispatch({ type: "zip", step: "idle" })
+    } catch {
+      if (!job.signal.aborted) dispatch({ type: "zip", step: "failed" })
+    }
+  }
+
+  const status = () => {
+    if (converting || first === undefined) return ""
+    if (zip === "packing") return messages.packing
+    if (zip === "failed") return messages.unpacked
+    return entries.length === 1
+      ? messages.done
+      : format(messages.allDone, { count: entries.length })
+  }
+
+  const detail = (file: File) => {
+    if (!results.has(file)) {
+      return (
+        <span className="text-sm text-muted">
+          {file === currentOf(state) ? messages.converting : messages.waiting}
+        </span>
+      )
+    }
+    // A single result has the main button.
+    if (files.length === 1 && entries.length === 1) return undefined
+    return named
+      .get(file)
+      ?.map((entry) => (
+        <DownloadLink
+          key={entry.name}
+          entry={entry}
+          label={format(messages.downloadFile, { file: entry.name })}
+        />
+      ))
+  }
+
+  return (
+    <LocaleProvider locale={locale}>
+      <Workspace active={files.length > 0}>
+        <FileUpload
+          accept={accept}
+          maxFiles={Number.POSITIVE_INFINITY}
+          acceptedFiles={files}
+          onFileAccept={({ files: next }) => list(next)}
+          messages={{
+            ...messages.files,
+            summary: files.length === 1 ? messages.files.single : messages.files.multiple,
+            reasons: {
+              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_EXISTS: messages.files.exists,
+            },
+          }}
+          problems={refusals.map(({ file, problem }) =>
+            format(messages.problems[problem], { file }),
+          )}
+          detail={detail}
+        />
+        <Notices messages={lossesOf(state).flatMap((loss) => messages.losses[loss] ?? [])} />
+        {messages.keepDetails && hasDetails(state) && (
+          <Checkbox
+            checked={detailed}
+            disabled={zip === "packing"}
+            onCheckedChange={({ checked }) => setDetailed(checked === true)}
+          >
+            {messages.keepDetails}
+          </Checkbox>
+        )}
+        {converting && (
+          <Progress
+            label={messages.converting}
+            // How far a single file is can't be told.
+            value={files.length === 1 ? null : Math.round((results.size / files.length) * 100)}
+          />
+        )}
+        {!converting && first && (
+          <Actions>
+            {entries.length === 1 ? (
+              <DownloadLink entry={first} label={messages.download} main />
+            ) : (
+              <Button onClick={saveAll} disabled={zip === "packing"}>
+                {messages.downloadAll}
+              </Button>
+            )}
+          </Actions>
+        )}
+        <Status>{status()}</Status>
+      </Workspace>
+    </LocaleProvider>
+  )
+}
