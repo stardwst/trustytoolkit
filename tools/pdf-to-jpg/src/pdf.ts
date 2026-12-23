@@ -7,16 +7,17 @@ import {
   type PDFDocumentProxy,
   type PDFPageProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs"
+
+import { folder } from "./assets.ts"
+import { Canvases, Filters } from "./canvas.ts"
+import { Unloaded, watch, type Parser } from "./parser.ts"
 // The linter looks for a default export in the file itself, but Vite adds it.
 // oxlint-disable-next-line import/default
-import Parser from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker"
-
-import { createAssets } from "./assets.ts"
-import { Canvases, Filters } from "./canvas.ts"
+import ParserWorker from "./parser.worker.ts?worker"
 import { resolutions, scaleFor, withResolution, type Quality } from "./resolution.ts"
 
 /** Why a file can't be converted. */
-export type Problem = "format" | "password" | "form" | "portfolio" | "damaged"
+export type Problem = "format" | "password" | "certificate" | "form" | "portfolio" | "damaged"
 
 export type Check = { problem: Problem } | { pages: number }
 
@@ -31,22 +32,47 @@ class Unusable extends Error {
   }
 }
 
+/** A page that can't be drawn, though the rest of the tool works. */
+export class Undrawable extends Error {
+  readonly page: number
+
+  constructor(page: number, options: ErrorOptions) {
+    super(`Page ${page} can't be drawn.`, options)
+    this.page = page
+  }
+}
+
 /** A PDF may have other data before its header, but readers only look this far. */
 const headerRange = 1024
 
 const isPdf = async (file: Blob): Promise<boolean> =>
   new TextDecoder("latin1").decode(await file.slice(0, headerRange).arrayBuffer()).includes("%PDF-")
 
+const problemOf = (error: unknown): Problem => {
+  if (error instanceof PasswordException) return "password"
+  // pdf.js only knows protection by password. It has no other name for the rest.
+  const certificate = error instanceof Error && error.message.includes("unknown encryption method")
+  return certificate ? "certificate" : "damaged"
+}
+
+let parser: Parser | undefined
+
 const load = async (file: Blob) => {
   if (!(await isPdf(file))) throw new Unusable("format")
-  // Reading the file goes on in a worker of its own while this one draws.
-  GlobalWorkerOptions.workerPort ??= new Parser()
+  // Reading the file goes on in a worker of its own while this one draws. If it can't be loaded, the
+  // page ends this worker too, so the next try starts with a new one.
+  parser ??= watch(new ParserWorker())
+  GlobalWorkerOptions.workerPort = parser.port
+  const { losses, unloaded } = parser
+  const before = losses()
   const data = new Uint8Array(await file.arrayBuffer())
-  const assets = createAssets()
   const task = getDocument({
     data,
-    BinaryDataFactory: assets.Factory,
-    useWorkerFetch: false,
+    // It loads what it needs itself, which lets it use its engine for color profiles.
+    useWorkerFetch: true,
+    cMapUrl: folder,
+    standardFontDataUrl: folder,
+    wasmUrl: folder,
     // The same standard fonts everywhere. Which ones a device has differs a lot.
     useSystemFonts: false,
     // This is a worker, which has fonts but no document.
@@ -56,10 +82,15 @@ const load = async (file: Blob) => {
     verbosity: VerbosityLevel.ERRORS,
   })
   try {
-    return { doc: await task.promise, assets, close: () => task.destroy() }
+    const doc = await Promise.race([task.promise, unloaded])
+    /** Whether everything pdf.js asked for came. */
+    const complete = () => losses() === before
+    return { doc, complete, close: () => task.destroy() }
   } catch (error) {
+    // A worker that never came can't answer a goodbye either.
+    if (error instanceof Unloaded) throw error
     await task.destroy()
-    throw new Unusable(error instanceof PasswordException ? "password" : "damaged")
+    throw new Unusable(problemOf(error))
   }
 }
 
@@ -75,16 +106,14 @@ const refuse = async (doc: PDFDocumentProxy): Promise<void> => {
   if (info.IsXFAPresent && !info.IsAcroFormPresent) throw new Unusable("form")
 }
 
-type Assets = ReturnType<typeof createAssets>
-
 /** Opens a file for as long as `use` takes. */
 const withDocument = async <Result>(
   file: Blob,
-  use: (doc: PDFDocumentProxy, assets: Assets) => Promise<Result>,
+  use: (doc: PDFDocumentProxy, complete: () => boolean) => Promise<Result>,
 ): Promise<Result> => {
-  const { doc, assets, close } = await load(file)
+  const { doc, complete, close } = await load(file)
   try {
-    return await use(doc, assets)
+    return await use(doc, complete)
   } finally {
     await close()
   }
@@ -100,6 +129,7 @@ export const check = async (file: Blob): Promise<Check> => {
       return { pages: doc.numPages }
     })
   } catch (error) {
+    if (error instanceof Unloaded) throw error
     return { problem: error instanceof Unusable ? error.problem : "damaged" }
   }
 }
@@ -129,8 +159,12 @@ const draw = async (page: PDFPageProxy, quality: Quality): Promise<Picture> => {
     Math.max(1, Math.round(viewport.width)),
     Math.max(1, Math.round(viewport.height)),
   )
-  // pdf.js draws on either kind of canvas, but its types only know the one in a document.
-  await page.render({ canvas: canvas as unknown as HTMLCanvasElement, viewport }).promise
+  try {
+    // pdf.js draws on either kind of canvas, but its types only know the one in a document.
+    await page.render({ canvas: canvas as unknown as HTMLCanvasElement, viewport }).promise
+  } catch (error) {
+    throw new Undrawable(page.pageNumber, { cause: error })
+  }
   const thumbnail = await shrink(canvas)
   const jpeg = new Uint8Array(await (await jpegOf(canvas, imageQuality)).arrayBuffer())
   Object.assign(canvas, { width: 0, height: 0 })
@@ -138,22 +172,31 @@ const draw = async (page: PDFPageProxy, quality: Quality): Promise<Picture> => {
   return { image: new Blob([image], { type: "image/jpeg" }), thumbnail, reduced }
 }
 
+const missing = () => new Error("Something needed to draw the page is missing.")
+
 /** Draws every page, one after another. `report` gets the share that is done, from 0 to 1. */
 export const convert = (
   file: Blob,
   quality: Quality,
   report: (share: number) => void,
 ): Promise<Picture[]> =>
-  withDocument(file, async (doc, assets) => {
+  withDocument(file, async (doc, complete) => {
     const pictures: Picture[] = []
     for (let number = 1; number <= doc.numPages; number += 1) {
-      // One at a time, on purpose: only one page is in memory.
-      // oxlint-disable-next-line no-await-in-loop
-      const page = await doc.getPage(number)
-      // oxlint-disable-next-line no-await-in-loop
-      pictures.push(await draw(page, quality))
-      page.cleanup()
-      if (!assets.complete()) throw new Error("Something needed to draw the page is missing.")
+      try {
+        // One at a time, on purpose: only one page is in memory.
+        // oxlint-disable-next-line no-await-in-loop
+        const page = await doc.getPage(number).catch((error: unknown) => {
+          throw new Undrawable(number, { cause: error })
+        })
+        // oxlint-disable-next-line no-await-in-loop
+        pictures.push(await draw(page, quality))
+        page.cleanup()
+      } catch (error) {
+        // What didn't come explains more than the page it was needed for.
+        throw complete() ? error : missing()
+      }
+      if (!complete()) throw missing()
       report(number / doc.numPages)
     }
     return pictures

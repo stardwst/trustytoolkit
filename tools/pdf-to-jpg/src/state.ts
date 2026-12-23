@@ -1,3 +1,4 @@
+import type { Reason } from "./client.ts"
 import type { Check, Problem } from "./pdf.ts"
 import type { Quality } from "./resolution.ts"
 
@@ -11,12 +12,14 @@ export type Outcome =
   | { step: "idle" }
   | { step: "converting"; share: number }
   | { step: "done"; pages: Page[]; zip?: string; reduced: boolean }
-  | { step: "failed" }
+  | { step: "failed"; reason?: Reason }
 
 export type State = {
   file: File | undefined
-  /** How many pages the file has. Not known while it is being checked. */
+  /** How many pages the file has. Not known until it is checked. */
   pages: number | undefined
+  /** The file couldn't be checked, as the tool's own code didn't come. */
+  stalled: boolean
   refusal: Refusal | undefined
   quality: Quality
   outcome: Outcome
@@ -25,6 +28,9 @@ export type State = {
 export type Action =
   | { type: "picked"; file: File | undefined }
   | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  /** The check couldn't start. */
+  | { type: "stalled"; file: File }
+  | { type: "retried" }
   | { type: "set"; quality: Quality }
   | { type: "started" }
   /** What the conversion reports back. */
@@ -33,6 +39,7 @@ export type Action =
 export const initial: State = {
   file: undefined,
   pages: undefined,
+  stalled: false,
   refusal: undefined,
   quality: "normal",
   outcome: { step: "idle" },
@@ -50,6 +57,10 @@ export const reduce = (state: State, action: Action): State => {
         ? { ...state, file: undefined, refusal: { file: file.name, problem: check.problem } }
         : { ...state, pages: check.pages }
     }
+    case "stalled":
+      return state.file === action.file ? { ...state, stalled: true } : state
+    case "retried":
+      return { ...state, stalled: false }
     case "set":
       return { ...state, quality: action.quality, outcome: { step: "idle" } }
     case "started":
@@ -60,5 +71,5 @@ export const reduce = (state: State, action: Action): State => {
   }
 }
 
-export const isChecking = ({ file, pages }: State): boolean =>
-  file !== undefined && pages === undefined
+export const isChecking = ({ file, pages, stalled }: State): boolean =>
+  file !== undefined && pages === undefined && !stalled

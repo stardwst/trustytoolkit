@@ -13,10 +13,10 @@ document to a site they don't know.
 ### Adding a File
 
 - People drop a PDF on **Choose a PDF file** or pick one. It is listed with its size and the number of
-  its pages. Choosing another replaces it.
+  its pages. Choosing another replaces it, also one with the same name and size.
 - The file is checked as it is added. One that can't be used is named, with the reason:
   - it isn't a PDF, or is damaged
-  - it is protected with a password, or its author doesn't allow copying from it
+  - it is protected with a password or a certificate, or its author doesn't allow copying from it
   - it is a form that only Adobe Reader can show
   - it is a portfolio, a cover page around other files
 
@@ -27,13 +27,17 @@ document to a site they don't know.
 - The page shows progress and stays responsive while it works, also with hundreds of pages.
 - Changing the file or the quality ends work that is going on and takes old images away.
 - If it fails, the page says so and keeps the file, so that people can try again. That includes a lost
-  connection: some files need a font or a decoder from the site, and an image never comes out with
-  something missing because of that.
+  connection: some files need a font, a decoder or the converter for color profiles from the site, and
+  an image never comes out with something missing or with the wrong colors because of that.
+- If a page can't be drawn, the page says which one, and no images are made.
+- If the tool itself can't be loaded, as without a connection, it says that, keeps the file and offers
+  to try again.
 
 ### The Images
 
 - Every page becomes one image, the way a PDF reader shows it: turned the right way, on white, with
-  comments and what was filled into a form.
+  comments and what was filled into a form. Colors follow the file's color profiles, so those of a
+  wide-gamut photo are right on an ordinary screen.
 - One page is downloaded as a JPG. For several, there is one ZIP with all of them, and a small picture
   of each page that downloads only that page.
 - Images are named after the file and the page, as in `offer-01.jpg`, so that a folder keeps them in

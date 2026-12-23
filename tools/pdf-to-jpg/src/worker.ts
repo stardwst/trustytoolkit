@@ -1,10 +1,16 @@
 import { makeZip } from "client-zip"
 
 import { pageName } from "./names.ts"
-import { check, convert, type Picture } from "./pdf.ts"
-import type { Job, Request, Response } from "./protocol.ts"
+import { Unloaded } from "./parser.ts"
+import { check, convert, Undrawable, type Picture } from "./pdf.ts"
+import type { Job, Message, Request, Response } from "./protocol.ts"
 
-const reply = (response: Response) => postMessage(response)
+const reply = (message: Message) => postMessage(message)
+
+const failure = (id: number, error: unknown): Response => {
+  if (error instanceof Unloaded) return { id, type: "unloaded" }
+  return { id, type: "failed", ...(error instanceof Undrawable && { page: error.page }) }
+}
 
 const zip = (file: File, pictures: Picture[]): Promise<Blob> => {
   const entries = pictures.map(({ image }, index) => ({
@@ -34,6 +40,8 @@ let last: Promise<void> = Promise.resolve()
 addEventListener("message", ({ data: { id, job } }: MessageEvent<Request>) => {
   last = last
     .then(() => run(id, job))
-    .catch((): Response => ({ id, type: "failed" }))
+    .catch((error: unknown) => failure(id, error))
     .then(reply)
 })
+
+reply({ type: "ready" })

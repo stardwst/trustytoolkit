@@ -34,6 +34,17 @@ describe("a file", () => {
     })
   })
 
+  context("when the tool's own code doesn't come", () => {
+    const stalled = after(picked(a), { type: "stalled", file: a })
+
+    it("stays, and can be checked again", () => {
+      expect(stalled).toMatchObject({ file: a, pages: undefined, refusal: undefined })
+      expect(isChecking(stalled)).toBe(false)
+      expect(isChecking(reduce(stalled, { type: "retried" }))).toBe(true)
+      expect(reduce(stalled, picked(b))).toMatchObject({ file: b, stalled: false })
+    })
+  })
+
   context("when another took its place during the check", () => {
     it("changes nothing", () => {
       const state = after(picked(a), picked(b))

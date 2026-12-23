@@ -7,7 +7,7 @@ import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-syste
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
-import { createClient, type Client } from "./client.ts"
+import { createClient, Failure, type Client, type Reason } from "./client.ts"
 import { pageName, zipName } from "./names.ts"
 import { Pages } from "./Pages.tsx"
 import type { Result } from "./protocol.ts"
@@ -36,12 +36,14 @@ const withdraw = (outcome: Outcome) => {
   ;[...urls, outcome.zip ?? ""].forEach((url) => URL.revokeObjectURL(url))
 }
 
+const reasonOf = (error: unknown) => (error instanceof Failure ? error.reason : undefined)
+
 const count = (texts: { single: string; multiple: string }, number: number) =>
   format(number === 1 ? texts.single : texts.multiple, { count: number })
 
 export const PdfToJpg = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { file, pages, refusal, quality, outcome } = state
+  const { file, pages, stalled, refusal, quality, outcome } = state
   const active = file !== undefined
   const converting = outcome.step === "converting"
   const client = useRef<Client>(null)
@@ -55,16 +57,27 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
   useEffect(() => () => client.current?.stop(), [])
   useEffect(() => () => withdraw(outcome), [outcome])
 
+  const look = async (next: File) => {
+    try {
+      dispatch({ type: "checked", file: next, check: await work().check(next) })
+    } catch (error) {
+      if (reasonOf(error) === "unloaded") dispatch({ type: "stalled", file: next })
+      else dispatch({ type: "checked", file: next, check: { problem: "unread" } })
+    }
+  }
+
   const pick = async (next: File | undefined) => {
     if (next === file) return
     // Whatever is going on is about the old file.
     if (converting || isChecking(state)) work().stop()
     dispatch({ type: "picked", file: next })
-    if (next === undefined) return
-    const check = await work()
-      .check(next)
-      .catch(() => ({ problem: "unread" as const }))
-    dispatch({ type: "checked", file: next, check })
+    if (next !== undefined) await look(next)
+  }
+
+  const retry = async () => {
+    if (file === undefined) return
+    dispatch({ type: "retried" })
+    await look(file)
   }
 
   const set = (next: Quality) => {
@@ -81,14 +94,21 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
         dispatch({ type: "went", outcome: { step: "converting", share } }),
       )
       .then(publish)
-      .catch((): Outcome => ({ step: "failed" }))
+      .catch((error: unknown): Outcome => ({ step: "failed", reason: reasonOf(error) }))
     dispatch({ type: "went", outcome: result })
+  }
+
+  const failed = (reason: Reason) => {
+    if (reason === undefined) return messages.failed
+    if (reason === "unloaded") return messages.unloaded
+    return format(messages.undrawable, { page: reason.page })
   }
 
   const status = () => {
     if (isChecking(state)) return messages.checking
+    if (stalled) return messages.unloaded
     if (outcome.step === "done") return count(messages.done, outcome.pages.length)
-    if (outcome.step === "failed") return messages.failed
+    if (outcome.step === "failed") return failed(outcome.reason)
     return ""
   }
 
@@ -130,8 +150,9 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
               }
             />
             <Actions>
+              {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button
-                variant={result ? "outline" : "solid"}
+                variant={result || stalled ? "outline" : "solid"}
                 onClick={convert}
                 disabled={pages === undefined || converting}
                 aria-describedby={hint}

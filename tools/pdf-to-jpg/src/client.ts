@@ -1,8 +1,20 @@
 import type { Check } from "./pdf.ts"
-import type { Job, Request, Response, Result } from "./protocol.ts"
+import type { Job, Message, Request, Response, Result } from "./protocol.ts"
 import type { Quality } from "./resolution.ts"
 
-type Pending = { settle: (response: Response) => void; fail: () => void }
+/** Why a job failed, where that is known. */
+export type Reason = "unloaded" | { page: number } | undefined
+
+export class Failure extends Error {
+  readonly reason: Reason
+
+  constructor(reason?: Reason) {
+    super("The job failed.")
+    this.reason = reason
+  }
+}
+
+type Pending = { settle: (response: Response) => void; fail: (reason: Reason) => void }
 
 export type Client = {
   check: (file: File) => Promise<Check>
@@ -17,21 +29,23 @@ export const createClient = (): Client => {
   let worker: Worker | undefined
   let count = 0
 
-  const stop = () => {
+  const end = (reason?: Reason) => {
     worker?.terminate()
     worker = undefined
     const jobs = [...pending.values()]
     pending.clear()
-    jobs.forEach(({ fail }) => fail())
+    jobs.forEach(({ fail }) => fail(reason))
   }
 
   const start = (): Worker => {
     const started = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
-    started.addEventListener("message", ({ data }: MessageEvent<Response>) =>
-      pending.get(data.id)?.settle(data),
-    )
+    let loaded = false
+    started.addEventListener("message", ({ data }: MessageEvent<Message>) => {
+      loaded = true
+      if (data.type !== "ready") pending.get(data.id)?.settle(data)
+    })
     // The worker didn't load, or ran out of memory. The next job gets a new one.
-    started.addEventListener("error", stop)
+    started.addEventListener("error", () => end(loaded ? undefined : "unloaded"))
     return started
   }
 
@@ -45,10 +59,14 @@ export const createClient = (): Client => {
             report(response.share)
             return
           }
+          if (response.type === "unloaded") {
+            end("unloaded")
+            return
+          }
           pending.delete(id)
           resolve(response)
         },
-        fail: () => reject(new Error("The worker stopped.")),
+        fail: (reason) => reject(new Failure(reason)),
       })
       worker ??= start()
       worker.postMessage({ id, job } satisfies Request)
@@ -64,11 +82,12 @@ export const createClient = (): Client => {
       const response = await run({ type: "convert", file, quality }, report)
       if (response.type !== "converted") {
         // pdf.js remembers what it couldn't load. The next try starts afresh.
-        stop()
-        throw new Error("The file couldn't be converted.")
+        end()
+        const page = response.type === "failed" ? response.page : undefined
+        throw new Failure(page === undefined ? undefined : { page })
       }
       return response.result
     },
-    stop,
+    stop: () => end(),
   }
 }

@@ -25,6 +25,7 @@ const tool = defineTool({
       problems: {
         format: "{file} isn't a PDF.",
         password: "{file} is protected with a password. Remove the protection first.",
+        certificate: "{file} is protected with a certificate. Remove the protection first.",
         form: "{file} is a form that only Adobe Reader can show. Print it to a new PDF there first.",
         portfolio:
           "{file} is a collection of other files. Take them out and convert them one by one.",
@@ -48,6 +49,10 @@ const tool = defineTool({
       pages: "Pages",
       page: "Page {number}",
       downloadPage: "Download page {number}",
+      retry: "Try again",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      undrawable:
+        "Page {page} can't be drawn, so no images were made. The PDF may be damaged there.",
       failed:
         "The PDF couldn't be converted. Check your connection and try again. If the file is very big, normal quality may work.",
     },
