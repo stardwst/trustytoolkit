@@ -216,6 +216,12 @@ export const SignPdf = ({ locale, messages }: Props) => {
     adder.current?.focus()
   }
 
+  const turn = (next: number) => {
+    if (viewer === undefined) return
+    dispatch({ type: "turned", page: next })
+    setSaid(format(messages.page.name, { page: next + 1, count: viewer.pages }))
+  }
+
   const sign = async () => {
     if (paper === undefined || viewer === undefined || outcome.step === "signing") return
     dispatch({ type: "started" })
@@ -272,7 +278,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
                   page={page}
                   pages={viewer.pages}
                   messages={messages.page}
-                  onTurn={(next) => dispatch({ type: "turned", page: next })}
+                  onTurn={turn}
                 />
               )}
               <PageView

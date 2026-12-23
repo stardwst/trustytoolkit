@@ -315,6 +315,19 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a person turns to another page", () => {
+    it("tells a screen reader which one", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease(3)))
+      const announced = (text: string) => page.getByRole("status").filter({ hasText: text })
+      await button(page, "Next page").click()
+      await expect(announced("Page 2 of 3")).toBeAttached()
+      await page.getByRole("textbox", { name: "Page" }).fill("3")
+      await expect(announced("Page 3 of 3")).toBeAttached()
+      await button(page, "Previous page").click()
+      await expect(announced("Page 2 of 3")).toBeAttached()
+    })
+  })
+
   context("when the PDF already has a digital signature", () => {
     it("warns that it won't be valid", async ({ page, expectAccessible }) => {
       const doc = await lease()

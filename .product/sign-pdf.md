@@ -15,7 +15,7 @@ the signature are among the most private things they have, so an upload is the w
 - People drop a PDF on **Choose a PDF file** or pick one. It is checked, and its first page appears.
 - A file that can't be used is named, with the reason: it isn't a PDF, is damaged, is protected with
   a password, is a form that only Adobe Reader can show, or is a portfolio of other files.
-- People go from page to page, or type a page's number.
+- People go from page to page, or type a page's number. Screen readers hear which page they are on.
 
 ### Making a Signature
 
