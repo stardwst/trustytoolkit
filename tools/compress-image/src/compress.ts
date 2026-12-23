@@ -57,18 +57,27 @@ const tiny = 16_000
 
 type Squeezed = { bytes: Bytes; kept: boolean }
 
+/** A PNG without loss: the original packed more tightly, or the picture that was turned upright. */
+const pack = async (
+  { pixels, original, sideways }: Image,
+  { encode, repack }: Tools,
+): Promise<Bytes> => {
+  if (!sideways) return repack(original)
+  const bytes = await encode(pixels, { format: "png" })
+  if (bytes === undefined) throw new Error("The picture couldn't be written.")
+  return bytes
+}
+
 /**
  * A PNG is packed more tightly first, which changes no pixel, so every byte it saves is welcome.
  * Losing colors has to beat that. A list of 128 can make a larger file than one of 256, so a strong
  * setting tries both.
  */
-const squeezePng = async (
-  { pixels, original }: Image,
-  strength: Strength,
-  { encode, repack }: Tools,
-): Promise<Squeezed> => {
-  const packed = await repack(original)
-  const exact = packed.length < original.length ? packed : original
+const squeezePng = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
+  const { pixels, original, sideways = false } = image
+  const { encode } = tools
+  const packed = await pack(image, tools)
+  const exact = sideways || packed.length < original.length ? packed : original
   const lists = { light: [], balanced: [colors.balanced], strong: [colors.balanced, colors.strong] }
   const reduced = smallest(
     await Promise.all(
@@ -77,7 +86,7 @@ const squeezePng = async (
   )
   return reduced && reduced.length < exact.length * worthwhile
     ? { bytes: reduced, kept: false }
-    : { bytes: exact, kept: true }
+    : { bytes: exact, kept: !sideways }
 }
 
 const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
@@ -115,10 +124,12 @@ const best = 90
 const least = 50
 
 const fitLimit = async (
-  { kind, pixels, original, sideways }: Image,
+  image: Image,
   limit: number,
-  { encode, repack, scale }: Tools,
+  tools: Tools,
 ): Promise<Try & { kept: boolean }> => {
+  const { kind, pixels, original, sideways = false } = image
+  const { encode, scale } = tools
   const { width, height } = pixels
   const sized = (bytes: Bytes, size: Size = pixels): Try => ({
     size: bytes.length,
@@ -128,18 +139,18 @@ const fitLimit = async (
   })
   if (original.length <= limit && !sideways) return { ...sized(original), kept: true }
   if (kind.format === "png") {
-    const packed = await repack(original)
-    if (packed.length <= limit) return { ...sized(packed), kept: true }
+    const packed = await pack(image, tools)
+    if (packed.length <= limit) return { ...sized(packed), kept: !sideways }
   }
 
-  const write = async (image: Pixels, setting: number): Promise<Try> => {
+  const write = async (part: Pixels, setting: number): Promise<Try> => {
     const recipe: Recipe =
       kind.format === "png"
         ? { format: "png", colors: { ...colors.balanced, least: 0 } }
         : { format: kind.format, quality: setting }
-    const bytes = await encode(image, recipe)
+    const bytes = await encode(part, recipe)
     if (bytes === undefined) throw new Error("The picture couldn't be written.")
-    return sized(bytes, image)
+    return sized(bytes, part)
   }
 
   // Turning a picture that was saved without loss needn't cost it anything.

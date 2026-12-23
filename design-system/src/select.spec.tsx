@@ -28,5 +28,27 @@ describe("Select", () => {
       await userEvent.keyboard("{Enter}")
       expect(picked).toHaveBeenCalledWith(["jpg"])
     })
+
+    it("lets them go on from the button at once", async () => {
+      render(
+        <>
+          <Select label="Format" items={formats} />
+          <input aria-label="Name" />
+        </>,
+      )
+      screen.getByRole("combobox", { name: "Format" }).focus()
+      await userEvent.keyboard("{Enter}")
+      await highlighted("PNG")
+      // No frame comes until the person is in the next field, as on a slow device.
+      const frames: FrameRequestCallback[] = []
+      vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame))
+      await userEvent.keyboard("{Enter}")
+      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Format" }))
+      const name = screen.getByRole("textbox", { name: "Name" })
+      name.focus()
+      while (frames.length > 0) frames.shift()?.(0)
+      expect(document.activeElement).toBe(name)
+      vi.unstubAllGlobals()
+    })
   })
 })

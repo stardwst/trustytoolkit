@@ -31,6 +31,8 @@ const tool = defineTool({
         damaged: "{file} is damaged, or too big for this device.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be compressed. Allow canvas access for this site, or use another browser.",
+        unsupported:
+          "This browser is too old to work on images, so {file} can't be compressed. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
       strength: {
@@ -47,6 +49,8 @@ const tool = defineTool({
       },
       compress: "Compress images",
       checking: "Checking your images…",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       compressing: "Compressing",
       result: "Now {size}, {percent} smaller",
       same: "Already as small as it gets at this setting",
@@ -62,6 +66,8 @@ const tool = defineTool({
         metadata:
           "Couldn't be compressed. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
+        unsupported:
+          "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be compressed. It may be too big for this device.",
       },
       done: "Your images are ready.",

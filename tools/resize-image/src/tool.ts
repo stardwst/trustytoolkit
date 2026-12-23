@@ -31,6 +31,8 @@ const tool = defineTool({
         damaged: "{file} is damaged, or too big for this device.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be resized. Allow canvas access for this site, or use another browser.",
+        unsupported:
+          "This browser is too old to work on images, so {file} can't be resized. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
       unit: { label: "New size in", pixels: "Pixels", percent: "Percent" },
@@ -45,6 +47,8 @@ const tool = defineTool({
       },
       resize: "Resize images",
       checking: "Checking your images…",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       empty: "Enter a new width or height.",
       emptyBoth: "Enter a new width and height.",
       large:
@@ -64,6 +68,8 @@ const tool = defineTool({
         metadata:
           "Couldn't be resized. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
         load: "Couldn't be resized, as part of the page didn't load. Check your connection and try again.",
+        unsupported:
+          "Couldn't be resized, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be resized. It may be too big for this device.",
       },
       done: "Your images are ready.",

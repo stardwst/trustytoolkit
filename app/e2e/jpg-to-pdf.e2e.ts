@@ -4,6 +4,8 @@ import { crc32, deflateSync } from "node:zlib"
 import { PDFDocument, PDFRawStream } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
+import { draw, turnedPng, turnedWebp } from "./images.ts"
+import { hideCanvas, limitCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -159,6 +161,59 @@ describe("JPG to PDF", () => {
       await expect(shown).toHaveJSProperty("naturalHeight", 40)
       await button(page, "Create PDF").click()
       expect(sizes((await downloaded(page, "scan.pdf")).doc)).toEqual([[15, 30]])
+    })
+  })
+
+  context("when an image has to be drawn, and says that it is sideways", () => {
+    it("turns its page as the list shows it", async ({ page }) => {
+      const size = { width: 80, height: 40 }
+      await add(page, turnedPng(await draw(page, "logo.png", { ...size, look: "logo" })))
+      await add(page, turnedWebp(await draw(page, "photo.webp", size)))
+      await expect(page.locator("li img")).toHaveCount(2)
+      for (const thumbnail of await page.locator("li img").all()) {
+        /* oxlint-disable no-await-in-loop */
+        await expect(thumbnail).toHaveJSProperty("naturalWidth", 40)
+        await expect(thumbnail).toHaveJSProperty("naturalHeight", 80)
+        /* oxlint-enable no-await-in-loop */
+      }
+      await button(page, "Create PDF").click()
+      expect(sizes((await downloaded(page)).doc)).toEqual([
+        [30, 60],
+        [30, 60],
+      ])
+    })
+  })
+
+  context("when a sideways PNG is larger than a canvas can be", () => {
+    it("is taken all the same", async ({ page }) => {
+      const drawn = await draw(page, "large.png", { width: 1200, height: 900, look: "logo" })
+      await limitCanvas(page, 1_000_000)
+      await openTool(page, "/jpg-to-pdf")
+      await add(page, turnedPng(drawn))
+      await expect(page.locator("li img")).toHaveJSProperty("naturalHeight", 120)
+      await expect(page.getByText("damaged")).toHaveCount(0)
+      await button(page, "Create PDF").click()
+      const [[width = 0, height = 0] = []] = sizes((await downloaded(page, "large.pdf")).doc)
+      expect(height / width).toBeCloseTo(4 / 3, 1)
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("takes what needs no drawing, and names the rest", async ({ page, expectAccessible }) => {
+      // Drawn first, as the page can't make images either afterwards.
+      const photo = await image(page, "photo.jpg", 400, 200)
+      const graphic = await image(page, "graphic.webp", 200, 200)
+      await hideCanvas(page)
+      await openTool(page, "/jpg-to-pdf")
+      await add(page, photo, graphic)
+      await expect(
+        page.getByText("This browser blocks pages from reading images, so graphic.webp can't"),
+      ).toBeVisible()
+      // The list shows the photo itself, and not a small one full of noise.
+      await expect(page.locator("li img")).toHaveJSProperty("naturalWidth", 400)
+      await expectAccessible()
+      await button(page, "Create PDF").click()
+      expect(sizes((await downloaded(page, "photo.pdf")).doc)).toEqual([[300, 150]])
     })
   })
 

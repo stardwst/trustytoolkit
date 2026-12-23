@@ -11,3 +11,6 @@ export type Response = { id: number } & (
   | { type: "merged"; blob: Blob }
   | { type: "failed" }
 )
+
+/** `ready` says that the worker's code has loaded, and is sent before anything else. */
+export type Message = Response | { type: "ready" }

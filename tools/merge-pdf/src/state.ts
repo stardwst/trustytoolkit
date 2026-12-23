@@ -7,12 +7,15 @@ export type Outcome =
   | { step: "idle" }
   | { step: "merging"; share: number }
   | { step: "done"; url: string }
-  | { step: "failed" }
+  /** `unloaded` if the tool's own code didn't come. */
+  | { step: "failed"; unloaded: boolean }
 
 export type State = {
   files: File[]
   /** The files that can be merged. The others in the list are still being checked. */
   checked: ReadonlyMap<File, { losses: Loss[] }>
+  /** Files can't be checked for now, as the tool's own code didn't come. */
+  stalled: boolean
   refusals: Refusal[]
   outcome: Outcome
 }
@@ -20,6 +23,9 @@ export type State = {
 export type Action =
   | { type: "listed"; files: File[] }
   | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  /** A check couldn't start. */
+  | { type: "stalled"; file: File }
+  | { type: "retried" }
   | { type: "started" }
   /** What the merge reports back. */
   | { type: "went"; outcome: Outcome }
@@ -27,6 +33,7 @@ export type Action =
 export const initial: State = {
   files: [],
   checked: new Map(),
+  stalled: false,
   refusals: [],
   outcome: { step: "idle" },
 }
@@ -40,6 +47,8 @@ export const reduce = (state: State, action: Action): State => {
         ...state,
         files: action.files,
         refusals: added ? [] : state.refusals,
+        // New files get another try, and with no unchecked one left there is nothing to wait for.
+        stalled: state.stalled && !added && action.files.some((file) => !state.checked.has(file)),
         outcome: { step: "idle" },
       }
     }
@@ -56,6 +65,10 @@ export const reduce = (state: State, action: Action): State => {
       }
       return { ...state, checked: new Map([...state.checked, [file, check]]) }
     }
+    case "stalled":
+      return state.files.includes(action.file) ? { ...state, stalled: true } : state
+    case "retried":
+      return { ...state, stalled: false }
     case "started":
       return { ...state, outcome: { step: "merging", share: 0 } }
     case "went":
@@ -64,10 +77,14 @@ export const reduce = (state: State, action: Action): State => {
   }
 }
 
-export const isChecking = ({ files, checked }: State): boolean =>
-  files.some((file) => !checked.has(file))
+/** The files that nothing is known about yet. */
+export const unchecked = ({ files, checked }: State): File[] =>
+  files.filter((file) => !checked.has(file))
 
-export const canMerge = (state: State): boolean => state.files.length > 1 && !isChecking(state)
+export const isChecking = (state: State): boolean => !state.stalled && unchecked(state).length > 0
+
+export const canMerge = (state: State): boolean =>
+  state.files.length > 1 && unchecked(state).length === 0
 
 /** What the files in the list would lose. */
 export const lossesOf = ({ files, checked }: State): Loss[] => [

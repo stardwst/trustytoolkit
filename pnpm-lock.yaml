@@ -514,6 +514,9 @@ importers:
 
   tools/jpg-to-pdf:
     dependencies:
+      '@trustytoolkit/compress-image':
+        specifier: workspace:*
+        version: link:../compress-image
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system

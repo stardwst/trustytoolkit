@@ -11,6 +11,7 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
+import { hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -49,38 +50,35 @@ const written = (name: string, objects: string[], trailer = ""): Upload => {
 const page1 = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>"
 const catalog = "<< /Type /Catalog /Pages 2 0 R >>"
 
-/** Colors that only a wide screen has all of, in Display P3, as a phone takes photos. */
-const vivid = ["rgb(0, 207, 52)", "rgb(248, 59, 53)"]
+/**
+ * Two colors that only a wide screen has all of, side by side, in Display P3 as a phone takes photos.
+ * Stored, as not every browser can write such a file.
+ */
+const vivid = {
+  jpeg: await readFile(new URL("../../tools/pdf-to-jpg/fixtures/display-p3.jpg", import.meta.url)),
+  size: { width: 64, height: 32 },
+  left: [94, 204, 78],
+  right: [229, 77, 64],
+}
 
 /**
- * A PDF with a Display P3 image twice: as a photo, and as bare pixels. The browser makes the photo,
- * and its color profile is taken from it. `colors` is what the browser itself shows for it.
+ * A PDF with a Display P3 image twice: as a photo, and as bare pixels with the photo's color profile.
+ * `colors` is what the browser itself shows for the photo.
  */
 const wide = async (page: Page) => {
-  const photo = await page.evaluate(async (fills) => {
-    const canvas = new OffscreenCanvas(64, 32)
-    const drawing = canvas.getContext("2d", { colorSpace: "display-p3" })
-    if (drawing === null) throw new Error("There is no canvas.")
-    fills.forEach((fill, index) => {
-      drawing.fillStyle = fill
-      drawing.fillRect(index * 32, 0, 32, 32)
-    })
-    const stored = drawing.getImageData(0, 0, 64, 32, { colorSpace: "display-p3" }).data
-    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 1 })
+  const { jpeg, size, left, right } = vivid
+  const colors = await page.evaluate(async (data) => {
+    const response = await fetch(`data:image/jpeg;base64,${data}`)
     const shown = new OffscreenCanvas(64, 32).getContext("2d")
     if (shown === null) throw new Error("There is no canvas.")
-    shown.drawImage(await createImageBitmap(blob), 0, 0)
-    return {
-      jpeg: [...new Uint8Array(await blob.arrayBuffer())],
-      pixels: [...stored].filter((_, index) => index % 4 !== 3),
-      colors: [16, 48].map((x) => Array.from(shown.getImageData(x, 16, 1, 1).data.subarray(0, 3))),
-    }
-  }, vivid)
+    shown.drawImage(await createImageBitmap(await response.blob()), 0, 0)
+    return [16, 48].map((x) => Array.from(shown.getImageData(x, 16, 1, 1).data.subarray(0, 3)))
+  }, jpeg.toString("base64"))
+  const row = Array.from({ length: size.width }, (_, x) => (x < size.width / 2 ? left : right))
+  const pixels = Array.from({ length: size.height }, () => row.flat()).flat()
 
-  const jpeg = Buffer.from(photo.jpeg)
   // The profile is in one piece, after the part's marker, its length, its name and two numbers.
   const at = jpeg.indexOf("ICC_PROFILE\0")
-  expect(at).toBeGreaterThan(0)
   const profile = jpeg.subarray(at + 14, at - 2 + jpeg.readUInt16BE(at - 2))
 
   const doc = await PDFDocument.create()
@@ -98,7 +96,7 @@ const wide = async (page: Page) => {
   }
   const images = [
     doc.context.stream(jpeg, { ...entries, Filter: "DCTDecode" }),
-    doc.context.flateStream(new Uint8Array(photo.pixels), entries),
+    doc.context.flateStream(new Uint8Array(pixels), entries),
   ]
   const sheet = doc.addPage([64, 64])
   images.forEach((image, index) => {
@@ -112,7 +110,7 @@ const wide = async (page: Page) => {
     )
   })
   const buffer = Buffer.from(await doc.save())
-  return { file: { name: "p3.pdf", mimeType: "application/pdf", buffer }, colors: photo.colors }
+  return { file: { name: "p3.pdf", mimeType: "application/pdf", buffer }, colors }
 }
 
 /** The colors in the middle of the four quarters of a downloaded JPG. */
@@ -338,7 +336,9 @@ describe("PDF to JPG", () => {
         const body = await response.text()
         const changed = body.replace(/parser\.worker-[\w-]+\.js/, "parser.worker-gone.js")
         if (changed !== body) broken += 1
-        await route.fulfill({ response, body: changed })
+        // Or WebKit would still have the broken one at the next try.
+        const headers = { ...response.headers(), "cache-control": "no-store" }
+        await route.fulfill({ response, headers, body: changed })
       })
       await add(page, await pdf("scan.pdf", [a4]))
       await expect(page.getByText("The tool couldn't be loaded.")).toBeVisible()
@@ -374,6 +374,19 @@ describe("PDF to JPG", () => {
       await button(page, "Convert to JPG").click()
       await expect(page.getByText("Page 2 can't be drawn, so no images were made.")).toBeVisible()
       await expect(button(page, "Remove holed.pdf")).toBeVisible()
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("says so, rather than make images of noise", async ({ page, expectAccessible }) => {
+      await hideCanvas(page)
+      await openTool(page, "/pdf-to-jpg")
+      await add(page, await pdf("scan.pdf", [a4]))
+      await expect(
+        page.getByText("This browser blocks pages from making images, so scan.pdf can't"),
+      ).toBeVisible()
+      await expect(button(page, "Convert to JPG")).toHaveCount(0)
+      await expectAccessible()
     })
   })
 

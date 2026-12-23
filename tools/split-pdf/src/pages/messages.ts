@@ -33,6 +33,8 @@ export const pageMessages = {
       keys: "Hold Shift to choose all pages in between. The arrow keys move from page to page.",
     },
     checking: "Checking your PDF…",
+    unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+    retry: "Try again",
     download: "Download",
   },
 }

@@ -5,6 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
+    "./browser": "./src/browser.ts",
+    "./canvas": "./src/canvas.ts",
     "./cn": "./src/cn.ts",
     "./i18n": "./src/i18n.ts",
     "./test": "./src/test.ts",

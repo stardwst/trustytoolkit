@@ -13,6 +13,7 @@ type Props = {
     making: string
     done: string
     failed: string
+    unloaded: string
     download: string
     /** What to say if something of the pages that were left out may still be in the result. */
     unclear?: string
@@ -27,7 +28,9 @@ type Props = {
 export const Result = ({ outcome, messages, hint, isReady, onMake }: Props) => {
   const id = useId()
   const isDone = outcome.step === "done"
-  const status = { idle: hint, working: "", done: messages.done, failed: messages.failed }
+  const failure =
+    outcome.step === "failed" && outcome.unloaded ? messages.unloaded : messages.failed
+  const status = { idle: hint, working: "", done: messages.done, failed: failure }
 
   return (
     <>

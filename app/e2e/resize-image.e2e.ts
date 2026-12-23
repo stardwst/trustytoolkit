@@ -12,6 +12,7 @@ import {
   look,
   namesIn,
   place,
+  turnedPng,
   turnedWebp,
 } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
@@ -67,6 +68,19 @@ describe("Resize Image", () => {
     })
   })
 
+  context("when a PNG only says how to turn it", () => {
+    it("shows its size as people see it, and hands it over upright", async ({ page }) => {
+      await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
+      await expect(page.getByText("200 × 320 pixels")).toBeVisible()
+      await field(page, "Width").fill("100")
+      await button(page, "Resize images").click()
+      const picture = await look(page, await download(page))
+      expect([picture.width, picture.height]).toEqual([100, 160])
+      expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
+      expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
   context("when a person resizes several images by percent", () => {
     it("scales each by itself, and gives all in one ZIP", async ({ page }) => {
       await add(
@@ -74,6 +88,9 @@ describe("Resize Image", () => {
         await draw(page, "a.webp", { width: 300, height: 200 }),
         await draw(page, "b.png", { width: 200, height: 300, look: "logo" }),
       )
+      // Their sizes push down what is below, also from under a pointer that is just being pressed.
+      await expect(page.getByText("300 × 200 pixels")).toBeVisible()
+      await expect(page.getByText("200 × 300 pixels")).toBeVisible()
       await page.getByText("Percent", { exact: true }).click()
       await field(page, "Percent of the original size").fill("25")
       await button(page, "Resize images").click()

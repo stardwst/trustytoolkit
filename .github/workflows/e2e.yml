@@ -14,9 +14,20 @@ concurrency:
 
 jobs:
   e2e:
-    name: E2E
+    name: E2E (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # WebKit takes 8 minutes to test, and a slow package mirror up to 13 to install.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=desktop --project=mobile
+          - browser: firefox
+            projects: --project=firefox
+          - browser: webkit
+            projects: --project=safari --project=iphone
     steps:
       - name: Check Out Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,20 +41,36 @@ jobs:
           require-lockfile: true
 
       - name: Install Browser
-        run: pnpm --filter @trustytoolkit/app exec playwright install --with-deps chromium
+        timeout-minutes: 13
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          install() {
+            timeout --kill-after=10s 6m \
+              pnpm --filter @trustytoolkit/app exec playwright install --with-deps "$BROWSER"
+          }
+          install || {
+            echo "::warning::Installing $BROWSER failed or took too long. Trying again."
+            # It runs as root, so the timeout doesn't end it, and it would lock the next one out. The
+            # packages it has are kept.
+            sudo pkill -x apt-get || true
+            sleep 5
+            sudo dpkg --configure -a
+            install
+          }
 
       # Sign PDF's tests compare what it makes with how another reader draws it.
       - name: Install Poppler
         run: sudo apt-get install --yes --no-install-recommends poppler-utils
 
       - name: Test
-        run: pnpm test:e2e
+        run: pnpm test:e2e -- ${{ matrix.projects }}
 
       - name: Upload Report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: app/playwright-report/
           if-no-files-found: ignore
           retention-days: 7

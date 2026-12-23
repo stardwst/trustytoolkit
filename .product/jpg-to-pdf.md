@@ -23,6 +23,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
   - isn't a JPG, PNG or WebP image
   - is a HEIC photo under another name
   - is damaged
+  - has to be drawn anew, which the browser blocks or is too old to do. JPGs and most PNGs don't need
+    that
   - has the same name and size as one in the list
 
 ### Choosing Pages
@@ -41,11 +43,12 @@ tools online ask people to upload them, and many make the photos blurry or add a
   stays responsive.
 - A single image gives its name to the PDF. Several become `images.pdf`.
 - Changing the list or the pages ends work that is going on and takes an old result away.
-- If it fails, the page says so and keeps the list, so that people can try again.
+- If it fails, the page says so and keeps the list, so that people can try again. It says when that
+  is because the browser lacks something, as an old one may.
 
 ### The PDF
 
-- Photos are upright, the way they were taken.
+- Photos are upright, the way they were taken, in every browser and for every kind of image.
 - A JPG goes in as it is, so it loses no quality and keeps its colors. So does a PNG.
 - Where and with which camera a photo was taken stays out of the PDF. So does the short video that
   some phones add to a photo.

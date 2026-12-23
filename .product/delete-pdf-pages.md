@@ -16,7 +16,10 @@ together with the very pages that they want to keep private.
 - The file is checked first. One that can't be used is named, with the reason: it isn't a PDF, is
   damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
   portfolio, a cover page around other files.
-- Every page is shown with its number and a small preview, which appears as people get to it.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the file and
+  offers to try again.
+- Every page is shown with its number and a small preview, which appears as people get to it. There
+  are none in a browser that hides what a page draws.
 - People choose the pages to delete by clicking or touching them, with a keyboard, or by typing
   numbers and ranges, such as `1-3, 7`. Chosen pages are crossed out and fade.
 - The page says how many pages will be left. At least one has to stay.

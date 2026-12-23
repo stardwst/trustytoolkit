@@ -75,8 +75,15 @@ const Tile = memo((props: TileProps) => {
   const url = usePicture(page, tile, props)
   const isRemoved = isChosen && tone === "remove"
 
-  const choose = ({ target, nativeEvent }: ChangeEvent<HTMLInputElement>) =>
-    onChoose(page, target.checked, nativeEvent instanceof MouseEvent && nativeEvent.shiftKey)
+  /** Firefox says that Shift is held when a mouse clicks, but not when a key does. */
+  const isShiftDown = useRef(false)
+
+  const choose = ({ target, nativeEvent }: ChangeEvent<HTMLInputElement>) => {
+    if (!(nativeEvent instanceof MouseEvent)) return
+    const { shiftKey, detail } = nativeEvent
+    // It counts the clicks of a mouse, so there are none when a key was pressed.
+    onChoose(page, target.checked, shiftKey || (detail === 0 && isShiftDown.current))
+  }
 
   return (
     <li
@@ -96,7 +103,13 @@ const Tile = memo((props: TileProps) => {
         tabIndex={isCurrent ? 0 : -1}
         onChange={choose}
         onFocus={() => onFocus(page)}
-        onKeyDown={onMove}
+        onKeyDown={(event) => {
+          isShiftDown.current = event.shiftKey
+          onMove(event)
+        }}
+        onKeyUp={(event) => {
+          isShiftDown.current = event.shiftKey
+        }}
         className="absolute inset-0 z-1 cursor-pointer appearance-none focus-visible:-outline-offset-2"
       />
       <span className="relative flex aspect-square w-full items-center justify-center">

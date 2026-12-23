@@ -35,6 +35,8 @@ export default defineTool<ConverterMessages>({
         unread: "{file} can't be read. Try to add it again.",
         failed: "{file} couldn't be converted. Check your connection, then add it again.",
       },
+      unsupported:
+        "This browser can't convert {file}, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
       losses: {
         details:
           "An image has hidden details, such as a date or location. They aren't copied to the PNG.",
