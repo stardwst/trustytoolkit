@@ -475,6 +475,7 @@ export const contents: Record<string, Contents> = {
 /** Folders of files that are made from a package's files while the site is built. */
 export const made: Record<string, string> = {
   "design-system/fonts/": "@fontsource-variable/google-sans/files/",
+  "tools/sign-pdf/fonts/": "@fontsource/caveat/files/",
 }
 
 /** Other people's files that are in this repository, by folder. */

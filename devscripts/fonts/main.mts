@@ -1,8 +1,14 @@
 import { fileURLToPath } from "node:url"
 
 import { locales } from "../../utils/src/i18n.ts"
-import { makeFonts } from "./make.mts"
+import { makeFonts, makeHandwriting } from "./make.mts"
 
-const folder = fileURLToPath(new URL("../../design-system/fonts/", import.meta.url))
+const folderIn = (workspace: string): string =>
+  fileURLToPath(new URL(`../../${workspace}/fonts/`, import.meta.url))
 
-console.log(`Made ${(await makeFonts(locales, folder)).join(", ")}`)
+const made = await Promise.all([
+  makeFonts(locales, folderIn("design-system")),
+  makeHandwriting(folderIn("tools/sign-pdf")),
+])
+
+console.log(`Made ${made.flat().join(", ")}`)

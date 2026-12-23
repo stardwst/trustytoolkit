@@ -4,6 +4,7 @@ import { readFile, rm, writeFile } from "node:fs/promises"
 import {
   decodePDFRawStream,
   PDFArray,
+  PDFDict,
   PDFDocument,
   PDFName,
   PDFRawStream,
@@ -54,8 +55,10 @@ const drag = async (page: Page, target: Locator, x: number, y: number) => {
   await page.mouse.up()
 }
 
+const nameField = (page: Page) => page.getByRole("textbox", { name: "Or type your name" })
+
 const typeSignature = async (page: Page, name = "Ann Lee") => {
-  await page.getByRole("textbox", { name: "Or type your name" }).fill(name)
+  await nameField(page).fill(name)
   await button(page, "Use signature").click()
 }
 
@@ -80,6 +83,27 @@ const placedIn = (doc: PDFDocument): Placed[][] =>
       return { left, bottom }
     })
   })
+
+/** Where each line or curve of some SVG path data ends. */
+const pointsOf = (path: string): number[][] =>
+  [...path.matchAll(/[MLQC]([^MLQCZ]*)/g)].map(([, values = ""]) =>
+    (values.match(/-?\d+(?:\.\d+)?/g) ?? []).slice(-2).map(Number),
+  )
+
+/** The same for each outline of the first signature on the first page. */
+const outlinesIn = (doc: PDFDocument): number[][][] => {
+  const drawings = doc.getPage(0).node.Resources()?.lookup(PDFName.of("XObject"), PDFDict)
+  const key = drawings?.keys().find((name) => name.asString().startsWith("/Signature"))
+  const drawing = key && drawings?.lookup(key)
+  if (!(drawing instanceof PDFRawStream)) throw new Error("There is no signature.")
+  const code = Buffer.from(decodePDFRawStream(drawing).decode()).toString("latin1")
+  return code
+    .split(/^f$/m)
+    .map((outline) =>
+      [...outline.matchAll(/(\S+) (\S+) [mlc]$/gm)].map(([, x, y]) => [Number(x), Number(y)]),
+    )
+    .filter((points) => points.length > 0)
+}
 
 const signed = async (page: Page, name = "Lease-signed.pdf") => {
   await button(page, "Sign PDF").click()
@@ -427,7 +451,7 @@ describe("Sign PDF", () => {
     it("says which, and suggests to draw", async ({ page, expectAccessible }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
       await button(page, "Add signature").click()
-      await page.getByRole("textbox", { name: "Or type your name" }).fill("山田")
+      await nameField(page).fill("山田")
       await expect(page.getByText("The handwriting doesn't have “山” and “田”.")).toBeVisible()
       await expect(button(page, "Use signature")).toBeDisabled()
       await expectAccessible()
@@ -437,16 +461,13 @@ describe("Sign PDF", () => {
   context("when the handwriting is still loading", () => {
     it("doesn't take the name until all of it is written", async ({ page, expectAccessible }) => {
       const held = Promise.withResolvers<void>()
-      // The part of the font with "Ł".
-      await page.route(/caveat-latin-ext-.*\.woff/, async (route) => {
+      await page.route(/caveat-latin-ext\..*woff/, async (route) => {
         await held.promise
         await route.continue()
       })
       await choose(page, await upload("Lease.pdf", await lease()))
       await button(page, "Add signature").click()
-      const name = page.getByRole("textbox", { name: "Or type your name" })
-      await name.fill("Jan")
-      await expect(button(page, "Use signature")).toBeEnabled()
+      const name = nameField(page)
       await name.fill("Jan Łęcki")
       await expect(page.getByText("Loading the handwriting…")).toBeVisible()
       await expect(button(page, "Use signature")).toBeDisabled()
@@ -463,16 +484,89 @@ describe("Sign PDF", () => {
       await expect(button(page, "Signature 1").locator("path")).toHaveCount(8)
     })
 
-    it("says so if the font can't be loaded", async ({ page }) => {
-      await page.route(/caveat-latin-ext-.*\.woff/, (route) => route.abort())
+    it("says so if it can't be loaded, and tries again with the next letter", async ({ page }) => {
+      await page.route(/caveat-latin-ext\..*woff/, (route) => route.abort())
       await choose(page, await upload("Lease.pdf", await lease()))
       await button(page, "Add signature").click()
-      const name = page.getByRole("textbox", { name: "Or type your name" })
-      await name.fill("Jan")
-      await expect(button(page, "Use signature")).toBeEnabled()
-      await name.fill("Jan Łęcki")
+      await nameField(page).fill("Jan")
       await expect(page.getByText("The handwriting couldn't be loaded.")).toBeVisible()
       await expect(button(page, "Use signature")).toBeDisabled()
+      await page.unrouteAll()
+      await nameField(page).fill("Jana")
+      await expect(button(page, "Use signature")).toBeEnabled()
+    })
+  })
+
+  context("when a person types their name", () => {
+    /** What the page asks the server for, from now on. */
+    const requestsFrom = (page: Page): string[] => {
+      const asked: string[] = []
+      page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+      return asked
+    }
+
+    const handwriting = [
+      "caveat-cyrillic",
+      "caveat-cyrillic-ext",
+      "caveat-latin",
+      "caveat-latin-ext",
+    ]
+
+    for (const [language, name, lacks] of [
+      ["English", "Ann Lee"],
+      ["Polish", "Łucja Żak"],
+      ["Ukrainian", "Їжак Ґалаґан"],
+      ["Vietnamese", "Ơn Thế", "“Ơ” and “ế”"],
+    ] as const) {
+      it(`asks the server for the same, once, if it is ${language}`, async ({ page }) => {
+        await choose(page, await upload("Lease.pdf", await lease()))
+        await button(page, "Add signature").click()
+        await expect(page.getByRole("dialog", { name: "Your signature" })).toBeVisible()
+        await page.waitForLoadState("networkidle")
+        const asked = requestsFrom(page)
+
+        await nameField(page).pressSequentially(name, { delay: 30 })
+        if (lacks) await expect(page.getByText(`doesn't have ${lacks}.`)).toBeVisible()
+        else await expect(button(page, "Use signature")).toBeEnabled()
+        await page.waitForLoadState("networkidle")
+        const fonts = asked.filter((path) => !path.endsWith(".js"))
+        expect(fonts.map((path) => path.replace(/^\/_astro\/|\..*/g, "")).toSorted()).toEqual(
+          handwriting,
+        )
+        // The program that reads them, which is the same for everyone.
+        expect(asked.length - fonts.length).toBeLessThanOrEqual(1)
+
+        const before = asked.length
+        await nameField(page).fill("Žofie Щука Ann")
+        await expect(button(page, "Use signature")).toBeEnabled()
+        await page.waitForLoadState("networkidle")
+        expect(asked).toHaveLength(before)
+      })
+    }
+
+    it("puts the outlines that they saw into the PDF", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await nameField(page).fill("Ann Łęcka Їжак")
+      await expect(button(page, "Use signature")).toBeEnabled()
+      const pad = page.getByRole("img", { name: "Area to draw your signature in" })
+      const seen = await pad
+        .locator("path")
+        .evaluateAll((paths) => paths.map((path) => path.getAttribute("d") ?? ""))
+      expect(seen).toHaveLength(12)
+      await button(page, "Use signature").click()
+      const { doc } = await signed(page)
+      expect(outlinesIn(doc)).toEqual(seen.map(pointsOf))
+    })
+
+    it("asks for none of it from those who draw", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      const asked = requestsFrom(page)
+      await button(page, "Add signature").click()
+      await drag(page, page.getByRole("img", { name: "Area to draw your signature in" }), 60, 20)
+      await button(page, "Use signature").click()
+      await signed(page)
+      expect(asked.filter((path) => path.includes("caveat"))).toEqual([])
     })
   })
 
