@@ -1,3 +1,4 @@
+import { MakeError } from "./failure.ts"
 import { inspect, type Kind } from "./inspect.ts"
 import { webpOrientation } from "./metadata.ts"
 import { canRead, turn, type Size } from "./pixels.ts"
@@ -30,6 +31,17 @@ export const open = async (file: Blob): Promise<Source | { problem: Problem }> =
   } catch {
     return { problem: "damaged" }
   }
+}
+
+/** Opens a file again, to work on what was checked before. Throws a `MakeError` otherwise. */
+export const reopen = async (file: Blob): Promise<Source> => {
+  const source = await open(file).catch(() => {
+    throw new MakeError("unread")
+  })
+  if (!("problem" in source)) return source
+  if (source.problem === "blocked") throw new MakeError("blocked")
+  // It opened when it was checked, so failing to decode it now points at the device.
+  throw new MakeError(source.problem === "damaged" ? "device" : "changed")
 }
 
 export const check = async (file: Blob): Promise<Check> => {

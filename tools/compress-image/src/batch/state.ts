@@ -1,3 +1,4 @@
+import type { Failure } from "../image/failure.ts"
 import type { Kind } from "../image/inspect.ts"
 import type { Check, Problem } from "../image/open.ts"
 import type { Size } from "../image/pixels.ts"
@@ -8,13 +9,15 @@ export type Refusal = { file: string; problem: Problem | "unread" }
 
 export type Info = Kind & Size
 
+export type Failed = { failed: Failure }
+
 export type State<Result extends Made> = {
   files: File[]
   /** The files that can be worked on. The others in the list are still being checked. */
   checked: ReadonlyMap<File, Info>
   refusals: Refusal[]
   /** What became of each file since the settings last changed. */
-  results: ReadonlyMap<File, Result | "failed">
+  results: ReadonlyMap<File, Result | Failed>
   working: boolean
 }
 
@@ -24,7 +27,7 @@ export type Action<Result extends Made> =
   /** A setting changed, so what was made before is outdated. */
   | { type: "changed" }
   | { type: "started" }
-  | { type: "made"; file: File; result: Result | "failed" }
+  | { type: "made"; file: File; result: Result | Failed }
   | { type: "finished" }
 
 export const initial: State<never> = {
@@ -64,7 +67,7 @@ export const reduce = <Result extends Made>(
       return { ...state, results: new Map(), working: false }
     case "started": {
       // Those that failed get another try.
-      const results = new Map([...state.results].filter(([, result]) => result !== "failed"))
+      const results = new Map([...state.results].filter(([, result]) => !isFailed(result)))
       return { ...state, results, working: true }
     }
     case "made":
@@ -77,12 +80,17 @@ export const reduce = <Result extends Made>(
   }
 }
 
+export const isFailed = (result: Made | Failed): result is Failed => "failed" in result
+
 export const isChecking = ({ files, checked }: State<Made>): boolean =>
   files.some((file) => !checked.has(file))
 
 /** The files that still have to be made, in the order of the list. */
 export const waiting = ({ files, results }: State<Made>): File[] =>
-  files.filter((file) => (results.get(file) ?? "failed") === "failed")
+  files.filter((file) => {
+    const result = results.get(file)
+    return result === undefined || isFailed(result)
+  })
 
 /** The new images, once there is an answer for every file. */
 export const finished = <Result extends Made>({
@@ -93,6 +101,6 @@ export const finished = <Result extends Made>({
   if (working || files.some((file) => !results.has(file))) return []
   return files.flatMap((file) => {
     const result = results.get(file)
-    return result === undefined || result === "failed" ? [] : [{ file, result }]
+    return result === undefined || isFailed(result) ? [] : [{ file, result }]
   })
 }

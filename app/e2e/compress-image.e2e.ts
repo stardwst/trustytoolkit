@@ -149,6 +149,34 @@ describe("Compress Image", () => {
     })
   })
 
+  context("when a file has notes that can't be taken out", () => {
+    it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
+      const photo = await draw(page, "cut.jpg", { width: 300, height: 200 })
+      // A stray byte between its first two parts, which browsers pass over.
+      const second = 4 + photo.buffer.readUInt16BE(4)
+      const parts = [photo.buffer.subarray(0, second), Buffer.of(0), photo.buffer.subarray(second)]
+      await add(page, { ...photo, buffer: Buffer.concat(parts) })
+      // Already under the limit, it would be handed back as it is.
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("can't be taken out, so it isn't handed back")).toBeVisible()
+      await expect(page.getByText("too big for this device")).toHaveCount(0)
+      await expectAccessible()
+    })
+  })
+
+  context("when a codec can't be fetched", () => {
+    it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
+      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
+      await browser.route("**/*.wasm", (route) => route.abort())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("part of the page didn't load")).toBeVisible()
+      await browser.unroute("**/*.wasm")
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+    })
+  })
+
   context("when some files can't be used", () => {
     it("says why, and keeps the others", async ({ page, expectAccessible }) => {
       const sound = await draw(page, "sound.jpg", { width: 300, height: 200 })

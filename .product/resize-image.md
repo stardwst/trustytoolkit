@@ -37,7 +37,9 @@ Many sites that offer it want the photo uploaded first.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes `photo-1200x900.jpg`.
 - The page shows progress and stays responsive. Changing the size ends the work and takes old results
   away. Adding or removing images also ends it, but finished ones stay.
-- If an image fails, the page says which one. The others are still there, and people can try again.
+- If an image fails, the page says which one and why: the file can no longer be read or has changed,
+  part of the page didn't load, or it may be too big for the device. The others are still there, and
+  people can try again.
 
 ### The Resized Image
 

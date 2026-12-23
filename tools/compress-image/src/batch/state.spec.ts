@@ -1,7 +1,16 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Made } from "./protocol.ts"
-import { finished, initial, isChecking, reduce, waiting, type Action, type State } from "./state.ts"
+import {
+  finished,
+  initial,
+  isChecking,
+  reduce,
+  waiting,
+  type Action,
+  type Failed,
+  type State,
+} from "./state.ts"
 
 const a = new File(["a"], "a.jpg")
 const b = new File(["b"], "b.jpg")
@@ -12,7 +21,7 @@ const after = (...actions: Action<Made>[]): State<Made> =>
   actions.reduce<State<Made>>(reduce, initial)
 const listed = (...files: File[]): Action<Made> => ({ type: "listed", files })
 const checked = (file: File): Action<Made> => ({ type: "checked", file, check: info })
-const made = (file: File, what: Made | "failed" = result): Action<Made> => ({
+const made = (file: File, what: Made | Failed = result): Action<Made> => ({
   type: "made",
   file,
   result: what,
@@ -27,7 +36,7 @@ describe("a batch", () => {
   })
 
   context("when a file fails", () => {
-    const state = after(...begun, made(a, "failed"), made(b), { type: "finished" })
+    const state = after(...begun, made(a, { failed: "device" }), made(b), { type: "finished" })
 
     it("still gives the others, and tries that one again", () => {
       expect(finished(state).map(({ file }) => file)).toEqual([b])

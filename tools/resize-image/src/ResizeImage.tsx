@@ -4,7 +4,7 @@ import {
   type Download,
 } from "@trustytoolkit/compress-image/batch/Downloads"
 import type { Made } from "@trustytoolkit/compress-image/batch/protocol"
-import { finished, isChecking, waiting } from "@trustytoolkit/compress-image/batch/state"
+import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/compress-image/batch/state"
 import { useBatch } from "@trustytoolkit/compress-image/batch/useBatch"
 import { rename } from "@trustytoolkit/compress-image/image/names"
 import type { Size } from "@trustytoolkit/compress-image/image/pixels"
@@ -52,7 +52,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
   const { files, checked, refusals, results, working } = state
   const active = files.length > 0
   const checking = isChecking(state)
-  const failed = !working && [...results.values()].includes("failed")
+  const failed = !working && [...results.values()].some(isFailed)
   const hint = useId()
 
   /** What each checked image is now, and what the settings make of it. */
@@ -88,8 +88,8 @@ export const ResizeImage = ({ locale, messages }: Props) => {
     const plan = plans.find((other) => other.file === file)
     const result = results.get(file)
     if (plan === undefined) return null
-    if (result === "failed") {
-      return <p className="text-sm font-medium text-danger">{messages.failedFile}</p>
+    if (result !== undefined && isFailed(result)) {
+      return <p className="text-sm font-medium text-danger">{messages.failures[result.failed]}</p>
     }
     if (result === undefined) {
       const before = dimensions(plan.before)

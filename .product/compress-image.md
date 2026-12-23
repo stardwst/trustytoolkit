@@ -34,7 +34,9 @@ private photos, limit how many they can do, or give little control over what is 
   `photo-compressed.jpg`.
 - The page shows progress and stays responsive. Changing the setting ends the work and takes old
   results away. Adding or removing images also ends it, but finished ones stay.
-- If an image fails, the page says which one. The others are still there, and people can try again.
+- If an image fails, the page says which one and why: the file can no longer be read or has changed,
+  part of the page didn't load, or it may be too big for the device. The others are still there, and
+  people can try again.
 
 ### The Compressed Image
 
@@ -43,6 +45,8 @@ private photos, limit how many they can do, or give little control over what is 
   it. Its file can then be larger than the original, and the page says that it was turned.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file.
+- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
+  handed back as it is, it fails instead, and the page says why.
 
 ### Privacy
 

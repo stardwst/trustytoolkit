@@ -1,3 +1,4 @@
+import { reasonOf } from "../image/failure.ts"
 import { check } from "../image/open.ts"
 import type { Made, Request, Response } from "./protocol.ts"
 
@@ -16,7 +17,11 @@ export const serve = <Goal, Result extends Made>(
   addEventListener("message", ({ data }: MessageEvent<Request<Goal>>) => {
     last = last
       .then(() => run(data))
-      .catch((): Response<Result> => ({ id: data.id, type: "failed" }))
+      .catch((error: unknown): Response<Result> => ({
+        id: data.id,
+        type: "failed",
+        reason: reasonOf(error),
+      }))
       .then((response) => postMessage(response))
   })
 }

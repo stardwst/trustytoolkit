@@ -1,3 +1,4 @@
+import type { Failure } from "../image/failure.ts"
 import type { Format } from "../image/inspect.ts"
 import type { Check } from "../image/open.ts"
 import type { Size } from "../image/pixels.ts"
@@ -13,5 +14,5 @@ export type Request<Goal> = { id: number; job: Job<Goal> }
 export type Response<Result> = { id: number } & (
   | { type: "checked"; check: Check }
   | { type: "made"; result: Result }
-  | { type: "failed" }
+  | { type: "failed"; reason: Failure }
 )

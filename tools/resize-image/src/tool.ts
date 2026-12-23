@@ -56,10 +56,19 @@ const tool = defineTool({
       now: "{dimensions} pixels",
       planned: "{before} → {after} pixels",
       result: "Now {dimensions} pixels, {size}",
-      failedFile: "Couldn't be resized. It may be too big for this device.",
+      failures: {
+        unread: "Couldn't be resized, as the file can't be read. Remove it and add it again.",
+        changed: "Couldn't be resized, as the file has changed. Remove it and add it again.",
+        blocked:
+          "Couldn't be resized, as this browser blocks pages from reading images. Allow canvas access for this site, or use another browser.",
+        metadata:
+          "Couldn't be resized. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
+        load: "Couldn't be resized, as part of the page didn't load. Check your connection and try again.",
+        device: "Couldn't be resized. It may be too big for this device.",
+      },
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
-      failed: "Some images couldn't be resized. You can try those again.",
+      failed: "Some images couldn't be resized. Each of them says why.",
       download: "Download",
       downloadFile: "Download {file}",
       downloadAll: "Download all as ZIP",

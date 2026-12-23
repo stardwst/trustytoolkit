@@ -12,6 +12,7 @@ import startPalette, {
 } from "libimagequant-wasm/wasm/libimagequant_wasm.js"
 import paletteUrl from "libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url"
 
+import { MakeError } from "./failure.ts"
 import { paletteArea, type Pixels } from "./pixels.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -36,7 +37,11 @@ type Codec<Options> = {
 /** Loads a codec when the first picture needs it. */
 const once = <Loaded>(load: () => Promise<Loaded>): (() => Promise<Loaded>) => {
   let loaded: Promise<Loaded> | undefined
-  return () => (loaded ??= load())
+  return () =>
+    (loaded ??= load().catch((error: unknown) => {
+      // Running out of memory is no fault of the connection.
+      throw error instanceof RangeError ? error : new MakeError("load")
+    }))
 }
 
 const jpeg = once<Codec<typeof jpegDefaults>>(() =>

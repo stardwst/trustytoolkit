@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, type Reducer } from "react"
 
+import { reasonOf } from "../image/failure.ts"
 import { createClient, type Client } from "./client.ts"
 import type { Made } from "./protocol.ts"
 import { initial, reduce, waiting, type Action, type State } from "./state.ts"
@@ -56,7 +57,7 @@ export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
       // oxlint-disable-next-line no-await-in-loop
       const result = await work()
         .make(file, goalOf(file))
-        .catch(() => "failed" as const)
+        .catch((error: unknown) => ({ failed: reasonOf(error) }))
       if (current.current !== run) return
       dispatch({ type: "made", file, result })
     }

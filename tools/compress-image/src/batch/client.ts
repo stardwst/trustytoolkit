@@ -1,7 +1,11 @@
+import { MakeError, type Failure } from "../image/failure.ts"
 import type { Check } from "../image/open.ts"
 import type { Job, Made, Request, Response } from "./protocol.ts"
 
-type Pending<Result> = { settle: (response: Response<Result>) => void; fail: () => void }
+type Pending<Result> = {
+  settle: (response: Response<Result>) => void
+  fail: (reason: Failure) => void
+}
 
 export type Client<Goal, Result> = {
   check: (file: File) => Promise<Check>
@@ -18,21 +22,26 @@ export const createClient = <Goal, Result extends Made>(
   let worker: Worker | undefined
   let count = 0
 
-  const stop = () => {
+  const end = (reason: Failure) => {
     worker?.terminate()
     worker = undefined
     const jobs = [...pending.values()]
     pending.clear()
-    jobs.forEach(({ fail }) => fail())
+    jobs.forEach(({ fail }) => fail(reason))
   }
+
+  const stop = () => end("device")
 
   const launch = (): Worker => {
     const started = start()
     started.addEventListener("message", ({ data }: MessageEvent<Response<Result>>) =>
       pending.get(data.id)?.settle(data),
     )
-    // The worker didn't load, or ran out of memory. The next job gets a new one.
-    started.addEventListener("error", stop)
+    // The worker didn't load, or ran out of memory. The next job gets a new one. Only a script
+    // that ran has more to say than that there was an error.
+    started.addEventListener("error", (event) =>
+      end(event instanceof ErrorEvent ? "device" : "load"),
+    )
     return started
   }
 
@@ -47,7 +56,7 @@ export const createClient = <Goal, Result extends Made>(
           if (response.type === "failed" && pending.size === 0) stop()
           resolve(response)
         },
-        fail: () => reject(new Error("The worker stopped.")),
+        fail: (reason) => reject(new MakeError(reason)),
       })
       worker ??= launch()
       worker.postMessage({ id, job } satisfies Request<Goal>)
@@ -61,7 +70,9 @@ export const createClient = <Goal, Result extends Made>(
     },
     make: async (file, goal) => {
       const response = await run({ type: "make", file, goal })
-      if (response.type !== "made") throw new Error("The image couldn't be made.")
+      if (response.type !== "made") {
+        throw new MakeError(response.type === "failed" ? response.reason : "device")
+      }
       return response.result
     },
     stop,

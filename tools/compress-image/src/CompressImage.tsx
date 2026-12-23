@@ -9,7 +9,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { useId, useMemo, useState } from "react"
 
 import { DownloadLink, Downloads, type Download } from "./batch/Downloads.tsx"
-import { finished, isChecking, waiting } from "./batch/state.ts"
+import { finished, isChecking, isFailed, waiting } from "./batch/state.ts"
 import { useBatch } from "./batch/useBatch.ts"
 import type { Compressed, Goal } from "./compress.ts"
 import { rename } from "./image/names.ts"
@@ -33,7 +33,7 @@ export const CompressImage = ({ locale, messages }: Props) => {
   const goal = goalOf(settings)
   const active = files.length > 0
   const checking = isChecking(state)
-  const failed = !working && [...results.values()].includes("failed")
+  const failed = !working && [...results.values()].some(isFailed)
   const hint = useId()
 
   const downloads = useMemo(
@@ -50,8 +50,8 @@ export const CompressImage = ({ locale, messages }: Props) => {
     const result = results.get(file)
     const before = checked.get(file)
     if (result === undefined || before === undefined) return null
-    if (result === "failed") {
-      return <p className="text-sm font-medium text-danger">{messages.failedFile}</p>
+    if (isFailed(result)) {
+      return <p className="text-sm font-medium text-danger">{messages.failures[result.failed]}</p>
     }
     const lines = report({ ...before, size: file.size }, result, goal, messages, locale)
     return (

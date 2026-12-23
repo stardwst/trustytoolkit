@@ -134,7 +134,7 @@ describe("Resize Image", () => {
       await expect(button(page, "Resize images")).toBeEnabled()
       await rm(files[0] ?? "")
       await button(page, "Resize images").click()
-      await expect(page.getByText("Couldn't be resized.")).toBeVisible()
+      await expect(page.getByText("as the file can't be read. Remove it")).toBeVisible()
       await expect(page.getByText("Some images couldn't be resized.")).toBeVisible()
       expect((await download(page, "Download b-100x67.jpg")).name).toBe("b-100x67.jpg")
       await expect(button(page, "Remove a.jpg")).toBeVisible()
