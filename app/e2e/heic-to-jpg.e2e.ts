@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 
 import type { Download, Page } from "@playwright/test"
 
-import { datedCopies, datesIn } from "./pictures.ts"
+import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 const fixtures = new URL("../../tools/heic-to-jpg/fixtures/", import.meta.url)
@@ -182,6 +182,21 @@ describe("HEIC to JPG", () => {
       const [first, second] = await zipped()
       expect(first).toEqual(taken)
       expect(second?.getFullYear()).toBe(year)
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("still gives them the picture, and not noise", async ({ page }) => {
+      await hideCanvas(page)
+      await openTool(page, "/heic-to-jpg")
+      await add(page, heic("IMG_0001.HEIC", arrow))
+      await converted(page)
+      const jpeg = await downloaded(page, "Download JPG")
+      const { width, height, tip, foot } = await shown(page, jpeg)
+      expect([width, height]).toEqual([3024, 4032])
+      expect(tip).toBeGreaterThan(0)
+      expect(foot).toBeGreaterThan(tip * 3)
+      expect(jpeg.includes("ICC_PROFILE")).toBe(true)
     })
   })
 

@@ -68,6 +68,8 @@ photos uploaded, although they are private and often say where they were taken.
 - A JPG can hold up to 64 KB of Exif. Larger details are left out whole.
 - Colors stated as numbers without a color profile are kept for the common kinds, such as Display P3
   and BT.2020. For others, such as logarithmic curves, the page says that the JPG may look different.
+- Some browsers hide what a page draws, to stop fingerprinting, such as Firefox set to resist it.
+  There the JPGs are made another way, which takes longer and more memory.
 
 ## Out of Scope
 

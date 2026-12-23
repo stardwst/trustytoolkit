@@ -1,6 +1,6 @@
 import { utimes, writeFile } from "node:fs/promises"
 
-import type { TestInfo } from "@playwright/test"
+import type { Page, TestInfo } from "@playwright/test"
 
 /** Files with the same content and a date, to add as a person would from their disk. */
 export const datedCopies = (
@@ -38,4 +38,27 @@ export const datesIn = (zip: Buffer): Date[] => {
     )
   }
   return dates
+}
+
+/** What goes before a worker's code: a canvas that answers as one does that resists fingerprinting. */
+const noise = `
+  const noise = (width, height) => {
+    const picture = new ImageData(width, height)
+    picture.data.forEach((_, at) => (picture.data[at] = Math.random() * 256))
+    return picture
+  }
+  OffscreenCanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
+    noise(width, height)
+  const encode = OffscreenCanvas.prototype.convertToBlob
+  OffscreenCanvas.prototype.convertToBlob = function (options) {
+    this.getContext("2d").putImageData(noise(this.width, this.height), 0, 0)
+    return encode.call(this, options)
+  };
+`
+
+export const hideCanvas = async (page: Page): Promise<void> => {
+  await page.context().route(/\/_astro\/worker[^/]*\.js$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: noise + (await response.text()) })
+  })
 }

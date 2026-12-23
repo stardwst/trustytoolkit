@@ -1,3 +1,5 @@
+import encode, { init } from "@jsquash/jpeg/encode.js"
+
 import { rowsOf, type Picture } from "./picture.ts"
 import { Refusal, type Loss, type Output } from "./protocol.ts"
 
@@ -101,6 +103,22 @@ export const flatten = (pixels: Uint8ClampedArray): boolean => {
   return seen
 }
 
+/** Solid colors that differ from pixel to pixel, so that no made-up answer matches them by chance. */
+const known = Uint8ClampedArray.from({ length: 16 * 16 * 4 }, (_, at) =>
+  at % 4 === 3 ? 255 : (at * 67 + (at >> 6) * 29) & 255,
+)
+
+/**
+ * Some browsers keep what is on a canvas from the page, so that it can't be used to tell devices
+ * apart. They answer with noise or a blank picture instead, also when the canvas makes a JPG.
+ */
+const canReadCanvas = (): boolean => {
+  const context = new OffscreenCanvas(16, 16).getContext("2d", { willReadFrequently: true })
+  if (!context) return false
+  context.putImageData(new ImageData(known.slice(), 16), 0, 0)
+  return context.getImageData(0, 0, 16, 16).data.every((value, at) => value === known[at])
+}
+
 type Encoded = { jpeg: Uint8Array<ArrayBuffer>; transparent: boolean }
 
 /** A browser may take a canvas that is too big for it, and leave it empty without an error. */
@@ -128,10 +146,29 @@ const encodeOnCanvas = async (picture: Picture): Promise<Encoded> => {
   return { jpeg: new Uint8Array(await encoded.arrayBuffer()), transparent }
 }
 
+/** For browsers whose canvas can't be trusted. It is slower and takes more memory. */
+const encodeWithoutCanvas = async (picture: Picture): Promise<Encoded> => {
+  const pixels = rowsOf(picture, 0, picture.height)
+  const transparent = flatten(pixels)
+  // Fails as anything else does if the encoder can't be loaded, and not as a lack of memory.
+  await encode(new ImageData(new Uint8ClampedArray(4), 1))
+  try {
+    const image = new ImageData(pixels, picture.width)
+    const jpeg = new Uint8Array(await encode(image, { quality: quality * 100 }))
+    return { jpeg, transparent }
+  } catch {
+    // An encoder that ran out of memory is of no more use.
+    await init()
+    throw new Refusal("size")
+  }
+}
+
 export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
   const { profile, details } = picture
   const kept = details && fits(details) ? details : undefined
-  const { jpeg, transparent } = await encodeOnCanvas(picture)
+  const { jpeg, transparent } = await (canReadCanvas()
+    ? encodeOnCanvas(picture)
+    : encodeWithoutCanvas(picture))
   const losses: Loss[] = []
   if (transparent) losses.push("transparency")
   if (details && !kept) losses.push("unkept")

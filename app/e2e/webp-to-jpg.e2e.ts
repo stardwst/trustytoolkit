@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 
 import type { Page } from "@playwright/test"
 
-import { datedCopies, datesIn } from "./pictures.ts"
+import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /** 64 by 48 pixels. The left is see-through, the middle partly, and the right solid. */
@@ -72,6 +72,27 @@ describe("WebP to JPG", () => {
       expect(all.name).toBe("jpg-images.zip")
       expect(all.bytes.includes("a.jpg")).toBe(true)
       expect(all.bytes.includes("b.jpg")).toBe(true)
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("still gives them the image's colors, and not noise", async ({ page }) => {
+      await add(page, webp("logo.webp"))
+      await expect(page.getByText("Your JPG is ready.")).toBeVisible()
+      const usual = await download(page, () =>
+        page.getByRole("link", { name: "Download JPG" }).click(),
+      )
+      await hideCanvas(page)
+      await openTool(page, "/webp-to-jpg")
+      await add(page, webp("logo.webp"))
+      await expect(page.getByText("Your JPG is ready.")).toBeVisible()
+      const { bytes } = await download(page, () =>
+        page.getByRole("link", { name: "Download JPG" }).click(),
+      )
+      const expected = (await colorsOf(page, usual.bytes)).flat()
+      const found = (await colorsOf(page, bytes)).flat()
+      // Two encoders don't round alike, least of all in a sample this busy. Noise is far further off.
+      found.forEach((value, at) => expect(Math.abs(value - (expected[at] ?? 0))).toBeLessThan(32))
     })
   })
 

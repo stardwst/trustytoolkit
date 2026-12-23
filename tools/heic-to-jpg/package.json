@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@jsquash/jpeg": "catalog:",
     "@trustytoolkit/design-system": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "client-zip": "catalog:",

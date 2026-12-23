@@ -1,6 +1,55 @@
-import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
 
-import { dress, flatten } from "./jpeg.ts"
+import decode, { init as initDecoder } from "@jsquash/jpeg/decode.js"
+import { init as initEncoder } from "@jsquash/jpeg/encode.js"
+import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
+
+import { dress, encodeJpeg, flatten } from "./jpeg.ts"
+
+// Node.js has neither of these. Only the plain parts of ImageData are used.
+vi.stubGlobal(
+  "ImageData",
+  class {
+    constructor(
+      readonly data: Uint8ClampedArray,
+      readonly width: number,
+      readonly height = data.length / 4 / width,
+    ) {}
+  },
+)
+
+/** A canvas that answers with noise, as browsers that hide it do. It can't make a JPG. */
+vi.stubGlobal(
+  "OffscreenCanvas",
+  class {
+    getContext() {
+      return {
+        putImageData: () => {},
+        getImageData: (_x: number, _y: number, width: number, height: number) => ({
+          data: Uint8ClampedArray.from({ length: width * height * 4 }, () => Math.random() * 256),
+        }),
+      }
+    }
+    convertToBlob(): never {
+      throw new Error("The canvas can't be trusted.")
+    }
+  },
+)
+
+const wasm = async (path: string) =>
+  WebAssembly.compile(await readFile(createRequire(import.meta.url).resolve(path)))
+
+await initEncoder(await wasm("@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm"))
+await initDecoder(await wasm("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm"))
+
+/** 16 by 16 pixels of one color. */
+const plainly = (color: number[]) => ({
+  width: 16,
+  height: 16,
+  stride: 64,
+  pixels: Uint8ClampedArray.from({ length: 1024 }, (_, at) => color[at % 4]!),
+})
 
 const text = (value: string): number[] => [...new TextEncoder().encode(value)]
 
@@ -79,6 +128,35 @@ describe("finishing a JPG", () => {
   context("when the details are longer than a JPG can hold", () => {
     it("leaves them out", async () => {
       expect(await bytesOf(dress(plain, { details: new Uint8Array(65_530) }))).toEqual([...plain])
+    })
+  })
+})
+
+describe("making a JPG", () => {
+  context("when the browser hides what is on a canvas", () => {
+    it("makes it without one, with the picture's colors", async () => {
+      const { output, losses } = await encodeJpeg(plainly([200, 30, 40, 255]))
+      const { data } = await decode(await output.blob.arrayBuffer())
+      expect(data[0]).toBeCloseTo(200, -1)
+      expect(data[1]).toBeCloseTo(30, -1)
+      expect(data[2]).toBeCloseTo(40, -1)
+      expect(losses).toEqual([])
+    })
+
+    it("lays see-through pixels on white", async () => {
+      const { output, losses } = await encodeJpeg(plainly([0, 0, 0, 0]))
+      const { data } = await decode(await output.blob.arrayBuffer())
+      expect([data[0], data[1], data[2]]).toEqual([255, 255, 255])
+      expect(losses).toEqual(["transparency"])
+    })
+  })
+
+  context("when the details are longer than a JPG can hold", () => {
+    it("says that they can't be kept, and offers none", async () => {
+      const picture = { ...plainly([1, 2, 3, 255]), details: new Uint8Array(65_528) }
+      const { output, losses } = await encodeJpeg(picture)
+      expect(output.detailed).toBeUndefined()
+      expect(losses).toEqual(["unkept"])
     })
   })
 })

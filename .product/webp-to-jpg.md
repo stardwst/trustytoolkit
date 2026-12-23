@@ -49,6 +49,8 @@ they don't know.
   the first one without a word.
 - Hidden details, such as a date or location, aren't copied. The page says so when an image has them.
 - An image that only its hidden details turn upright stays as browsers show it.
+- Some browsers hide what a page draws, to stop fingerprinting, such as Firefox set to resist it.
+  There the JPGs are made another way, which takes longer and more memory.
 - There is no set limit on size. A device with little memory, or an iPhone with an older iOS, may not
   manage very large images.
 
