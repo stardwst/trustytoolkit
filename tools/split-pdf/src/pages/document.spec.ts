@@ -79,6 +79,20 @@ describe("check", () => {
     })
   })
 
+  context("when a part has a flaw that readers pass over", () => {
+    it.each([
+      "odd-annotation.pdf",
+      "odd-annotations.pdf",
+      "odd-bookmark.pdf",
+      "odd-field.pdf",
+      "odd-font.pdf",
+      "odd-form.pdf",
+      "odd-outlines.pdf",
+    ])("takes the file: %s", async (file) => {
+      expect(await check(await sample(file))).toMatchObject({ signed: false, attachments: false })
+    })
+  })
+
   context("when a part that a tool would keep is there but can't be read", () => {
     it.each([
       "unreadable-form.pdf",
@@ -88,6 +102,13 @@ describe("check", () => {
     ])("says that it is damaged, rather than lose it: %s", async (file) => {
       expect(await check(await sample(file))).toEqual({ problem: "damaged" })
     })
+
+    it.each(["unreadable-annotation.pdf", "unreadable-bookmark.pdf", "unreadable-field.pdf"])(
+      "does so too if it is only one of many: %s",
+      async (file) => {
+        expect(await check(await sample(file))).toEqual({ problem: "damaged" })
+      },
+    )
 
     it("takes the same object stream when all of it can be read", async () => {
       expect(await check(await sample("object-stream.pdf"))).toEqual({ ...sound, pages: 2 })

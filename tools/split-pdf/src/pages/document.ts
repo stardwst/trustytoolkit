@@ -63,7 +63,7 @@ const isDynamic = ({ catalog }: PDFDocument): boolean =>
   catalog.lookupMaybe(name("AcroForm"), PDFDict)?.has(name("XFA")) === true &&
   catalog.lookup(name("NeedsRendering")) === PDFBool.True
 
-const hasAttachments = ({ catalog }: PDFDocument): boolean => {
+export const hasAttachments = ({ catalog }: PDFDocument): boolean => {
   const files = catalog
     .lookupMaybe(name("Names"), PDFDict)
     ?.lookupMaybe(name("EmbeddedFiles"), PDFDict)
@@ -71,9 +71,16 @@ const hasAttachments = ({ catalog }: PDFDocument): boolean => {
   return entriesOf(files, "Names").length > 0 || (linked?.size() ?? 0) > 0
 }
 
-/** Reads a PDF whose pages can be worked on. Throws `Unusable` for any other file. */
-export const open = async (bytes: Uint8Array): Promise<PDFDocument> => {
+/**
+ * Reads a PDF whose pages can be worked on. Throws `Unusable` for any other file. What the tool
+ * doesn't take from the catalog is named in `without`, so that a flaw in it is no reason to refuse.
+ */
+export const open = async (
+  bytes: Uint8Array,
+  without: readonly string[] = [],
+): Promise<PDFDocument> => {
   const doc = await load(bytes)
+  without.forEach((key) => doc.catalog.delete(name(key)))
   if (!tidy(doc) || !isComplete(doc)) throw new Unusable("damaged")
   // A cover page around other files, which are what the document is about.
   if (doc.catalog.has(name("Collection"))) throw new Unusable("portfolio")

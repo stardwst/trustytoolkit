@@ -83,6 +83,26 @@ describe("turn", () => {
     })
   })
 
+  context("when one of many has a flaw that readers pass over", () => {
+    it.each([
+      ["odd-annotation.pdf", "/Subtype /Square"],
+      ["odd-bookmark.pdf", "/Title (Second)"],
+      ["odd-field.pdf", "/V (second VALUE)"],
+    ])("keeps it, for other tools to read too, in %s", async (file, expected) => {
+      const turned = await load(await turn(await sample(file), new Map([[1, 90]])))
+      expect(contentOf(turned)).toContain(expected)
+    })
+  })
+
+  context("when one of many can't be read", () => {
+    it.each(["unreadable-annotation.pdf", "unreadable-bookmark.pdf", "unreadable-field.pdf"])(
+      "fails like the other tools, in %s",
+      async (file) => {
+        await expect(turn(await sample(file), new Map([[1, 90]]))).rejects.toThrow("damaged")
+      },
+    )
+  })
+
   it("keeps links, forms and attached files", async () => {
     const doc = await pdf(2, async (built, [first, second]) => {
       if (!first || !second) return

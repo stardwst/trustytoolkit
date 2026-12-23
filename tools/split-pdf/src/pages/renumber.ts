@@ -86,8 +86,9 @@ export const renumber = (context: PDFContext): Numbered => {
       refs.set(ref, ref)
       return
     }
+    // Nor may a number that only it names, and that nothing has, lead to something now.
     do last += 1
-    while (kept.has(last))
+    while (named.has(last))
     refs.set(ref, PDFRef.of(last))
   })
 
