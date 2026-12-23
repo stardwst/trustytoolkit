@@ -13,7 +13,7 @@ const names = (mode: Mode, ranges = chosen) => partsOf(mode, ranges, report).map
 describe("the files that a split makes", () => {
   it("are one, with all chosen pages in the document's order", () => {
     expect(partsOf("together", chosen.toReversed(), report)).toEqual([
-      { name: "report-7_1-3.pdf", pages: [1, 2, 3, 7] },
+      { name: "report-07_01-03.pdf", pages: [1, 2, 3, 7] },
     ])
     expect(names("together", [])).toEqual([])
   })

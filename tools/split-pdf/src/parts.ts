@@ -24,18 +24,20 @@ export const partsOf = (
   // With zeros in front, so that files sort in the order of their pages.
   const digits = String(count).length
   const number = (page: number) => String(page).padStart(digits, "0")
+  const span = ({ from, to }: Range) =>
+    from === to ? number(from) : `${number(from)}-${number(to)}`
 
   switch (mode) {
     case "together": {
       const pages = inOrder(pagesOf(ranges))
-      const label = write(ranges).replaceAll(", ", "_")
+      const label = ranges.map(span).join("_")
       const name = label.length > longestName ? "pages" : label
       return pages.length === 0 ? [] : [{ name: `${base}-${name}.pdf`, pages }]
     }
     case "ranges": {
       const distinct = new Map(ranges.map((range) => [write([range]), range]))
       return [...distinct.values()].map((range) => ({
-        name: `${base}-${range.from === range.to ? number(range.from) : `${number(range.from)}-${number(range.to)}`}.pdf`,
+        name: `${base}-${span(range)}.pdf`,
         pages: inOrder(pagesOf([range])),
       }))
     }

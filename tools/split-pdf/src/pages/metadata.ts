@@ -16,9 +16,7 @@ export const withoutThumbnails = (stream: PDFRawStream): PDFRawStream => {
   let text: string
   try {
     // One letter for each byte, so that the rest is written back as it was.
-    text = Array.from(decode(stream), (byte) =>
-      String.fromCharCode(byte),
-    ).join("")
+    text = Array.from(decode(stream), (byte) => String.fromCharCode(byte)).join("")
   } catch {
     return stream
   }
