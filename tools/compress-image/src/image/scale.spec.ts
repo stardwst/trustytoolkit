@@ -55,7 +55,49 @@ describe("scale", () => {
     })
   })
 
+  context("when a light detail meets a dark ground, or the other way round", () => {
+    /** A square from 17 to 47 on a ground of 64, so that its edges fall inside new pixels. */
+    const block = (ground: number, detail: number) =>
+      paint(64, 64, (x, y) => {
+        const gray = x >= 17 && x < 47 && y >= 17 && y < 47 ? detail : ground
+        return [gray, gray, gray, 255]
+      })
+    const reds = ({ data }: Pixels) => [...data.filter((_, index) => index % 4 === 0)]
+
+    it("draws no halo around it, smaller or larger", () => {
+      for (const [ground, detail] of [
+        [30, 255],
+        [230, 0],
+      ] as const) {
+        for (const side of [32, 23, 150]) {
+          const values = reds(resized(block(ground, detail), side, side))
+          expect(Math.min(...values)).toBeGreaterThanOrEqual(Math.min(ground, detail) - 1)
+          expect(Math.max(...values)).toBeLessThanOrEqual(Math.max(ground, detail) + 1)
+        }
+      }
+    })
+
+    it("keeps the edge sharp, with one pixel between the two", () => {
+      const across = reds(resized(block(30, 255), 32, 32)).slice(16 * 32 + 5, 16 * 32 + 12)
+      const between = across.filter((value) => value > 40 && value < 245)
+      expect(between).toHaveLength(1)
+      expect(across.at(0)).toBe(30)
+      expect(across.at(-1)).toBe(255)
+    })
+  })
+
   context("when part of the picture is transparent", () => {
+    it("gives a plain color no rim along the edge", () => {
+      const disc = paint(64, 64, (x, y) =>
+        Math.hypot(x - 32, y - 32) < 23 ? [128, 128, 128, 255] : [0, 0, 0, 0],
+      )
+      for (const side of [31, 150]) {
+        const { data } = resized(disc, side, side)
+        const seen = [...data.keys()].filter((at) => at % 4 === 0 && data[at + 3]! > 16)
+        expect(seen.filter((at) => Math.abs(data[at]! - 128) > 1)).toEqual([])
+      }
+    })
+
     it("keeps the invisible color out of the edge", () => {
       const image = paint(32, 32, (x) => (x < 16 ? [255, 0, 0, 255] : [0, 255, 0, 0]))
       const { data } = resized(image, 9, 9)

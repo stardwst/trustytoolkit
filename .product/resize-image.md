@@ -32,7 +32,8 @@ Many sites that offer it want the photo uploaded first.
 
 ### Resizing
 
-- An image stays in its format. Edges stay smooth and details sharp, the same way in every browser.
+- An image stays in its format. Edges stay smooth and details sharp, without a dark or light outline
+  around them, the same way in every browser.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes `photo-1200x900.jpg`.
 - The page shows progress and stays responsive. Changing the size ends the work and takes old results
   away. Adding or removing images also ends it, but finished ones stay.
