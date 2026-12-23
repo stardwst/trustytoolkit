@@ -1,3 +1,5 @@
+import { isLacking } from "@trustytoolkit/utils/browser"
+
 /**
  * Why an image couldn't be made:
  *
@@ -6,9 +8,17 @@
  * - `blocked`: the browser doesn't let the page read pictures.
  * - `metadata`: it would be handed back as it is, but what is noted in it can't be taken out.
  * - `load`: a part of the page didn't arrive, such as a codec while there is no connection.
+ * - `unsupported`: the browser lacks something that the page needs.
  * - `device`: anything else, which in practice is a lack of memory.
  */
-export type Failure = "unread" | "changed" | "blocked" | "metadata" | "load" | "device"
+export type Failure =
+  | "unread"
+  | "changed"
+  | "blocked"
+  | "metadata"
+  | "load"
+  | "unsupported"
+  | "device"
 
 export class MakeError extends Error {
   readonly reason: Failure
@@ -19,5 +29,9 @@ export class MakeError extends Error {
   }
 }
 
-export const reasonOf = (error: unknown): Failure =>
-  error instanceof MakeError ? error.reason : "device"
+export const reasonOf = (error: unknown): Failure => {
+  const reason = error instanceof MakeError ? error.reason : "device"
+  return (reason === "load" || reason === "device") && isLacking("WebAssembly")
+    ? "unsupported"
+    : reason
+}

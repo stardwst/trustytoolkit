@@ -15,6 +15,8 @@ export type State<Result extends Made> = {
   files: File[]
   /** The files that can be worked on. The others in the list are still being checked. */
   checked: ReadonlyMap<File, Info>
+  /** They can't be checked for now, as the tool's own code didn't come. */
+  stalled: boolean
   refusals: Refusal[]
   /** What became of each file since the settings last changed. */
   results: ReadonlyMap<File, Result | Failed>
@@ -24,6 +26,9 @@ export type State<Result extends Made> = {
 export type Action<Result extends Made> =
   | { type: "listed"; files: File[] }
   | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  /** A check couldn't start. */
+  | { type: "stalled"; file: File }
+  | { type: "retried" }
   /** A setting changed, so what was made before is outdated. */
   | { type: "changed" }
   | { type: "started" }
@@ -33,6 +38,7 @@ export type Action<Result extends Made> =
 export const initial: State<never> = {
   files: [],
   checked: new Map(),
+  stalled: false,
   refusals: [],
   results: new Map(),
   working: false,
@@ -48,7 +54,15 @@ export const reduce = <Result extends Made>(
       // Each image stands for itself, so the results of those that stay are still good.
       const results = new Map([...state.results].filter(([file]) => files.includes(file)))
       const added = files.some((file) => !state.files.includes(file))
-      return { ...state, files, results, refusals: added ? [] : state.refusals, working: false }
+      return {
+        ...state,
+        files,
+        results,
+        refusals: added ? [] : state.refusals,
+        // New files get another try, and with no unchecked one left there is nothing to wait for.
+        stalled: state.stalled && !added && files.some((file) => !state.checked.has(file)),
+        working: false,
+      }
     }
     case "checked": {
       const { file, check } = action
@@ -63,6 +77,10 @@ export const reduce = <Result extends Made>(
       }
       return { ...state, checked: new Map([...state.checked, [file, check]]) }
     }
+    case "stalled":
+      return state.files.includes(action.file) ? { ...state, stalled: true } : state
+    case "retried":
+      return { ...state, stalled: false }
     case "changed":
       return { ...state, results: new Map(), working: false }
     case "started": {
@@ -82,8 +100,12 @@ export const reduce = <Result extends Made>(
 
 export const isFailed = (result: Made | Failed): result is Failed => "failed" in result
 
-export const isChecking = ({ files, checked }: State<Made>): boolean =>
-  files.some((file) => !checked.has(file))
+/** The files that nothing is known about yet. */
+export const unchecked = ({ files, checked }: State<Made>): File[] =>
+  files.filter((file) => !checked.has(file))
+
+export const isChecking = (state: State<Made>): boolean =>
+  !state.stalled && unchecked(state).length > 0
 
 /** The files that still have to be made, in the order of the list. */
 export const waiting = ({ files, results }: State<Made>): File[] =>

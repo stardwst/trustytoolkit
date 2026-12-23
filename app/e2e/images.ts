@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { crc32 } from "node:zlib"
 
 import type { Locator, Page } from "@playwright/test"
 
@@ -84,11 +85,24 @@ const riffChunk = (name: string, data: Buffer): Buffer => {
   return Buffer.concat([head, data, Buffer.alloc(data.length % 2)])
 }
 
+/**
+ * The parts of a WebP with the header in front that says which there are. Some browsers write it for
+ * every WebP, and some only when it is needed.
+ */
+const withWebpHeader = (parts: Buffer): Buffer => {
+  const first = parts.toString("latin1", 0, 4)
+  if (first === "VP8X") return Buffer.from(parts)
+  if (first !== "VP8 ") throw new Error(`The WebP starts with ${first}.`)
+  const header = Buffer.alloc(10)
+  // The size of the picture, where it starts, takes 14 bits for each side.
+  header.writeUIntLE((parts.readUInt16LE(14) & 0x3fff) - 1, 4, 3)
+  header.writeUIntLE((parts.readUInt16LE(16) & 0x3fff) - 1, 7, 3)
+  return Buffer.concat([riffChunk("VP8X", header), parts])
+}
+
 /** A WebP that was saved on its side, and says to turn it to the right. */
 export const turnedWebp = ({ buffer, ...file }: Upload): Upload => {
-  // The browser writes the longer header, which also says which other parts there are.
-  if (buffer.toString("latin1", 12, 16) !== "VP8X") throw new Error("The WebP has no header.")
-  const parts = Buffer.from(buffer.subarray(12))
+  const parts = withWebpHeader(buffer.subarray(12))
   parts.writeUInt8(parts.readUInt8(8) | 8, 8)
   const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1])
   const turn = Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0])
@@ -100,6 +114,22 @@ export const add = (page: Page, ...files: Upload[]) =>
   page.locator('input[type="file"]').setInputFiles(files)
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+
+/**
+ * The same PNG, saying that it was saved on its side and has to be turned to the right. Not every
+ * browser does that by itself.
+ */
+export const turnedPng = ({ buffer, ...file }: Upload): Upload => {
+  const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1])
+  const turn = Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0])
+  const content = Buffer.concat([Buffer.from("eXIf"), tiff, turn])
+  const [length, checksum] = [Buffer.alloc(4), Buffer.alloc(4)]
+  length.writeUInt32BE(content.length - 4)
+  checksum.writeUInt32BE(crc32(content))
+  // The first part, about the size and the colors, always ends here.
+  const [head, rest] = [buffer.subarray(0, 33), buffer.subarray(33)]
+  return { ...file, buffer: Buffer.concat([head, length, content, checksum, rest]) }
+}
 
 /** What a link saves: its name and its content. */
 export const saved = async (page: Page, link: Locator): Promise<Upload> => {

@@ -1,12 +1,14 @@
+import { canvasProblem } from "@trustytoolkit/utils/canvas"
+
 import { createWriter } from "./document.ts"
-import { redraw, shrink } from "./draw.ts"
+import { redraw, shrink, type Source } from "./draw.ts"
 import { isWholeJpeg, readJpeg } from "./jpeg.ts"
 import { layOut, placement, type Settings } from "./layout.ts"
 import { formatOf, uprightSize, type Bytes, type Format, type Picture } from "./picture.ts"
 import { isWholePng, readPng } from "./png.ts"
 
 /** Why an image can't be used. */
-export type Problem = "format" | "heic" | "damaged"
+export type Problem = "format" | "heic" | "damaged" | "blocked" | "unsupported"
 
 export type Check = { problem: Problem } | { thumbnail: Blob }
 
@@ -29,14 +31,26 @@ const isWhole = (bytes: Bytes, format: Format): boolean => {
   return format !== "png" || isWholePng(bytes)
 }
 
+/** What goes into the PDF as it is. `undefined` if the browser has to draw the image anew. */
+const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined> => {
+  if (format === "jpeg") return readJpeg(bytes)
+  return format === "png" ? readPng(bytes) : undefined
+}
+
 export const check = async (file: Blob): Promise<Check> => {
   const bytes = await read(file)
   const format = formatOf(bytes)
   if (format === undefined) return { problem: "format" }
   if (format === "heic") return { problem: "heic" }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
+  const source = { file, bytes, format }
+  const problem = canvasProblem()
+  if (problem !== undefined && (await readWhole(source)) === undefined) return { problem }
   try {
-    return { thumbnail: await shrink(file) }
+    if (problem === undefined) return { thumbnail: await shrink(source) }
+    // There is no small picture, or only noise, so the list gets the image itself.
+    ;(await createImageBitmap(file)).close()
+    return { thumbnail: file }
   } catch {
     return { problem: "damaged" }
   }
@@ -45,9 +59,10 @@ export const check = async (file: Blob): Promise<Check> => {
 const pictureOf = async (file: Blob): Promise<Picture> => {
   const bytes = await read(file)
   const format = formatOf(bytes)
-  if (format === "jpeg") return readJpeg(bytes) ?? redraw(file, { lossy: true })
-  if (format === "png") return (await readPng(bytes)) ?? redraw(file, { lossy: false })
-  return redraw(file, { lossy: !keepsPixels(bytes) })
+  if (format === undefined || format === "heic") throw new Error("The file has changed.")
+  const source = { file, bytes, format }
+  const lossy = format === "jpeg" || (format === "webp" && !keepsPixels(bytes))
+  return (await readWhole(source)) ?? redraw(source, { lossy })
 }
 
 /** Puts each image on a page of its own, in order. `report` gets the share done, from 0 to 1. */

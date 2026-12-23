@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
+import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
+import type { Upload } from "./images.ts"
+import { takeAway } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /** A PDF whose pages have widths of 101, 102 and so on, which tell them apart. */
@@ -23,8 +26,6 @@ const fixture = async (name: string): Promise<Upload> => ({
     new URL(`../../tools/split-pdf/src/pages/fixtures/${name}.pdf`, import.meta.url),
   ),
 })
-
-type Upload = Awaited<ReturnType<typeof pdf>>
 
 const choose = (page: Page, file: Upload) =>
   page.locator('input[type="file"]').setInputFiles([file])
@@ -145,6 +146,40 @@ describe("Split PDF", () => {
       // The pages are one stop for the Tab key, however many there are.
       await page.keyboard.press("Tab")
       await expect(button(page, "Split PDF")).toBeFocused()
+    })
+  })
+
+  context("when the browser hides what is on a canvas", () => {
+    it("shows no previews, rather than noise, and still splits", async ({ page }) => {
+      await page.addInitScript(() => {
+        CanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
+          new ImageData(width, height)
+      })
+      await openTool(page, "/split-pdf")
+      await choose(page, await pdf("report.pdf", 3))
+      await tile(page, 2).click()
+      await button(page, "Split PDF").click()
+      expect(await widths(await download(page))).toEqual([102])
+      await expect(page.getByRole("checkbox")).toHaveCount(3)
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(0)
+    })
+  })
+
+  context("when the browser has no canvas off the page", () => {
+    it("still shows previews, as they don't need it", async ({ page }) => {
+      await takeAway(page, "OffscreenCanvas")
+      await openTool(page, "/split-pdf")
+      await choose(page, await pdf("report.pdf", 3))
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(3)
+    })
+  })
+
+  context("when a page uses the common fonts without bringing them along", () => {
+    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
+      const fonts = fontsAskedFor(page)
+      await choose(page, await withCommonFonts())
+      await expect(page.getByRole("listitem").locator("img")).toHaveCount(1)
+      expect(fonts()).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
     })
   })
 

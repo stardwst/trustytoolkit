@@ -26,11 +26,14 @@ export type Outcome =
   | { step: "idle" }
   | { step: "signing" }
   | { step: "done"; url: string }
-  | { step: "failed" }
+  /** `unloaded` if the tool's own code didn't come. */
+  | { step: "failed"; unloaded: boolean }
 
 export type State = {
   paper?: Paper
   refusal?: Refusal
+  /** The paper can't be opened for now, as the tool's own code didn't come. */
+  stalled?: boolean
   /** The page that is shown, counted from 0. */
   page: number
   marks: Mark[]
@@ -43,6 +46,7 @@ export type State = {
 export type Action =
   | { type: "chosen"; file: File | undefined }
   | { type: "refused"; file: File; problem: Refusal["problem"] }
+  | { type: "stalled"; file: File }
   | { type: "opened"; file: File; viewer: Viewer; warnings: Warning[]; covers: Cover[] }
   | { type: "turned"; page: number }
   | { type: "made"; signature: Art }
@@ -72,6 +76,8 @@ export const reduce = (state: State, action: Action): State => {
       const { paper: _, ...rest } = state
       return { ...rest, refusal: { file: action.file.name, problem: action.problem } }
     }
+    case "stalled":
+      return state.paper?.file === action.file ? { ...state, stalled: true } : state
     case "opened": {
       const { file, viewer, warnings, covers } = action
       const paper = { file, viewer, warnings, covers }

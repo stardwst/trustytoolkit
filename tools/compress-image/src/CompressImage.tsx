@@ -27,9 +27,9 @@ const downloadOf = (file: File, { blob, format: type }: Compressed): Download =>
 })
 
 export const CompressImage = ({ locale, messages }: Props) => {
-  const { state, list, change, make } = useBatch<Goal, Compressed>(start)
+  const { state, list, retry, change, make } = useBatch<Goal, Compressed>(start)
   const [settings, setSettings] = useState<Settings>({ mode: "balanced", limit: "500" })
-  const { files, checked, refusals, results, working } = state
+  const { files, checked, stalled, refusals, results, working } = state
   const goal = goalOf(settings)
   const active = files.length > 0
   const checking = isChecking(state)
@@ -68,6 +68,7 @@ export const CompressImage = ({ locale, messages }: Props) => {
 
   const status = () => {
     if (checking) return messages.checking
+    if (stalled) return messages.unloaded
     if (failed) return messages.failed
     if (downloads.length > 0) return files.length === 1 ? messages.doneSingle : messages.done
     return ""
@@ -125,10 +126,17 @@ export const CompressImage = ({ locale, messages }: Props) => {
               </Field>
             )}
             <Actions>
+              {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button
-                variant={downloads.length > 0 ? "outline" : "solid"}
+                variant={downloads.length > 0 || stalled ? "outline" : "solid"}
                 onClick={() => goal && make(() => goal)}
-                disabled={goal === undefined || checking || working || waiting(state).length === 0}
+                disabled={
+                  goal === undefined ||
+                  checking ||
+                  stalled ||
+                  working ||
+                  waiting(state).length === 0
+                }
                 aria-describedby={hint}
               >
                 {messages.compress}

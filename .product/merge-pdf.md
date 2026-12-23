@@ -26,6 +26,8 @@ a watermark.
   - is a form that only Adobe Reader can show
   - has layers that are hidden, on the screen or by a condition, which merging would show
   - is a portfolio, a cover page around other files
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
+  offers to try again.
 
 ### Merging
 

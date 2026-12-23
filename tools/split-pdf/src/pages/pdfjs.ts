@@ -83,6 +83,8 @@ export const openPdf = async (
     disableStream: true,
     BinaryDataFactory: Assets,
     useWorkerFetch: false,
+    // The same standard fonts everywhere. Which ones a device has differs a lot.
+    useSystemFonts: false,
   })
   return { doc: await task.promise, close: () => void task.destroy() }
 }

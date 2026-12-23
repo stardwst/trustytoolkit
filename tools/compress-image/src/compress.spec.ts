@@ -167,6 +167,24 @@ describe("compress", () => {
     })
   })
 
+  context("when a PNG shows sideways", () => {
+    const sideways = { ...image(graphic, 3000), sideways: true }
+
+    it("never hands back the original, however little there is to save", async () => {
+      const larger: Tools = { ...tools(), encode: () => Promise.resolve(new Uint8Array(3500)) }
+      for (const goal of [
+        { strength: "light" },
+        { strength: "balanced" },
+        { strength: "strong" },
+        { limit: 10_000 },
+      ] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(sideways, goal, larger)
+        expect(result).toMatchObject({ kept: false, blob: { size: 3500 } })
+      }
+    })
+  })
+
   context("when there is a limit", () => {
     it("leaves a file alone that is already under it", async () => {
       const result = await compress(image(photo, 9000), { limit: 9000 }, tools())

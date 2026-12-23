@@ -57,6 +57,8 @@ export const open = async (file: File): Promise<Viewer> => {
     data: new Uint8Array(await file.arrayBuffer()),
     BinaryDataFactory: DataFiles,
     useWorkerFetch: false,
+    // The same standard fonts everywhere. Which ones a device has differs a lot.
+    useSystemFonts: false,
   })
   const doc = await task.promise.catch((error: unknown) => {
     void task.destroy()

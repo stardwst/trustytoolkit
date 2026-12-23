@@ -19,6 +19,8 @@ most sites that do this ask people to upload them, or limit how much they can do
   while it lasts. If the download fails, the page says that too, and the file stays for another try.
   That try looks at the file first. If there is something to warn about, it says so and waits for
   another press of **Compress PDF**.
+- An old browser, or one in Lockdown Mode, may lack something that the page needs. The page then
+  says so, and what people can do.
 - A file that can't be used is named, with the reason: it isn't a PDF, is damaged, is protected with
   a password, or can't be read.
 - A file counts as damaged when something that a page needs can't be read, such as its text, a font

@@ -34,6 +34,10 @@ const tool = defineTool({
         format: "{file} isn't a JPG, PNG or WebP image.",
         heic: "{file} is a HEIC photo. Turn it into a JPG first.",
         damaged: "{file} is damaged.",
+        blocked:
+          "This browser blocks pages from reading images, so {file} can't be put into a PDF. Allow canvas access for this site, or use another browser.",
+        unsupported:
+          "This browser is too old to work on images, so {file} can't be put into a PDF. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
       paper: {
@@ -56,6 +60,8 @@ const tool = defineTool({
       download: "Download",
       retry: "Try again",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      unsupported:
+        "The PDF couldn't be created, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
       failed: "The PDF couldn't be created. The images may be too big for this device. Try again.",
     },
   },

@@ -11,13 +11,19 @@ type Output<Handler> = Handler extends (...args: never[]) => Promise<infer Value
 
 type Request = { id: number; name: string; input: unknown }
 
+/** The worker's own code didn't come, so nothing can be said about any file. */
+export class Unloaded extends Error {}
+
+/** `ready` says that the worker's code has loaded, and is sent before anything else. */
+type Message = Response | { type: "ready" }
+
 type Response = { id: number } & (
   | { type: "progress"; share: number }
   | { type: "done"; output: unknown }
   | { type: "failed" }
 )
 
-const reply = (response: Response) => postMessage(response)
+const reply = (message: Message) => postMessage(message)
 
 /** Runs in the worker: does one job after another, so that only one file takes up memory. */
 export const serve = (handlers: Handlers): void => {
@@ -35,6 +41,7 @@ export const serve = (handlers: Handlers): void => {
       .catch((): Response => ({ id: data.id, type: "failed" }))
       .then(reply)
   })
+  reply({ type: "ready" })
 }
 
 export type Client<Jobs> = {
@@ -47,7 +54,7 @@ export type Client<Jobs> = {
   stop: () => void
 }
 
-type Pending = { report: Report; resolve: (output: unknown) => void; fail: () => void }
+type Pending = { report: Report; resolve: (output: unknown) => void; fail: (error: Error) => void }
 
 /** Runs jobs in a worker, which starts, and loads the PDF library, with the first one. */
 export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
@@ -55,15 +62,15 @@ export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
   let worker: Worker | undefined
   let count = 0
 
-  const stop = () => {
+  const end = (error: Error) => {
     worker?.terminate()
     worker = undefined
     const jobs = [...pending.values()]
     pending.clear()
-    jobs.forEach(({ fail }) => fail())
+    jobs.forEach(({ fail }) => fail(error))
   }
 
-  const receive = ({ data }: MessageEvent<Response>) => {
+  const receive = (data: Response) => {
     const job = pending.get(data.id)
     if (data.type === "progress") {
       job?.report(data.share)
@@ -71,14 +78,20 @@ export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
     }
     pending.delete(data.id)
     if (data.type === "done") job?.resolve(data.output)
-    else job?.fail()
+    else job?.fail(new Error("The job failed."))
   }
 
   const open = (): Worker => {
     const started = start()
-    started.addEventListener("message", receive)
+    let loaded = false
+    started.addEventListener("message", ({ data }: MessageEvent<Message>) => {
+      loaded = true
+      if (data.type !== "ready") receive(data)
+    })
     // The worker didn't load, or ran out of memory. The next job gets a new one.
-    started.addEventListener("error", stop)
+    started.addEventListener("error", () =>
+      end(loaded ? new Error("The worker stopped.") : new Unloaded("The worker didn't load.")),
+    )
     return started
   }
 
@@ -89,11 +102,11 @@ export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
         pending.set(count, {
           report,
           resolve: resolve as (output: unknown) => void,
-          fail: () => reject(new Error("The job failed.")),
+          fail: reject,
         })
         worker ??= open()
         worker.postMessage({ id: count, name, input } satisfies Request)
       }),
-    stop,
+    stop: () => end(new Error("The worker stopped.")),
   }
 }

@@ -17,6 +17,8 @@ export type ConverterMessages = ToolMessages & {
     exists: string
   }
   problems: Record<Problem, string>
+  /** Instead of the `failed` problem, when it is the browser that can't do it. */
+  unsupported: string
   /**
    * Said while a result has the loss. One without a text is left unsaid. With `{file}` in it, it
    * is said for each file that has the loss.

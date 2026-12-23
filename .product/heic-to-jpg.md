@@ -26,6 +26,7 @@ photos uploaded, although they are private and often say where they were taken.
   - is a moving picture
   - is too big for the device
   - can't be read, or the converter didn't load
+  - needs something that the browser lacks, as an old one or one in Lockdown Mode may
 
 ### The JPGs
 

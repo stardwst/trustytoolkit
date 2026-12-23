@@ -44,6 +44,15 @@ const placed = (id: number): Action => ({ type: "placed", mark: mark(id) })
 const done: Action = { type: "went", outcome: { step: "done", url: "blob:1" } }
 
 describe("a file", () => {
+  context("when the tool's own code can't be loaded", () => {
+    it("stays, until another is chosen", () => {
+      const stalled = after({ type: "chosen", file }, { type: "stalled", file })
+      expect(stalled).toMatchObject({ paper: { file }, stalled: true })
+      expect(reduce(stalled, { type: "chosen", file: other }).stalled).toBeUndefined()
+      expect(reduce(stalled, { type: "stalled", file: other })).toBe(stalled)
+    })
+  })
+
   context("when it is replaced by another", () => {
     const replaced = after(
       ...opened,

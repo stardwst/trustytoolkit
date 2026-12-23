@@ -52,6 +52,8 @@ const tool = defineTool({
         "This PDF can't be made clearly smaller this way. “Smallest” may still help if it has photos or scans.",
       failed:
         "The file couldn't be compressed. It may be too big for this device. Your original is unchanged.",
+      unsupported:
+        "This browser can't compress PDFs, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
       unloaded:
         "The program that compresses PDFs couldn't be downloaded. Check your connection and try again.",
     },

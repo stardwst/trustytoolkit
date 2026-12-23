@@ -83,7 +83,7 @@ export const SplitPdf = ({ locale, messages }: Props) => {
   return (
     <LocaleProvider locale={locale}>
       <Workspace active={file !== undefined}>
-        <PdfUpload session={pdf} messages={messages} onPick={pdf.pick} />
+        <PdfUpload session={pdf} messages={messages} onPick={pdf.pick} onRetry={pdf.retry} />
         {file && about && <Editor file={file} about={about} pdf={pdf} messages={messages} />}
       </Workspace>
     </LocaleProvider>

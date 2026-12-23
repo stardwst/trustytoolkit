@@ -47,9 +47,9 @@ const downloadOf = (file: File, { blob, format: type, width, height }: Made): Do
 const sides = ["width", "height"] as const
 
 export const ResizeImage = ({ locale, messages }: Props) => {
-  const { state, list, change, make } = useBatch<Size, Made>(start)
+  const { state, list, retry, change, make } = useBatch<Size, Made>(start)
   const [settings, setSettings] = useState<Settings>(initial)
-  const { files, checked, refusals, results, working } = state
+  const { files, checked, stalled, refusals, results, working } = state
   const active = files.length > 0
   const checking = isChecking(state)
   const failed = !working && [...results.values()].some(isFailed)
@@ -113,6 +113,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
 
   const status = () => {
     if (checking) return messages.checking
+    if (stalled) return messages.unloaded
     if (tooLarge) return format(messages.large, { file: tooLarge.file.name })
     if (active && !planned && settings.unit === "pixels") {
       return settings.locked ? messages.empty : messages.emptyBoth
@@ -216,13 +217,15 @@ export const ResizeImage = ({ locale, messages }: Props) => {
             )}
             <Notices messages={notices} />
             <Actions>
+              {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button
-                variant={downloads.length > 0 ? "outline" : "solid"}
+                variant={downloads.length > 0 || stalled ? "outline" : "solid"}
                 onClick={() => make(sizeOf)}
                 disabled={
                   !planned ||
                   tooLarge !== undefined ||
                   checking ||
+                  stalled ||
                   working ||
                   waiting(state).length === 0
                 }

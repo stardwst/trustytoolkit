@@ -12,6 +12,7 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
+import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -193,8 +194,13 @@ describe("Sign PDF", () => {
   })
 
   context("when a person uses a finger", () => {
-    it("draws, and moves the signature, without scrolling the page", async ({ page, isMobile }) => {
+    it("draws, and moves the signature, without scrolling the page", async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
       it.skip(!isMobile, "Only a phone has touch here.")
+      it.skip(browserName !== "chromium", "Playwright can move a finger only in Chromium.")
       const session = await page.context().newCDPSession(page)
       const swipe = async (target: Locator, x: number, y: number) => {
         const [fromX, fromY] = await centerOf(target)
@@ -228,9 +234,23 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a finger may land on the pad or the signature", () => {
+    // What makes a browser leave the finger to the page. The test above sees that it works.
+    it("tells every browser not to scroll from there", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      const pad = page.getByRole("img", { name: "Area to draw your signature in" })
+      await expect(pad).toHaveCSS("touch-action", "none")
+      await typeSignature(page)
+      await expect(button(page, "Signature 1")).toHaveCSS("touch-action", "none")
+    })
+  })
+
   context("when a person uses only the keyboard", () => {
     it("lets them sign by what the page says", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
+      // It is there before it can be used, and a key press doesn't wait for that by itself.
+      await expect(button(page, "Add signature")).toBeEnabled()
       await button(page, "Add signature").press("Enter")
       await page.getByRole("textbox", { name: "Or type your name" }).pressSequentially("Zoë Łęcka")
       await expect(button(page, "Use signature")).toBeEnabled()
@@ -240,6 +260,8 @@ describe("Sign PDF", () => {
       await expect(mark).toBeFocused()
       const line = page.getByRole("combobox", { name: "Put it by a line of text" })
       await line.press("Enter")
+      // It takes over the keyboard a moment after it has opened.
+      await expect(page.getByRole("listbox")).toBeFocused()
       await page.keyboard.type("Sig")
       await page.keyboard.press("Enter")
       await expect(page.getByText(/Signature 1 is by “Signature:”/)).toBeAttached()
@@ -259,6 +281,42 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a device is too slow to keep up with the person", () => {
+    it("leaves the keyboard where they went after a choice", async ({ page }) => {
+      await page.addInitScript(() => {
+        const frame = globalThis.requestAnimationFrame
+        globalThis.requestAnimationFrame = (callback) =>
+          frame(() => void setTimeout(() => frame(callback), 150))
+      })
+      await openTool(page, "/sign-pdf")
+      await choose(page, await upload("Lease.pdf", await lease(3)))
+      await button(page, "Add date").click()
+      const formats = page.getByRole("combobox", { name: "Date format" })
+      await formats.click()
+      await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
+      const field = page.getByRole("textbox", { name: "Page" })
+      await field.click()
+      // Long enough for the list to have taken it back.
+      await page.waitForTimeout(700)
+      await expect(field).toBeFocused()
+
+      await formats.press("Enter")
+      await expect(page.getByRole("listbox")).toBeFocused()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Tab")
+      await page.waitForTimeout(700)
+      await expect(page.getByRole("combobox", { name: "Put it by a line of text" })).toBeFocused()
+    })
+  })
+
+  context("when a contract uses the common fonts without bringing them along", () => {
+    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
+      const fonts = fontsAskedFor(page)
+      await choose(page, await withCommonFonts())
+      await expect.poll(fonts).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
+    })
+  })
+
   context("when a contract has several places to sign", () => {
     it("signs and dates each page that they choose", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease(3)))
@@ -268,7 +326,8 @@ describe("Sign PDF", () => {
       await button(page, "Add date").click()
       await expect(button(page, "Date 1")).toBeFocused()
       await chooseLine(page, "Date:")
-      await page.getByRole("combobox", { name: "Date format" }).click()
+      const formats = page.getByRole("combobox", { name: "Date format" })
+      await formats.click()
       await page.getByRole("option", { name: /^\d{4}-\d\d-\d\d$/ }).click()
 
       await page.getByRole("textbox", { name: "Page" }).fill("3")
@@ -282,6 +341,28 @@ describe("Sign PDF", () => {
       expect(first).toHaveLength(2)
       expect(second).toEqual([])
       expect(third).toHaveLength(1)
+    })
+  })
+
+  context("when a person opens the list of lines", () => {
+    it("shows it in front of the buttons that stay in view", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      const list = page.getByRole("combobox", { name: "Put it by a line of text" })
+      // Leaves the list no room but where the buttons are.
+      await list.evaluate((element) => element.scrollIntoView({ block: "center" }))
+      await list.click()
+      const options = page.getByRole("option")
+      await expect(options.first()).toBeInViewport({ ratio: 1 })
+      const covered = await options.evaluateAll((all) =>
+        all.filter((option) => {
+          const { x, y, width, height } = option.getBoundingClientRect()
+          const top = document.elementFromPoint(x + width / 2, y + height / 2)
+          return top !== null && !option.contains(top)
+        }),
+      )
+      expect(covered).toHaveLength(0)
     })
   })
 

@@ -1,7 +1,7 @@
 import { check, merge } from "./pdf.ts"
-import type { Job, Request, Response } from "./protocol.ts"
+import type { Job, Message, Request, Response } from "./protocol.ts"
 
-const reply = (response: Response) => postMessage(response)
+const reply = (message: Message) => postMessage(message)
 
 const read = async (file: File): Promise<Uint8Array> => new Uint8Array(await file.arrayBuffer())
 
@@ -25,3 +25,5 @@ addEventListener("message", ({ data: { id, job } }: MessageEvent<Request>) => {
     .catch((): Response => ({ id, type: "failed" }))
     .then(reply)
 })
+
+reply({ type: "ready" })

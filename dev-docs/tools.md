@@ -159,6 +159,12 @@ worker starts. `src/client.ts` and `src/worker.ts` in `tools/merge-pdf` show how
 
 The E2E and Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool
 does, and open the page with `openTool`, which waits until the page reacts to people.
+
+The tests run in Chromium, Firefox and WebKit. Before reading pixels from a canvas, ask
+`canvasProblem` in `@trustytoolkit/utils/canvas`, as some browsers answer with noise. When a tool
+fails, ask `isLacking` in `@trustytoolkit/utils/browser` about what the tool needs, to know whether
+the browser is to blame.
+
 Once the tool has specs of its own, add `vitest` and a `"test": "vitest run"` script. Specs that
 render a component also need `jsdom`, `@testing-library/react`, `@testing-library/user-event`, and
 the `vitest.config.ts` and `vitest.setup.ts` that `design-system` has.
