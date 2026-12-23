@@ -5,7 +5,14 @@ import {
 } from "@ark-ui/react/file-upload"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 export type OrderMessages = {
   /** Names the button for screen readers: `Move {file} up`. */
@@ -40,6 +47,10 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   messages: FileUploadMessages
   /** What turned out to be wrong with files after they were picked, in full sentences. */
   problems?: string[]
+  /** An image's address, to show in the list in place of the file icon. The tool makes it small. */
+  thumbnail?: (file: File) => string | undefined
+  /** What a file's row says or offers under its name and size, such as its result. */
+  detail?: (file: File) => ReactNode
 }
 
 /** A held key would go on to press whatever gets focus next. */
@@ -82,9 +93,35 @@ const MoveButton = ({ label, step, disabled, onClick }: MoveButtonProps) => (
   </button>
 )
 
-type FileListProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
+const FileIcon = ({ className }: { className?: string }) => (
+  <svg
+    aria-hidden="true"
+    width="22"
+    height="26"
+    viewBox="0 0 22 26"
+    fill="none"
+    className={cn("shrink-0 text-accent", className)}
+  >
+    <path d="M3 2h10l6 6v16H3zM13 2v7h6M7 13h8M7 17h8" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+)
 
-const FileList = ({ messages, dropzone }: FileListProps) => {
+/** The icon stands in until there is a picture, so that the row keeps its size. */
+const Thumbnail = ({ url }: { url: string | undefined }) => (
+  <span className="mr-2 flex size-12 shrink-0 items-center justify-center">
+    {url === undefined ? (
+      <FileIcon />
+    ) : (
+      <img src={url} alt="" className="max-h-full max-w-full object-contain" />
+    )}
+  </span>
+)
+
+type PickerProps = { messages: FileUploadMessages; dropzone: RefObject<HTMLDivElement | null> }
+
+type FileListProps = PickerProps & Pick<FileUploadProps, "thumbnail" | "detail">
+
+const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
   const { acceptedFiles: files, setFiles } = useFileUploadContext()
   const removes = useRef<(HTMLButtonElement | null)[]>([])
   const orders = useRef<(HTMLDivElement | null)[]>([])
@@ -148,23 +185,15 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
               <span aria-hidden="true" className="shrink-0 pr-2 text-sm text-accent tabular-nums">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <svg
-                aria-hidden="true"
-                width="22"
-                height="26"
-                viewBox="0 0 22 26"
-                fill="none"
-                className="mr-2 hidden shrink-0 text-accent sm:block"
-              >
-                <path
-                  d="M3 2h10l6 6v16H3zM13 2v7h6M7 13h8M7 17h8"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-              </svg>
+              {thumbnail ? (
+                <Thumbnail url={thumbnail(file)} />
+              ) : (
+                <FileIcon className="mr-2 hidden sm:block" />
+              )}
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
                 <Ark.ItemSizeText className="text-sm text-muted" />
+                {detail?.(file)}
               </div>
               <div className="flex shrink-0 justify-end">
                 {messages.order && (
@@ -210,6 +239,23 @@ const FileList = ({ messages, dropzone }: FileListProps) => {
   )
 }
 
+type Duplicate = { onReplace: (file: File) => void }
+
+/** Where one file is taken, one with the same name and size as it takes its place too. */
+const Replacer = ({ onReplace }: Duplicate) => {
+  const { rejectedFiles, clearRejectedFiles } = useFileUploadContext()
+
+  // Ark takes it for the file that is listed already, and turns it away.
+  useLayoutEffect(() => {
+    const same = rejectedFiles.find(({ errors }) => errors.includes("FILE_EXISTS"))
+    if (same === undefined) return
+    clearRejectedFiles()
+    onReplace(same.file)
+  }, [rejectedFiles, clearRejectedFiles, onReplace])
+
+  return null
+}
+
 const Folder = () => (
   <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
     <path d="M2 23V5h9l3 3h10v15Z" fill="#11897e" stroke="#90f5df" strokeWidth="1.5" />
@@ -222,7 +268,7 @@ const Folder = () => (
   </svg>
 )
 
-const Picker = ({ messages, dropzone }: FileListProps) => {
+const Picker = ({ messages, dropzone }: PickerProps) => {
   const { acceptedFiles } = useFileUploadContext()
   const populated = acceptedFiles.length > 0
   const label = populated
@@ -261,8 +307,17 @@ const Picker = ({ messages, dropzone }: FileListProps) => {
 }
 
 /** A place to drop or pick files, and the list of those picked. */
-export const FileUpload = ({ messages, problems, className, ...props }: FileUploadProps) => {
+export const FileUpload = ({
+  messages,
+  problems,
+  thumbnail,
+  detail,
+  className,
+  ...props
+}: FileUploadProps) => {
   const dropzone = useRef<HTMLDivElement>(null)
+  const single = (props.maxFiles ?? 1) === 1
+  const replace = (file: File) => props.onFileAccept?.({ files: [file] })
 
   return (
     <Ark.Root
@@ -275,7 +330,8 @@ export const FileUpload = ({ messages, problems, className, ...props }: FileUplo
       {...props}
     >
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
-      <FileList messages={messages} dropzone={dropzone} />
+      {single && <Replacer onReplace={replace} />}
+      <FileList messages={messages} dropzone={dropzone} thumbnail={thumbnail} detail={detail} />
       <Picker messages={messages} dropzone={dropzone} />
       <Ark.Context>
         {({ rejectedFiles }) => (
