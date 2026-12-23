@@ -1,7 +1,8 @@
 import { PDFHeader } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { bytesOf, contentOf, hex, load, pdf, widthsOf } from "./fixtures.ts"
+import { open } from "./document.ts"
+import { bytesOf, contentOf, hex, load, pdf, sample, widthsOf } from "./fixtures.ts"
 import { write } from "./write.ts"
 
 const textOf = async (blob: Blob) => new TextDecoder("latin1").decode(await bytesOf(blob))
@@ -32,5 +33,19 @@ describe("writing a document", () => {
       expect(text).toMatch(/^%PDF-1\.4/)
       expect(text).not.toMatch(/ObjStm|\/XRef/)
     })
+  })
+
+  context("when an object number was freed and used again", () => {
+    it.each(["reused-number.pdf", "reused-number-1.4.pdf"])(
+      "writes what has it now, from %s",
+      async (file) => {
+        const doc = await open(await sample(file))
+        const text = await textOf(await write(doc.context))
+        expect(text).not.toMatch(/(?<!\d)5 0 obj/)
+        const written = await load(await write(doc.context))
+        expect(contentOf(written)).toContain("/BaseFont /Courier")
+        expect(contentOf(written)).not.toContain("(old thing)")
+      },
+    )
   })
 })

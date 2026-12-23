@@ -74,11 +74,27 @@ const bytesOf = (object: PDFObject): Uint8Array<ArrayBuffer> => {
 }
 
 /**
+ * A number that was freed and used again has a higher generation then. pdf-lib keeps what had the
+ * number before as well, but a file can list only one of them.
+ */
+const dropReplaced = (context: PDFContext): void => {
+  const latest = new Map<number, number>()
+  const objects = context.enumerateIndirectObjects()
+  objects.forEach(([{ objectNumber, generationNumber }]) => {
+    latest.set(objectNumber, Math.max(latest.get(objectNumber) ?? 0, generationNumber))
+  })
+  objects.forEach(([ref]) => {
+    if (ref.generationNumber !== latest.get(ref.objectNumber)) context.delete(ref)
+  })
+}
+
+/**
  * Writes a document. pdf-lib's own way takes minutes for one with many objects, as it looks through
  * all of them for each one, and it needs the memory for a second copy of every picture.
  */
 export const write = async (context: PDFContext): Promise<Blob> => {
   const type = "application/pdf"
+  dropReplaced(context)
   if (!allowsCompression(context.header)) {
     const bytes = await PDFWriter.forContext(context, Number.POSITIVE_INFINITY).serializeToBuffer()
     return new Blob([new Uint8Array(bytes)], { type })
