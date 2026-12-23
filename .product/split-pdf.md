@@ -58,6 +58,8 @@ the whole document to get that part, though it is often private.
   PDF is signed. What a signature looks like stays on its page.
 - What design programs, such as Illustrator, keep to edit the file again isn't in the new files,
   as it can hold every page. Neither are the small pictures of pages in the file's details.
+- The names of all layers are in every new file, also of layers that only pages in other files
+  use.
 - Files attached to the PDF aren't in the new files, and the page says so. Nothing tells which
   pages they belong to.
 - If a page is drawn in a way that hides which pictures or fonts it needs, the new file keeps all

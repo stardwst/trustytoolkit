@@ -50,6 +50,7 @@ together with the very pages that they want to keep private.
 - If a page that stays is drawn in a way that hides which pictures or fonts it needs, the new file
   keeps all that the original lists for that page. In rare files, this can include a picture from a
   deleted page.
+- The names of all layers stay, also of layers that only deleted pages used.
 - Links to deleted pages are taken out, but a table of contents still names them.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
   PDF is signed. What a signature looks like stays on its page.
