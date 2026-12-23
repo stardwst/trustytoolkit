@@ -6,6 +6,9 @@ export type Pixels = Size & { data: Uint8ClampedArray<ArrayBuffer> }
 /** Part of a picture, as high as a few of its rows. */
 export type Strip = Pixels & { top: number }
 
+/** The most pixels that libimagequant takes, so no larger PNG can get a list of colors. */
+export const paletteArea = 16_777_216
+
 /** iPhones refuse a canvas with more than 16 million pixels, so a picture passes through in parts. */
 const area = 4_000_000
 

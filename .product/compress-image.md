@@ -52,6 +52,10 @@ private photos, limit how many they can do, or give little control over what is 
   and has to lose many pixels to fit a small limit.
 - With **Balanced** and **Strong**, a PNG is reduced to 256 or 128 colors, which can show in soft
   gradients and small colored details. One that would lose too much is only packed more tightly.
+- A PNG with more than 16,777,216 pixels, such as one of 6000 × 4000, can't be reduced to a list of
+  colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and every
+  pixel stays. With **Size limit**, if packing isn't enough, it gets no more than that many pixels
+  before its colors are reduced.
 - Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.

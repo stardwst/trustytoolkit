@@ -53,6 +53,9 @@ Many sites that offer it want the photo uploaded first.
 
 - A resized PNG screenshot can be a larger file than the original, as its sharp edges get more
   shades. The page shows the new file's size. Compress Image makes it smaller.
+- A PNG with a list of at most 256 colors stays one where it can. It is saved with full color, and
+  so in a larger file, if the list would lose too much or the new size has more than 16,777,216
+  pixels.
 - Colors beyond the usual range of screens, and extra brightness for HDR screens, are lost.
 - The resolution for printing (DPI) isn't kept. It changes no pixel, but some forms ask for it.
 - A very large photo takes several seconds and may be too much for a phone with little memory. The

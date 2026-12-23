@@ -12,7 +12,7 @@ import startPalette, {
 } from "libimagequant-wasm/wasm/libimagequant_wasm.js"
 import paletteUrl from "libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url"
 
-import type { Pixels } from "./pixels.ts"
+import { paletteArea, type Pixels } from "./pixels.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
 
@@ -61,6 +61,7 @@ const reduce = async (
   { data, width, height }: Pixels,
   { count, quality, least }: { count: number; quality: number; least: number },
 ): Promise<Bytes | undefined> => {
+  if (width * height > paletteArea) return undefined
   await palette()
   const quantizer = new ImageQuantizer()
   try {
@@ -81,7 +82,10 @@ const reduce = async (
   }
 }
 
-/** Writes a picture. `undefined` if a PNG would lose too much with so few colors. */
+/**
+ * Writes a picture. `undefined` if a PNG can't have so few colors: it would lose too much, or has
+ * more than `paletteArea` pixels.
+ */
 export const encode = async (pixels: Pixels, recipe: Recipe): Promise<Bytes | undefined> => {
   const { data, width, height } = pixels
   switch (recipe.format) {

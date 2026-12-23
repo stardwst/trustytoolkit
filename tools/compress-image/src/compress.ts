@@ -1,7 +1,7 @@
 import type { Made } from "./batch/protocol.ts"
 import type { Recipe } from "./image/encode.ts"
 import { types, type Kind } from "./image/inspect.ts"
-import type { Pixels, Size } from "./image/pixels.ts"
+import { paletteArea, type Pixels, type Size } from "./image/pixels.ts"
 import { fit } from "./search.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -114,8 +114,16 @@ const fitLimit = async (
     return sized(bytes, image)
   }
 
+  const sizeAt = (share: number, round = Math.round): Size => ({
+    width: Math.max(1, round(width * share)),
+    height: Math.max(1, round(height * share)),
+  })
+  // A lossy PNG needs a list of colors, which only a picture of at most `paletteArea` can get.
+  const top = kind.format === "png" ? Math.min(1, Math.sqrt(paletteArea / (width * height))) : 1
+  const widest = top < 1 ? scale(pixels, sizeAt(top, Math.floor)) : pixels
+
   // The lowest quality comes first. If even that is too big, there is no use in trying better ones.
-  const rough = await write(pixels, least)
+  const rough = await write(widest, least)
   if (rough.size <= limit) {
     if (kind.format === "png") return { ...rough, kept: false }
     const full = await write(pixels, best)
@@ -126,17 +134,11 @@ const fitLimit = async (
 
   // Fewer pixels in decent quality look better than all of them in a bad one.
   const shrink = (share: number): Promise<Try> =>
-    write(
-      scale(pixels, {
-        width: Math.max(1, Math.round(width * share)),
-        height: Math.max(1, Math.round(height * share)),
-      }),
-      quality.balanced,
-    )
-  const start = Math.min(0.9, Math.sqrt(limit / rough.size) * 0.9)
+    write(scale(pixels, sizeAt(share)), quality.balanced)
+  const start = top * Math.min(0.9, Math.sqrt(limit / rough.size) * 0.9)
   const small = await descend(shrink, start, limit)
   if (small.size > limit) return { ...small, kept: false }
-  const range = { low: small.share, best: small, high: 1, over: rough.size, limit }
+  const range = { low: small.share, best: small, high: top, over: rough.size, limit }
   return { ...(await fit(range, shrink, 4)), kept: false }
 }
 

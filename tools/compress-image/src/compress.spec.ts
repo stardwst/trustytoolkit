@@ -61,6 +61,39 @@ describe("compress", () => {
     })
   })
 
+  context("when a PNG has more pixels than a list of colors can be made for", () => {
+    const large: Image = {
+      kind: graphic,
+      original: new Uint8Array(30_000),
+      pixels: { width: 6000, height: 4000, data: new Uint8ClampedArray() },
+    }
+    const sizes: number[] = []
+    // A file is as large as one for every 1000 pixels, and a list only comes up to 4096 × 4096.
+    const limited: Tools = {
+      encode: (pixels, recipe) => {
+        const area = pixels.width * pixels.height
+        sizes.push(area)
+        const refused = recipe.format === "png" && recipe.colors && area > 4096 * 4096
+        return Promise.resolve(refused ? undefined : new Uint8Array(Math.round(area / 1000)))
+      },
+      repack: (bytes) => Promise.resolve(bytes),
+      scale: (pixels, size) => ({ ...pixels, ...size }),
+    }
+
+    it("keeps its pixels at every strength", async () => {
+      for (const strength of ["light", "balanced", "strong"] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(large, { strength }, limited)
+        expect(result).toMatchObject({ width: 6000, height: 4000, kept: true })
+      }
+    })
+
+    it("loses only as many as a list needs, if that gets it under the limit", async () => {
+      const result = await compress(large, { limit: 20_000 }, limited)
+      expect(result).toMatchObject({ width: 5016, height: 3344, fits: true, kept: false })
+    })
+  })
+
   context("when there is a limit", () => {
     it("leaves a file alone that is already under it", async () => {
       const result = await compress(image(photo, 9000), { limit: 9000 }, tools())
