@@ -16,7 +16,8 @@ jobs:
   e2e:
     name: E2E (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # WebKit takes 8 minutes to test, and a slow package mirror up to 13 to install.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +41,23 @@ jobs:
           require-lockfile: true
 
       - name: Install Browser
-        run: pnpm --filter @trustytoolkit/app exec playwright install --with-deps ${{ matrix.browser }}
+        timeout-minutes: 13
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          install() {
+            timeout --kill-after=10s 6m \
+              pnpm --filter @trustytoolkit/app exec playwright install --with-deps "$BROWSER"
+          }
+          install || {
+            echo "::warning::Installing $BROWSER failed or took too long. Trying again."
+            # It runs as root, so the timeout doesn't end it, and it would lock the next one out. The
+            # packages it has are kept.
+            sudo pkill -x apt-get || true
+            sleep 5
+            sudo dpkg --configure -a
+            install
+          }
 
       - name: Test
         run: pnpm test:e2e -- ${{ matrix.projects }}
