@@ -48,9 +48,11 @@ describe("WebP to PNG", () => {
         page.getByRole("link", { name: "Download PNG" }).click(),
       )
       expect(name).toBe("logo.png")
-      expect(await colorsOf(page, bytes)).toEqual(await colorsOf(page, sample))
+      // The sample's own colors. A browser that shows the WebP rounds the half see-through one.
       const [left, middle, right] = await colorsOf(page, bytes)
-      expect([left?.[3], middle?.[3], right?.[3]]).toEqual([0, 234, 255])
+      expect(left?.[3]).toBe(0)
+      expect(middle).toEqual([120, 120, 208, 234])
+      expect(right).toEqual([240, 120, 160, 255])
     })
   })
 
