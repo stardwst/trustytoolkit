@@ -5,11 +5,21 @@ type Test = (value: mupdf.PDFObject) => boolean
 /** The file that is looked at, and the numbers of its objects that were looked at already. */
 type Look = { doc: mupdf.PDFDocument; bytes: Uint8Array; seen: Set<number> }
 
+/** Whether a value is of any kind but `null`. Each of these looks at what a reference leads to. */
+const isSomething = (value: mupdf.PDFObject): boolean =>
+  value.isDictionary() ||
+  value.isArray() ||
+  value.isName() ||
+  value.isNumber() ||
+  value.isString() ||
+  value.isBoolean()
+
 /**
  * A reference that leads to nothing, as its object is missing or MuPDF can't parse it. Saving writes
- * `null` for it. `isNull` alone says `false` for any reference.
+ * `null` for it. `isNull` says `false` for any reference. `resolve` must not be used to find out, as
+ * saving a document afterwards leaves out the data of its streams.
  */
-const isLost = (value: mupdf.PDFObject): boolean => value.isIndirect() && value.resolve().isNull()
+const isLost = (value: mupdf.PDFObject): boolean => value.isIndirect() && !isSomething(value)
 
 const chunk = 1 << 24
 

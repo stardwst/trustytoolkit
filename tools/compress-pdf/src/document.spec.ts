@@ -3,6 +3,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { check, dropReaderRights, open } from "./document.ts"
 import { bytesOf, type Content, image, name, pdf, photo, place, textOf } from "./fixtures.ts"
+import { outline } from "./pages.ts"
 
 const signature = { Type: "Sig", ByteRange: [0, 1, 2, 3], Contents: PDFString.of("signature") }
 
@@ -208,5 +209,16 @@ describe("check", () => {
       dropReaderRights(doc)
       expect(doc.getTrailer().get("Root", "Perms", "UR3").isNull()).toBe(true)
     })
+  })
+})
+
+describe("open", () => {
+  it("leaves the document whole, to be saved", async () => {
+    const bytes = await pdf((doc, page) => {
+      const mask = image(doc, photo(40, 40, 1), [40, 40], { ColorSpace: "DeviceGray" })
+      place(page, image(doc, photo(40, 40, 3), [40, 40], { SMask: mask }), 40, 40)
+    })
+    const saved = open(bytes).saveToBuffer("garbage=deduplicate,compress,objstms=yes")
+    expect(outline(open(saved.asUint8Array().slice()))).toEqual(outline(open(bytes)))
   })
 })
