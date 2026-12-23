@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from "react"
 
 import type { Check } from "./document.ts"
 import { connect, type Client } from "./jobs.ts"
-import { initial, reduce, type Outcome, type Session } from "./session.ts"
+import { initial, reduce, type Made, type Outcome, type Session } from "./session.ts"
 
 /** Every tool's worker can look at a file before anything is done to it. */
 type Checking = { check: (file: File) => Promise<Check> }
@@ -10,7 +10,7 @@ type Checking = { check: (file: File) => Promise<Check> }
 type Make<Jobs> = (
   run: Client<Jobs>["run"],
   report: (share: number) => void,
-) => Promise<{ blob: Blob; name: string }>
+) => Promise<Omit<Made, "url"> & { blob: Blob }>
 
 export type Pdf<Jobs> = Session & {
   pick: (file: File | undefined) => void
@@ -56,8 +56,8 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
     const result = await job(work().run, (share) =>
       dispatch({ type: "went", outcome: { step: "working", share } }),
     )
-      .then(({ blob, name }): Outcome => {
-        return { step: "done", made: { url: URL.createObjectURL(blob), name } }
+      .then(({ blob, ...made }): Outcome => {
+        return { step: "done", made: { ...made, url: URL.createObjectURL(blob) } }
       })
       .catch((): Outcome => ({ step: "failed" }))
     dispatch({ type: "went", outcome: result })

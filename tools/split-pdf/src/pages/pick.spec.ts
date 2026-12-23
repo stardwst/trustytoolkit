@@ -4,6 +4,8 @@ import {
   PDFDocument,
   PDFHexString,
   PDFName,
+  PDFNumber,
+  PDFStream,
   PDFString,
   type PDFRef,
 } from "@cantoo/pdf-lib"
@@ -23,21 +25,18 @@ const pick = async (doc: PDFDocument, pages: number[], options: Partial<Options>
     pages.map((page) => page - 1),
     { attachments: false, ...options },
   )
-  return load(await write(picked))
+  return load(await write(picked.file))
 }
 
 /** Takes pages, counted from 1, out of a PDF that pdf-lib didn't write. */
 const pickSample = async (file: string, pages: number[]) => {
   const source = await open(await sample(file))
   const picker = createPicker(source)
-  return load(
-    await write(
-      picker(
-        pages.map((page) => page - 1),
-        { attachments: true },
-      ),
-    ),
+  const picked = picker(
+    pages.map((page) => page - 1),
+    { attachments: true },
   )
+  return load(await write(picked.file))
 }
 
 const annotationsOf = (doc: PDFDocument, page: number): PDFDict[] => {
@@ -66,8 +65,8 @@ describe("picking pages", () => {
     const picker = createPicker(await pdf(3))
     const options = { attachments: false }
     const [first, second] = [picker([0], options), picker([1, 2], options)]
-    expect(widthsOf(await load(await write(first)))).toEqual([101])
-    expect(widthsOf(await load(await write(second)))).toEqual([102, 103])
+    expect(widthsOf(await load(await write(first.file)))).toEqual([101])
+    expect(widthsOf(await load(await write(second.file)))).toEqual([102, 103])
   })
 
   context("when all pages share one list of pictures", () => {
@@ -102,15 +101,22 @@ describe("picking pages", () => {
   })
 
   context("when a drawing uses its page's list", () => {
-    it("keeps the whole list, as it can't tell what the drawing needs", async () => {
+    it("keeps what the drawing needs, and nothing else", async () => {
       const doc = await pdf(1, ({ context: objects }, [page]) => {
         const stream = (code: string, dict = {}) =>
           objects.register(objects.stream(code, { Subtype: "Form", BBox: [0, 0, 9, 9], ...dict }))
-        const list = { Outer: stream("/Inner Do"), Inner: stream("% inside", { Resources: {} }) }
+        const list = {
+          Outer: stream("/Middle Do"),
+          Middle: stream("/Inner Do"),
+          Inner: stream("% inside", { Resources: {} }),
+          Other: stream("% Secret", { Resources: {} }),
+        }
         page?.node.set(name("Resources"), objects.obj({ XObject: list }))
         page?.node.set(name("Contents"), objects.register(objects.stream("/Outer Do")))
       })
-      expect(contentOf(await pick(doc, [1]))).toContain("% inside")
+      const content = contentOf(await pick(doc, [1]))
+      expect(content).toContain("% inside")
+      expect(content).not.toContain("% Secret")
     })
   })
 })
@@ -131,6 +137,21 @@ describe("the pictures that a page needs", () => {
     })
   })
 
+  context("when a name in its code has a letter written as a code", () => {
+    it.each([
+      ["of a paragraph style, as LibreOffice writes it", "shared-list-style.pdf"],
+      ["of the picture itself", "shared-list-code.pdf"],
+    ])("are found, and no others, in the name %s", async (_, file) => {
+      expect(picturesOf(await pickSample(file, [1]))).toEqual(["One"])
+    })
+  })
+
+  context("when a drawing with a list of its own shows one without", () => {
+    it("are also those that the inner one takes from the page's list", async () => {
+      expect(picturesOf(await pickSample("shared-list-nested.pdf", [1]))).toEqual(["One", "Outer"])
+    })
+  })
+
   context("when its code is stored in a way that can't be read for certain", () => {
     it("are all that it lists", async () => {
       expect(picturesOf(await pickSample("predictor-tiff.pdf", [1]))).toEqual(["Im1", "Im2"])
@@ -138,9 +159,131 @@ describe("the pictures that a page needs", () => {
   })
 
   context("when a soft mask is a drawing without a list of its own", () => {
-    it("are all that it lists", async () => {
+    it("are those that the mask shows", async () => {
       expect(picturesOf(await pickSample("soft-mask.pdf", [1]))).toEqual(["Im1"])
     })
+  })
+})
+
+describe("a list of pictures for all pages", () => {
+  context("when something on a page that stays has it too", () => {
+    it.each([
+      ["a stamp", "annotation"],
+      ["a state of a checkbox", "checkbox"],
+      ["a pattern", "pattern"],
+      ["a font", "font"],
+      ["a mask", "mask"],
+      ["the form, for its fields", "form"],
+    ])("brings only what the page shows, with %s", async (_, file) => {
+      const content = contentOf(await pickSample(`shared-list-${file}.pdf`, [1]))
+      expect(content).toContain("% FIRST")
+      expect(content).not.toContain("% SECRET")
+    })
+  })
+})
+
+describe("a file from a program that people use", () => {
+  /** What is in all of the file, whether a page leads to it or not. */
+  const partsOf = (doc: PDFDocument) => {
+    const objects = doc.context.enumerateIndirectObjects().map(([, object]) => object)
+    const dicts = objects.flatMap((object) => {
+      if (object instanceof PDFStream) return [object.dict]
+      return object instanceof PDFDict ? [object] : []
+    })
+    const textOf = (dict: PDFDict, key: string): string[] => {
+      const value = dict.lookup(name(key))
+      const isText = value instanceof PDFString || value instanceof PDFHexString
+      return isText ? [value.decodeText()] : []
+    }
+    return {
+      pictures: dicts
+        .filter((dict) => dict.lookup(name("Subtype")) === name("Image"))
+        .map((dict) => dict.lookup(name("Width"), PDFNumber).asNumber()),
+      fonts: dicts
+        .filter((dict) => dict.has(name("FontFile2")))
+        .map((dict) => dict.lookup(name("FontName"), PDFName).decodeText().slice(7)),
+      descriptions: dicts.flatMap((dict) => textOf(dict, "Alt")),
+      chapters: dicts.flatMap((dict) => (dict.has(name("Dest")) ? textOf(dict, "Title") : [])),
+    }
+  }
+  const fonts = ["LiberationSans", "LiberationSerif", "LiberationMono"]
+
+  // Each page has a picture and a font of its own. LibreOffice lists all of them for every page.
+  it.each([1, 2, 3])("gives page %i of LibreOffice's only what is on it", async (page) => {
+    expect(partsOf(await pickSample("libreoffice.pdf", [page]))).toEqual({
+      pictures: [30 + page],
+      fonts: [fonts[page - 1]],
+      descriptions: [`Picture ${page}`],
+      chapters: [`Chapter ${page}`],
+    })
+  })
+
+  it.each([1, 2, 3])("gives page %i of Ghostscript's only what is on it", async (page) => {
+    expect(partsOf(await pickSample("ghostscript.pdf", [page]))).toEqual({
+      pictures: [30 + page],
+      fonts: [fonts[page - 1]],
+      descriptions: [],
+      chapters: [`Chapter ${page}`],
+    })
+  })
+})
+
+describe("what may be left of other pages", () => {
+  const isUnclear = async (file: string, pages: number[]) =>
+    createPicker(await open(await sample(file)))(pages, { attachments: false }).mayHoldMore
+
+  it("is nothing, if it is clear what each page needs", async () => {
+    expect(await isUnclear("libreoffice.pdf", [0])).toBe(false)
+    expect(await isUnclear("shared-list-annotation.pdf", [0])).toBe(false)
+  })
+
+  context("when a page's code can't be read", () => {
+    it("is reported, as the page keeps all that the document lists", async () => {
+      expect(await isUnclear("predictor-tiff.pdf", [0])).toBe(true)
+    })
+
+    it("isn't reported if no page is left out", async () => {
+      expect(await isUnclear("predictor-tiff.pdf", [0, 1])).toBe(false)
+    })
+  })
+
+  context("when a field's parent is wrong, and a picture of another page", () => {
+    it("isn't that picture", async () => {
+      const doc = await pdf(2, ({ context: objects }, [page]) => {
+        const picture = objects.register(objects.stream("% Secret", { Subtype: "Image" }))
+        const field = { Type: "Annot", Subtype: "Widget", Rect: [0, 0, 9, 9], Parent: picture }
+        page?.node.addAnnot(objects.register(objects.obj(field)))
+      })
+      const content = contentOf(await pick(doc, [1]))
+      expect(content).toContain("/Subtype /Widget")
+      expect(content).not.toContain("% Secret")
+    })
+  })
+})
+
+describe("one of many that has a flaw which readers pass over", () => {
+  it("stays, if it is a note", async () => {
+    const picked = await pickSample("odd-annotation.pdf", [1])
+    const [note] = annotationsOf(picked, 1)
+    const look = note?.lookup(name("AP"), PDFDict).lookup(name("N"))
+    expect(String(look)).toContain("/BBox [ 0 0 150 60 ]")
+  })
+
+  it("stays, if it is a bookmark, as do those after it", async () => {
+    const picked = await pickSample("odd-bookmark.pdf", [1, 3])
+    const titles = contentOf(picked).match(/(?<=\/Title \()\w+/g)
+    expect(titles).toEqual(expect.arrayContaining(["First", "Second", "Third"]))
+    // It leads to its page by the page's new number.
+    const second = picked.catalog
+      .lookup(name("Outlines"), PDFDict)
+      .lookup(name("First"), PDFDict)
+      .lookup(name("Next"), PDFDict)
+    expect(second.lookup(name("Dest"), PDFArray).get(0)).toBe(picked.getPage(0).ref)
+  })
+
+  it("stays, if it is a field", async () => {
+    const form = (await pickSample("odd-field.pdf", [1])).getForm()
+    expect(form.getTextField("second").getText()).toBe("second VALUE")
   })
 })
 
@@ -346,6 +489,7 @@ describe("the structure for screen readers", () => {
             Pg: page.ref,
             K: 0,
             ActualText: text,
+            C: `Class${index + 1}`,
           }),
         )
       })
@@ -357,7 +501,12 @@ describe("the structure for screen readers", () => {
       const nums = paragraphs.flatMap((ref, index) => [index, [ref]])
       objects.assign(
         root,
-        objects.obj({ Type: "StructTreeRoot", K: body, ParentTree: { Nums: nums as never } }),
+        objects.obj({
+          Type: "StructTreeRoot",
+          K: body,
+          ParentTree: { Nums: nums as never },
+          ClassMap: { Class1: { O: "Layout" }, Class2: { O: "Layout" } },
+        }),
       )
       catalog.set(name("StructTreeRoot"), root)
       catalog.set(name("MarkInfo"), objects.obj({ Marked: true }))
@@ -373,10 +522,28 @@ describe("the structure for screen readers", () => {
     const tree = root.lookup(name("ParentTree"), PDFDict).lookup(name("Nums"), PDFArray)
     expect(String(tree.get(0))).toBe("1")
     expect(String(tree.lookup(1, PDFArray).lookup(0))).toContain("(Text of page 2)")
+    // The looks of a class may lead to a font.
+    expect(String(root.lookup(name("ClassMap"), PDFDict).keys())).toBe("/Class2")
   })
 })
 
 describe("words that the structure has about no page in particular", () => {
+  it("don't stay either if they are in a file, such as that of a formula", async () => {
+    const doc = await pdf(2, ({ catalog, context: objects }, [page]) => {
+      const root = objects.nextRef()
+      const element = (dict: object) =>
+        objects.register(objects.obj({ Type: "StructElem", P: root, ...dict } as never))
+      const text = element({ S: "P", Pg: page?.ref, K: 0 })
+      const formula = objects.register(objects.stream("Secret", { Type: "EmbeddedFile" }))
+      const file = element({ S: "Formula", AF: [{ Type: "Filespec", EF: { F: formula } }] })
+      objects.assign(root, objects.obj({ Type: "StructTreeRoot", K: [text, file] }))
+      catalog.set(name("StructTreeRoot"), root)
+    })
+    const content = contentOf(await pick(doc, [1]))
+    expect(content).toContain("/S /P")
+    expect(content).not.toContain("Secret")
+  })
+
   it("don't stay, while an empty part without words does", async () => {
     const picked = await pickSample("structure-words.pdf", [1])
     const content = contentOf(picked)

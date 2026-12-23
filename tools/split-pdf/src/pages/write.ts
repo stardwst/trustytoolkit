@@ -87,6 +87,9 @@ const bytesOf = (object: PDFObject): Uint8Array<ArrayBuffer> => {
   return bytes
 }
 
+/** A finished file, and whether something of the pages that aren't in it may be left in it. */
+export type Written = { blob: Blob; mayHoldMore: boolean }
+
 /**
  * Writes a document. pdf-lib's own way takes minutes for one with many objects, as it looks through
  * all of them for each one, and it needs the memory for a second copy of every picture. For old

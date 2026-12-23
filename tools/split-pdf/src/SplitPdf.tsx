@@ -35,7 +35,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
     pdf.make(async (run, report) => {
       const [first] = parts
       const name = parts.length === 1 && first ? first.name : `${baseOf(file.name)}-split.zip`
-      return { blob: await run("split", { file, parts }, report), name }
+      return { ...(await run("split", { file, parts }, report)), name }
     })
 
   return (
@@ -64,6 +64,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
             parts.length === 1
               ? messages.done.one
               : format(messages.done.several, { count: parts.length }),
+          unclear: parts.length === 1 ? messages.unclear.one : messages.unclear.several,
         }}
         hint={hint()}
         isReady={!isSingle && parts.length > 0 && ranges.problem === undefined}

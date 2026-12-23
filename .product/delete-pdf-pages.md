@@ -47,9 +47,12 @@ together with the very pages that they want to keep private.
   hold every page. So are the small pictures of pages in the document's details.
 - The document's title and other details about it stay. So does the name of a chapter whose own page
   is deleted, if bookmarks below it stay.
-- If a page that stays is drawn in a way that hides which pictures or fonts it needs, the new file
-  keeps all that the original lists for that page. In rare files, this can include a picture from a
-  deleted page.
+- In rare files, nothing tells for certain which pictures and fonts a page needs. The new file then
+  keeps all that the original lists for the pages that stay, which can include a picture from a
+  deleted page. The page says so when the file is made.
+- A font that pages share keeps all its letters. They show which letters the whole document used, but
+  not its words.
+- A bookmark that leads to no page at all stays.
 - The names of all layers stay, also of layers that only deleted pages used.
 - Links to deleted pages are taken out, but a table of contents still names them.
 - Digital signatures are no longer valid, because the document changes. The page says this when the

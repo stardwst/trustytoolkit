@@ -33,6 +33,8 @@ const tool = defineTool({
       make: "Delete pages",
       making: "Deleting pages",
       done: "Your PDF is ready.",
+      unclear:
+        "This PDF may still contain parts of the pages you deleted. The original doesn't show clearly what the other pages need, so don't rely on this file to keep them private.",
       failed: "The pages couldn't be deleted. The PDF may be too big for this device. Try again.",
     },
   },
