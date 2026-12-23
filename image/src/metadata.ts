@@ -1,3 +1,4 @@
+import { pngChunk } from "./chunk.ts"
 import { pngChunks, startsWith, webpChunks, type Format } from "./inspect.ts"
 
 export const upright = 1
@@ -98,23 +99,6 @@ const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
     ...parts,
     Uint8Array.of(0xff, 0xd9),
   ])
-}
-
-const checksum = (bytes: Uint8Array): number => {
-  let sum = -1
-  for (const byte of bytes) {
-    sum ^= byte
-    for (let bit = 0; bit < 8; bit += 1) sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0)
-  }
-  return ~sum
-}
-
-const pngChunk = (name: string, data: Uint8Array): Uint8Array => {
-  const chunk = join([new Uint8Array(4), latin(name), data, new Uint8Array(4)])
-  const view = new DataView(chunk.buffer)
-  view.setUint32(0, data.length)
-  view.setInt32(chunk.length - 4, checksum(chunk.subarray(4, -4)))
-  return chunk
 }
 
 /** The parts of a PNG that decide what it looks like. */
