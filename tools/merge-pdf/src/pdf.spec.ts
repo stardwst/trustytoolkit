@@ -401,7 +401,8 @@ describe("merge", () => {
   })
 
   context("when a long document links each page to the next", () => {
-    it("merges it", async () => {
+    // This is about long chains, not speed, and a busy computer needs a while for so many pages.
+    it("merges it", { timeout: 60_000 }, async () => {
       const book = await PDFDocument.create()
       const pages = Array.from({ length: 2000 }, () => book.addPage([300, 200]))
       pages.slice(1).forEach((next, index) => {
