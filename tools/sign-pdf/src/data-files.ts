@@ -5,7 +5,8 @@
 const urls = import.meta.glob<string>(
   [
     "../node_modules/pdfjs-dist/cmaps/*.bcmap",
-    "../node_modules/pdfjs-dist/standard_fonts/*.{pfb,ttf}",
+    "../node_modules/pdfjs-dist/standard_fonts/*.pfb",
+    "../node_modules/@trustytoolkit/utils/fonts/liberation-sans/*.ttf",
     "../node_modules/pdfjs-dist/wasm/{jbig2,openjpeg,qcms_bg}.wasm",
   ],
   { query: "?url&no-inline", import: "default", eager: true },

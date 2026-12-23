@@ -21,7 +21,10 @@ const assets = {
     import: "default",
   }),
   standardFontDataUrl: import.meta.glob<string>(
-    "../../node_modules/pdfjs-dist/standard_fonts/*.{pfb,ttf}",
+    [
+      "../../node_modules/pdfjs-dist/standard_fonts/*.pfb",
+      "../../node_modules/@trustytoolkit/utils/fonts/liberation-sans/*.ttf",
+    ],
     { query: "?url", import: "default" },
   ),
   wasmUrl: import.meta.glob<string>(
