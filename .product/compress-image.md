@@ -28,6 +28,7 @@ private photos, limit how many they can do, or give little control over what is 
 - Each image shows its size before and after, and how much smaller it is.
 - An image stays in its format. A file never comes back larger: when compressing would save less than
   5%, the picture is left as it is, and the page says so if nothing could be saved.
+- A stronger setting never gives a larger file than a lighter one.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes
   `photo-compressed.jpg`.
 - The page shows progress and stays responsive. Changing the setting ends the work and takes old
@@ -50,8 +51,9 @@ private photos, limit how many they can do, or give little control over what is 
 - An image that was compressed well before hardly gets smaller. The page says when that is so.
 - PNG suits screenshots and graphics. A photo saved as PNG stays much larger than it would be as JPG,
   and has to lose many pixels to fit a small limit.
-- With **Balanced** and **Strong**, a PNG is reduced to 256 or 128 colors, which can show in soft
-  gradients and small colored details. One that would lose too much is only packed more tightly.
+- With **Balanced** and **Strong**, a PNG is reduced to 256 colors, and **Strong** may use 128. That
+  can show in soft gradients and small colored details. One that would lose too much, or that packs
+  nearly as small with all its colors, as a soft shadow can, is only packed more tightly.
 - A PNG with more than 16,777,216 pixels, such as one of 6000 × 4000, can't be reduced to a list of
   colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and every
   pixel stays. With **Size limit**, if packing isn't enough, it gets no more than that many pixels

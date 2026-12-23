@@ -53,6 +53,42 @@ describe("compress", () => {
     })
   })
 
+  context("when a PNG is reduced to a list of colors", () => {
+    /** Files of the given sizes: packed, with 256 colors, and with 128. */
+    const sizes = async (packed: number, many: number, few: number) => {
+      const fake: Tools = {
+        ...tools(),
+        encode: (_, recipe) =>
+          Promise.resolve(
+            new Uint8Array(recipe.format === "png" && recipe.colors?.count === 128 ? few : many),
+          ),
+        repack: () => Promise.resolve(new Uint8Array(packed)),
+      }
+      const results = await Promise.all(
+        (["light", "balanced", "strong"] as const).map((strength) =>
+          compress(image(graphic, 20_000), { strength }, fake),
+        ),
+      )
+      return results.map(({ blob, kept }) => [blob.size, kept])
+    }
+
+    it("never lets a stronger setting give a larger file", async () => {
+      expect(await sizes(9000, 4000, 5000)).toEqual([
+        [9000, true],
+        [4000, false],
+        [4000, false],
+      ])
+    })
+
+    it("keeps every pixel unless losing some saves 5% over packing", async () => {
+      expect(await sizes(4000, 3900, 5000)).toEqual([
+        [4000, true],
+        [4000, true],
+        [4000, true],
+      ])
+    })
+  })
+
   context("when a WebP was saved without loss", () => {
     it("stays without loss if that is smaller", async () => {
       const logo: Kind = { format: "webp", lossless: true, palette: false }

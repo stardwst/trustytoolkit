@@ -50,34 +50,50 @@ const smallest = (files: (Bytes | undefined)[]): Bytes | undefined =>
       undefined,
     )
 
-const squeeze = async (
-  { kind, pixels, original }: Image,
+type Squeezed = { bytes: Bytes; kept: boolean }
+
+/**
+ * A PNG is packed more tightly first, which changes no pixel, so every byte it saves is welcome.
+ * Losing colors has to beat that. A list of 128 can make a larger file than one of 256, so a strong
+ * setting tries both.
+ */
+const squeezePng = async (
+  { pixels, original }: Image,
   strength: Strength,
   { encode, repack }: Tools,
-): Promise<{ bytes: Bytes; kept: boolean }> => {
+): Promise<Squeezed> => {
+  const packed = await repack(original)
+  const exact = packed.length < original.length ? packed : original
+  const lists = { light: [], balanced: [colors.balanced], strong: [colors.balanced, colors.strong] }
+  const reduced = smallest(
+    await Promise.all(
+      lists[strength].map((list) => encode(pixels, { format: "png", colors: list })),
+    ),
+  )
+  return reduced && reduced.length < exact.length * worthwhile
+    ? { bytes: reduced, kept: false }
+    : { bytes: exact, kept: true }
+}
+
+const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
+  const { kind, pixels, original } = image
+  if (kind.format === "png") return squeezePng(image, strength, tools)
+  const { format } = kind
+  const { encode } = tools
   const lossy = async (): Promise<Bytes | undefined> => {
-    if (kind.format === "png") {
-      return strength === "light"
-        ? undefined
-        : encode(pixels, { format: "png", colors: colors[strength] })
-    }
     // Flat graphics often get smaller without loss, where a lossy file would also blur them.
     const lossless =
-      kind.format === "webp" && kind.lossless
+      format === "webp" && kind.lossless
         ? await encode(pixels, { format: "webp", quality: "lossless" })
         : undefined
     if (lossless && strength === "light") return lossless
-    return smallest([
-      lossless,
-      await encode(pixels, { format: kind.format, quality: quality[strength] }),
-    ])
+    return smallest([lossless, await encode(pixels, { format, quality: quality[strength] })])
   }
 
   const result = await lossy()
-  if (result && result.length < original.length * worthwhile) return { bytes: result, kept: false }
-  // Packing a PNG more tightly changes no pixel, so every byte it saves is welcome.
-  const packed = kind.format === "png" ? await repack(original) : original
-  return { bytes: packed.length < original.length ? packed : original, kept: true }
+  return result && result.length < original.length * worthwhile
+    ? { bytes: result, kept: false }
+    : { bytes: original, kept: true }
 }
 
 type Try = { size: number; bytes: Bytes } & Size
