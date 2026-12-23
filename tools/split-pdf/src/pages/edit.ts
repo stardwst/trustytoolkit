@@ -127,7 +127,7 @@ export const createDraft = (
       if (object !== undefined) target.assign(ref, clean(object))
     }
     target.header = source.header
-    target.trailerInfo = { Root: root, Info: info, ID: id }
+    target.trailerInfo = { Root: root, Info: info, ID: source.lookup(id) }
     return target
   }
 

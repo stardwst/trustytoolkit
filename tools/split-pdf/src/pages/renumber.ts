@@ -116,12 +116,14 @@ export const renumber = (context: PDFContext): Numbered => {
   }
 
   const { Root, Info, ID } = context.trailerInfo
+  // A trailer has to hold its ID itself, not lead to it.
+  const id = context.lookup(ID)
   return {
     objects: live
       .map(([ref, object]): [PDFRef, PDFObject] => [refs.get(ref) ?? ref, update(object)])
       .toSorted(([a], [b]) => a.objectNumber - b.objectNumber),
     Root: Root && update(Root),
     Info: Info && update(Info),
-    ID,
+    ID: id && update(id),
   }
 }
