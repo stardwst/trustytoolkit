@@ -21,6 +21,8 @@ the signature are among the most private things they have, so an upload is the w
 
 - People draw with a mouse, a finger or a pen, and can undo a stroke or clear them all. Or they type
   their name, which is set in handwriting. That works without drawing, with a keyboard alone.
+- A typed name can be used once all of it is written. While the handwriting loads, the page says so,
+  and it says when it can't be loaded.
 - A typed name can have Latin and Cyrillic letters. For any other, the page names the letters that
   it lacks and suggests to draw.
 - The signature is dark blue ink with nothing behind it, and stays sharp at any size.

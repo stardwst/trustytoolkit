@@ -1,6 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Field, Input } from "@trustytoolkit/design-system/field"
-import { Actions } from "@trustytoolkit/design-system/workspace"
+import { Actions, Status } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useMemo, useState, type RefObject } from "react"
 
@@ -18,23 +18,40 @@ type Props = {
   onUse: (signature: Art) => void
 }
 
-/** Sets a name in handwriting as it is typed. */
-const useWriting = (name: string): Writing | "failed" | undefined => {
+/** How long the handwriting may take before the dialog says that it is waiting for it. */
+const patience = 200
+
+/**
+ * Sets a name in handwriting as it is typed. While the next one is on its way, `writing` is that of
+ * an earlier name, to look at: only a `current` one is the whole of this name. `waiting` is when the
+ * next one takes long enough to say so.
+ */
+const useWriting = (name: string) => {
   const [result, setResult] = useState<{ name: string; writing: Writing | "failed" }>()
+  const [late, setLate] = useState<string>()
+  const current = result?.name === name
 
   useEffect(() => {
     if (name === "") return undefined
-    let current = true
+    let wanted = true
+    const timer = setTimeout(() => setLate(name), patience)
     handwrite(name)
       .catch(() => "failed" as const)
-      .then((writing) => current && setResult({ name, writing }))
+      .then((writing) => {
+        clearTimeout(timer)
+        if (wanted) setResult({ name, writing })
+      })
     return () => {
-      current = false
+      wanted = false
+      clearTimeout(timer)
     }
   }, [name])
 
-  // While the next one is on its way, the last one stays.
-  return name === "" ? undefined : result?.writing
+  return {
+    writing: name === "" ? undefined : result?.writing,
+    current,
+    waiting: name !== "" && !current && late === name,
+  }
 }
 
 /** Where people make their signature, by drawing it or by typing their name. */
@@ -45,12 +62,16 @@ export const SignatureDialog = ({ ref, locale, messages, onUse }: Props) => {
   const title = useId()
 
   const typed = name.trim() !== ""
-  const writing = useWriting(name.trim())
+  const { writing, current, waiting } = useWriting(name.trim())
   const drawn = useMemo(() => draw(strokes), [strokes])
   const written = typeof writing === "object" && "art" in writing ? writing.art : undefined
   const art = typed ? written : drawn
+  // What is on the pad may still be an earlier part of the name.
+  const usable = typed && !current ? undefined : art
 
   const error = () => {
+    // It would be about an earlier name.
+    if (waiting) return undefined
     if (writing === "failed") return messages.unloaded
     if (writing === undefined || !("missing" in writing)) return undefined
     const letters = new Intl.ListFormat(locale).format(writing.missing.map((one) => `“${one}”`))
@@ -60,10 +81,10 @@ export const SignatureDialog = ({ ref, locale, messages, onUse }: Props) => {
   const close = () => ref.current?.close()
 
   const use = () => {
-    if (art === undefined) return
+    if (usable === undefined) return
     // First, as closing gives focus back to the button that opened this.
     close()
-    onUse(art)
+    onUse(usable)
     setStrokes([])
     setName("")
   }
@@ -119,11 +140,12 @@ export const SignatureDialog = ({ ref, locale, messages, onUse }: Props) => {
             maxLength={80}
           />
         </Field>
+        <Status>{waiting ? texts.loading : ""}</Status>
         <Actions>
           <Button variant="outline" onClick={close}>
             {texts.cancel}
           </Button>
-          <Button type="submit" disabled={art === undefined}>
+          <Button type="submit" disabled={usable === undefined}>
             {texts.use}
           </Button>
         </Actions>

@@ -273,6 +273,48 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when the handwriting is still loading", () => {
+    it("doesn't take the name until all of it is written", async ({ page, expectAccessible }) => {
+      const held = Promise.withResolvers<void>()
+      // The part of the font with "Ł".
+      await page.route(/caveat-latin-ext-.*\.woff/, async (route) => {
+        await held.promise
+        await route.continue()
+      })
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      const name = page.getByRole("textbox", { name: "Or type your name" })
+      await name.fill("Jan")
+      await expect(button(page, "Use signature")).toBeEnabled()
+      await name.fill("Jan Łęcki")
+      await expect(page.getByText("Loading the handwriting…")).toBeVisible()
+      await expect(button(page, "Use signature")).toBeDisabled()
+      await expectAccessible()
+      await name.press("Enter")
+      await expect(page.getByRole("dialog", { name: "Your signature" })).toBeVisible()
+      await expect(button(page, "Signature 1")).toHaveCount(0)
+
+      held.resolve()
+      await expect(button(page, "Use signature")).toBeEnabled()
+      await expect(page.getByText("Loading the handwriting…")).toHaveCount(0)
+      await name.press("Enter")
+      // A path for each of the eight letters.
+      await expect(button(page, "Signature 1").locator("path")).toHaveCount(8)
+    })
+
+    it("says so if the font can't be loaded", async ({ page }) => {
+      await page.route(/caveat-latin-ext-.*\.woff/, (route) => route.abort())
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      const name = page.getByRole("textbox", { name: "Or type your name" })
+      await name.fill("Jan")
+      await expect(button(page, "Use signature")).toBeEnabled()
+      await name.fill("Jan Łęcki")
+      await expect(page.getByText("The handwriting couldn't be loaded.")).toBeVisible()
+      await expect(button(page, "Use signature")).toBeDisabled()
+    })
+  })
+
   context("when the PDF already has a digital signature", () => {
     it("warns that it won't be valid", async ({ page, expectAccessible }) => {
       const doc = await lease()

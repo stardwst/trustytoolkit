@@ -57,6 +57,7 @@ const tool = defineTool({
         undo: "Undo",
         clear: "Clear",
         type: "Or type your name",
+        loading: "Loading the handwriting…",
         missing: "The handwriting doesn't have {letters}. Draw your signature instead.",
         use: "Use signature",
         cancel: "Cancel",
