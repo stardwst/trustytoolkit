@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { FileUpload } from "./file-upload.tsx"
 import { LocaleProvider } from "./locale.tsx"
@@ -55,6 +55,27 @@ describe("FileUpload", () => {
       render(<FileUpload messages={messages} />)
       await pick(cat)
       expect(await screen.findByText("cat.png")).toBeTruthy()
+    })
+  })
+
+  context("when one file is taken, and a person picks its namesake", () => {
+    it("takes it in place of the first, every time", async () => {
+      const accept = vi.fn<(details: { files: File[] }) => void>()
+      render(<FileUpload messages={messages} onFileAccept={accept} />)
+      await pick(cat)
+      await screen.findByText("cat.png")
+      const namesakes = ["woem", "meow"].map(
+        (content) => new File([content], "cat.png", { type: "image/png" }),
+      )
+      for (const namesake of namesakes) {
+        // One after another, as a person does.
+        // oxlint-disable-next-line no-await-in-loop
+        await pick(namesake)
+        // oxlint-disable-next-line no-await-in-loop
+        await vi.waitFor(() => expect(accept.mock.lastCall?.[0].files).toEqual([namesake]))
+        expect(accept.mock.lastCall?.[0].files[0]).toBe(namesake)
+      }
+      expect(screen.queryByText("cat.png can't be used")).toBeNull()
     })
   })
 
@@ -138,6 +159,26 @@ describe("FileUpload", () => {
     it("says what", () => {
       render(<FileUpload messages={messages} problems={["cat.png is damaged"]} />)
       expect(screen.getByRole("status").textContent).toBe("cat.png is damaged")
+    })
+  })
+
+  context("when the tool has small pictures of the files", () => {
+    it("shows each in its row, and the file icon until it is there", async () => {
+      const dog = new File(["woof"], "dog.png", { type: "image/png" })
+      const thumbnail = (file: File) => (file === cat ? "blob:cat" : undefined)
+      render(
+        <FileUpload
+          messages={messages}
+          maxFiles={2}
+          acceptedFiles={[cat, dog]}
+          thumbnail={thumbnail}
+        />,
+      )
+      const rows = screen.getAllByRole("listitem")
+      expect(rows[0]?.querySelector("img")?.getAttribute("src")).toBe("blob:cat")
+      // The name is next to it, so a screen reader has nothing to gain from the picture.
+      expect(rows[0]?.querySelector("img")?.alt).toBe("")
+      expect(rows[1]?.querySelector("img")).toBeNull()
     })
   })
 

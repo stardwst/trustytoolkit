@@ -16,6 +16,7 @@ catalog:
   astro: ^7.4.4
   client-zip: ^2.6.0
   libheif-js: ^1.23.7
+  pdfjs-dist: ^6.5.438
   react: ^19.3.1
   react-dom: ^19.3.1
   tailwindcss: ^4.3.5
