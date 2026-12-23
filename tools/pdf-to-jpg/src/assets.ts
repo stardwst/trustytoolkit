@@ -2,6 +2,9 @@
  * What pdf.js needs for some files only: character maps, the standard fonts, decoders for JPEG 2000
  * and JBIG2, and the engine for color profiles. They are part of the site, and each is loaded when a
  * file asks for it.
+ *
+ * XFA forms are off. They would pick letters by their number in Liberation Sans 1, and most have
+ * another number in version 2. Check that before turning them on.
  */
 const addresses = new Map(
   Object.entries(
