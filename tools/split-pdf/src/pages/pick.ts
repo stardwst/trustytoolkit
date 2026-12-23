@@ -107,8 +107,9 @@ export const createPicker = (doc: PDFDocument): Picker => {
       const left = annotations.get(ref) ?? []
       setOrDelete(page, "Annots", left.length > 0 ? context.obj(left) : undefined)
       page.set(name("Parent"), groupRef)
-      // An article that goes on from page to page.
+      // An article that goes on from page to page, and the part of a print job that has the page.
       page.delete(name("B"))
+      page.delete(name("DPart"))
       draft.change(ref, page)
     })
     resources.changed.forEach((stream, ref) => draft.change(ref, stream))
@@ -120,8 +121,8 @@ export const createPicker = (doc: PDFDocument): Picker => {
     setOrDelete(root, "AcroForm", form.form)
     setOrDelete(root, "StructTreeRoot", tags.root)
     if (tags.root === undefined) root.delete(name("MarkInfo"))
-    // Articles again, and what programs keep for themselves, which can be the whole document.
-    ;["Threads", "PieceInfo", "SpiderInfo"].forEach((key) => root.delete(name(key)))
+    // Articles and print jobs again, and what was kept of web pages the document was made from.
+    ;["Threads", "DPartRoot", "SpiderInfo"].forEach((key) => root.delete(name(key)))
 
     const places = targets.named(keeps)
     setOrDelete(root, "Dests", places.dict)
@@ -129,6 +130,9 @@ export const createPicker = (doc: PDFDocument): Picker => {
     if (names !== undefined) {
       const copy = draft.copy(names)
       setOrDelete(copy, "Dests", places.tree)
+      // What leads to the parts of those web pages.
+      copy.delete(name("IDS"))
+      copy.delete(name("URLS"))
       if (!attachments) copy.delete(name("EmbeddedFiles"))
       root.set(name("Names"), copy)
     }

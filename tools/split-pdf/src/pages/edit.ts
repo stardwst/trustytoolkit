@@ -3,12 +3,17 @@ import {
   PDFContext,
   PDFDict,
   PDFInvalidObject,
+  PDFName,
   PDFNull,
   PDFRawStream,
   PDFRef,
   PDFStream,
   type PDFObject,
 } from "@cantoo/pdf-lib"
+
+import { withoutThumbnails } from "./metadata.ts"
+
+const name = PDFName.of
 
 /**
  * A new document made of a source's objects, some of them changed. The source stays as it is, so
@@ -33,6 +38,20 @@ export type Draft = Edit & {
    * What leads to an object that `isGone` is taken out.
    */
   finish: (root: PDFRef, isGone: (ref: PDFRef) => boolean) => PDFContext
+}
+
+/**
+ * Whether a program may keep data of its own here, to edit the file again. Such data can be the
+ * whole document, with the pages that are gone.
+ */
+const holdsPrivateData = (dict: PDFDict): boolean => {
+  const type = dict.lookup(name("Type"))
+  return (
+    type === name("Page") ||
+    type === name("Template") ||
+    type === name("Catalog") ||
+    dict.lookup(name("Subtype")) === name("Form")
+  )
 }
 
 const reference = /(\d+)\s+(\d+)\s+R\b/g
@@ -71,8 +90,9 @@ export const createDraft = (
     const clean = <T extends PDFObject>(object: T): PDFObject => {
       if (object instanceof PDFDict) {
         const before = object.entries()
+        const isPrivate = (key: PDFName) => key === name("PieceInfo") && holdsPrivateData(object)
         const after = before
-          .filter(([, value]) => isUsable(value))
+          .filter(([key, value]) => !isPrivate(key) && isUsable(value))
           .map(([key, value]) => [key, clean(value)] as const)
         const isSame =
           after.length === before.length &&
@@ -86,10 +106,11 @@ export const createDraft = (
         return after.every((value, index) => value === before[index]) ? object : source.obj(after)
       }
       if (object instanceof PDFStream) {
-        const dict = clean(object.dict)
-        return dict !== object.dict && dict instanceof PDFDict && object instanceof PDFRawStream
-          ? PDFRawStream.of(dict, object.contents)
-          : object
+        const stream = object instanceof PDFRawStream ? withoutThumbnails(object) : object
+        const dict = clean(stream.dict)
+        return dict !== stream.dict && dict instanceof PDFDict && stream instanceof PDFRawStream
+          ? PDFRawStream.of(dict, stream.contents)
+          : stream
       }
       if (object instanceof PDFInvalidObject) refsIn(object).forEach(isUsable)
       return object

@@ -9,7 +9,8 @@ import {
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { addField, addLink, contentOf, hex, load, pdf, save, widthsOf } from "./fixtures.ts"
+import { open } from "./document.ts"
+import { addField, addLink, contentOf, hex, load, pdf, sample, save, widthsOf } from "./fixtures.ts"
 import { createPicker, type Options } from "./pick.ts"
 import { write } from "./write.ts"
 
@@ -23,6 +24,20 @@ const pick = async (doc: PDFDocument, pages: number[], options: Partial<Options>
     { attachments: false, ...options },
   )
   return load(await write(picked))
+}
+
+/** Takes pages, counted from 1, out of a PDF that pdf-lib didn't write. */
+const pickSample = async (file: string, pages: number[]) => {
+  const source = await open(await sample(file))
+  const picker = createPicker(source)
+  return load(
+    await write(
+      picker(
+        pages.map((page) => page - 1),
+        { attachments: true },
+      ),
+    ),
+  )
 }
 
 const annotationsOf = (doc: PDFDocument, page: number): PDFDict[] => {
@@ -328,5 +343,15 @@ describe("a long document", () => {
       const all = Array.from({ length: 2999 }, (_, index) => index + 2)
       expect((await pick(doc, all)).getPageCount()).toBe(2999)
     })
+  })
+})
+
+describe("what a program keeps besides the pages", () => {
+  it("doesn't come along, as it can show the pages that are gone", async () => {
+    const content = contentOf(await pickSample("private-data.pdf", [1]))
+    expect(content).not.toContain("SECRET")
+    expect(content).not.toMatch(/PieceInfo|DPart|URLS|Thumbnails/)
+    // The rest of the description stays, byte for byte.
+    expect(content).toContain("<dc:title>Report \u00c5\u00bc</dc:title>")
   })
 })

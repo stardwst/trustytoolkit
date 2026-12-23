@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises"
+
 import {
   decodePDFRawStream,
   PDFDocument,
@@ -23,6 +25,10 @@ export const pdf = async (
   await build(doc, sheets)
   return doc
 }
+
+/** A PDF of `fixtures/`, which pdf-lib didn't write. */
+export const sample = async (file: string): Promise<Uint8Array> =>
+  new Uint8Array(await readFile(new URL(`./fixtures/${file}`, import.meta.url)))
 
 export const save = (doc: PDFDocument): Promise<Uint8Array> =>
   doc.save({ updateFieldAppearances: false })

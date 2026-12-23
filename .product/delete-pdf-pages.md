@@ -43,6 +43,8 @@ together with the very pages that they want to keep private.
 
 - Files attached to the PDF stay in it, and the page says so. They may repeat what was on a deleted
   page, such as the data of an electronic invoice.
+- What design programs, such as Illustrator, keep to edit the file again is taken out, as it can
+  hold every page. So are the small pictures of pages in the document's details.
 - The document's title and other details about it stay. So does the name of a chapter whose own page
   is deleted, if bookmarks below it stay.
 - If a page that stays is drawn in a way that hides which pictures or fonts it needs, the new file
