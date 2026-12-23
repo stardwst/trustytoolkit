@@ -1,0 +1,64 @@
+import { defineTool } from "@trustytoolkit/utils/tool"
+
+const tool = defineTool({
+  slug: "jpg-to-pdf",
+  messages: {
+    en: {
+      title: "JPG to PDF",
+      description: "Turn JPG, PNG and WebP images into one PDF, with an image on each page.",
+      activeDescription: "Arrange the images in the order you want the pages.",
+      privacy: {
+        label: "Your images stay on this device.",
+        explanation:
+          "Your browser reads the images and makes the PDF on this device. Trusty Toolkit never receives them. The place and camera details that a phone saves in a photo are left out of the PDF. Closing or reloading this page clears the list. Your originals and any PDFs you downloaded stay on your device.",
+      },
+      files: {
+        label: "Images",
+        choose: "Choose images",
+        prompt: "or drop JPG, PNG or WebP images here",
+        add: "Add more images",
+        single: "1 image",
+        multiple: "{count} images",
+        remove: "Remove",
+        removeFile: "Remove {file}",
+        rejected: "{file} can't be used.",
+        exists:
+          "The list already has an image with the same name and size as {file}. To add both, rename one.",
+        order: {
+          up: "Move {file} up",
+          down: "Move {file} down",
+          moved: "{file} is now number {position} of {count}.",
+        },
+      },
+      problems: {
+        format: "{file} isn't a JPG, PNG or WebP image.",
+        heic: "{file} is a HEIC photo. Turn it into a JPG first.",
+        damaged: "{file} is damaged.",
+        unread: "{file} can't be read. Try to add it again.",
+      },
+      paper: {
+        label: "Page size",
+        fit: "Same shape as the image",
+        a4: "A4",
+        letter: "US Letter",
+      },
+      direction: {
+        label: "Orientation",
+        auto: "To suit each image",
+        portrait: "Portrait",
+        landscape: "Landscape",
+      },
+      margin: "Leave a white margin",
+      convert: "Create PDF",
+      checking: "Checking your images…",
+      converting: "Creating the PDF",
+      done: "Your PDF is ready.",
+      download: "Download",
+      failed: "The PDF couldn't be created. The images may be too big for this device. Try again.",
+    },
+  },
+})
+
+export type Messages = typeof tool.messages.en
+
+export default tool

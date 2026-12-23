@@ -1,0 +1,162 @@
+import { Button } from "@trustytoolkit/design-system/button"
+import { FileUpload } from "@trustytoolkit/design-system/file-upload"
+import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { Progress } from "@trustytoolkit/design-system/progress"
+import { Select } from "@trustytoolkit/design-system/select"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { format } from "@trustytoolkit/utils/i18n"
+import { useEffect, useId, useReducer, useRef } from "react"
+
+import { createClient, type Client } from "./client.ts"
+import { pageName, zipName } from "./names.ts"
+import { Pages } from "./Pages.tsx"
+import type { Result } from "./protocol.ts"
+import type { Quality } from "./resolution.ts"
+import { initial, isChecking, reduce, type Outcome } from "./state.ts"
+import type { Messages } from "./tool.ts"
+
+type Props = { locale: string; messages: Messages }
+
+const qualities: readonly Quality[] = ["normal", "high"]
+
+const publish = ({ pictures, zip }: Result): Outcome => ({
+  step: "done",
+  pages: pictures.map(({ image, thumbnail }) => ({
+    image: URL.createObjectURL(image),
+    thumbnail: URL.createObjectURL(thumbnail),
+  })),
+  reduced: pictures.some(({ reduced }) => reduced),
+  ...(zip && { zip: URL.createObjectURL(zip) }),
+})
+
+/** Lets the browser forget the images of a result that is gone. */
+const withdraw = (outcome: Outcome) => {
+  if (outcome.step !== "done") return
+  const urls = outcome.pages.flatMap(({ image, thumbnail }) => [image, thumbnail])
+  ;[...urls, outcome.zip ?? ""].forEach((url) => URL.revokeObjectURL(url))
+}
+
+const count = (texts: { single: string; multiple: string }, number: number) =>
+  format(number === 1 ? texts.single : texts.multiple, { count: number })
+
+export const PdfToJpg = ({ locale, messages }: Props) => {
+  const [state, dispatch] = useReducer(reduce, initial)
+  const { file, pages, refusal, quality, outcome } = state
+  const active = file !== undefined
+  const converting = outcome.step === "converting"
+  const client = useRef<Client>(null)
+  const hint = useId()
+
+  const work = (): Client => {
+    client.current ??= createClient()
+    return client.current
+  }
+
+  useEffect(() => () => client.current?.stop(), [])
+  useEffect(() => () => withdraw(outcome), [outcome])
+
+  const pick = async (next: File | undefined) => {
+    if (next === file) return
+    // Whatever is going on is about the old file.
+    if (converting || isChecking(state)) work().stop()
+    dispatch({ type: "picked", file: next })
+    if (next === undefined) return
+    const check = await work()
+      .check(next)
+      .catch(() => ({ problem: "unread" as const }))
+    dispatch({ type: "checked", file: next, check })
+  }
+
+  const set = (next: Quality) => {
+    if (next === quality) return
+    if (converting) work().stop()
+    dispatch({ type: "set", quality: next })
+  }
+
+  const convert = async () => {
+    if (file === undefined || converting) return
+    dispatch({ type: "started" })
+    const result = await work()
+      .convert(file, quality, (share) =>
+        dispatch({ type: "went", outcome: { step: "converting", share } }),
+      )
+      .then(publish)
+      .catch((): Outcome => ({ step: "failed" }))
+    dispatch({ type: "went", outcome: result })
+  }
+
+  const status = () => {
+    if (isChecking(state)) return messages.checking
+    if (outcome.step === "done") return count(messages.done, outcome.pages.length)
+    if (outcome.step === "failed") return messages.failed
+    return ""
+  }
+
+  const download = () => {
+    if (file === undefined || outcome.step !== "done") return undefined
+    const { zip, pages: images } = outcome
+    return zip === undefined
+      ? { href: images[0]?.image, name: pageName(file.name, 1, 1), label: messages.download }
+      : { href: zip, name: zipName(file.name), label: messages.downloadAll }
+  }
+  const result = download()
+
+  return (
+    <LocaleProvider locale={locale}>
+      <Workspace active={active}>
+        <FileUpload
+          accept={{ "application/pdf": [".pdf"] }}
+          maxFiles={1}
+          acceptedFiles={file ? [file] : []}
+          onFileAccept={({ files: [next] }) => void pick(next)}
+          messages={{
+            ...messages.files,
+            summary: pages === undefined ? undefined : count(messages.count, pages),
+            reasons: {
+              FILE_INVALID_TYPE: messages.problems.format,
+              TOO_MANY_FILES: messages.files.many,
+            },
+          }}
+          problems={refusal && [format(messages.problems[refusal.problem], { file: refusal.file })]}
+        />
+        {active && (
+          <>
+            <Select
+              label={messages.quality.label}
+              items={qualities.map((value) => ({ value, label: messages.quality[value] }))}
+              value={[quality]}
+              onValueChange={({ value: [value] }) =>
+                set(qualities.find((other) => other === value) ?? quality)
+              }
+            />
+            <Actions>
+              <Button
+                variant={result ? "outline" : "solid"}
+                onClick={convert}
+                disabled={pages === undefined || converting}
+                aria-describedby={hint}
+              >
+                {messages.convert}
+              </Button>
+              {result && (
+                <Button asChild>
+                  <a href={result.href} download={result.name}>
+                    {result.label}
+                  </a>
+                </Button>
+              )}
+            </Actions>
+          </>
+        )}
+        <Status id={hint}>{status()}</Status>
+        {converting && (
+          <Progress label={messages.converting} value={Math.round(outcome.share * 100)} />
+        )}
+        <Notices messages={outcome.step === "done" && outcome.reduced ? [messages.reduced] : []} />
+        {file && outcome.step === "done" && outcome.pages.length > 1 && (
+          <Pages messages={messages} file={file.name} pages={outcome.pages} />
+        )}
+      </Workspace>
+    </LocaleProvider>
+  )
+}
