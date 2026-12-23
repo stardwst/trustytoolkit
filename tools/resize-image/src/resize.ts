@@ -1,7 +1,7 @@
-import type { Made } from "@trustytoolkit/compress-image/batch/protocol"
-import type { Recipe } from "@trustytoolkit/compress-image/image/encode"
-import { types, type Kind } from "@trustytoolkit/compress-image/image/inspect"
-import type { Pixels, Size } from "@trustytoolkit/compress-image/image/pixels"
+import type { Made } from "@trustytoolkit/image/batch/protocol"
+import type { Recipe } from "@trustytoolkit/image/encode"
+import { types, type Kind } from "@trustytoolkit/image/inspect"
+import type { Pixels, Size } from "@trustytoolkit/image/pixels"
 
 type Bytes = Uint8Array<ArrayBuffer>
 

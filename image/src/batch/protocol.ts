@@ -1,7 +1,7 @@
-import type { Failure } from "../image/failure.ts"
-import type { Format } from "../image/inspect.ts"
-import type { Check } from "../image/open.ts"
-import type { Size } from "../image/pixels.ts"
+import type { Failure } from "../failure.ts"
+import type { Format } from "../inspect.ts"
+import type { Check } from "../open.ts"
+import type { Size } from "../pixels.ts"
 
 /** A finished image. A tool adds what else it has to say about it. */
 export type Made = Size & { blob: Blob; format: Format }

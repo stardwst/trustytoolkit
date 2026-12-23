@@ -1,7 +1,6 @@
-import { encodeJpeg } from "@trustytoolkit/heic-to-jpg/jpeg"
-import { Refusal, serve } from "@trustytoolkit/heic-to-jpg/serve"
-
-import { decodeWebp } from "./webp.ts"
+import { encodeJpeg } from "@trustytoolkit/image/converter/jpeg"
+import { Refusal, serve } from "@trustytoolkit/image/converter/serve"
+import { decodeWebp } from "@trustytoolkit/image/converter/webp"
 
 const isJpeg = (bytes: Uint8Array): boolean => bytes[0] === 0xff && bytes[1] === 0xd8
 

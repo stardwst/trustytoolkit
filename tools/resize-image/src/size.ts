@@ -1,4 +1,4 @@
-import type { Size } from "@trustytoolkit/compress-image/image/pixels"
+import type { Size } from "@trustytoolkit/image/pixels"
 
 export type Side = "width" | "height"
 

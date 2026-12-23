@@ -1,5 +1,5 @@
-import { Converter } from "./converter/Converter.tsx"
-import type { ConverterMessages } from "./converter/messages.ts"
+import { Converter } from "@trustytoolkit/image/converter/Converter"
+import type { ConverterMessages } from "@trustytoolkit/image/converter/messages"
 
 type Props = { locale: string; messages: ConverterMessages }
 

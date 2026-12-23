@@ -1,0 +1,55 @@
+{
+  "name": "@trustytoolkit/image",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./decode": "./src/decode.ts",
+    "./encode": "./src/encode.ts",
+    "./failure": "./src/failure.ts",
+    "./inspect": "./src/inspect.ts",
+    "./metadata": "./src/metadata.ts",
+    "./names": "./src/names.ts",
+    "./open": "./src/open.ts",
+    "./pixels": "./src/pixels.ts",
+    "./scale": "./src/scale.ts",
+    "./words": "./src/words.ts",
+    "./batch/Downloads": "./src/batch/Downloads.tsx",
+    "./batch/protocol": "./src/batch/protocol.ts",
+    "./batch/serve": "./src/batch/serve.ts",
+    "./batch/state": "./src/batch/state.ts",
+    "./batch/useBatch": "./src/batch/useBatch.ts",
+    "./converter/Artwork": "./src/converter/Artwork.astro",
+    "./converter/Converter": "./src/converter/Converter.tsx",
+    "./converter/jpeg": "./src/converter/jpeg.ts",
+    "./converter/messages": "./src/converter/messages.ts",
+    "./converter/picture": "./src/converter/picture.ts",
+    "./converter/protocol": "./src/converter/protocol.ts",
+    "./converter/serve": "./src/converter/serve.ts",
+    "./converter/webp": "./src/converter/webp.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jsquash/jpeg": "catalog:",
+    "@jsquash/oxipng": "catalog:",
+    "@jsquash/webp": "catalog:",
+    "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/utils": "workspace:*",
+    "client-zip": "catalog:",
+    "libimagequant-wasm": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

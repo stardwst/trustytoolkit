@@ -1,7 +1,7 @@
-import type { Failure } from "../image/failure.ts"
-import type { Kind } from "../image/inspect.ts"
-import type { Check, Problem } from "../image/open.ts"
-import type { Size } from "../image/pixels.ts"
+import type { Failure } from "../failure.ts"
+import type { Kind } from "../inspect.ts"
+import type { Check, Problem } from "../open.ts"
+import type { Size } from "../pixels.ts"
 import type { Made } from "./protocol.ts"
 
 /** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */

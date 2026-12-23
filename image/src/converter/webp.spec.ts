@@ -21,7 +21,7 @@ const wasm = createRequire(import.meta.url).resolve("@jsquash/webp/codec/dec/web
 await init(await WebAssembly.compile(await readFile(wasm)))
 
 const sample = new Uint8Array(
-  await readFile(new URL("../fixtures/transparent.webp", import.meta.url)),
+  await readFile(new URL("../../fixtures/transparent.webp", import.meta.url)),
 )
 
 const chunk = (name: string, content: Uint8Array): number[] => [

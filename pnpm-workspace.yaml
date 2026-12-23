@@ -1,6 +1,8 @@
 packages:
   - app
   - design-system
+  - image
+  - pdf
   - utils
   - tools/*
 

@@ -1,9 +1,9 @@
+import { open } from "@trustytoolkit/pdf/document"
+import { createPicker } from "@trustytoolkit/pdf/pick"
+import { unsign } from "@trustytoolkit/pdf/signature"
+import { write, type Written } from "@trustytoolkit/pdf/write"
 import { downloadZip } from "client-zip"
 
-import { open } from "./pages/document.ts"
-import { createPicker } from "./pages/pick.ts"
-import { unsign } from "./pages/signature.ts"
-import { write, type Written } from "./pages/write.ts"
 import type { Part } from "./parts.ts"
 
 type Report = (share: number) => void

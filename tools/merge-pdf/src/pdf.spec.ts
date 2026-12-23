@@ -11,7 +11,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "@cantoo/pdf-lib"
-import { sample } from "@trustytoolkit/split-pdf/pages/fixtures.ts"
+import { sample } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { check, merge } from "./pdf.ts"

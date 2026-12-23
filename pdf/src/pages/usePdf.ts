@@ -1,7 +1,7 @@
+import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useReducer, useRef } from "react"
 
-import type { Check } from "./document.ts"
-import { connect, Unloaded, type Client } from "./jobs.ts"
+import type { Check } from "../document/document.ts"
 import { initial, reduce, type Made, type Outcome, type Session } from "./session.ts"
 
 /** Every tool's worker can look at a file before anything is done to it. */

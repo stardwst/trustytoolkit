@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 
+import { rowsOf } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { rowsOf } from "./converter/picture.ts"
 import { decodeHeic, isHeic, startLibheif } from "./heic.ts"
 
 const wasm = createRequire(import.meta.url).resolve("libheif-js/libheif-wasm/libheif.wasm")

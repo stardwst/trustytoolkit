@@ -10,9 +10,8 @@
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
-    "@trustytoolkit/heic-to-jpg": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
-    "@trustytoolkit/webp-to-jpg": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

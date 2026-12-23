@@ -1,6 +1,7 @@
 import decode, { init } from "@jsquash/webp/decode.js"
-import { rgbOnly, type Picture } from "@trustytoolkit/heic-to-jpg/picture"
-import { Refusal, type Loss } from "@trustytoolkit/heic-to-jpg/serve"
+
+import { rgbOnly, type Picture } from "./picture.ts"
+import { Refusal, type Loss } from "./serve.ts"
 
 export { init }
 

@@ -1,5 +1,5 @@
-import type { Recipe } from "@trustytoolkit/compress-image/image/encode"
-import type { Kind } from "@trustytoolkit/compress-image/image/inspect"
+import type { Recipe } from "@trustytoolkit/image/encode"
+import type { Kind } from "@trustytoolkit/image/inspect"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { resize, type Image } from "./resize.ts"

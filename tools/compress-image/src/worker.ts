@@ -1,11 +1,12 @@
-import { serve } from "./batch/serve.ts"
+import { serve } from "@trustytoolkit/image/batch/serve"
+import { encode, repack } from "@trustytoolkit/image/encode"
+import { MakeError } from "@trustytoolkit/image/failure"
+import { clean, isSideways } from "@trustytoolkit/image/metadata"
+import { reopen } from "@trustytoolkit/image/open"
+import { pixelsOf } from "@trustytoolkit/image/pixels"
+import { scale } from "@trustytoolkit/image/scale"
+
 import { compress, type Compressed, type Goal } from "./compress.ts"
-import { encode, repack } from "./image/encode.ts"
-import { MakeError } from "./image/failure.ts"
-import { clean, isSideways } from "./image/metadata.ts"
-import { reopen } from "./image/open.ts"
-import { pixelsOf } from "./image/pixels.ts"
-import { scale } from "./image/scale.ts"
 
 serve(async (file: File, goal: Goal): Promise<Compressed> => {
   const source = await reopen(file)

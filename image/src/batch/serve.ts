@@ -1,5 +1,5 @@
-import { reasonOf } from "../image/failure.ts"
-import { check } from "../image/open.ts"
+import { reasonOf } from "../failure.ts"
+import { check } from "../open.ts"
 import type { Made, Request, Response } from "./protocol.ts"
 
 /** Runs in a tool's worker. `make` turns one file into the new one. */
