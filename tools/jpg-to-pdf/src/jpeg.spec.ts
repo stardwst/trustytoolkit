@@ -74,6 +74,11 @@ describe("readJpeg", () => {
       expect(readJpeg(jpeg(exif(8, false), frame(), pixels, end))?.orientation).toBe(8)
     })
 
+    it("leaves it upright if the note was cut off, as most browsers do", () => {
+      const cut = segment(0xe1, exif(6).slice(4, -2))
+      expect(readJpeg(jpeg(cut, frame(), pixels, end))?.orientation).toBe(1)
+    })
+
     it("takes a direction that makes no sense for upright", () => {
       expect(readJpeg(jpeg(exif(9), frame(), pixels, end))?.orientation).toBe(1)
       expect(readJpeg(jpeg(exif(6).slice(0, 14), frame(), pixels, end))).toBeUndefined()
