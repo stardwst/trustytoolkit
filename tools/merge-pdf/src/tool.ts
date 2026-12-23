@@ -45,6 +45,8 @@ const tool = defineTool({
       merge: "Merge PDFs",
       few: "Add at least two files to merge them.",
       checking: "Checking your files…",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       losses: {
         signature:
           "A signed file is in the list. Its digital signature won't be valid after merging.",

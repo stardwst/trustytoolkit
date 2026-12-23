@@ -45,6 +45,25 @@ describe("a batch", () => {
     })
   })
 
+  context("when the tool's own code can't be loaded", () => {
+    const stalled = after(listed(a, b), checked(a), { type: "stalled", file: b })
+
+    it("keeps the files, and isn't checking them anymore", () => {
+      expect(stalled).toMatchObject({ files: [a, b], refusals: [], stalled: true })
+      expect(isChecking(stalled)).toBe(false)
+    })
+
+    it("checks them again if asked to, or if files are added", () => {
+      expect(isChecking(reduce(stalled, { type: "retried" }))).toBe(true)
+      expect(isChecking(reduce(stalled, listed(a, b, new File(["c"], "c.jpg"))))).toBe(true)
+    })
+
+    it("has nothing to wait for once those files are gone", () => {
+      expect(reduce(stalled, listed(a)).stalled).toBe(false)
+      expect(reduce(stalled, listed(b)).stalled).toBe(true)
+    })
+  })
+
   context("when a setting changes", () => {
     it("takes the outdated results away, and ignores what still comes", () => {
       expect(after(...done, { type: "changed" }).results.size).toBe(0)

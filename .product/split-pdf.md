@@ -16,6 +16,8 @@ the whole document to get that part, though it is often private.
 - The file is checked first. One that can't be used is named, with the reason: it isn't a PDF, is
   damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
   portfolio, a cover page around other files.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the file and
+  offers to try again.
 - Every page is shown with its number and a small preview. Previews appear as people get to them,
   so long documents open quickly. They look the same on every device, also where a file leaves the
   fonts to the reader. A page whose preview can't be drawn, as in a browser that hides what a page

@@ -1,9 +1,9 @@
 import { useEffect, useReducer, useRef, type Reducer } from "react"
 
-import { reasonOf } from "../image/failure.ts"
+import { MakeError, reasonOf } from "../image/failure.ts"
 import { createClient, type Client } from "./client.ts"
 import type { Made } from "./protocol.ts"
-import { initial, reduce, waiting, type Action, type State } from "./state.ts"
+import { initial, reduce, unchecked, waiting, type Action, type State } from "./state.ts"
 
 /** Files that each become a new one, in a tool's own worker. */
 export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
@@ -28,17 +28,28 @@ export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
     work().stop()
   }
 
+  const look = async (file: File) => {
+    try {
+      dispatch({ type: "checked", file, check: await work().check(file) })
+    } catch (error) {
+      // Nothing can be said about the file if the tool's own code didn't come.
+      if (error instanceof MakeError && error.reason === "load") dispatch({ type: "stalled", file })
+      else dispatch({ type: "checked", file, check: { problem: "unread" } })
+    }
+  }
+
   const list = (files: File[]) => {
     interrupt()
+    // New files get another try, and so do those that are still waiting for one.
+    const added = files.filter((file) => !state.files.includes(file))
+    const stalled = state.stalled && added.length > 0 ? unchecked(state) : []
     dispatch({ type: "listed", files })
-    files
-      .filter((file) => !state.files.includes(file))
-      .forEach(async (file) => {
-        const check = await work()
-          .check(file)
-          .catch(() => ({ problem: "unread" as const }))
-        dispatch({ type: "checked", file, check })
-      })
+    ;[...stalled.filter((file) => files.includes(file)), ...added].forEach(look)
+  }
+
+  const retry = () => {
+    dispatch({ type: "retried" })
+    unchecked(state).forEach(look)
   }
 
   /** Has to be called when a setting changes. */
@@ -64,5 +75,5 @@ export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
     dispatch({ type: "finished" })
   }
 
-  return { state, list, change, make }
+  return { state, list, retry, change, make }
 }

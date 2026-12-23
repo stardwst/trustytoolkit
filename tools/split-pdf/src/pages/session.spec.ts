@@ -25,6 +25,21 @@ describe("a file", () => {
     })
   })
 
+  context("when the tool's own code can't be loaded", () => {
+    const stalled = after(picked(a), { type: "stalled", file: a })
+
+    it("stays, and can be checked again", () => {
+      expect(stalled).toMatchObject({ file: a, stalled: true })
+      expect(reduce(stalled, { type: "retried" }).stalled).toBe(false)
+    })
+
+    it("says nothing about a file that is picked next", () => {
+      const next = reduce(stalled, picked(b))
+      expect(next.stalled).toBeFalsy()
+      expect(reduce(next, { type: "stalled", file: a })).toBe(next)
+    })
+  })
+
   context("when another was picked before its check was done", () => {
     it("doesn't come back", () => {
       const session = after(picked(a), picked(b))

@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react"
 
 import type { Check } from "./document.ts"
-import { connect, type Client } from "./jobs.ts"
+import { connect, Unloaded, type Client } from "./jobs.ts"
 import { initial, reduce, type Outcome, type Session } from "./session.ts"
 
 /** Every tool's worker can look at a file before anything is done to it. */
@@ -14,6 +14,8 @@ type Make<Jobs> = (
 
 export type Pdf<Jobs> = Session & {
   pick: (file: File | undefined) => void
+  /** Checks the file again, once its check couldn't start. */
+  retry: () => void
   /** Ends the work and takes its result away, as the person wants something else now. */
   change: () => void
   make: (make: Make<Jobs>) => Promise<void>
@@ -35,14 +37,26 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
   const url = outcome.step === "done" ? outcome.made.url : undefined
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
+  const look = async (file: File) => {
+    try {
+      const check = await (work() as unknown as Client<Checking>).run("check", file)
+      dispatch({ type: "checked", file, check })
+    } catch (error) {
+      if (error instanceof Unloaded) dispatch({ type: "stalled", file })
+      else dispatch({ type: "checked", file, check: { problem: "unread" } })
+    }
+  }
+
   const pick = async (file: File | undefined) => {
     client.current?.stop()
     dispatch({ type: "picked", file })
-    if (file === undefined) return
-    const check = await (work() as unknown as Client<Checking>)
-      .run("check", file)
-      .catch(() => ({ problem: "unread" as const }))
-    dispatch({ type: "checked", file, check })
+    if (file !== undefined) await look(file)
+  }
+
+  const retry = async () => {
+    if (session.file === undefined) return
+    dispatch({ type: "retried" })
+    await look(session.file)
   }
 
   const change = () => {
@@ -59,9 +73,9 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
       .then(({ blob, name }): Outcome => {
         return { step: "done", made: { url: URL.createObjectURL(blob), name } }
       })
-      .catch((): Outcome => ({ step: "failed" }))
+      .catch((error: unknown): Outcome => ({ step: "failed", unloaded: error instanceof Unloaded }))
     dispatch({ type: "went", outcome: result })
   }
 
-  return { ...session, pick, change, make }
+  return { ...session, pick, retry, change, make }
 }

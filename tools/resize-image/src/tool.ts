@@ -47,6 +47,8 @@ const tool = defineTool({
       },
       resize: "Resize images",
       checking: "Checking your images…",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       empty: "Enter a new width or height.",
       emptyBoth: "Enter a new width and height.",
       large:

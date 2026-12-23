@@ -49,6 +49,8 @@ const tool = defineTool({
       },
       compress: "Compress images",
       checking: "Checking your images…",
+      unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       compressing: "Compressing",
       result: "Now {size}, {percent} smaller",
       same: "Already as small as it gets at this setting",

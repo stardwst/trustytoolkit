@@ -44,6 +44,8 @@ const tool = defineTool({
       covered:
         "A comment, stamp or box on the page stays on top of what you add. It can hide parts of {names} in the signed PDF, although all of it shows here. Move what it covers somewhere else.",
       opening: "Opening your PDF…",
+      stalled: "The tool couldn't be loaded. Check your connection and try again.",
+      retry: "Try again",
       page: {
         label: "Page",
         count: "of {count}",

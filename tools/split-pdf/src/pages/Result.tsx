@@ -8,7 +8,14 @@ import type { Outcome } from "./session.ts"
 type Props = {
   outcome: Outcome
   /** What the button is called, and what to say while and after it works. */
-  messages: { make: string; making: string; done: string; failed: string; download: string }
+  messages: {
+    make: string
+    making: string
+    done: string
+    failed: string
+    unloaded: string
+    download: string
+  }
   /** What the button will do, or what is missing before it can. */
   hint: string
   isReady: boolean
@@ -19,7 +26,9 @@ type Props = {
 export const Result = ({ outcome, messages, hint, isReady, onMake }: Props) => {
   const id = useId()
   const isDone = outcome.step === "done"
-  const status = { idle: hint, working: "", done: messages.done, failed: messages.failed }
+  const failure =
+    outcome.step === "failed" && outcome.unloaded ? messages.unloaded : messages.failed
+  const status = { idle: hint, working: "", done: messages.done, failed: failure }
 
   return (
     <>

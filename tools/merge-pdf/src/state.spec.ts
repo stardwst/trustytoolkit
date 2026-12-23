@@ -48,6 +48,26 @@ describe("merging", () => {
 })
 
 describe("a check", () => {
+  context("when the tool's own code can't be loaded", () => {
+    const stalled = after(listed(a, b), checked(a), { type: "stalled", file: b })
+
+    it("keeps the files, but doesn't merge them", () => {
+      expect(stalled).toMatchObject({ files: [a, b], refusals: [], stalled: true })
+      expect(isChecking(stalled)).toBe(false)
+      expect(canMerge(stalled)).toBe(false)
+    })
+
+    it("starts again if asked to, or if files are added", () => {
+      expect(isChecking(reduce(stalled, { type: "retried" }))).toBe(true)
+      expect(isChecking(reduce(stalled, listed(a, b, new File(["c"], "c.pdf"))))).toBe(true)
+    })
+
+    it("has nothing to wait for once those files are gone", () => {
+      expect(reduce(stalled, listed(a)).stalled).toBe(false)
+      expect(reduce(stalled, listed(b)).stalled).toBe(true)
+    })
+  })
+
   context("when it finds a problem", () => {
     const refused = after(listed(a, b), checked(b), {
       type: "checked",

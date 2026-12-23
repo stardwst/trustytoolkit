@@ -7,7 +7,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef, useState } from "react"
 
 import type { Art, Box, Point } from "./art.ts"
-import { createClient, type Client } from "./client.ts"
+import { createClient, Unloaded, type Client } from "./client.ts"
 import { formatOf, writeDate, type DateFormat } from "./dates.ts"
 import { handwrite } from "./handwriting.ts"
 import { nameOf } from "./lines.ts"
@@ -37,15 +37,21 @@ import {
   type Action,
   type Mark,
   type Outcome,
+  type Refusal,
 } from "./state.ts"
 import type { Messages } from "./tool.ts"
 import type { Viewer } from "./viewer.ts"
 
 type Props = { locale: string; messages: Messages }
 
+/** Nothing can be said about a file if the tool's own code didn't come. */
+const explain = (error: unknown) => (error instanceof Unloaded ? "unloaded" : "unread")
+
 /** Opens a PDF to look at. pdf.js, which is big, is loaded with the first one. */
 const view = async (file: File): Promise<Viewer | "damaged" | "unread"> => {
-  const { isDamage, open } = await import("./viewer.ts")
+  const { isDamage, open } = await import("./viewer.ts").catch(() => {
+    throw new Unloaded("The viewer didn't load.")
+  })
   return open(file).catch((error: unknown) => (isDamage(error) ? "damaged" : "unread"))
 }
 
@@ -81,7 +87,7 @@ const middleOf = (frame: HTMLElement): Point => {
 
 export const SignPdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { paper, refusal, page, marks, selected, signature, outcome } = state
+  const { paper, refusal, stalled, page, marks, selected, signature, outcome } = state
   const viewer = paper?.viewer
   const sheet = useSheet(viewer, page)
   const [unloaded, setUnloaded] = useState(false)
@@ -119,6 +125,11 @@ export const SignPdf = ({ locale, messages }: Props) => {
     dispatch(action)
   }
 
+  const turnDown = (file: File, problem: Refusal["problem"] | "unloaded") =>
+    dispatch(
+      problem === "unloaded" ? { type: "stalled", file } : { type: "refused", file, problem },
+    )
+
   const choose = async (file: File | undefined) => {
     chosen.current = file
     client.current?.stop()
@@ -126,15 +137,15 @@ export const SignPdf = ({ locale, messages }: Props) => {
     if (file === undefined) return
     const check = await work()
       .check(file)
-      .catch(() => ({ problem: "unread" as const }))
+      .catch((error: unknown) => ({ problem: explain(error) }) as const)
     if (chosen.current !== file) return
     if ("problem" in check) {
-      dispatch({ type: "refused", file, problem: check.problem })
+      turnDown(file, check.problem)
       return
     }
-    const opened = await view(file).catch(() => "unread" as const)
+    const opened = await view(file).catch(explain)
     if (typeof opened === "string") {
-      dispatch({ type: "refused", file, problem: opened })
+      turnDown(file, opened)
       return
     }
     // One of the two libraries doesn't see a page, so a signature could end up on another.
@@ -248,16 +259,20 @@ export const SignPdf = ({ locale, messages }: Props) => {
       const blob = await work().sign(paper.file, drawings)
       return { step: "done", url: URL.createObjectURL(blob) }
     }
-    const result = await run().catch((): Outcome => ({ step: "failed" }))
+    const result = await run().catch((error: unknown): Outcome => ({
+      step: "failed",
+      unloaded: error instanceof Unloaded,
+    }))
     dispatch({ type: "went", outcome: result })
   }
 
   const news = () => {
+    if (stalled) return messages.stalled
     if (paper && !viewer) return messages.opening
     if (unloaded) return messages.unloaded
     if (viewer && marks.length === 0) return messages.empty
     if (outcome.step === "done") return messages.done
-    if (outcome.step === "failed") return messages.failed
+    if (outcome.step === "failed") return outcome.unloaded ? messages.stalled : messages.failed
     return ""
   }
 
@@ -404,6 +419,11 @@ export const SignPdf = ({ locale, messages }: Props) => {
               </Actions>
             )}
           </>
+        )}
+        {stalled && (
+          <Actions>
+            <Button onClick={() => choose(paper?.file)}>{messages.retry}</Button>
+          </Actions>
         )}
         <Status id={status}>{news()}</Status>
         {outcome.step === "signing" && <Progress label={messages.signing} value={null} />}

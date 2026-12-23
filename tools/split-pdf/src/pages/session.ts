@@ -10,19 +10,25 @@ export type Outcome =
   | { step: "idle" }
   | { step: "working"; share: number }
   | { step: "done"; made: Made }
-  | { step: "failed" }
+  /** `unloaded` if the tool's own code didn't come. */
+  | { step: "failed"; unloaded?: boolean }
 
 export type Session = {
   file?: File
   /** Known once the file has been checked. */
   about?: About
   refusal?: Refusal
+  /** The file can't be checked for now, as the tool's own code didn't come. */
+  stalled?: boolean
   outcome: Outcome
 }
 
 export type Action =
   | { type: "picked"; file: File | undefined }
   | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  /** The check couldn't start. */
+  | { type: "stalled"; file: File }
+  | { type: "retried" }
   /** The person wants something else than before. */
   | { type: "changed" }
   | { type: "started" }
@@ -46,6 +52,10 @@ export const reduce = (session: Session, action: Action): Session => {
       }
       return { ...session, about: check }
     }
+    case "stalled":
+      return session.file === action.file ? { ...session, stalled: true } : session
+    case "retried":
+      return { ...session, stalled: false }
     case "changed":
       return session.outcome === idle ? session : { ...session, outcome: idle }
     case "started":
