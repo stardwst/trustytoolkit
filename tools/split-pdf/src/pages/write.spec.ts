@@ -6,7 +6,7 @@ import { open } from "./document.ts"
 import { bytesOf, contentOf, hex, load, pdf, sample, tableOf, widthsOf } from "./fixtures.ts"
 import { write } from "./write.ts"
 
-const source = () => sample("id-as-reference.pdf")
+const withIdReference = () => sample("id-as-reference.pdf")
 
 const textOf = async (blob: Blob) => new TextDecoder("latin1").decode(await bytesOf(blob))
 
@@ -111,8 +111,14 @@ describe("writing a document", () => {
 
   context("when a trailer leads to its ID instead of holding it", () => {
     it.each([
-      { how: "for all pages", written: async () => write((await open(await source())).context) },
-      { how: "for some", written: async () => pack(await source(), [{ name: "a", pages: [2] }]) },
+      {
+        how: "for all pages",
+        written: async () => write((await open(await withIdReference())).context),
+      },
+      {
+        how: "for some",
+        written: async () => pack(await withIdReference(), [{ name: "a", pages: [2] }]),
+      },
     ])("holds it itself, $how", async ({ written }) => {
       expect(await textOf(await written())).toMatch(/\/ID \[ <00112233[0-9a-f]+> <0011/)
     })
