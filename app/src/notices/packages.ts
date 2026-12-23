@@ -9,7 +9,7 @@ export const packages = [
   "@floating-ui/core",
   "@floating-ui/dom",
   "@floating-ui/utils",
-  "@fontsource-variable/ubuntu-sans",
+  "@fontsource-variable/reddit-sans",
   "@fontsource/caveat",
   "@jsquash/jpeg",
   "@jsquash/oxipng",

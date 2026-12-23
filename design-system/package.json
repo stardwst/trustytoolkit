@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@ark-ui/react": "catalog:",
-    "@fontsource-variable/ubuntu-sans": "^5.3.1",
+    "@fontsource-variable/reddit-sans": "^5.3.1",
     "@trustytoolkit/utils": "workspace:*"
   },
   "devDependencies": {
