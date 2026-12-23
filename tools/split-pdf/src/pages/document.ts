@@ -11,6 +11,7 @@ import {
 import { isComplete } from "./complete.ts"
 import { isSigned } from "./signature.ts"
 import { restoreLengths, traceable } from "./streams.ts"
+import { tidy } from "./tidy.ts"
 import { entriesOf } from "./tree.ts"
 
 const name = PDFName.of
@@ -70,6 +71,7 @@ const hasAttachments = ({ catalog }: PDFDocument): boolean => {
 /** Reads a PDF whose pages can be worked on. Throws `Unusable` for any other file. */
 export const open = async (bytes: Uint8Array): Promise<PDFDocument> => {
   const doc = await load(bytes)
+  tidy(doc)
   if (!isComplete(doc)) throw new Unusable("damaged")
   // A cover page around other files, which are what the document is about.
   if (doc.catalog.has(name("Collection"))) throw new Unusable("portfolio")

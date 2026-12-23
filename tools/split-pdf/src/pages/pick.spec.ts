@@ -9,7 +9,7 @@ import {
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { open } from "./document.ts"
+import { check, open } from "./document.ts"
 import { addField, addLink, contentOf, hex, load, pdf, sample, save, widthsOf } from "./fixtures.ts"
 import { createPicker, type Options } from "./pick.ts"
 import { write } from "./write.ts"
@@ -141,6 +141,25 @@ describe("the pictures that a page needs", () => {
     it("are all that it lists", async () => {
       expect(picturesOf(await pickSample("soft-mask.pdf", [1]))).toEqual(["Im1"])
     })
+  })
+})
+
+describe("an optional entry that isn't what it should be", () => {
+  it.each([
+    "wrong-form-empty-array.pdf",
+    "wrong-names-empty-array.pdf",
+    "wrong-linked-files-dictionary.pdf",
+    "wrong-outlines-empty-array.pdf",
+    "wrong-page-labels-empty-array.pdf",
+    "wrong-places-empty-array.pdf",
+    "wrong-rotation-missing.pdf",
+  ])("is as good as not there, in %s", async (file) => {
+    expect(await check(await sample(file))).toEqual({
+      pages: 3,
+      signed: false,
+      attachments: false,
+    })
+    expect((await pickSample(file, [1, 3])).getPageCount()).toBe(2)
   })
 })
 

@@ -40,6 +40,13 @@ describe("turn", () => {
     })
   })
 
+  context("when a page's rotation is an object that isn't there", () => {
+    it("goes on from no rotation", async () => {
+      const turned = await turn(await sample("wrong-rotation-missing.pdf"), new Map([[1, 90]]))
+      expect(anglesOf(await load(turned))).toEqual([90, 0, 0])
+    })
+  })
+
   context("when the document lists a page twice", () => {
     it.each([
       { turns: [1, 2, 3], angles: [90, 90, 90] },
