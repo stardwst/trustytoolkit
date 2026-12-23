@@ -19,7 +19,7 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "turbo run typecheck typecheck:devscripts",
     "typecheck:devscripts": "tsc --noEmit",
-    "test": "turbo run test test:devscripts",
+    "test": "turbo run test test:devscripts --concurrency=50%",
     "test:devscripts": "vitest run",
     "test:e2e": "turbo run test:e2e",
     "lighthouse": "turbo run lighthouse",
