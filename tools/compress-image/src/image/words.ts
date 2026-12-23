@@ -7,7 +7,8 @@ export const fileSize = (bytes: number, locale: string): string => {
   return new Intl.NumberFormat(locale, {
     style: "unit",
     unit: units[step],
-    unitDisplay: "short",
+    // The short name of a byte has no plural: `975 byte`.
+    unitDisplay: step === 0 ? "long" : "short",
     maximumSignificantDigits: 3,
   }).format(bytes / 1000 ** step)
 }

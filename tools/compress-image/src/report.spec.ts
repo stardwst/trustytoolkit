@@ -28,6 +28,13 @@ describe("report", () => {
     expect(say(made(500_000))).toEqual(["Now 500 kB, 75% smaller"])
   })
 
+  context("when next to nothing is left", () => {
+    it("never says that all of it was saved, and counts the bytes", () => {
+      expect(say(made(975))).toEqual(["Now 975 bytes, 99% smaller"])
+      expect(say(made(1))).toEqual(["Now 1 byte, 99% smaller"])
+    })
+  })
+
   context("when next to nothing was saved", () => {
     it("says so instead of showing 0%", () => {
       expect(say(made(1_999_000))).toEqual(["Already as small as it gets at this setting"])

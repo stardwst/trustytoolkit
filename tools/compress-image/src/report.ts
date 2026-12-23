@@ -17,7 +17,8 @@ export const report = (
 ): string[] => {
   const size = fileSize(blob.size, locale)
   const saved = 1 - blob.size / before.size
-  const percent = new Intl.NumberFormat(locale, { style: "percent" }).format(saved)
+  // A file that still exists never saved all of it, however the rest rounds.
+  const percent = new Intl.NumberFormat(locale, { style: "percent" }).format(Math.min(saved, 0.99))
   const shrunk =
     width === before.width && height === before.height
       ? []
