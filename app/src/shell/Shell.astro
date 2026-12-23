@@ -16,6 +16,7 @@ import {
 
 type Props = ToolMessages & {
   locale: Locale
+  heading?: string
   /** The page's address below its language. The home page has none. */
   page?: string
   /** The languages this page exists in. */
@@ -27,6 +28,7 @@ type Props = ToolMessages & {
 const {
   locale,
   title,
+  heading = title,
   description,
   wordmark,
   activeDescription,
@@ -47,7 +49,7 @@ const nameOf = (language: Locale) =>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title === site.name ? title : `${title} | ${site.name}`}</title>
+    <title>{`${title} | ${site.name}`}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {hidden ? (
@@ -119,11 +121,11 @@ const nameOf = (language: Locale) =>
       <h1 data-clear>
         {wordmark ? (
           <>
-            <img class="forced-colors:hidden" src={wordmark} alt={title} />
-            <span class="hidden forced-colors:inline">{title}</span>
+            <img class="forced-colors:hidden" src={wordmark} alt={heading} />
+            <span class="hidden forced-colors:inline">{heading}</span>
           </>
         ) : (
-          title
+          heading
         )}
       </h1>
       <p data-clear class="intro">

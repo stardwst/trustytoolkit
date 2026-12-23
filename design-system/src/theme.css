@@ -8,11 +8,16 @@
   --color-muted: #375e66;
   --color-accent: #00655f;
   --color-accent-hover: #005651;
+  --color-pattern: #007d77;
+  --color-action-edge: #004c48;
   --color-line: #b6dcd7;
   --color-danger: #9c3025;
 
   --radius-*: initial;
   --shadow-*: initial;
+  --shadow-action: inset 0 1px #ffffff38, 0 2px #003d3a, 0 6px 12px -5px #00474059;
+  --shadow-action-hover: inset 0 1px #ffffff40, 0 2px #003d3a, 0 8px 15px -5px #00474066;
+  --shadow-action-pressed: inset 0 2px 3px #002c2c50;
   --font-sans: "Ubuntu Sans Variable", "Ubuntu Sans", Ubuntu, Arial, sans-serif;
   --font-mono: ui-monospace, monospace;
 }
@@ -63,11 +68,8 @@
     padding: 8px 34px;
     color: var(--color-surface);
     background-color: var(--color-accent);
-    border: 1px solid #004c48;
-    box-shadow:
-      inset 0 1px #ffffff38,
-      0 2px #003d3a,
-      0 6px 12px -5px #00474059;
+    border: 1px solid var(--color-action-edge);
+    box-shadow: var(--shadow-action);
     font-size: 18px;
     font-weight: 620;
     letter-spacing: -0.3px;
@@ -77,10 +79,7 @@
     .action-primary:not(:disabled):is(:hover, :focus-visible),
     :focus-visible > .action-primary {
       background-color: var(--color-accent-hover);
-      box-shadow:
-        inset 0 1px #ffffff40,
-        0 2px #003d3a,
-        0 8px 15px -5px #00474066;
+      box-shadow: var(--shadow-action-hover);
     }
   }
 
@@ -102,7 +101,7 @@
     }
     .action-primary:not(:disabled):active {
       transform: translateY(2px);
-      box-shadow: inset 0 2px 3px #002c2c50;
+      box-shadow: var(--shadow-action-pressed);
     }
   }
 

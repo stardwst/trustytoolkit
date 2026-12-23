@@ -105,14 +105,16 @@ sizes the page's way:
 ```tsx
 import { Button } from "@trustytoolkit/design-system/button"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
-import { Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Workspace } from "@trustytoolkit/design-system/workspace"
 
 type Props = { locale: string; messages: { merge: string } }
 
 export const MergePdf = ({ locale, messages }: Props) => (
   <LocaleProvider locale={locale}>
     <Workspace>
-      <Button>{messages.merge}</Button>
+      <Actions>
+        <Button>{messages.merge}</Button>
+      </Actions>
     </Workspace>
   </LocaleProvider>
 )
@@ -130,10 +132,16 @@ The shell renders the localized title and description by default. These addition
 - For custom lettering, import a local SVG with `import wordmark from "./wordmark.svg?url"` in
   `tool.ts`. Set `wordmark` on the matching language next to `title`. Keep the text title for
   the accessible heading, catalog and metadata. Languages without an SVG get a text heading.
+  Use a tight viewBox with consistent cap height. Width follows the artwork up to the width of
+  the page. In forced colors the heading always uses text.
 - Pass `active={files.length > 0}` or your equivalent state to `Workspace` to hide the illustration
   during work. An optional `activeDescription` message replaces the introduction while active.
 - Supply `privacy: { label, explanation }` in each language only when the tool can make the
   stated guarantee. Both buttons open the same dialog without unmounting the interactive view.
+
+Use `Actions` for the main buttons, `Notices` for warnings and `Status` for the current result.
+They are exported alongside `Workspace`. Pass localized messages and keep processing decisions
+in the tool.
 
 For file tools, `FileUpload` provides selection, dropping, removal and optional reordering.
 Use `choose` for the main action, `prompt` for its drop hint and `add` for the smaller picker

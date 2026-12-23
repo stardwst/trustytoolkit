@@ -15,6 +15,7 @@ export const Button = ({ variant = "solid", asChild, className, ...props }: Butt
     className={cn(
       "inline-flex cursor-pointer items-center justify-center",
       "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-muted disabled:shadow-none",
+      "forced-colors:disabled:border-dashed forced-colors:disabled:border-[GrayText] forced-colors:disabled:text-[GrayText]",
       variants[variant],
       className,
     )}

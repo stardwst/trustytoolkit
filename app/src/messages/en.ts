@@ -8,7 +8,7 @@ export const en = {
     languages: "Languages",
   },
   home: {
-    title: "Trusty Toolkit",
+    title: "Free online tools for files and everyday tasks",
     description: "Free, open source tools for files and everyday tasks.",
     tools: "Tools",
     empty: "The first tools are on their way.",

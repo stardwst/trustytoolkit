@@ -50,6 +50,14 @@ describe("Merge PDF", () => {
         return { backgroundColor, color }
       })
       expect(colors.color).not.toBe(colors.backgroundColor)
+
+      await add(page, await pdf("one.pdf", 101))
+      const merge = button(page, "Merge PDFs")
+      await expect(merge).toBeDisabled()
+      await expect(merge).toHaveCSS("border-top-style", "dashed")
+      await add(page, await pdf("two.pdf", 102))
+      await expect(merge).toBeEnabled()
+      await expect(merge).toHaveCSS("border-top-style", "solid")
     })
   })
 

@@ -2,7 +2,7 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useId, useReducer, useRef } from "react"
 
@@ -80,15 +80,9 @@ export const MergePdf = ({ locale, messages }: Props) => {
             format(messages.problems[problem], { file }),
           )}
         />
-        <output className="flex flex-col gap-2 empty:hidden">
-          {lossesOf(state).map((loss) => (
-            <span key={loss} className="border-l-2 border-accent pl-3 text-muted">
-              {messages.losses[loss]}
-            </span>
-          ))}
-        </output>
+        <Notices messages={lossesOf(state).map((loss) => messages.losses[loss])} />
         {active && (
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <Actions>
             <Button
               variant={outcome.step === "done" ? "outline" : "solid"}
               onClick={merge}
@@ -104,11 +98,9 @@ export const MergePdf = ({ locale, messages }: Props) => {
                 </a>
               </Button>
             )}
-          </div>
+          </Actions>
         )}
-        <output id={hint} className="text-center text-muted empty:hidden">
-          {status()}
-        </output>
+        <Status id={hint}>{status()}</Status>
         {outcome.step === "merging" && (
           <Progress label={messages.merging} value={Math.round(outcome.share * 100)} />
         )}

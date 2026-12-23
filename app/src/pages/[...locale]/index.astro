@@ -3,6 +3,7 @@ import { defaultLocale, locales } from "@trustytoolkit/utils/i18n"
 
 import { messages } from "../../messages/index.ts"
 import Shell from "../../shell/Shell.astro"
+import { site } from "../../site.ts"
 import { cardsOf } from "../../tools/catalog.ts"
 import { catalog } from "../../tools/index.ts"
 
@@ -17,7 +18,7 @@ const { home } = messages[locale]
 const cards = cardsOf(catalog, locale)
 ---
 
-<Shell {locale} {locales} title={home.title} description={home.description}>
+<Shell {locale} {locales} title={home.title} heading={site.name} description={home.description}>
   <h2 class="sr-only">{home.tools}</h2>
   {cards.length === 0 ? (
     <p class="py-10 text-center">{home.empty}</p>

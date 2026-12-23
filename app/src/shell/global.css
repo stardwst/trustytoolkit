@@ -22,7 +22,7 @@
   height: 100%;
   pointer-events: none;
   z-index: -1;
-  color: #007d77;
+  color: var(--color-pattern);
 }
 
 @media (forced-colors: active), print {
@@ -71,8 +71,10 @@
 }
 
 .stage h1 img {
-  width: 5.55em;
-  height: 1.18em;
+  width: auto;
+  max-width: 100%;
+  height: 1.04em;
+  margin-block: 0.07em;
   object-fit: contain;
 }
 
@@ -97,10 +99,10 @@
     .workspace .action-primary:is(:hover, :focus-visible),
     .workspace :focus-visible > .action-primary
   ) {
-    & [data-layer="top"] {
+    & .illustration [data-layer="top"] {
       transform: translateY(-8px);
     }
-    & [data-layer="middle"] {
+    & .illustration [data-layer="middle"] {
       transform: translateY(-3px);
     }
   }
