@@ -1,5 +1,6 @@
+import { serve } from "@trustytoolkit/utils/worker"
+
 import { check, read } from "./pages/document.ts"
-import { serve } from "./pages/jobs.ts"
 import type { Written } from "./pages/write.ts"
 import type { Part } from "./parts.ts"
 import { pack } from "./split.ts"

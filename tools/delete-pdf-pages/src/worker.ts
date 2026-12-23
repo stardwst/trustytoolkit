@@ -1,6 +1,6 @@
 import { check, read } from "@trustytoolkit/split-pdf/pages/document.ts"
-import { serve } from "@trustytoolkit/split-pdf/pages/jobs.ts"
 import type { Written } from "@trustytoolkit/split-pdf/pages/write.ts"
+import { serve } from "@trustytoolkit/utils/worker"
 
 import { remove } from "./remove.ts"
 

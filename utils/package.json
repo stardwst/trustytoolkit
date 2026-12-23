@@ -10,7 +10,8 @@
     "./cn": "./src/cn.ts",
     "./i18n": "./src/i18n.ts",
     "./test": "./src/test.ts",
-    "./tool": "./src/tool.ts"
+    "./tool": "./src/tool.ts",
+    "./worker": "./src/worker.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
