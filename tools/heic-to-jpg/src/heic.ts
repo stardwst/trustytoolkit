@@ -2,6 +2,7 @@
 /* oxlint-disable no-underscore-dangle */
 import loadLibheif from "libheif-js/libheif-wasm/libheif.js"
 
+import { isHdrCurve, profileFor } from "./color.ts"
 import { rgbOnly, type Picture } from "./converter/picture.ts"
 import { Refusal } from "./converter/protocol.ts"
 import { uprightDetails } from "./exif.ts"
@@ -74,13 +75,13 @@ export type Libheif = {
 // libheif's own numbers, from heif_error.h and heif_image.h.
 const outOfMemory = 6
 const overLimit = 1000
+/** There is no statement of colors in numbers, which is no fault. */
+const noProfile = 10
 const rgb = 1
 const interleavedRgba = 11
 const interleaved = 10
 /** Where `strict_decoding` is in libheif's decoding options, which only ever grow at the end. */
 const strictDecoding = 21
-/** Brightness curves of HDR pictures, PQ and HLG. */
-const hdrCurves = new Set([16, 18])
 
 /** Starts libheif. It takes over the memory it is given, so one that fails isn't used again. */
 export const startLibheif = (wasm: ArrayBuffer | Uint8Array): Promise<Libheif> =>
@@ -113,6 +114,8 @@ export const isJpeg = (bytes: Uint8Array): boolean => bytes[0] === 0xff && bytes
 export type HeicPicture = Picture & {
   /** Made for screens that go brighter than white, which a JPG can't say. */
   hdr: boolean
+  /** Its colors are stated in a way that can't be carried over to a JPG. */
+  offColors: boolean
 }
 
 /**
@@ -179,14 +182,20 @@ export const decodeHeic = async (
       return succeeded() ? rgbOnly(copy(at, size)) : undefined
     }
 
-    const isHdr = (handle: Pointer): boolean => {
+    /** The colors as numbers, where the file states them that way. */
+    const nclxOf = (handle: Pointer) => {
       libheif._heif_image_handle_get_nclx_color_profile(error, handle, out)
-      if (!succeeded()) return false
+      // libheif also fails on numbers that it doesn't know.
+      if (!succeeded()) return number(error) === noProfile ? undefined : "unknown"
       const at = number(out)
-      // A version and the primaries come first, four bytes each.
-      const curve = number(at + 8)
+      // A version comes first, then these three, four bytes each.
+      const nclx = {
+        primaries: number(at + 4),
+        transfer: number(at + 8),
+        matrix: number(at + 12),
+      }
       libheif._heif_nclx_color_profile_free(at)
-      return hdrCurves.has(curve)
+      return nclx
     }
 
     const kind = allocate(5)
@@ -208,9 +217,18 @@ export const decodeHeic = async (
     libheif.HEAPU8[options + strictDecoding] = 1
 
     const show = async (handle: Pointer) => {
-      const profile = profileOf(handle)
+      const own = profileOf(handle)
       const details = detailsOf(handle)
-      const hdr = isHdr(handle)
+      const nclx = nclxOf(handle)
+      // A profile of its own says more about the colors than the numbers do.
+      const stated =
+        own || nclx === undefined
+          ? undefined
+          : nclx === "unknown"
+            ? nclx
+            : profileFor(nclx.primaries, nclx.transfer, nclx.matrix)
+      const profile = own ?? (stated === "unknown" ? undefined : stated)
+      const hdr = typeof nclx === "object" && isHdrCurve(nclx.transfer)
       libheif._heif_decode_image(error, handle, out, rgb, interleavedRgba, options)
       demand()
       const image = number(out)
@@ -226,6 +244,7 @@ export const decodeHeic = async (
           profile,
           details,
           hdr,
+          offColors: stated === "unknown",
         })
       } finally {
         libheif._heif_image_release(image)

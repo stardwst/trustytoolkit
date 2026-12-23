@@ -3,7 +3,8 @@
 `arrow.heic` is a photo from an iPhone 8 Plus. The camera was held upright, so both the HEIC and its
 Exif say that the picture has to be turned. The arrow points up when it was turned once.
 `several.heic` holds three pictures, of which the second is the main one.
-`long-exif.heic` has more Exif than a JPG can hold. It was made for these
+`display-p3.heic` is a plain red, (230, 40, 40) in Display P3, which it states as numbers ("nclx") and
+without a color profile. `long-exif.heic` has more Exif than a JPG can hold. Both were made for these
 tests with [pillow_heif](https://github.com/bigcat88/pillow_heif).
 
 The other two are from the tests of [pillow_heif](https://github.com/bigcat88/pillow_heif), where they are

@@ -22,6 +22,7 @@ serve(async (bytes) => {
     outputs.push(output)
     missing.forEach((loss) => losses.add(loss))
     if (picture.hdr) losses.add("hdr")
+    if (picture.offColors) losses.add("colors")
   })
   if (outputs.length > 1) losses.add("several")
   return { outputs, losses: [...losses] }

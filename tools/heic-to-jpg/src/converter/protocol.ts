@@ -19,6 +19,8 @@ export type Loss =
   | "details"
   | "several"
   | "hdr"
+  /** Its colors are stated in a way that can't be carried over. */
+  | "colors"
   /** Its date, place and camera are too long for the result to hold. */
   | "unkept"
 

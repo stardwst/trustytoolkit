@@ -22,6 +22,7 @@ const decoded = async (bytes: Uint8Array<ArrayBuffer>, ...rows: number[]) => {
   const pictures: {
     size: [number, number]
     hdr: boolean
+    offColors: boolean
     profile: string
     details: string
     dark: number[]
@@ -29,10 +30,11 @@ const decoded = async (bytes: Uint8Array<ArrayBuffer>, ...rows: number[]) => {
   // Letters may take up two bytes, of which one is zero.
   const textOf = (data?: Uint8Array) => new TextDecoder("latin1").decode(data).replaceAll("\0", "")
   await decodeHeic(libheif, bytes, async (picture) => {
-    const { width, height, hdr, profile, details } = picture
+    const { width, height, hdr, offColors, profile, details } = picture
     pictures.push({
       size: [width, height],
       hdr,
+      offColors,
       profile: textOf(profile),
       details: textOf(details),
       dark: rows.map((row) => darkOf(rowsOf(picture, row, 1))),
@@ -61,6 +63,33 @@ describe("decoding a HEIC", () => {
       const [photo] = await decoded(arrow)
       expect(photo?.profile).toContain("Display P3")
       expect(photo?.details).toContain("iPhone 8 Plus")
+    })
+  })
+
+  context("when it states its colors as numbers and has no profile", () => {
+    /** The sample, saying other numbers: primaries, curve and matrix, two bytes each. */
+    const stating = async (...numbers: number[]) => {
+      const bytes = await fixture("display-p3.heic")
+      const at = Buffer.from(bytes).indexOf("colrnclx") + 8
+      bytes.set(
+        numbers.flatMap((number) => [number >> 8, number & 0xff]),
+        at,
+      )
+      return bytes
+    }
+
+    it("comes with a profile that says the same", async () => {
+      const [photo] = await decoded(await fixture("display-p3.heic"))
+      expect(photo).toMatchObject({ offColors: false })
+      expect(photo?.profile).toContain("Colors of the photo")
+    })
+
+    it("says when they can't be carried over", async () => {
+      // A logarithmic curve, and a number that stands for nothing.
+      const [logarithmic] = await decoded(await stating(12, 9, 6))
+      expect(logarithmic).toMatchObject({ offColors: true, profile: "" })
+      const [unheard] = await decoded(await stating(21, 13, 6))
+      expect(unheard).toMatchObject({ offColors: true, profile: "" })
     })
   })
 

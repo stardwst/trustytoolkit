@@ -32,7 +32,8 @@ photos uploaded, although they are private and often say where they were taken.
   all as ZIP** puts them in one file, `jpg-photos.zip`.
 - A JPG is called like its photo: `IMG_0001.HEIC` becomes `IMG_0001.jpg`. Two that would have the same
   name are told apart by a number.
-- The photo keeps its size in pixels and its colors, and is upright.
+- The photo keeps its size in pixels and its colors, and is upright. When a photo states its colors
+  in a way that can't be kept, the page names it and says that its JPG may look different.
 - The quality is high enough that a difference is hard to see. There is no setting for it.
 - Every picture in a file with several becomes a JPG of its own, the main one first, and the page
   says so.
@@ -64,6 +65,8 @@ photos uploaded, although they are private and often say where they were taken.
   manage the largest photos.
 - Details other than Exif, such as captions that an app added, aren't kept.
 - A JPG can hold up to 64 KB of Exif. Larger details are left out whole.
+- Colors stated as numbers without a color profile are kept for the common kinds, such as Display P3
+  and BT.2020. For others, such as logarithmic curves, the page says that the JPG may look different.
 
 ## Out of Scope
 

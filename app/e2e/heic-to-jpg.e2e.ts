@@ -11,6 +11,8 @@ const fixtures = new URL("../../tools/heic-to-jpg/fixtures/", import.meta.url)
 const arrow = await readFile(new URL("arrow.heic", fixtures))
 /** Three small pictures in one file. */
 const several = await readFile(new URL("several.heic", fixtures))
+/** Plain red in Display P3, stated as numbers instead of a color profile. */
+const displayP3 = await readFile(new URL("display-p3.heic", fixtures))
 /** A photo with more Exif than a JPG can hold. */
 const longExif = await readFile(new URL("long-exif.heic", fixtures))
 
@@ -30,6 +32,20 @@ const saved = async (page: Page, press: () => Promise<void>): Promise<Download> 
 /** Twelve megapixels take a while when all the tests share a machine. */
 const converted = (page: Page) =>
   expect(page.getByText("Your JPG is ready.")).toBeVisible({ timeout: 20_000 })
+
+/** The color a browser shows in the middle of a JPG, in sRGB. */
+const colorOf = (page: Page, jpeg: Buffer) =>
+  page.evaluate(async (data) => {
+    const response = await fetch(`data:image/jpeg;base64,${data}`)
+    const image = await createImageBitmap(await response.blob())
+    const paint = new OffscreenCanvas(image.width, image.height).getContext("2d")
+    paint?.drawImage(image, 0, 0)
+    const { data: pixel = [] } = paint?.getImageData(32, 32, 1, 1) ?? {}
+    return Array.from(pixel).slice(0, 3)
+  }, jpeg.toString("base64"))
+
+const downloaded = async (page: Page, name: string): Promise<Buffer> =>
+  readFile(await (await saved(page, () => link(page, name).click())).path())
 
 /** What a browser shows for a JPG: its size, and how dark its rows are at the arrow's tip and foot. */
 const shown = (page: Page, jpeg: Buffer) =>
@@ -102,6 +118,32 @@ describe("HEIC to JPG", () => {
       for (const name of ["arrow.jpg", "dogs-1.jpg", "dogs-2.jpg", "dogs-3.jpg"]) {
         expect(zip.includes(name)).toBe(true)
       }
+    })
+  })
+
+  context("when a photo states its colors as numbers", () => {
+    it("gives them a JPG that shows those colors", async ({ page }) => {
+      await add(page, heic("red.heic", displayP3))
+      await converted(page)
+      const [red = 0, green = 255, blue = 0] = await colorOf(
+        page,
+        await downloaded(page, "Download JPG"),
+      )
+      // Display P3 (230, 40, 40) is about sRGB (251, 0, 18). Unconverted it stays as it was.
+      expect(red).toBeGreaterThan(245)
+      expect(green).toBeLessThan(12)
+      expect(blue).toBeGreaterThan(8)
+      expect(blue).toBeLessThan(28)
+    })
+
+    it("names the photo whose colors can't be kept", async ({ page, expectAccessible }) => {
+      const logarithmic = Buffer.from(displayP3)
+      // The second of the numbers is the curve.
+      logarithmic.writeUInt16BE(9, logarithmic.indexOf("colrnclx") + 10)
+      await add(page, heic("red.heic", displayP3), heic("log.heic", logarithmic))
+      await expect(page.getByText("log.heic states its colors in a way")).toBeVisible()
+      await expect(page.getByText("red.heic states its colors")).toHaveCount(0)
+      await expectAccessible()
     })
   })
 
