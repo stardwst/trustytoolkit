@@ -5,11 +5,12 @@ import {
   PDFInvalidObject,
   PDFName,
   PDFNumber,
-  PDFObjectParser,
   PDFRawStream,
   PDFRef,
   type PDFContext,
 } from "@cantoo/pdf-lib"
+
+import { readLeniently } from "./lenient.ts"
 
 const name = PDFName.of
 
@@ -129,20 +130,18 @@ const restoreLengths = (context: PDFContext, file: Uint8Array): void => {
 const keyword = />>[\0\t\n\f\r ]*stream *(?:\r\n|\r|\n)/
 const objectStream = /\/Type[\0\t\n\f\r ]*\/ObjStm\b/
 
-const dictOf = (bytes: Uint8Array, context: PDFContext): PDFDict | undefined => {
-  try {
-    const object = PDFObjectParser.forBytes(bytes, context).parseObject()
-    return object instanceof PDFDict ? object : undefined
-  } catch {
-    return undefined
-  }
+/** What is before the last `endstream`, for a stream whose length is wrong or isn't there. */
+const contentsIn = (rest: Uint8Array): Uint8Array | undefined => {
+  const text = new TextDecoder("latin1").decode(rest)
+  const [found] = /(?:\r\n|\r|\n)?endstream(?![^]*endstream)/.exec(text) ?? []
+  return found === undefined ? undefined : rest.subarray(0, text.lastIndexOf(found))
 }
 
 /**
- * A stream whose text has a word such as "stream" in it, with a length that is an object of its own,
- * is one that pdf-lib can't find the end of. It keeps such an object as it is, without reading it.
- * With the length known, it can be read after all. Says false if objects were lost: those of an
- * object stream that pdf-lib stopped reading somewhere in the middle.
+ * pdf-lib keeps an object that it can't read as it is. That may be one with an odd value in it, or a
+ * stream whose text has a word such as "stream" in it, with a length that is an object of its own,
+ * so that pdf-lib can't find its end. This reads them after all. Says false if objects were lost:
+ * those of an object stream that pdf-lib stopped reading somewhere in the middle.
  */
 const restoreUnread = (context: PDFContext, file: Uint8Array): boolean =>
   context.enumerateIndirectObjects().every(([ref, object]) => {
@@ -150,15 +149,21 @@ const restoreUnread = (context: PDFContext, file: Uint8Array): boolean =>
     // pdf-lib keeps it to itself, but it is what says where in the file the object is.
     const { data } = object as unknown as { data: Uint8Array }
     const match = keyword.exec(new TextDecoder("latin1").decode(data))
-    if (match === null) return true
     // One letter is one byte here, so places in the text are places in the file.
-    const head = data.subarray(0, match.index + 2)
-    if (objectStream.test(new TextDecoder("latin1").decode(head))) return false
-    const dict = dictOf(head, context)
-    if (dict === undefined || data.buffer !== file.buffer) return true
-    const start = data.byteOffset - file.byteOffset + match.index + match[0].length
-    const contents = contentsAt(file, start, dict.lookup(name("Length")))
-    if (contents !== undefined) context.assign(ref, PDFRawStream.of(dict, contents))
+    const head = match === null ? data : data.subarray(0, match.index + 2)
+    if (match !== null && objectStream.test(new TextDecoder("latin1").decode(head))) return false
+    const read = readLeniently(head, context)
+    if (read === undefined) return true
+    if (match === null) {
+      context.assign(ref, read)
+      return true
+    }
+    if (!(read instanceof PDFDict) || data.buffer !== file.buffer) return true
+    const start = match.index + match[0].length
+    const contents =
+      contentsAt(file, data.byteOffset - file.byteOffset + start, read.lookup(name("Length"))) ??
+      contentsIn(data.subarray(start))
+    if (contents !== undefined) context.assign(ref, PDFRawStream.of(read, contents))
     return true
   })
 

@@ -1,6 +1,6 @@
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
-import { contentOf, load, pdf, save, sign, widthsOf } from "./pages/fixtures.ts"
+import { contentOf, load, pdf, sample, save, sign, widthsOf } from "./pages/fixtures.ts"
 import { pack, split } from "./split.ts"
 
 const parts = [
@@ -16,10 +16,10 @@ const names = async (zip: Blob): Promise<string[]> => {
 
 describe("split", () => {
   it("makes a PDF of each part", async () => {
-    const files: { name: string; pdf: Blob }[] = []
+    const files: { name: string; blob: Blob }[] = []
     for await (const file of split(await save(await pdf(3)), parts)) files.push(file)
     expect(files.map(({ name }) => name)).toEqual(["a.pdf", "b.pdf"])
-    const docs = await Promise.all(files.map(({ pdf: file }) => load(file)))
+    const docs = await Promise.all(files.map(({ blob }) => load(blob)))
     expect(docs.map(widthsOf)).toEqual([
       [101, 102],
       [102, 103],
@@ -34,13 +34,26 @@ describe("split", () => {
 
   it("leaves no signature that would be reported as broken", async () => {
     const signed = await pdf(2, (doc, [page]) => page && sign(doc, page, "Ann"))
-    const file = await pack(await save(signed), [{ name: "a.pdf", pages: [1] }])
+    const { blob: file } = await pack(await save(signed), [{ name: "a.pdf", pages: [1] }])
     expect(contentOf(await load(file))).not.toContain("(Ann)")
+  })
+
+  it("says whether something of other pages may be left in one of them", async () => {
+    const clear = await pack(await save(await pdf(3)), parts)
+    expect(clear.mayHoldMore).toBe(false)
+    const unclear = [
+      { name: "a.pdf", pages: [2] },
+      { name: "b.pdf", pages: [1] },
+    ]
+    expect((await pack(await sample("predictor-tiff.pdf"), unclear)).mayHoldMore).toBe(true)
+    expect((await pack(await sample("predictor-tiff.pdf"), unclear.slice(1))).mayHoldMore).toBe(
+      true,
+    )
   })
 
   context("when it makes several files", () => {
     it("puts them into a zip file", async () => {
-      const zip = await pack(await save(await pdf(3)), parts)
+      const { blob: zip } = await pack(await save(await pdf(3)), parts)
       expect(zip.type).toBe("application/zip")
       expect(await names(zip)).toEqual(["a.pdf", "b.pdf"])
     })

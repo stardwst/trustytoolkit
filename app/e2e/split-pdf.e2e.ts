@@ -15,6 +15,15 @@ const pdf = async (name: string, pages: number, password?: string) => {
   return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
 }
 
+/** A PDF that another program made. */
+const fixture = async (name: string): Promise<Upload> => ({
+  name: `${name}.pdf`,
+  mimeType: "application/pdf",
+  buffer: await readFile(
+    new URL(`../../tools/split-pdf/src/pages/fixtures/${name}.pdf`, import.meta.url),
+  ),
+})
+
 type Upload = Awaited<ReturnType<typeof pdf>>
 
 const choose = (page: Page, file: Upload) =>
@@ -158,6 +167,25 @@ describe("Split PDF", () => {
       await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
       await button(page, "Split PDF").click()
       expect(await widths(await download(page))).toEqual([101, 102])
+    })
+  })
+
+  context("when nothing tells what each page needs", () => {
+    it("says that parts of other pages may be left", async ({ page, expectAccessible }) => {
+      const warning = page.getByText("may still contain parts of the pages you left out")
+      await choose(page, await fixture("libreoffice"))
+      await tile(page, 1).click()
+      await button(page, "Split PDF").click()
+      await expect(page.getByText("Your PDF is ready.")).toBeVisible()
+      await expect(warning).toHaveCount(0)
+
+      await choose(page, await fixture("predictor-tiff"))
+      await tile(page, 1).click()
+      await button(page, "Split PDF").click()
+      await expect(warning).toBeVisible()
+      await expectAccessible()
+      await tile(page, 2).click()
+      await expect(warning).toHaveCount(0)
     })
   })
 

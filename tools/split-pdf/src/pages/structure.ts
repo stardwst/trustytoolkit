@@ -22,8 +22,8 @@ export type Structure = {
   edit: (edit: Edit, pages: Iterable<PDFRef>) => { root?: PDFRef; isGone: (ref: PDFRef) => boolean }
 }
 
-/** What an element says by itself: in place of what it shows, or about it. */
-const words = ["Alt", "ActualText", "E", "T"]
+/** What an element says by itself: in place of what it shows, or about it, or in a file. */
+const words = ["Alt", "ActualText", "E", "T", "AF"]
 
 const none: Structure = { edit: () => ({ isGone: () => false }) }
 
@@ -111,6 +111,16 @@ export const structureOf = ({ catalog, context }: PDFDocument): Structure => {
   }
   const isEmpty = (ref: PDFRef) => parents.has(ref) && !filled.has(ref) && !hasWords(ref)
 
+  /** The classes of an element, which lead to the document's list of looks, fonts among them. */
+  const classesOf = (ref: PDFRef): PDFName[] => {
+    const element = context.lookup(ref)
+    const found = element instanceof PDFDict ? element.lookup(name("C")) : undefined
+    const values = found instanceof PDFArray ? found.asArray() : [found]
+    return values.map((value) => context.lookup(value)).filter((value) => value instanceof PDFName)
+  }
+  const classes = root.lookup(name("ClassMap"))
+  const classesOfEmpty = [...parents.keys()].filter(isEmpty).flatMap(classesOf)
+
   // Which elements the pieces of a page belong to.
   const pieces = new Map(
     entriesOf(root.lookupMaybe(name("ParentTree"), PDFDict), "Nums").flatMap(([key, value]) =>
@@ -173,6 +183,14 @@ export const structureOf = ({ catalog, context }: PDFDocument): Structure => {
       if (ids.length > 0) {
         const named = ids.filter(([, ref]) => !(ref instanceof PDFRef && isGone(ref)))
         copy.set(name("IDTree"), treeOf(context, "Names", named))
+      }
+      if (classes instanceof PDFDict) {
+        const used = new Set([...classesOfEmpty, ...[...kept].flatMap(classesOf)])
+        const list = edit.copy(classes)
+        classes.keys().forEach((key) => {
+          if (!used.has(key)) list.delete(key)
+        })
+        copy.set(name("ClassMap"), list)
       }
       edit.change(rootRef, copy)
       return { root: rootRef, isGone }

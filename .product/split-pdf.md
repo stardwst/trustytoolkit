@@ -61,9 +61,18 @@ the whole document to get that part, though it is often private.
 - The names of all layers are in every new file, also of layers that only pages in other files
   use.
 - Files attached to the PDF aren't in the new files, and the page says so. Nothing tells which
-  pages they belong to.
-- If a page is drawn in a way that hides which pictures or fonts it needs, the new file keeps all
-  that the original lists for that page.
+  pages they belong to. Those that belong to something on a page, such as a formula, stay with it.
+- In rare files, nothing tells for certain which pictures and fonts a page needs. The new file then
+  keeps all that the original lists for that page, also those of pages that weren't chosen. The
+  page says so when the file is made.
+- A font that pages share keeps all its letters. They show which letters the whole document uses, and
+  often in the order in which they first appear, which can give away a word from another page.
+- When two pages are cut from one sheet, such as a scan of an open book, each half still holds the
+  other, hidden outside its edges.
+- What belongs to the document as a whole stays in every new file: its scripts and actions, hidden
+  pages kept as templates, and drawings kept under a name. Any of these may repeat something from
+  another page.
+- A bookmark that leads to no page at all stays in every new file.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
 
 ## Out of Scope
