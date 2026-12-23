@@ -24,7 +24,7 @@ export const Select = ({ label, items, placeholder, className, ...props }: Selec
         </Ark.Trigger>
       </Ark.Control>
       <Ark.Positioner>
-        <Ark.Content className="z-10 max-h-64 w-(--reference-width) overflow-y-auto border bg-surface">
+        <Ark.Content className="z-20 max-h-64 w-(--reference-width) overflow-y-auto border bg-surface">
           {items.map((item) => (
             <Ark.Item
               key={item.value}

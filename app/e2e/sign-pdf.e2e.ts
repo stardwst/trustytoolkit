@@ -301,6 +301,28 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a person opens the list of lines", () => {
+    it("shows it in front of the buttons that stay in view", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      const list = page.getByRole("combobox", { name: "Put it by a line of text" })
+      // Leaves the list no room but where the buttons are.
+      await list.evaluate((element) => element.scrollIntoView({ block: "center" }))
+      await list.click()
+      const options = page.getByRole("option")
+      await expect(options.first()).toBeInViewport({ ratio: 1 })
+      const covered = await options.evaluateAll((all) =>
+        all.filter((option) => {
+          const { x, y, width, height } = option.getBoundingClientRect()
+          const top = document.elementFromPoint(x + width / 2, y + height / 2)
+          return top !== null && !option.contains(top)
+        }),
+      )
+      expect(covered).toHaveLength(0)
+    })
+  })
+
   context("when a person resizes a signature", () => {
     it("keeps its proportions", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
