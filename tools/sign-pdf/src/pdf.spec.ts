@@ -258,6 +258,13 @@ describe("check, on what lies on top of a page", () => {
     })
   })
 
+  context("when a page's annotations can't be made sense of", () => {
+    it("still takes the file", async () => {
+      const doc = await pdf((_, page) => page.node.set(name("Annots"), name("None")))
+      expect(await check(await doc.save())).toEqual({ pages: 1, warnings: [], covers: [] })
+    })
+  })
+
   context("when a digital signature has a box", () => {
     it("finds it, as it stays on top", async () => {
       const doc = await pdf((built, page) => {

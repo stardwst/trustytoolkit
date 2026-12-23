@@ -149,20 +149,26 @@ const paints = (annotation: PDFDict): boolean => {
  * Where a page has something on top of it that hides what is drawn there, and that signing leaves as
  * it is: a comment, a stamp, or the box of a digital signature. Fields are seen to by `uncover`.
  */
-export const coversOf = (page: PDFPage): Box[] =>
-  dictionariesIn(page.node.Annots()).flatMap((annotation) => {
+export const coversOf = (page: PDFPage): Box[] => {
+  // What can't be made sense of is no reason to turn the file away.
+  const orNone = <Found>(find: () => Found[]): Found[] => {
     try {
+      return find()
+    } catch {
+      return []
+    }
+  }
+  return orNone(() => dictionariesIn(page.node.Annots())).flatMap((annotation) =>
+    orNone(() => {
       const kind = annotation.lookup(name("Subtype"))
       if (!isVisible(annotation) || seeThrough.some((other) => other === kind)) return []
       if (kind === name("Widget") && !(isSignature(annotation) && isSigned(annotation))) return []
       const place = placeOf(annotation)
       if (place === undefined || place.width === 0 || place.height === 0) return []
       return paints(annotation) ? [place] : []
-    } catch {
-      // What can't be made sense of is no reason to turn the file away.
-      return []
-    }
-  })
+    }),
+  )
+}
 
 /** Draws a field's appearance on its page, fitted into its place as a PDF reader would. */
 const draw = (page: PDFPage, widget: PDFDict, ref: PDFRef, place: Box): void => {
