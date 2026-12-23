@@ -25,6 +25,13 @@
   --font-mono: ui-monospace, monospace;
 }
 
+/* A name of its own, so that only hovering fades. See `.action-primary`. */
+@property --action-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #00655f;
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -70,7 +77,8 @@
     min-height: 56px;
     padding: 8px 34px;
     color: var(--color-surface);
-    background-color: var(--color-accent);
+    --action-color: var(--color-accent);
+    background-color: var(--action-color);
     border: 1px solid var(--color-action-edge);
     box-shadow: var(--shadow-action);
     font-size: 18px;
@@ -81,7 +89,7 @@
   @media (forced-colors: none) {
     .action-primary:not(:disabled):is(:hover, :focus-visible),
     :focus-visible > .action-primary {
-      background-color: var(--color-accent-hover);
+      --action-color: var(--color-accent-hover);
       box-shadow: var(--shadow-action-hover);
     }
   }
@@ -97,8 +105,10 @@
 
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .action-primary {
+      /* Not the background itself: a button that can be used from now on would fade in from white,
+         with its white text on it from the start. */
       transition:
-        background-color 150ms,
+        --action-color 150ms,
         transform 150ms,
         box-shadow 150ms;
     }
