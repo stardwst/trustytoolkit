@@ -204,6 +204,8 @@ export const ResizeImage = ({ locale, messages }: Props) => {
                 <Checkbox
                   className="self-start"
                   checked={settings.locked}
+                  // Unlocking keeps the side that was worked out, which takes a checked image.
+                  disabled={checking}
                   onCheckedChange={({ checked: locked }) =>
                     set(lock(settings, locked === true, originals))
                   }

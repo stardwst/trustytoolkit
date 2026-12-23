@@ -77,6 +77,7 @@ describe("Resize Image", () => {
     it("uses both numbers, and warns of what they do", async ({ page, expectAccessible }) => {
       await add(page, await draw(page, "a.png", { width: 300, height: 200 }))
       await field(page, "Width").fill("150")
+      await expect(field(page, "Height")).toHaveValue("100")
       await page.getByText("Keep proportions").click()
       await expect(field(page, "Height")).toHaveValue("100")
       await field(page, "Height").fill("400")
