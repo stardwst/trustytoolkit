@@ -10,6 +10,7 @@ import {
 
 import { isComplete } from "./complete.ts"
 import { isSigned } from "./signature.ts"
+import { restoreLengths, traceable } from "./streams.ts"
 import { entriesOf } from "./tree.ts"
 
 const name = PDFName.of
@@ -39,12 +40,15 @@ const isPdf = (bytes: Uint8Array): boolean =>
 
 const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   if (!isPdf(bytes)) throw new Unusable("format")
+  const file = traceable(bytes)
   try {
-    return await PDFDocument.load(bytes, {
+    const doc = await PDFDocument.load(file, {
       parseSpeed: ParseSpeeds.Fastest,
       updateMetadata: false,
       preserveXFA: true,
     })
+    restoreLengths(doc.context, file)
+    return doc
   } catch (error) {
     throw new Unusable(error instanceof EncryptedPDFError ? "password" : "damaged")
   }

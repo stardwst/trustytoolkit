@@ -4,7 +4,9 @@ import {
   PDFDict,
   PDFName,
   PDFNumber,
-  type PDFRawStream,
+  PDFRawStream,
+  PDFRef,
+  type PDFContext,
 } from "@cantoo/pdf-lib"
 
 const name = PDFName.of
@@ -80,4 +82,36 @@ export const decode = (stream: PDFRawStream): Uint8Array => {
   if (predictor === 1) return bytes
   if (predictor < 10 || predictor > 15) throw new Error("The stream can't be read.")
   return unpredict(bytes, params)
+}
+
+const end = /^[\0\t\n\f\r ]*endstream/
+
+/**
+ * A view of a file whose parts are views too, and not copies, so that a stream that was read from it
+ * says where in the file it was.
+ */
+export const traceable = (bytes: Uint8Array): Uint8Array => {
+  const view = bytes.subarray()
+  Object.defineProperty(view, "slice", { value: view.subarray.bind(view) })
+  return view
+}
+
+/**
+ * pdf-lib can't use a stream's length when that is an object of its own, and looks for where the
+ * stream ends instead. It takes a last byte that looks like the end of a line for one, so a byte is
+ * lost. This reads such streams again, now that their lengths are known.
+ */
+export const restoreLengths = (context: PDFContext, file: Uint8Array): void => {
+  context.enumerateIndirectObjects().forEach(([ref, stream]) => {
+    if (!(stream instanceof PDFRawStream)) return
+    const { dict, contents } = stream
+    if (!(dict.get(name("Length")) instanceof PDFRef) || contents.buffer !== file.buffer) return
+    const length = dict.lookup(name("Length"))
+    if (!(length instanceof PDFNumber) || length.asNumber() === contents.length) return
+    const start = contents.byteOffset - file.byteOffset
+    const stop = start + length.asNumber()
+    const after = new TextDecoder("latin1").decode(file.subarray(stop, stop + 32))
+    // A wrong length would be worse than the guess.
+    if (end.test(after)) context.assign(ref, PDFRawStream.of(dict, file.subarray(start, stop)))
+  })
 }

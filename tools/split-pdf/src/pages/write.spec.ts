@@ -48,4 +48,17 @@ describe("writing a document", () => {
       },
     )
   })
+
+  context("when a stream's length is an object of its own", () => {
+    it("writes every byte of it, also a last one that looks like the end of a line", async () => {
+      const source = await sample("indirect-length.pdf")
+      const doc = await open(source)
+      const written = await bytesOf(await write(doc.context))
+      // Both as a program that doesn't use pdf-lib would see them: between these words.
+      const streamOf = (file: Uint8Array) =>
+        /11 0 obj\n[^]*?stream\n([^]*?)\nendstream/.exec(Buffer.from(file).toString("latin1"))?.[1]
+      expect(streamOf(source)).toMatch(/\r$/)
+      expect(streamOf(written)).toBe(streamOf(source))
+    })
+  })
 })
