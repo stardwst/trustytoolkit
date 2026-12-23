@@ -1,0 +1,54 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="r-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="r-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <path id="r-face" d="M72 74 220 9l108 54-148 65z" />
+    <pattern id="r-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+  </defs>
+  <path d="M8 115 205 28l187 89-198 87Z" fill="url(#r-grid)" />
+  <use href="#r-face" y="81" x="8" fill="#046862" opacity=".28" filter="url(#r-cast)" />
+  <g transform="translate(0 65)">
+    <path fill="#048281" d="M72 74v13l108 54v-13z" />
+    <path fill="#024949" d="M180 128v13l148-65V63z" />
+    <use href="#r-face" fill="#02ac9c" />
+    <path d="M73 74l107 54 148-65M180 128v13" stroke="#80ffee" stroke-width="1.4" />
+    <path d="M82 84l98 49 144-63" stroke="#0ad6c2" stroke-width=".9" />
+  </g>
+  <g data-layer="middle">
+    <g transform="translate(0 33)">
+      <use href="#r-face" fill="#6ef2d4" fill-opacity=".5" />
+      <path
+        d="M72 74 220 9l108 54-148 65z"
+        stroke="#005451"
+        stroke-width="1.8"
+        stroke-dasharray="7 5"
+      />
+      <g fill="#fcffff" stroke="#005451" stroke-width="1.6">
+        <path d="M62 74l10-4.5 9 4.5-10 4.5zM210 9l10-4.5 9 4.5-10 4.5z" />
+        <path d="M318 63l10-4.5 9 4.5-10 4.5zM170 128l10-4.5 9 4.5-10 4.5z" />
+      </g>
+    </g>
+  </g>
+  <g data-layer="top">
+    <g transform="translate(30 41) scale(.66)">
+      <use href="#r-face" y="16" x="4" fill="#007771" opacity=".19" filter="url(#r-blur)" />
+      <path d="M72 74v8l108 54v-8z" fill="#b9f4e9" />
+      <path d="M180 128v8l148-65v-8z" fill="#60cdbf" />
+      <use href="#r-face" fill="#fcffff" stroke="#42ae9f" stroke-width="1.25" />
+      <path d="M72 75l108 54 148-65M180 128v8" stroke="#fff" stroke-width="1.75" />
+      <g transform="matrix(1.48 -.65 1.08 .54 72 74)">
+        <path d="M7 9h86v82H7z" fill="#75e8d1" />
+        <circle cx="72" cy="30" r="9" fill="#fcffff" />
+        <path d="M7 91V66l24-30 27 34 11-12 24 24v9z" fill="#006962" />
+        <path d="M7 91V80l24-26 37 37z" fill="#02ac9c" />
+      </g>
+    </g>
+    <path d="M232 92l42 20m-3-9 3 9-10 1" stroke="#005451" stroke-width="3" />
+  </g>
+</svg>

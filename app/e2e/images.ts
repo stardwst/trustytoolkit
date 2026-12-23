@@ -1,0 +1,144 @@
+import { readFile } from "node:fs/promises"
+
+import type { Locator, Page } from "@playwright/test"
+
+import { expect } from "./test.ts"
+
+export type Upload = { name: string; mimeType: string; buffer: Buffer }
+
+type Drawing = {
+  width: number
+  height: number
+  /** `photo` has fine detail all over, and `logo` a red disc on a transparent ground. */
+  look?: "photo" | "logo"
+}
+
+/** An image drawn in the browser, so that the tests need no files of their own. */
+export const draw = async (
+  page: Page,
+  name: string,
+  { width, height, look = "photo" }: Drawing,
+): Promise<Upload> => {
+  const ending = name.split(".").at(-1)
+  const mimeType = `image/${ending === "jpg" ? "jpeg" : ending}`
+  const text = await page.evaluate(
+    async (drawing) => {
+      const canvas = new OffscreenCanvas(drawing.width, drawing.height)
+      const brush = canvas.getContext("2d")!
+      if (drawing.look === "logo") {
+        const ground = brush.createRadialGradient(
+          ...([drawing.width / 2, drawing.height / 2, 0] as const),
+          ...([drawing.width / 2, drawing.height / 2, drawing.height / 2] as const),
+        )
+        ground.addColorStop(0, "rgb(255 0 0)")
+        ground.addColorStop(0.6, "rgb(200 40 0)")
+        ground.addColorStop(1, "rgb(200 40 0 / 0)")
+        brush.fillStyle = ground
+        brush.fillRect(0, 0, drawing.width, drawing.height)
+      } else {
+        const image = brush.createImageData(drawing.width, drawing.height)
+        for (let index = 0; index < image.data.length; index += 4) {
+          const pixel = index / 4
+          // The upper half is light and the lower one dark, so that a turned photo can be told.
+          const light = pixel < (drawing.width * drawing.height) / 2 ? 190 : 50
+          const grain = ((pixel * 7919) % 61) - 30
+          image.data.set([light + grain, light, light - grain, 255], index)
+        }
+        brush.putImageData(image, 0, 0)
+      }
+      const blob = await canvas.convertToBlob({ type: drawing.mimeType, quality: 0.95 })
+      const reader = new FileReader()
+      return new Promise<string>((resolve) => {
+        reader.addEventListener("load", () => resolve(String(reader.result)))
+        reader.readAsDataURL(blob)
+      })
+    },
+    { width, height, look, mimeType },
+  )
+  return { name, mimeType, buffer: Buffer.from(text.slice(text.indexOf(",") + 1), "base64") }
+}
+
+export const place = "52.2297 N 21.0122 E"
+
+/** The same JPG as a phone writes it: with the place, and held so that it has to be turned. */
+export const fromPhone = ({ buffer, ...file }: Upload, orientation = 6): Upload => {
+  const tiff = Buffer.concat([
+    Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1]),
+    Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]),
+    Buffer.from(place),
+  ])
+  const data = Buffer.concat([Buffer.from("Exif\0\0"), tiff])
+  const head = Buffer.from([0xff, 0xe1, 0, data.length + 2])
+  return {
+    ...file,
+    buffer: Buffer.concat([buffer.subarray(0, 2), head, data, buffer.subarray(2)]),
+  }
+}
+
+export const add = (page: Page, ...files: Upload[]) =>
+  page.locator('input[type="file"]').setInputFiles(files)
+
+export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+
+/** What a link saves: its name and its content. */
+export const saved = async (page: Page, link: Locator): Promise<Upload> => {
+  const download = page.waitForEvent("download")
+  await link.click()
+  const file = await download
+  const buffer = await readFile(await file.path())
+  const mimeType = buffer.subarray(0, 2).toString("hex") === "ffd8" ? "image/jpeg" : ""
+  return { name: file.suggestedFilename(), mimeType, buffer }
+}
+
+export const download = (page: Page, name = "Download") =>
+  saved(page, page.getByRole("link", { name, exact: true }))
+
+type Look = {
+  width: number
+  height: number
+  /** Red, green, blue and opacity at a place given in shares of the width and height. */
+  at: (x: number, y: number) => number[]
+}
+
+/** Opens an image as the browser shows it. */
+export const look = async (page: Page, { buffer }: Upload): Promise<Look> => {
+  const { width, height, data } = await page.evaluate(async (text) => {
+    const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes]))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const brush = canvas.getContext("2d")!
+    brush.drawImage(bitmap, 0, 0)
+    const pixels = brush.getImageData(0, 0, bitmap.width, bitmap.height)
+    return { width: bitmap.width, height: bitmap.height, data: [...pixels.data] }
+  }, buffer.toString("base64"))
+  return {
+    width,
+    height,
+    at: (x, y) => {
+      const pixel = Math.floor(y * (height - 1)) * width + Math.floor(x * (width - 1))
+      return data.slice(pixel * 4, pixel * 4 + 4)
+    },
+  }
+}
+
+/** The names of the files in a ZIP, from the list at its end. */
+export const namesIn = ({ buffer }: Upload): string[] => {
+  const names: string[] = []
+  let start = buffer.indexOf("PK\u0001\u0002", 0, "latin1")
+  while (start !== -1) {
+    const length = buffer.readUInt16LE(start + 28)
+    names.push(buffer.subarray(start + 46, start + 46 + length).toString())
+    start = buffer.indexOf("PK\u0001\u0002", start + 46 + length, "latin1")
+  }
+  return names
+}
+
+/** Fails if the page sent anything while `work` was going on. */
+export const expectNothingSent = async (page: Page, work: () => Promise<void>): Promise<void> => {
+  const sent: string[] = []
+  page.on("request", (request) => {
+    if (request.method() !== "GET") sent.push(request.url())
+  })
+  await work()
+  expect(sent).toEqual([])
+}

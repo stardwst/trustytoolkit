@@ -1,6 +1,6 @@
 import { pngChunks, startsWith, webpChunks, type Format } from "./inspect.ts"
 
-const upright = 1
+export const upright = 1
 
 /** How a camera says the picture is turned: a number from 1, upright, to 8. */
 const orientationOf = (exif: Uint8Array): number => {
@@ -141,10 +141,15 @@ const webpChunk = (name: string, data: Uint8Array): Uint8Array => {
   return join([latin(name), size, data, new Uint8Array(data.length % 2)])
 }
 
+/** How a WebP says it is turned. Browsers don't look at this, though they do for the others. */
+export const webpOrientation = (bytes: Uint8Array): number => {
+  const exif = [...webpChunks(bytes)].find(({ name }) => name === "EXIF")
+  return exif ? orientationOf(exif.data) : upright
+}
+
 const cleanWebp = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   const chunks = [...webpChunks(bytes)]
-  const exif = chunks.find(({ name }) => name === "EXIF")
-  const orientation = exif ? orientationOf(exif.data) : upright
+  const orientation = webpOrientation(bytes)
   const parts = chunks
     .filter(({ name }) => ["VP8X", "ICCP", "ALPH", "VP8 ", "VP8L"].includes(name))
     .map(({ name, data }) => {

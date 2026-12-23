@@ -1,0 +1,69 @@
+# Resize Image
+
+Changes the width and height of JPG, PNG and WebP images, in the browser, at `/resize-image`.
+
+## Problem
+
+A form asks for a photo of a certain width, a profile picture has a maximum size, or a photo from a
+phone is far larger than an email needs. People do this rarely and have no program for it at hand.
+Many sites that offer it want the photo uploaded first.
+
+## Behavior
+
+### Adding Images
+
+- People drop images on **Choose images** or pick several at once, and can add more or remove some.
+- Each image shows its width and height as people see it, also if the phone was held on its side.
+- A file that can't be used is named, with the reason, and the others stay. The reasons are that it
+  isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
+  the list.
+
+### Setting the Size
+
+- The new size is in pixels or in percent, and is for all images in the list.
+- In pixels, one side is enough. The other follows, so that each image keeps its proportions. If
+  images have different shapes, the side that was typed is the same for all of them.
+- Without **Keep proportions**, both sides are used as they are. The page warns when that stretches
+  the picture.
+- Before anything is done, each image shows its size now and the one it will get.
+- An image can be made larger. The page says that this makes it softer and adds no detail.
+- A size that isn't a whole number, or is more than 16,000 pixels on a side or 100 million in all, is
+  turned down with the reason.
+
+### Resizing
+
+- An image stays in its format. Edges stay smooth and details sharp, the same way in every browser.
+- Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes `photo-1200x900.jpg`.
+- The page shows progress and stays responsive. Changing the size ends the work and takes old results
+  away. Adding or removing images also ends it, but finished ones stay.
+- If an image fails, the page says which one. The others are still there, and people can try again.
+
+### The Resized Image
+
+- Transparency stays, and a photo taken with the phone on its side is upright.
+- Quality stays high. An image that already has the new size isn't compressed again.
+- What is noted in the file is left out, such as where and when a photo was taken.
+
+### Privacy
+
+- Images never leave the device. They are gone from the page once it is closed or reloaded.
+- There is no account, no watermark, and no limit on how many images or how often.
+
+## Limits
+
+- A resized PNG screenshot can be a larger file than the original, as its sharp edges get more
+  shades. The page shows the new file's size. Compress Image makes it smaller.
+- Colors beyond the usual range of screens, and extra brightness for HDR screens, are lost.
+- The resolution for printing (DPI) isn't kept. It changes no pixel, but some forms ask for it.
+- A very large photo takes several seconds and may be too much for a phone with little memory. The
+  page then says that it couldn't be resized.
+
+## Out of Scope
+
+- **Cropping.** A square picture from a wide photo needs a choice of what to leave out. That suits a
+  tool of its own.
+- **A size in KB or MB.** Compress Image has a size limit for that.
+- **Other formats and animated images.** Changing the format is a job of its own, and only the first
+  picture of an animation would be left.
+- **Adding detail when enlarging.** That takes a large model that makes things up.
+- **Sizes for social networks.** They change often, and the numbers are easy to type.

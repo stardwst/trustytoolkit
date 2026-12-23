@@ -37,7 +37,7 @@ const tool = defineTool({
         label: "Compression",
         light: { label: "Light", hint: "Looks the same" },
         balanced: { label: "Balanced", hint: "Hard to tell apart" },
-        strong: { label: "Strong", hint: "Smallest, may look softer" },
+        strong: { label: "Strong", hint: "Smallest, loss may show" },
         limit: { label: "Size limit", hint: "Fits an upload limit" },
       },
       limit: {

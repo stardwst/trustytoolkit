@@ -9,6 +9,32 @@ export type Strip = Pixels & { top: number }
 /** iPhones refuse a canvas with more than 16 million pixels, so a picture passes through in parts. */
 const area = 4_000_000
 
+/** What each EXIF orientation does to a picture `w` wide and `h` high, as a canvas transform. */
+const turns: Record<number, (w: number, h: number) => DOMMatrix2DInit> = {
+  2: (w) => ({ a: -1, b: 0, c: 0, d: 1, e: w, f: 0 }),
+  3: (w, h) => ({ a: -1, b: 0, c: 0, d: -1, e: w, f: h }),
+  4: (_, h) => ({ a: 1, b: 0, c: 0, d: -1, e: 0, f: h }),
+  5: () => ({ a: 0, b: 1, c: 1, d: 0, e: 0, f: 0 }),
+  6: (_, h) => ({ a: 0, b: 1, c: -1, d: 0, e: h, f: 0 }),
+  7: (w, h) => ({ a: 0, b: -1, c: -1, d: 0, e: h, f: w }),
+  8: (w) => ({ a: 0, b: -1, c: 1, d: 0, e: 0, f: w }),
+}
+
+/** Turns a picture upright where the browser didn't. */
+export const turn = (bitmap: ImageBitmap, orientation: number): ImageBitmap => {
+  const { width, height } = bitmap
+  const matrix = turns[orientation]?.(width, height)
+  if (matrix === undefined) return bitmap
+  const canvas =
+    orientation > 4 ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height)
+  const brush = canvas.getContext("2d")
+  if (brush === null) throw new Error("There is no canvas to turn the picture with.")
+  brush.setTransform(matrix)
+  brush.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return canvas.transferToImageBitmap()
+}
+
 /** Reads a decoded picture from top to bottom, holding only a part of it at a time. */
 export const strips = function* (bitmap: ImageBitmap): Generator<Strip> {
   const { width, height } = bitmap

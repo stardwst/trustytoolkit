@@ -4,7 +4,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { concat, exif, jpeg, png, webp } from "./fixtures.ts"
 import { pngChunks, webpChunks } from "./inspect.ts"
-import { clean } from "./metadata.ts"
+import { clean, webpOrientation } from "./metadata.ts"
 
 const read = (bytes: Uint8Array | undefined): string => String.fromCharCode(...(bytes ?? []))
 const place = "52.2297 N"
@@ -73,6 +73,15 @@ describe("clean", () => {
       expect(chunks.map(({ name }) => name)).toEqual(["VP8X", "ICCP", "VP8 "])
       expect(chunks[0]?.data[0]).toBe(0x20)
       expect(new DataView(cleaned.buffer).getUint32(4, true)).toBe(cleaned.length - 8)
+    })
+  })
+
+  context("when a WebP says that it is turned", () => {
+    it("keeps that, and nothing else", () => {
+      const file = webp(["VP8X", concat([8], "012345678")], ["VP8 ", "photo"], ["EXIF", exif(6)])
+      const cleaned = clean(file, "webp") ?? new Uint8Array()
+      expect(webpOrientation(cleaned)).toBe(6)
+      expect(read(cleaned)).not.toContain(place)
     })
   })
 

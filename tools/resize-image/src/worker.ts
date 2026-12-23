@@ -14,7 +14,8 @@ serve(async (file: File, size: Size): Promise<Made> => {
   const { bytes, kind, bitmap } = source
   const { width, height } = bitmap
   try {
-    return await resize({ kind, width, height, original: clean(bytes, kind.format) }, size, {
+    const original = clean(bytes, kind.format)
+    return await resize({ kind, width, height, bytes: bytes.length, original }, size, {
       encode,
       scale: (to) => scale({ width, height }, strips(bitmap), to),
     })
