@@ -1,0 +1,56 @@
+# Rotate PDF
+
+Turns all pages of a PDF, or only some, and saves it that way, in the browser, at `/rotate-pdf`.
+
+## Problem
+
+Scans often come out sideways or upside down, some pages more than others. PDF readers can turn
+the view, but many forget it once the file is closed, and the next person gets it sideways again.
+Free tools online ask people to upload the scan, which is often a private document.
+
+## Behavior
+
+### Turning Pages
+
+- People choose one PDF, or drop it on the page. **Choose another PDF** replaces it.
+- The file is checked first. One that can't be used is named, with the reason: it isn't a PDF, is
+  damaged, is protected with a password, is a form that only Adobe Reader can show, or is a
+  portfolio, a cover page around other files.
+- Every page is shown with its number and a small preview, which appears as people get to it.
+- **Turn left** and **Turn right** turn the pages by a quarter each time. The previews turn too.
+- With no page chosen, all pages turn. People choose some by clicking or touching them, with a
+  keyboard, or by typing numbers and ranges, such as `1-3, 7`.
+- Pages can be turned in several steps, each with other pages chosen.
+- Screen readers say how each page is turned.
+
+### Saving
+
+- **Save rotated PDF** is ready once a page is turned. Pages that are turned back to where they
+  were don't count.
+- The result is one PDF, named after the original, such as `scan-rotated.pdf`.
+- Turning another page ends a save that is going on and takes an old result away. Choosing other
+  pages doesn't, as it changes nothing in the PDF.
+- If saving fails, the page says so and keeps the turned pages, so that people can try again.
+
+### The New File
+
+- Only the rotation changes. Pages keep their size and quality, and links, bookmarks, forms, layers
+  and attached files stay as they were. No watermark is added.
+
+### Privacy
+
+- The PDF never leaves the device. There is no account, and no limit on how often the tool is used.
+
+## Limits
+
+- Pages turn by quarters only. A scan that is slightly crooked stays that way.
+- Digital signatures are no longer valid, because the document changes. The page says this when the
+  PDF is signed. What a signature looks like stays on its page.
+- There is no set limit on file size, but a device with little memory may not manage very large files.
+
+## Out of Scope
+
+- **Straightening crooked scans.** It has to draw the pages again, which costs quality.
+- **Deleting or moving pages.** These are jobs for tools of their own.
+- **Unlocking PDFs.** This includes files that open without a password but restrict changes, as
+  saving would remove a restriction that their author set.

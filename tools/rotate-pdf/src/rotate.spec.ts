@@ -1,0 +1,60 @@
+import { degrees, PDFName } from "@cantoo/pdf-lib"
+import {
+  addField,
+  addLink,
+  contentOf,
+  load,
+  pdf,
+  save,
+  sign,
+} from "@trustytoolkit/split-pdf/pages/fixtures.ts"
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+
+import { turn } from "./rotate.ts"
+
+const anglesOf = (doc: Awaited<ReturnType<typeof load>>) =>
+  doc.getPages().map((page) => page.getRotation().angle)
+
+describe("turn", () => {
+  it("turns only the given pages, on top of how they were", async () => {
+    const doc = await pdf(4, (_, pages) => {
+      pages[1]?.setRotation(degrees(90))
+      pages[2]?.setRotation(degrees(270))
+    })
+    const turns = new Map([
+      [1, 270],
+      [2, 90],
+      [3, 180],
+    ])
+    expect(anglesOf(await load(await turn(await save(doc), turns)))).toEqual([270, 180, 90, 0])
+  })
+
+  context("when pages have their rotation from the group they are in", () => {
+    it("goes on from there", async () => {
+      const doc = await pdf(2)
+      doc.catalog.Pages().set(PDFName.of("Rotate"), doc.context.obj(90))
+      expect(anglesOf(await load(await turn(await save(doc), new Map([[1, 90]]))))).toEqual([
+        180, 90,
+      ])
+    })
+  })
+
+  it("keeps links, forms and attached files", async () => {
+    const doc = await pdf(2, async (built, [first, second]) => {
+      if (!first || !second) return
+      addLink(first, { Dest: [second.ref, "Fit"] })
+      addField(built, first, "name", "Ann")
+      await built.attach(new TextEncoder().encode("<invoice/>"), "invoice.xml")
+    })
+    const turned = await load(await turn(await save(doc), new Map([[1, 90]])))
+    expect(turned.getForm().getTextField("name").getText()).toBe("Ann")
+    expect(contentOf(turned)).toContain("<invoice/>")
+    expect(contentOf(turned)).toMatch(/\/Dest \[ \d+ 0 R \/Fit \]/)
+  })
+
+  it("leaves no signature that would be reported as broken", async () => {
+    const doc = await pdf(1, (built, [page]) => page && sign(built, page, "Ann"))
+    const turned = await load(await turn(await save(doc), new Map([[1, 90]])))
+    expect(turned.getForm().getFields()).toEqual([])
+  })
+})
