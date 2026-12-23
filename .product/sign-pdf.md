@@ -66,7 +66,9 @@ the signature are among the most private things they have, so an upload is the w
 - A PDF can unlock features in Adobe Reader, such as saving a filled-in form. The change is likely
   to switch them off, so that the form can't be filled in or saved there anymore. The page says this
   when one is opened.
-- A comment or a stamp that someone added on top of a page can cover a signature.
+- A comment or a stamp that someone added on top of a page can cover a signature, and so can the box
+  of an existing digital signature. The preview still shows the signature whole, so the page says
+  which signatures and dates are under one, by the button that makes the file, until they are moved.
 - A scan has no text, so its lines can't be picked. Dragging, buttons and keys still work.
 - Screen readers don't announce the signature in the signed file.
 - There is no set limit on file size, but a device with little memory may not manage very large files.

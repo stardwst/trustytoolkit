@@ -16,9 +16,19 @@ import { MarkView } from "./MarkView.tsx"
 import { PageNav } from "./PageNav.tsx"
 import { PageView } from "./PageView.tsx"
 import type { Drawing } from "./pdf.ts"
-import { clearOf, lineNear, matrixOf, placeAt, sizeOf, type Kind, type Sheet } from "./placement.ts"
+import {
+  clearOf,
+  lineNear,
+  matrixOf,
+  onSheet,
+  placeAt,
+  sizeOf,
+  type Kind,
+  type Sheet,
+} from "./placement.ts"
 import { SignatureDialog } from "./SignatureDialog.tsx"
 import {
+  hiddenAmong,
   initial,
   nameOfResult,
   numberOf,
@@ -134,7 +144,8 @@ export const SignPdf = ({ locale, messages }: Props) => {
       opened.close()
       return
     }
-    dispatch({ type: "opened", file, viewer: opened, warnings: check.warnings })
+    const { warnings, covers } = check
+    dispatch({ type: "opened", file, viewer: opened, warnings, covers })
   }
 
   const nameOfMark = (mark: Mark, among = marks) =>
@@ -157,7 +168,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
   }
 
   const place = (kind: Kind, art: Art, written?: DateFormat) => {
-    if (sheet === undefined || frame.current === null) return
+    if (paper === undefined || sheet === undefined || frame.current === null) return
     const [across, down] = middleOf(frame.current)
     const center: Point = [across * sheet.width, down * sheet.height]
     const taken = marks.filter((mark) => mark.page === page).map((mark) => mark.box)
@@ -165,7 +176,10 @@ export const SignPdf = ({ locale, messages }: Props) => {
     count.current += 1
     const id = count.current
     fresh.current = id
-    const mark: Mark = { id, kind, page, art, box, ...(written && { format: written }) }
+    const covers = paper.covers
+      .filter((cover) => cover.page === page)
+      .map((cover) => onSheet(cover.box, sheet))
+    const mark: Mark = { id, kind, page, art, box, covers, ...(written && { format: written }) }
     change({ type: "placed", mark })
     describe(nameOfMark(mark, [...marks, mark]), box)
   }
@@ -247,6 +261,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
     return ""
   }
 
+  const hidden = hiddenAmong(marks).map((mark) => nameOfMark(mark))
   const active = marks.find(({ id }) => id === selected)
   const done = outcome.step === "done"
 
@@ -274,12 +289,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
           <>
             <div className="flex flex-col gap-3">
               {viewer.pages > 1 && (
-                <PageNav
-                  page={page}
-                  pages={viewer.pages}
-                  messages={messages.page}
-                  onTurn={turn}
-                />
+                <PageNav page={page} pages={viewer.pages} messages={messages.page} onTurn={turn} />
               )}
               <PageView
                 key={page}
@@ -362,6 +372,18 @@ export const SignPdf = ({ locale, messages }: Props) => {
               </div>
               <output className="sr-only">{said}</output>
             </div>
+            {/* By the button that makes the file, as the preview can't show it. */}
+            <Notices
+              messages={
+                hidden.length > 0
+                  ? [
+                      format(messages.covered, {
+                        names: new Intl.ListFormat(locale).format(hidden),
+                      }),
+                    ]
+                  : []
+              }
+            />
             {marks.length > 0 && (
               <Actions>
                 <Button

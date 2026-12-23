@@ -413,6 +413,42 @@ describe("Sign PDF", () => {
     }
   })
 
+  context("when something on the page lies on top of the signature", () => {
+    it("says so before they download, until it is moved away", async ({
+      page,
+      expectAccessible,
+    }, testInfo) => {
+      const file = await fixture("text-box")
+      await choose(page, file)
+      await button(page, "Add signature").click()
+      await typeSignature(page)
+      const mark = button(page, "Signature 1")
+      const notice = page.getByText("It can hide parts of Signature 1 in the signed PDF")
+      // To the top of the page, and then down into the white box, 100 to 200 points from there.
+      const press = (key: string, times: number): Promise<void> =>
+        times === 0 ? Promise.resolve() : mark.press(key).then(() => press(key, times - 1))
+      await press("Shift+ArrowUp", 40)
+      await expect(notice).toHaveCount(0)
+      await press("Shift+ArrowDown", 6)
+      await expect(notice).toBeVisible()
+      await expectAccessible()
+
+      // What Poppler makes of it bears the notice out: none of the ink is left to see.
+      const hidden = await signed(page, "text-box-signed.pdf")
+      await expect(notice).toBeVisible()
+      if (canRender) {
+        expect(inkIn(await render(hidden.bytes, testInfo.outputPath("under")))).toEqual([])
+      }
+
+      await press("Shift+ArrowDown", 10)
+      await expect(notice).toHaveCount(0)
+      const clear = await signed(page, "text-box-signed.pdf")
+      if (canRender) {
+        expect(inkIn(await render(clear.bytes, testInfo.outputPath("clear")))).not.toEqual([])
+      }
+    })
+  })
+
   context("when the PDF already has a digital signature", () => {
     it("warns that it won't be valid", async ({ page, expectAccessible }) => {
       const doc = await lease()

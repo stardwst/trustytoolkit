@@ -40,6 +40,8 @@ const tool = defineTool({
         rights:
           "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. Adding your signature changes the document, so Adobe Reader is likely to switch them off. If you need to fill in the form there, do that and save it first.",
       },
+      covered:
+        "A comment, stamp or box on the page stays on top of what you add. It can hide parts of {names} in the signed PDF, although all of it shows here. Move what it covers somewhere else.",
       opening: "Opening your PDF…",
       page: {
         label: "Page",

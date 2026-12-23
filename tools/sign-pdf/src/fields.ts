@@ -130,6 +130,40 @@ const isOpaque = (appearance: unknown): boolean => {
   return /(?<!\S)(?:f\*?|F|B\*?|b\*?|sh|Do)(?!\S)/.test(code)
 }
 
+/** These let what is below show, or aren't drawn until a person asks. */
+const seeThrough = ["Highlight", "Underline", "StrikeOut", "Squiggly", "Link", "Popup"].map(name)
+
+/** Whether a reader paints something solid for an annotation. */
+const paints = (annotation: PDFDict): boolean => {
+  if (annotation.lookup(name("AP")) !== undefined) {
+    return isOpaque(annotation.context.lookup(appearanceOf(annotation)))
+  }
+  // Without an appearance of its own, a reader makes one up.
+  const kind = annotation.lookup(name("Subtype"))
+  if (kind === name("Text")) return true
+  if (kind === name("FreeText")) return annotation.has(name("C"))
+  return (kind === name("Square") || kind === name("Circle")) && annotation.has(name("IC"))
+}
+
+/**
+ * Where a page has something on top of it that hides what is drawn there, and that signing leaves as
+ * it is: a comment, a stamp, or the box of a digital signature. Fields are seen to by `uncover`.
+ */
+export const coversOf = (page: PDFPage): Box[] =>
+  dictionariesIn(page.node.Annots()).flatMap((annotation) => {
+    try {
+      const kind = annotation.lookup(name("Subtype"))
+      if (!isVisible(annotation) || seeThrough.some((other) => other === kind)) return []
+      if (kind === name("Widget") && !(isSignature(annotation) && isSigned(annotation))) return []
+      const place = placeOf(annotation)
+      if (place === undefined || place.width === 0 || place.height === 0) return []
+      return paints(annotation) ? [place] : []
+    } catch {
+      // What can't be made sense of is no reason to turn the file away.
+      return []
+    }
+  })
+
 /** Draws a field's appearance on its page, fitted into its place as a PDF reader would. */
 const draw = (page: PDFPage, widget: PDFDict, ref: PDFRef, place: Box): void => {
   const { dict } = page.doc.context.lookup(ref, PDFStream)

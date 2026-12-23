@@ -1,14 +1,14 @@
 import type { Art, Box } from "./art.ts"
 import type { DateFormat } from "./dates.ts"
-import type { Problem, Warning } from "./pdf.ts"
-import type { Kind } from "./placement.ts"
+import type { Cover, Problem, Warning } from "./pdf.ts"
+import { touch, type Kind } from "./placement.ts"
 import type { Viewer } from "./viewer.ts"
 
 /** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
 export type Refusal = { file: string; problem: Problem | "unread" }
 
 /** The PDF to sign. `viewer` is there once it has been checked and opened. */
-export type Paper = { file: File; viewer?: Viewer; warnings: Warning[] }
+export type Paper = { file: File; viewer?: Viewer; warnings: Warning[]; covers: Cover[] }
 
 /** A signature or a date on a page. `format` is how a date is written. */
 export type Mark = {
@@ -18,6 +18,8 @@ export type Mark = {
   art: Art
   box: Box
   format?: DateFormat
+  /** Where its page has something on top that would hide it, as the page is seen. */
+  covers: Box[]
 }
 
 export type Outcome =
@@ -41,7 +43,7 @@ export type State = {
 export type Action =
   | { type: "chosen"; file: File | undefined }
   | { type: "refused"; file: File; problem: Refusal["problem"] }
-  | { type: "opened"; file: File; viewer: Viewer; warnings: Warning[] }
+  | { type: "opened"; file: File; viewer: Viewer; warnings: Warning[]; covers: Cover[] }
   | { type: "turned"; page: number }
   | { type: "made"; signature: Art }
   | { type: "placed"; mark: Mark }
@@ -62,7 +64,7 @@ export const reduce = (state: State, action: Action): State => {
       return {
         ...initial,
         ...(state.signature && { signature: state.signature }),
-        ...(action.file && { paper: { file: action.file, warnings: [] } }),
+        ...(action.file && { paper: { file: action.file, warnings: [], covers: [] } }),
       }
     case "refused": {
       // Another file was chosen in the meantime.
@@ -71,8 +73,9 @@ export const reduce = (state: State, action: Action): State => {
       return { ...rest, refusal: { file: action.file.name, problem: action.problem } }
     }
     case "opened": {
-      const { file, viewer, warnings } = action
-      return state.paper?.file === file ? { ...state, paper: { file, viewer, warnings } } : state
+      const { file, viewer, warnings, covers } = action
+      const paper = { file, viewer, warnings, covers }
+      return state.paper?.file === file ? { ...state, paper } : state
     }
     case "turned":
       return { ...state, page: action.page, selected: undefined }
@@ -113,6 +116,10 @@ export const reduce = (state: State, action: Action): State => {
 /** Counts a kind by itself, in the order of placing: the second signature, the first date. */
 export const numberOf = (marks: readonly Mark[], { id, kind }: Mark): number =>
   marks.filter((mark) => mark.kind === kind).findIndex((mark) => mark.id === id) + 1
+
+/** Those that something on their page lies on top of. */
+export const hiddenAmong = (marks: readonly Mark[]): Mark[] =>
+  marks.filter(({ box, covers }) => covers.some((cover) => touch(box, cover)))
 
 /** The pages with something on them, in their order. */
 export const pagesWith = (marks: readonly Mark[]): number[] =>

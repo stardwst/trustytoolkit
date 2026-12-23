@@ -21,9 +21,9 @@ import {
   type PDFRef,
 } from "@cantoo/pdf-lib"
 
-import { boxAround, cornersOf, ink, type Art } from "./art.ts"
+import { boxAround, cornersOf, ink, type Art, type Box } from "./art.ts"
 import { savesOf } from "./content.ts"
-import { hasUsageRights, isDynamic, signaturesIn, uncover } from "./fields.ts"
+import { coversOf, hasUsageRights, isDynamic, signaturesIn, uncover } from "./fields.ts"
 import { apply, type Matrix } from "./placement.ts"
 
 /** Why a file can't be signed. */
@@ -36,7 +36,10 @@ export type Problem = "format" | "password" | "form" | "portfolio" | "damaged"
  */
 export type Warning = "signed" | "unsigned" | "rights"
 
-export type Check = { problem: Problem } | { pages: number; warnings: Warning[] }
+/** A place on a page where something on top hides what is added. In the PDF's coordinates. */
+export type Cover = { page: number; box: Box }
+
+export type Check = { problem: Problem } | { pages: number; warnings: Warning[]; covers: Cover[] }
 
 /** Something to draw on a page. `matrix` leads from its own coordinates to those of the page. */
 export type Drawing = { page: number; art: Art; matrix: Matrix }
@@ -79,6 +82,9 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
     const { signed, unsigned } = signaturesIn(doc)
     return {
       pages: doc.getPageCount(),
+      covers: doc
+        .getPages()
+        .flatMap((page, index) => coversOf(page).map((box) => ({ page: index, box }))),
       warnings: [
         ...(signed ? ["signed" as const] : []),
         ...(unsigned ? ["unsigned" as const] : []),

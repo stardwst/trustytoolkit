@@ -2,6 +2,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Art } from "./art.ts"
 import {
+  hiddenAmong,
   initial,
   nameOfResult,
   numberOf,
@@ -30,13 +31,14 @@ const mark = (id: number, more: Partial<Mark> = {}): Mark => ({
   page: 0,
   art,
   box,
+  covers: [],
   ...more,
 })
 
 const after = (...actions: Action[]): State => actions.reduce(reduce, initial)
 const opened: Action[] = [
   { type: "chosen", file },
-  { type: "opened", file, viewer, warnings: [] },
+  { type: "opened", file, viewer, warnings: [], covers: [] },
 ]
 const placed = (id: number): Action => ({ type: "placed", mark: mark(id) })
 const done: Action = { type: "went", outcome: { step: "done", url: "blob:1" } }
@@ -62,7 +64,9 @@ describe("a file", () => {
 
     it("ignores what is still found out about the first one", () => {
       expect(reduce(replaced, { type: "refused", file, problem: "damaged" })).toBe(replaced)
-      expect(reduce(replaced, { type: "opened", file, viewer, warnings: [] })).toBe(replaced)
+      expect(reduce(replaced, { type: "opened", file, viewer, warnings: [], covers: [] })).toBe(
+        replaced,
+      )
     })
   })
 
@@ -119,6 +123,15 @@ describe("marks", () => {
 
   it("know their pages, in order", () => {
     expect(pagesWith([mark(1, { page: 4 }), mark(2), mark(3, { page: 4 })])).toEqual([0, 4])
+  })
+})
+
+describe("what is hidden", () => {
+  it("names the marks that something lies on top of", () => {
+    const cover = { left: box.left + box.width - 1, top: box.top, width: 10, height: 10 }
+    const clear = { ...cover, left: box.left + box.width }
+    const marks = [mark(1, { covers: [cover] }), mark(2, { covers: [clear] }), mark(3)]
+    expect(hiddenAmong(marks).map(({ id }) => id)).toEqual([1])
   })
 })
 

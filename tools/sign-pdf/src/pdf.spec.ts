@@ -122,7 +122,7 @@ describe("check", () => {
   context("when a file is a sound PDF", () => {
     it("says how many pages it has", async () => {
       const doc = await pdf((built) => void built.addPage())
-      expect(await check(await doc.save())).toEqual({ pages: 2, warnings: [] })
+      expect(await check(await doc.save())).toEqual({ pages: 2, warnings: [], covers: [] })
     })
   })
 
@@ -169,27 +169,115 @@ describe("check", () => {
   context("when a file has a digital signature", () => {
     it("warns about it", async () => {
       const doc = await withSignature("Ann")
-      expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["signed"] })
+      expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["signed"], covers: [] })
     })
   })
 
   context("when a file has a place for a digital signature", () => {
     it("warns that a picture doesn't fill it", async () => {
       const doc = await withSignature()
-      expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["unsigned"] })
+      expect(await check(await doc.save())).toEqual({
+        pages: 1,
+        warnings: ["unsigned"],
+        covers: [],
+      })
     })
   })
 })
 
 describe("check, on a form that unlocks features of Adobe Reader", () => {
   it("warns that they are likely to be switched off", async () => {
-    expect(await check(fixture("usage-rights"))).toEqual({ pages: 3, warnings: ["rights"] })
+    expect(await check(fixture("usage-rights"))).toEqual({
+      pages: 3,
+      warnings: ["rights"],
+      covers: [],
+    })
   })
 
   it("knows the older kind of the rights too", async () => {
     const doc = await pdf()
     doc.catalog.set(name("Perms"), doc.context.obj({ UR: { Type: "Sig" } }))
-    expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["rights"] })
+    expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["rights"], covers: [] })
+  })
+})
+
+describe("check, on what lies on top of a page", () => {
+  /** A page with one annotation, 100 by 40 points, which paints with `code`. */
+  const annotated = async (entries: Record<string, string | number | number[]>, code?: string) => {
+    const doc = await pdf((built, page) => {
+      const appearance = code
+        ? {
+            AP: {
+              N: built.context.register(
+                built.context.stream(code, {
+                  Type: "XObject",
+                  Subtype: "Form",
+                  BBox: [0, 0, 100, 40],
+                }),
+              ),
+            },
+          }
+        : {}
+      const annotation = built.context.obj({
+        Type: "Annot",
+        Rect: [20, 20, 120, 60],
+        ...entries,
+        ...appearance,
+      })
+      page.node.addAnnot(built.context.register(annotation))
+    })
+    const result = await check(await doc.save())
+    return "covers" in result ? result.covers : result
+  }
+
+  const there = [{ page: 0, box: { left: 20, top: 20, width: 100, height: 40 } }]
+
+  it("finds the white box of a text typed onto a page", async () => {
+    const result = await check(fixture("text-box"))
+    expect(result).toMatchObject({
+      covers: [{ page: 0, box: { left: 60, top: 600, width: 500, height: 100 } }],
+    })
+  })
+
+  it("finds a stamp", async () => {
+    expect(await annotated({ Subtype: "Stamp" }, "1 0 0 rg 0 0 100 40 re f")).toEqual(there)
+  })
+
+  it("finds a note, which readers show as an icon", async () => {
+    expect(await annotated({ Subtype: "Text" })).toEqual(there)
+  })
+
+  context("when what is below shows through", () => {
+    it.each([
+      ["text with no background", { Subtype: "FreeText" }, "BT /F1 9 Tf (a) Tj ET"],
+      ["a highlight", { Subtype: "Highlight" }, "1 1 0 rg 0 0 100 40 re f"],
+      ["a hidden stamp", { Subtype: "Stamp", F: 2 }, "0 0 100 40 re f"],
+      ["a field, which signing sees to", { Subtype: "Widget" }, "0 0 100 40 re f"],
+    ])("leaves out %s", async (_, entries, code) => {
+      expect(await annotated(entries, code)).toEqual([])
+    })
+  })
+
+  context("when a digital signature has a box", () => {
+    it("finds it, as it stays on top", async () => {
+      const doc = await pdf((built, page) => {
+        const appearance = built.context.stream("0 0 100 40 re f", {
+          Type: "XObject",
+          Subtype: "Form",
+          BBox: [0, 0, 100, 40],
+        })
+        const field = built.context.obj({
+          Type: "Annot",
+          Subtype: "Widget",
+          FT: "Sig",
+          V: { Type: "Sig" },
+          Rect: [20, 20, 120, 60],
+          AP: { N: built.context.register(appearance) },
+        })
+        page.node.addAnnot(built.context.register(field))
+      })
+      expect(await check(await doc.save())).toMatchObject({ covers: there })
+    })
   })
 })
 

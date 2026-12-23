@@ -1,4 +1,4 @@
-import type { Art, Box, Point } from "./art.ts"
+import { boxAround, cornersOf, type Art, type Box, type Point } from "./art.ts"
 import type { Line } from "./lines.ts"
 
 /** As in PDF: `x' = ax + cy + e` and `y' = bx + dy + f`. */
@@ -93,7 +93,11 @@ export const placeAt = (
 
 const gap = 4
 
-const touch = (one: Box, other: Box): boolean =>
+/** A box in the PDF's coordinates, as it is seen on the page. */
+export const onSheet = (box: Box, { transform }: Pick<Sheet, "transform">): Box =>
+  boxAround(cornersOf(box).map((corner) => apply(transform, corner)))
+
+export const touch = (one: Box, other: Box): boolean =>
   one.left < other.left + other.width &&
   other.left < one.left + one.width &&
   one.top < other.top + other.height &&

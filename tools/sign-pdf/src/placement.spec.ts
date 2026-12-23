@@ -9,6 +9,7 @@ import {
   lineNear,
   matrixOf,
   move,
+  onSheet,
   placeAt,
   placeBy,
   resize,
@@ -46,6 +47,19 @@ describe("a place on the page", () => {
   it("can't be moved off the page", () => {
     expect(move(box, [-500, 500], sheet)).toEqual({ ...box, left: 0, top: 775 })
     expect(keepOn({ ...box, left: 999 }, sheet).left).toBe(500)
+  })
+})
+
+describe("a box from the PDF", () => {
+  it("is where the page is seen to have it", () => {
+    // A page of 600 by 800 points that is turned a quarter to the right.
+    const turned = { transform: [0, 1, 1, 0, 0, 0] } as const
+    expect(onSheet({ left: 60, top: 600, width: 500, height: 100 }, turned)).toEqual({
+      left: 600,
+      top: 60,
+      width: 100,
+      height: 500,
+    })
   })
 })
 
