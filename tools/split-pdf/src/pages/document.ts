@@ -9,6 +9,7 @@ import {
 } from "@cantoo/pdf-lib"
 
 import { isComplete } from "./complete.ts"
+import { mendParser } from "./parser.ts"
 import { repairReferences } from "./references.ts"
 import { isSigned } from "./signature.ts"
 import { readAgain, traceable } from "./streams.ts"
@@ -42,6 +43,7 @@ const isPdf = (bytes: Uint8Array): boolean =>
 
 const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   if (!isPdf(bytes)) throw new Unusable("format")
+  mendParser()
   const file = traceable(bytes)
   let doc: PDFDocument
   try {

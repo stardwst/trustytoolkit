@@ -1,23 +1,24 @@
 import {
+  PDFArray,
   PDFCatalog,
   PDFDict,
+  PDFInvalidObject,
   PDFName,
   PDFNull,
-  PDFNumber,
   PDFObjectParser,
   PDFPageLeaf,
   PDFPageTree,
+  PDFStream,
   type PDFContext,
   type PDFObject,
   type PDFRef,
 } from "@cantoo/pdf-lib"
 
-type Bytes = ConstructorParameters<typeof PDFObjectParser>[0]
+import { lettersOf } from "./names.ts"
+import { isOddNumber, wordIn, type Bytes } from "./parser.ts"
 
 const code = (letter: string): number => letter.charCodeAt(0)
 
-/** What a word can't have in it: spaces, and what other kinds of values begin or end with. */
-const breaks = new Set(Array.from("\0\t\n\f\r ()<>[]{}/%", code))
 /** Ends of something that never began. */
 const strayEnds = new Set(Array.from(")]{}", code))
 
@@ -31,18 +32,20 @@ const dictOf = (entries: Map<PDFName, PDFObject>, context: PDFContext): PDFDict 
 }
 
 /**
- * What readers make of a word that isn't a value. In a number they pass over a sign that is in the
- * wrong place, as Adobe Reader does. Any other word says nothing.
+ * Whether there is something in an object, at any depth, that is kept as the file has it. pdf-lib
+ * can't read an object like that, and gives up on a whole group of compressed ones with it.
  */
-const valueOf = (word: string): PDFObject => {
-  if (!/^[-+.\d]+$/.test(word)) return PDFNull
-  const size = Number.parseFloat(word.replace(/[-+]/g, "")) || 0
-  return PDFNumber.of(word.startsWith("-") ? -size : size)
+export const holdsUnread = (object: PDFObject): boolean => {
+  if (object instanceof PDFInvalidObject) return true
+  if (object instanceof PDFArray) return object.asArray().some(holdsUnread)
+  if (object instanceof PDFStream) return holdsUnread(object.dict)
+  return object instanceof PDFDict && object.values().some(holdsUnread)
 }
 
 /**
  * pdf-lib gives up on an object with a single odd value in it, such as `--5`. Readers go on after
- * it, and so does this. The object is written without the flaw, so that others can read it too.
+ * it, and so does this. They don't agree on what an odd number is worth, so it stays as it is. All of
+ * them take a word for nothing.
  */
 class LenientParser extends PDFObjectParser {
   static read(bytes: Uint8Array, context: PDFContext): PDFObject {
@@ -54,14 +57,15 @@ class LenientParser extends PDFObjectParser {
   override parseObject(ref?: PDFRef): PDFObject {
     this.skipWhitespaceAndComments()
     const start = this.bytes.offset()
+    const word = wordIn(this.bytes)
+    if (isOddNumber(lettersOf(word))) return PDFInvalidObject.of(word)
+    this.bytes.moveTo(start)
     try {
       return super.parseObject(ref)
     } catch (error) {
       this.bytes.moveTo(start)
-      while (!this.bytes.done() && !breaks.has(this.bytes.peek())) this.bytes.next()
-      if (this.bytes.offset() === start) throw error
-      const word = this.bytes.slice(start, this.bytes.offset())
-      return valueOf(new TextDecoder("latin1").decode(word))
+      if (wordIn(this.bytes).length === 0) throw error
+      return PDFNull
     }
   }
 

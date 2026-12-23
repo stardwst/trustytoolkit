@@ -6,6 +6,7 @@ import {
   type Problem as Unopened,
 } from "@trustytoolkit/split-pdf/pages/document.ts"
 import { refsIn } from "@trustytoolkit/split-pdf/pages/edit.ts"
+import { holdsUnread } from "@trustytoolkit/split-pdf/pages/lenient.ts"
 import { isSigned } from "@trustytoolkit/split-pdf/pages/signature.ts"
 
 import { flatten } from "./form.ts"
@@ -100,6 +101,10 @@ export const merge = async (
   const bytes = await merged.save({
     objectsPerTick: Number.POSITIVE_INFINITY,
     updateFieldAppearances: false,
+    // What is kept as a file has it would make a group of compressed objects unreadable.
+    useObjectStreams: !merged.context
+      .enumerateIndirectObjects()
+      .some(([, object]) => holdsUnread(object)),
   })
   report(1)
   return new Uint8Array(bytes)

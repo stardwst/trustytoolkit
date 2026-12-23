@@ -159,7 +159,7 @@ describe("the pictures that a page needs", () => {
 
   // Bytes that are letters in one set, and none or a space in another, or a code for a code's sign.
   context("when its name isn't in plain letters", () => {
-    it.each(["byte-82", "byte-a0", "utf-8"])(
+    it.each(["byte-82", "byte-a0", "utf-8", "coded-number-sign"])(
       "are found, and no others, with name-%s.pdf",
       async (file) => {
         const content = contentOf(await pickSample(`name-${file}.pdf`, [1]))
@@ -167,6 +167,11 @@ describe("the pictures that a page needs", () => {
         expect(content).not.toContain("% SECRET")
       },
     )
+
+    it("have the same name as in the page's code", async () => {
+      const picked = await pickSample("name-coded-number-sign.pdf", [1])
+      expect(contentOf(picked)).toMatch(/\/XObject <<\s*\/C#2320 /)
+    })
   })
 
   context("when a drawing has a list of its own that lacks one", () => {
@@ -343,6 +348,23 @@ describe("one of many that has a flaw which readers pass over", () => {
   it("stays, if it is a field", async () => {
     const form = (await pickSample("odd-field.pdf", [1])).getForm()
     expect(form.getTextField("second").getText()).toBe("second VALUE")
+  })
+})
+
+describe("a number that readers don't agree on", () => {
+  it("stays as the file has it", async () => {
+    const picker = createPicker(await open(await sample("odd-numbers.pdf")))
+    const { file } = picker([0], { attachments: false })
+    const text = Buffer.from(await bytesOf(await write(file))).toString("latin1")
+    expect(text).toContain("/MediaBox [ 0 0 3-00 200 ]")
+    expect(text).toContain("/BBox [ 0 0 60.5.5 --60 ]")
+  })
+})
+
+describe("a stream with a flaw and no line break before its text", () => {
+  it("keeps its text", async () => {
+    const picked = await pickSample("stream-without-line-break.pdf", [1])
+    expect(contentOf(picked)).toContain("(One) Tj ET")
   })
 })
 

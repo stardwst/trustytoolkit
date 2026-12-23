@@ -350,6 +350,13 @@ describe("merge", () => {
       )
     })
 
+    it("keeps the numbers that readers don't agree on as they are", async () => {
+      const file = await merge([async () => sample("odd-numbers.pdf")])
+      const text = Buffer.from(file).toString("latin1")
+      expect(text).toContain("/MediaBox [ 0 0 3-00 200 ]")
+      expect(text).toContain("/BBox [ 0 0 60.5.5 --60 ]")
+    })
+
     it("does so for a font whose name has a space", async () => {
       const doc = await merged(await (await pdf()).save(), await sample("odd-font.pdf"))
       const encoding = partOf(doc, 1, "Resources", "Font", "F1", "Encoding")
