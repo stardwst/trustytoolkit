@@ -36,6 +36,23 @@ describe("compress", () => {
     expect(sizes).toEqual([8500, 7500, 5500])
   })
 
+  context("when a lower quality makes a tiny file larger", () => {
+    it("never lets a stronger setting give a larger file", async () => {
+      const contrary: Tools = {
+        ...tools(),
+        encode: (_, recipe) =>
+          Promise.resolve(
+            new Uint8Array(recipe.format === "png" ? 0 : 500 - Number(recipe.quality)),
+          ),
+      }
+      for (const strength of ["light", "balanced", "strong"] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(image(photo, 600), { strength }, contrary)
+        expect(result.blob.size).toBe(415)
+      }
+    })
+  })
+
   context("when the file can hardly get smaller", () => {
     it("keeps the original's pixels rather than make it larger or worse", async () => {
       for (const size of [3000, 7600]) {

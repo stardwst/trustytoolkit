@@ -52,6 +52,9 @@ const smallest = (files: (Bytes | undefined)[]): Bytes | undefined =>
       undefined,
     )
 
+/** Below this many bytes, a lower quality can make a JPG or WebP larger: 1 × 1 pixel does. */
+const tiny = 16_000
+
 type Squeezed = { bytes: Bytes; kept: boolean }
 
 /**
@@ -82,6 +85,13 @@ const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<
   if (kind.format === "png") return squeezePng(image, strength, tools)
   const { format } = kind
   const { encode } = tools
+  const write = async (): Promise<Bytes | undefined> => {
+    const own = await encode(pixels, { format, quality: quality[strength] })
+    if (own === undefined || own.length >= tiny) return own
+    const lighter = Object.values(quality).filter((other) => other > quality[strength])
+    const others = lighter.map((other) => encode(pixels, { format, quality: other }))
+    return smallest([own, ...(await Promise.all(others))])
+  }
   const lossy = async (): Promise<Bytes | undefined> => {
     // Flat graphics often get smaller without loss, where a lossy file would also blur them.
     const lossless =
@@ -89,7 +99,7 @@ const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<
         ? await encode(pixels, { format: "webp", quality: "lossless" })
         : undefined
     if (lossless && strength === "light") return lossless
-    return smallest([lossless, await encode(pixels, { format, quality: quality[strength] })])
+    return smallest([lossless, await write()])
   }
 
   const result = await lossy()
