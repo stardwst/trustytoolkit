@@ -14,6 +14,11 @@ Keep changes focused. Follow [CODING.md](CODING.md) for code and tests, and
 [dev-docs/tools.md](dev-docs/tools.md) for a new tool. Run `pnpm check` and `pnpm test:e2e` before you
 open a pull request.
 
+The E2E tests run in Chromium, Firefox and WebKit, which Safari is built on. Get them once with
+`pnpm --filter @trustytoolkit/app exec playwright install chromium firefox webkit`. To try one test in
+one browser, run `playwright test merge-pdf.e2e.ts --project=firefox` the same way. The projects are in
+`app/playwright.config.ts`.
+
 ## Pull Requests
 
 Titles use `type(optional-scope): concise imperative summary`. The types are `build`, `chore`,
