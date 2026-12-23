@@ -1,0 +1,56 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="c-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="c-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3" />
+    </filter>
+    <path id="c-face" d="M72 74 220 9l108 54-148 65z" />
+    <path id="c-arrow" d="M-4 0h8v15h7L0 28l-11-13h7z" />
+    <pattern id="c-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+  </defs>
+  <path d="M8 125 205 38l187 89-198 87Z" fill="url(#c-grid)" />
+  <path d="M41 94h8m-4-4v8M354 137h8m-4-4v8M120 203h8m-4-4v8" stroke="#249a94" />
+  <use href="#c-face" x="8" y="90" fill="#046862" opacity=".28" filter="url(#c-cast)" />
+  <g transform="translate(0 78)">
+    <path fill="#048281" d="M72 74v11l108 54v-11z" />
+    <path fill="#024949" d="M180 128v11l148-65V63z" />
+    <use href="#c-face" fill="#02ac9c" />
+    <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+  </g>
+  <g data-layer="middle">
+    <g transform="translate(0 68)">
+      <path fill="#54e3d1" d="M72 74v7l108 54v-7z" />
+      <path fill="#06a299" d="M180 128v7l148-65v-7z" />
+      <use href="#c-face" fill="#6ef2d4" stroke="#1baf9c" />
+      <path d="M72 74l108 54 148-65M180 128v7" stroke="white" stroke-width="1.4" />
+    </g>
+  </g>
+  <g transform="translate(0 58)">
+    <use href="#c-face" x="3" y="7" fill="#007771" opacity=".22" filter="url(#c-blur)" />
+    <path d="M72 74v6l108 54v-6z" fill="#b9f4e9" />
+    <path d="M180 128v6l148-65v-6z" fill="#60cdbf" />
+    <use href="#c-face" fill="#fcffff" stroke="#42ae9f" stroke-width="1.25" />
+    <path d="M72 75l108 54 148-65M180 128v6" stroke="#fff" stroke-width="1.75" />
+    <g transform="matrix(1 -.439 1 .5 94 74)">
+      <path fill="#006962" d="M0 0h52v10H0zM0 20h78v3H0zM0 28h68v3H0zM0 36h80v3H0z" />
+      <path fill="#4fcabd" d="M0 51h123v2H0zM0 59h102v2H0zM0 67h117v2H0zM0 75h55v2H0z" />
+      <path d="M90 0h34v37H90z" fill="#75e8d1" />
+      <path d="m92 35 10-15 7 9 5-6 8 12z" fill="#006962" />
+    </g>
+  </g>
+  <g data-layer="top">
+    <use href="#c-face" fill="#d4fff8" fill-opacity=".28" />
+    <g stroke="#249a94" stroke-width="1.2" stroke-dasharray="4 4">
+      <use href="#c-face" />
+      <path d="M72 74v58M180 128v58M328 63v58" />
+    </g>
+    <g fill="#00655f">
+      <use href="#c-arrow" x="128" y="86" />
+      <use href="#c-arrow" x="256" y="78" />
+    </g>
+  </g>
+</svg>
