@@ -37,6 +37,12 @@ export type Stack = {
   repeated: (index: number) => boolean
 }
 
+/** Different pictures hardly ever have the same number of bytes. */
+export const repeatedIn =
+  (files: readonly { size: number }[]) =>
+  (index: number): boolean =>
+    index > 0 && files[index]?.size === files[index - 1]?.size
+
 /** So many pixels are tried out, which takes a few seconds. */
 const budget = 12_000_000
 const [fewest, plenty] = [7, 13]

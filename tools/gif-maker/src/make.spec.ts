@@ -3,7 +3,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import type { Picture } from "./gif/animate.ts"
 import { choose, survey } from "./gif/choose.ts"
 import { decode } from "./gif/decode.fixture.ts"
-import { guess, make, sample, type Read } from "./make.ts"
+import { guess, make, repeatedIn, sample, type Read } from "./make.ts"
 
 const size = { width: 30, height: 20 }
 const solid = 0xff000000
@@ -92,6 +92,27 @@ describe("A GIF with mixed dots", () => {
   })
 })
 
+describe("Files of pictures", () => {
+  const isAgain = repeatedIn([{ size: 5 }, { size: 5 }, { size: 7 }, { size: 5 }, { size: 5 }])
+
+  it("are taken for the same as the one before if they have as many bytes", () => {
+    expect([0, 1, 2, 3, 4].map(isAgain)).toEqual([false, true, false, false, true])
+  })
+
+  context("when different ones have as many bytes", () => {
+    it("still all get into the GIF", async () => {
+      const same = repeatedIn(Array(16).fill({ size: 5 }))
+      const times = Array(16).fill(5)
+      const wrong = { ...order, times, mixed: true, repeated: same }
+      const { frames } = await seen((await make(wrong, read, () => {}, signal)).gif)
+      frames.forEach(({ pixels }, index) => {
+        expect(new Uint32Array(pixels.slice().buffer)).toEqual(picture(index))
+      })
+      expect(frames).toHaveLength(16)
+    })
+  })
+})
+
 describe("A guess at the size", () => {
   const stack = (count: number) => ({ size, count, repeated })
 
@@ -143,7 +164,8 @@ describe("A guess at the size", () => {
 
     it("is close if each picture is there twice", async () => {
       const twice = async (index: number) => noise(index >> 1)
-      const { off } = await compare(40, twice, (index) => index % 2 === 1)
+      const files = Array.from({ length: 40 }, (_, index) => ({ size: 1000 + (index >> 1) }))
+      const { off } = await compare(40, twice, repeatedIn(files))
       expect(off).toBeLessThan(0.15)
     })
 

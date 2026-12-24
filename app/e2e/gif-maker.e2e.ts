@@ -101,7 +101,7 @@ describe("GIF Maker", () => {
   })
 
   context("when a person only has a keyboard", () => {
-    it("lets them change the order and the time of each picture", async ({ page }) => {
+    it("lets them change the order and the time of each picture", anyScreen, async ({ page }) => {
       await open(page, plain("1.png", red), plain("2.png", blue))
       await button(page, "Move 2.png up").press("Enter")
       await expect(page.getByText("2.png is now number 1 of 2.")).toBeAttached()
@@ -140,7 +140,7 @@ describe("GIF Maker", () => {
       expect(seen).toMatchObject({ width: 30, height: 20 })
     })
 
-    it("needs a second picture", async ({ page }) => {
+    it("needs a second picture", anyScreen, async ({ page }) => {
       await open(page, plain("1.png", red))
       await expect(page.getByText("Add at least two pictures.")).toBeVisible()
       await expect(button(page, "Create GIF")).toBeDisabled()
@@ -260,7 +260,7 @@ describe("GIF Maker", () => {
   })
 
   context("when it takes long", () => {
-    it("can be stopped, and made again", async ({ page, expectAccessible }) => {
+    it("can be stopped, and made again", anyScreen, async ({ page, expectAccessible }) => {
       await openTool(page, "/gif-maker")
       const names = Array.from({ length: 12 }, (_, index) => `${index}.jpg`)
       const size = { width: 1600, height: 1200 }
@@ -281,28 +281,30 @@ describe("GIF Maker", () => {
   })
 
   context("when colors are missing", () => {
-    it("says that there are at most 255, and what dots cost, before the GIF is made", async ({
-      page,
-    }) => {
-      const shades = (name: string, blueness: number) =>
-        pngOf(name, {
-          width: 120,
-          height: 90,
-          at: (left, top) => [left * 2, top * 2, blueness, 255],
-        })
-      await open(page, shades("1.png", 40), shades("2.png", 200))
-      await expect(page.getByText("Each picture gets at most 255 colors")).toContainText(
-        /Here, they make the GIF about \d+% larger\./,
-      )
-      const less = await create(page)
-      await choose(page, "Smooth out colors with fine dots")
-      const more = await create(page)
-      expect(more.file.buffer.length).toBeGreaterThan(less.file.buffer.length)
-    })
+    it(
+      "says that there are at most 255, and what dots cost, before the GIF is made",
+      anyScreen,
+      async ({ page }) => {
+        const shades = (name: string, blueness: number) =>
+          pngOf(name, {
+            width: 120,
+            height: 90,
+            at: (left, top) => [left * 2, top * 2, blueness, 255],
+          })
+        await open(page, shades("1.png", 40), shades("2.png", 200))
+        await expect(page.getByText("Each picture gets at most 255 colors")).toContainText(
+          /Here, they make the GIF about \d+% larger\./,
+        )
+        const less = await create(page)
+        await choose(page, "Smooth out colors with fine dots")
+        const more = await create(page)
+        expect(more.file.buffer.length).toBeGreaterThan(less.file.buffer.length)
+      },
+    )
   })
 
   context("when a person wants less motion", () => {
-    it("doesn't play by itself", async ({ page }) => {
+    it("doesn't play by itself", anyScreen, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" })
       await open(page, plain("1.png", red), plain("2.png", blue))
       await button(page, "Create GIF").click()
@@ -374,27 +376,32 @@ describe("GIF Maker", () => {
   })
 
   context("when there is little room", () => {
-    it("fits a narrow screen, large text, and a page that runs from right to left", async ({
-      page,
-      expectAccessible,
-    }) => {
-      await page.setViewportSize({ width: 320, height: 700 })
-      await open(page, plain("1.png", red), plain("a-rather-long-name-of-a-file.png", blue, 40, 40))
-      await choose(page, "Each its own")
-      await choose(page, "Set number")
-      await create(page)
-      expect(await overflow(page)).toBe(0)
-      await expectAccessible()
-      await page.evaluate(() => {
-        document.documentElement.dir = "rtl"
-      })
-      expect(await overflow(page)).toBe(0)
-      await page.setViewportSize({ width: 390, height: 900 })
-      await page.evaluate(() => {
-        document.documentElement.dir = "ltr"
-        document.documentElement.style.fontSize = "200%"
-      })
-      expect(await overflow(page)).toBe(0)
-    })
+    it(
+      "fits a narrow screen, large text, and a page that runs from right to left",
+      anyScreen,
+      async ({ page, expectAccessible }) => {
+        await page.setViewportSize({ width: 320, height: 700 })
+        await open(
+          page,
+          plain("1.png", red),
+          plain("a-rather-long-name-of-a-file.png", blue, 40, 40),
+        )
+        await choose(page, "Each its own")
+        await choose(page, "Set number")
+        await create(page)
+        expect(await overflow(page)).toBe(0)
+        await expectAccessible()
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl"
+        })
+        expect(await overflow(page)).toBe(0)
+        await page.setViewportSize({ width: 390, height: 900 })
+        await page.evaluate(() => {
+          document.documentElement.dir = "ltr"
+          document.documentElement.style.fontSize = "200%"
+        })
+        expect(await overflow(page)).toBe(0)
+      },
+    )
   })
 })

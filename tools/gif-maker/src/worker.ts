@@ -5,7 +5,7 @@ import { serve } from "@trustytoolkit/utils/worker"
 
 import type { Picture } from "./gif/animate.ts"
 import type { Jobs, Look } from "./jobs.ts"
-import { guess, make, type Read } from "./make.ts"
+import { guess, make, repeatedIn, type Read } from "./make.ts"
 import { isClear, pictureOf, thumbnailOf } from "./read.ts"
 
 /** Opens a picture again that was looked at before. */
@@ -26,10 +26,6 @@ let kept = { look: "", pictures: new Map<string, Picture>() }
 
 /** The list takes each file only once, by these three. */
 const keyOf = ({ name, size, lastModified }: File) => `${lastModified} ${size} ${name}`
-
-/** Different pictures hardly ever have the same number of bytes. */
-const repeatedIn = (files: File[]) => (index: number) =>
-  files[index]?.size === files[index - 1]?.size
 
 /** Reads pictures the way they are in the GIF, and keeps the first of them. */
 const reader = (files: File[], { size, fitting, background }: Look): Read => {
