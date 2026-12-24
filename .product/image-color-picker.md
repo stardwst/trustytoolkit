@@ -57,11 +57,12 @@ the image uploaded first.
 
 - In a JPG, neighboring pixels differ a little even where a photo looks even, so one pixel may not be the
   color that people see. The magnifier shows its neighbors.
-- HSL is rounded to whole numbers, as is usual, and may stand for a color that is one or two steps off. HEX and
-  RGB are exact.
+- HSL is rounded to whole numbers, as is usual, and may stand for a color that is one or two steps off. HEX
+  and RGB are exact where nothing shows through.
 - The codes are for sRGB, which websites use. A color beyond it, as newer phones take them, is given as the
   closest one that fits.
-- The color of a pixel that is almost see-through can be a little off.
+- Where the image is partly see-through, red, green and blue can be a step off, and further the less there is
+  of the color.
 - A very large photo may be too much for a phone with little memory. The page then says so.
 
 ## Out of Scope
