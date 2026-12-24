@@ -3,7 +3,7 @@ import { serve } from "@trustytoolkit/utils/worker"
 import type { Bytes } from "./bytes.ts"
 import type { Finding } from "./findings.ts"
 import { clean, inspect, type Format, type Report } from "./photo.ts"
-import { Refusal, type Split } from "./split.ts"
+import { Refusal, type Kept } from "./split.ts"
 
 /** Why a photo can't be used. `unread` is a file that is gone, and `device` one that is too big. */
 export type Problem = Refusal["problem"] | "unread" | "device"
@@ -12,7 +12,7 @@ export type Result = {
   format: Format
   blob: Blob
   removed: Finding[]
-  kept: Split["kept"]
+  kept: Kept
 }
 
 const types: Record<Format, string> = {

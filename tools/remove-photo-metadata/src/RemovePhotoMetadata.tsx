@@ -72,7 +72,8 @@ export const RemovePhotoMetadata = ({ locale, messages }: Props) => {
         ) : (
           <Details title={messages.gone} findings={removed} messages={messages} locale={locale} />
         )}
-        <p className="font-medium">{leftOf(kept, messages)}</p>
+        <p className="font-medium">{leftOf(kept, messages, locale)}</p>
+        {kept.cropped && <p>{messages.cropped}</p>}
         {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
       </div>
     )

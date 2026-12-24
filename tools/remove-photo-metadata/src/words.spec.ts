@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Finding } from "./findings.ts"
+import type { Kept } from "./split.ts"
 import tool from "./tool.ts"
 import { leftOf, linesOf } from "./words.ts"
 
@@ -26,13 +27,29 @@ describe("what was found", () => {
     const [line] = say({ type: "date", values: ["2024-05-03T14:05:00Z"] })
     expect(line).toMatch(/^Date and time: May 3, 2024 at 2:05\sPM$/)
   })
+
+  it("doubts a place that many files have instead of none", () => {
+    expect(say({ type: "location", values: ["0.0000, 0.0000"] })).toEqual([
+      "Location: 0.0000, 0.0000 (usually an empty value)",
+    ])
+  })
+})
+
+const kept = (own: Partial<Kept>): Kept => ({
+  turned: false,
+  colors: false,
+  resolution: false,
+  cropped: false,
+  ...own,
 })
 
 describe("what is left", () => {
   it("is always said", () => {
-    expect(leftOf({ turned: false, colors: false }, words)).toBe(words.left.none)
-    expect(leftOf({ turned: true, colors: false }, words)).toBe(words.left.turned)
-    expect(leftOf({ turned: false, colors: true }, words)).toBe(words.left.colors)
-    expect(leftOf({ turned: true, colors: true }, words)).toBe(words.left.both)
+    const left = (own: Partial<Kept>) => leftOf(kept(own), words, "en")
+    expect(left({})).toBe("Left in the file: only the picture.")
+    expect(left({ turned: true })).toBe("Left in the file: the picture and which way up it is.")
+    expect(left({ turned: true, colors: true, resolution: true })).toBe(
+      "Left in the file: the picture, which way up it is, its color profile, and its print resolution.",
+    )
   })
 })
