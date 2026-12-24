@@ -21,7 +21,7 @@ export const kinds = {
   code128: {
     draw: code128,
     quiet: [10, 10],
-    module: { least: 0.25, usual: 0.25 },
+    module: { least: 0.25, usual: 0.33 },
     allowed: /[ -~]/,
     most: 80,
   },
@@ -36,7 +36,7 @@ export const kinds = {
   code39: {
     draw: code39,
     quiet: [10, 10],
-    module: { least: 0.25, usual: 0.25 },
+    module: { least: 0.25, usual: 0.33 },
     allowed: /[0-9A-Z\-. $/+%]/,
     most: 40,
   },

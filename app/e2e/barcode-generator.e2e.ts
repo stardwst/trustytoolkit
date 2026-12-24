@@ -58,9 +58,12 @@ describe("Barcode Generator", () => {
       expect(svg.content.toString()).not.toContain("Shelf")
       const sheet = await page.context().newPage()
       await sheet.setContent(svg.content.toString())
-      expect(await read(await sheet.locator("svg").screenshot({ scale: "device" }))).toEqual(
-        expected,
+      const drawing = sheet.locator("svg")
+      // In its size for print, the narrowest bar is about as wide as a pixel of the screen.
+      await drawing.evaluate((element) =>
+        Object.assign(element.style, { width: "900px", height: "auto" }),
       )
+      expect(await read(await drawing.screenshot())).toEqual(expected)
     })
   })
 
@@ -78,7 +81,7 @@ describe("Barcode Generator", () => {
       expect(await read(content)).toEqual({ text: "5901234123457", format: "EAN13" })
 
       await number(page).fill("5901234123475")
-      await expect(page.getByText("it should be 4 and not 5")).toBeVisible()
+      await expect(page.getByText("it should be 1 and not 5")).toBeVisible()
       await expect(number(page)).toHaveAttribute("aria-invalid", "true")
       await expect(button(page, "Download SVG")).toBeDisabled()
       await expectAccessible()
