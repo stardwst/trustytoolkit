@@ -14,23 +14,41 @@ const choosePassphrase = async (page: Page) => {
   await expect(passphrase(page)).toHaveText(/^[a-z]+(-[a-z]+){5,}$/)
 }
 
-/** Stands in for the clipboard, which tests can't read in every browser. */
-const watchClipboard = (page: Page, allowed: boolean) =>
-  page.addInitScript((works) => {
-    const copied: string[] = []
-    Object.assign(globalThis, { copied })
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (text: string) => {
-          if (!works) throw new Error("Not allowed.")
-          copied.push(text)
+/** Stands in for the clipboard, which tests can't read in every browser. It can take a moment. */
+const watchClipboard = (page: Page, allowed: boolean, delay = 0) =>
+  page.addInitScript(
+    ([works, wait]) => {
+      const copied: string[] = []
+      Object.assign(globalThis, { copied })
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            await new Promise((resolve) => setTimeout(resolve, wait))
+            if (!works) throw new Error("Not allowed.")
+            copied.push(text)
+          },
         },
-      },
-    })
-  }, allowed)
+      })
+    },
+    [allowed, delay] as const,
+  )
 
 const copiedOn = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as { copied: string[] }).copied)
+
+/** Notes every password that the page shows, also those that a person replaces. */
+const watchSecrets = (page: Page) =>
+  page.addInitScript(() => {
+    const secrets = new Set<string>()
+    Object.assign(globalThis, { secrets })
+    new MutationObserver(() => {
+      const text = document.querySelector('fieldset > p[translate="no"]')?.textContent ?? ""
+      if (text !== "") secrets.add(text)
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  })
+
+const secretsOn = (page: Page) =>
+  page.evaluate(() => [...(globalThis as unknown as { secrets: Set<string> }).secrets])
 
 describe("Password Generator", () => {
   it("has a strong password ready, and makes others", async ({ page, expectAccessible }) => {
@@ -102,6 +120,22 @@ describe("Password Generator", () => {
     })
   })
 
+  context("when the words take long", () => {
+    it("says that they are loading", async ({ page }) => {
+      const { promise: waited, resolve: goOn } = Promise.withResolvers<void>()
+      await page.route(/eff_large_wordlist/, async (route) => {
+        await waited
+        await route.continue()
+      })
+      await openTool(page, "/password-generator")
+      await page.getByText("Passphrase", { exact: true }).click()
+      await expect(page.getByText("The list of words is still loading.")).toBeVisible()
+      goOn()
+      await expect(passphrase(page)).toHaveText(/^[a-z]+(-[a-z]+){5,}$/)
+      await expect(page.getByText("The list of words is still loading.")).toHaveCount(0)
+    })
+  })
+
   context("when the words don't load", () => {
     it("says so, and still makes passwords", async ({ page }) => {
       await page.route(/eff_large_wordlist/, (route) => route.abort())
@@ -129,6 +163,19 @@ describe("Password Generator", () => {
     })
   })
 
+  context("when a person asks for another one before it is copied", () => {
+    it("doesn't say that the new one is copied", async ({ page }) => {
+      await watchClipboard(page, true, 500)
+      await openTool(page, "/password-generator")
+      const old = await password(page).innerText()
+      await button(page, "Copy").click()
+      await button(page, "New password").click()
+      await expect.poll(() => copiedOn(page)).toEqual([old])
+      await expect(password(page)).not.toHaveText(old)
+      await expect(page.getByText("Copied.")).toHaveCount(0)
+    })
+  })
+
   context("when the browser doesn't allow copying", () => {
     it("selects it for the person", async ({ page }) => {
       await watchClipboard(page, false)
@@ -140,15 +187,52 @@ describe("Password Generator", () => {
     })
   })
 
-  context("when somebody comes back to the page", () => {
-    it("has another password", async ({ page }) => {
+  context("when a person leaves the page", () => {
+    it("forgets the password at once, and the settings", async ({ page }) => {
+      await openTool(page, "/password-generator")
+      await choosePassphrase(page)
+      const text = await page.evaluate(() => {
+        dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
+        return document.querySelector("fieldset")?.innerText
+      })
+      expect(text).toMatch(/^Your password\s+\S{20}\s*$/)
+    })
+
+    it("has another one when they come back", async ({ page }) => {
       await openTool(page, "/password-generator")
       const first = await password(page).innerText()
-      await page.evaluate(() =>
-        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
-      )
-      await expect(password(page)).not.toHaveText(first)
+      await choosePassphrase(page)
+      await page.goto("/licenses")
+      await page.goBack()
       await expect(password(page)).toHaveText(/^\S{20}$/)
+      await expect(password(page)).not.toHaveText(first)
+      await expect(page.getByRole("radio", { name: "Password" })).toBeChecked()
+    })
+  })
+
+  context("when the page is reloaded", () => {
+    it("shows what the browser has chosen", async ({ page }) => {
+      await openTool(page, "/password-generator")
+      await choosePassphrase(page)
+      await page.reload()
+      await expect(password(page).or(passphrase(page))).toHaveText(/\S{15}/)
+      // Firefox keeps the choice, and others don't.
+      const kept = await page.getByRole("radio", { name: "Passphrase" }).isChecked()
+      await expect(kept ? passphrase(page) : password(page)).toBeVisible()
+    })
+  })
+
+  context("when a person chooses before the page is ready", () => {
+    it("makes what they chose", async ({ page }) => {
+      const { promise: chosen, resolve: goOn } = Promise.withResolvers<void>()
+      await page.route(/\.js$/, async (route) => {
+        await chosen
+        await route.continue()
+      })
+      await page.goto("/password-generator", { waitUntil: "commit" })
+      await page.getByText("Passphrase", { exact: true }).click()
+      goOn()
+      await expect(passphrase(page)).toHaveText(/^[a-z]+(-[a-z]+){5,}$/)
     })
   })
 
@@ -160,6 +244,16 @@ describe("Password Generator", () => {
         await page.getByRole("textbox", { name: "Length" }).fill("9")
         await button(page, "New password").click()
         await toggle(page, "Digits")
+        await toggle(page, "Leave out look-alikes")
+        await button(page, "Copy").click()
+      },
+      async (page) => {
+        await choosePassphrase(page)
+        await page.getByRole("combobox", { name: "Between the words" }).click()
+        await page.getByRole("option", { name: "Space" }).click()
+        await toggle(page, "Start each word")
+        await toggle(page, "End one word")
+        await button(page, "New passphrase").click()
         await button(page, "Copy").click()
       },
     ]
@@ -167,15 +261,18 @@ describe("Password Generator", () => {
       uses.map(async (use) => {
         const page = await browser.newPage()
         await watchClipboard(page, true)
+        await watchSecrets(page)
         const shown: string[] = []
         const traces = await tracesOf(page, "/password-generator", async () => {
           await use(page)
-          shown.push(await password(page).or(passphrase(page)).innerText())
+          shown.push(...(await secretsOn(page)))
+          expect(shown).toContain(await password(page).or(passphrase(page)).innerText())
         })
         await page.close()
-        const [secret = ""] = shown
-        expect(secret.length).toBeGreaterThan(8)
-        expect(traces.sent + traces.kept).not.toContain(secret)
+        for (const secret of shown) {
+          expect(secret.length).toBeGreaterThan(8)
+          expect(traces.sent + traces.kept).not.toContain(secret)
+        }
         return traces
       }),
     )
