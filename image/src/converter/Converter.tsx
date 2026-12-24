@@ -116,6 +116,9 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
   }
 
   const detail = (file: File) => {
+    // For a single file, the bar below says that it is being converted. If its row did too, it would
+    // get smaller once that is over, and what is below would move.
+    if (files.length === 1 && !results.has(file)) return undefined
     if (!results.has(file)) {
       return (
         <span className="text-sm text-muted">

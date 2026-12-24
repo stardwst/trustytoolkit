@@ -125,12 +125,12 @@ export const ColorPicker = ({ locale, messages }: Props) => {
     setCopying((last) => ({ text, from, said, count: (last?.count ?? 0) + 1 }))
   }
 
-  const detail = () =>
-    picture && (
-      <p className="text-sm text-muted">
-        {format(messages.now, { dimensions: dimensions(picture) })}
-      </p>
-    )
+  // The line is there before the size is known, so that nothing below it moves.
+  const detail = () => (
+    <p className="text-sm text-muted">
+      {picture ? format(messages.now, { dimensions: dimensions(picture) }) : "\u00A0"}
+    </p>
+  )
 
   const status = () => {
     if (opening) return messages.opening

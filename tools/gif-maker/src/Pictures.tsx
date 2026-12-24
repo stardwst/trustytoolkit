@@ -40,11 +40,10 @@ export const Pictures = memo((props: Props) => {
     const own = time === undefined ? undefined : (times.get(file) ?? time)
     return (
       <>
-        {picture && (
-          <p className="text-sm text-muted">
-            {format(messages.now, { dimensions: dimensions(picture) })}
-          </p>
-        )}
+        {/* The line is there before the size is known, so that nothing below it moves. */}
+        <p className="text-sm text-muted">
+          {picture ? format(messages.now, { dimensions: dimensions(picture) }) : "\u00A0"}
+        </p>
         {own !== undefined && (
           <Field
             label={row}
