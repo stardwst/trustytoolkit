@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test"
 
 import { broken, draw, turnedPng, turnedWebp } from "./images.ts"
 import { hideCanvas, limitCanvas } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
 
@@ -123,7 +123,7 @@ describe("JPG to PDF", () => {
       ])
     })
 
-    it("sends nothing anywhere", async ({ page }) => {
+    it("sends nothing anywhere", anyScreen, async ({ page }) => {
       const sent: string[] = []
       page.on("request", (request) => {
         if (request.method() !== "GET") sent.push(request.url())
@@ -135,7 +135,7 @@ describe("JPG to PDF", () => {
     })
   })
 
-  context("when a photo comes from a phone", () => {
+  context("when a photo comes from a phone", anyScreen, () => {
     it("turns it upright, with its quality kept and its notes left out", async ({ page }) => {
       const upright = await image(page, "photo.jpg", 400, 200)
       const photo = sideways(upright)
@@ -154,7 +154,7 @@ describe("JPG to PDF", () => {
   })
 
   context("when a PNG says that it is sideways", () => {
-    it("turns its page as the list shows it", async ({ page }) => {
+    it("turns its page as the list shows it", anyScreen, async ({ page }) => {
       await add(page, turned("scan.png"))
       const shown = page.locator("li img")
       await expect(shown).toHaveJSProperty("naturalWidth", 20)
@@ -165,7 +165,7 @@ describe("JPG to PDF", () => {
   })
 
   context("when an image has to be drawn, and says that it is sideways", () => {
-    it("turns its page as the list shows it", async ({ page }) => {
+    it("turns its page as the list shows it", anyScreen, async ({ page }) => {
       const size = { width: 80, height: 40 }
       await add(page, turnedPng(await draw(page, "logo.png", { ...size, look: "logo" })))
       await add(page, turnedWebp(await draw(page, "photo.webp", size)))
@@ -197,7 +197,7 @@ describe("JPG to PDF", () => {
   })
 
   context("when a sideways PNG is larger than a canvas can be", () => {
-    it("is taken all the same", async ({ page }) => {
+    it("is taken all the same", anyScreen, async ({ page }) => {
       const drawn = await draw(page, "large.png", { width: 1200, height: 900, look: "logo" })
       await limitCanvas(page, 1_000_000)
       await openTool(page, "/jpg-to-pdf")
@@ -306,7 +306,7 @@ describe("JPG to PDF", () => {
   })
 
   context("when an image is gone by the time of the conversion", () => {
-    it("says that it failed, and keeps the list", async ({ page }, testInfo) => {
+    it("says that it failed, and keeps the list", anyScreen, async ({ page }, testInfo) => {
       const paths = await Promise.all(
         [await image(page, "a.jpg", 40, 20), await image(page, "b.jpg", 40, 20)].map(
           async ({ name, buffer }) => {

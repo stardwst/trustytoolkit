@@ -24,6 +24,12 @@ export const it = base.extend<Fixtures>({
   },
 })
 
+/**
+ * For a test whose subject is a file, a request or a missing part of the browser, and not how the
+ * page looks or is touched. The iPhone's project leaves it out: Safari's has the same engine.
+ */
+export const anyScreen = { tag: "@any-screen" }
+
 export const describe = it.describe
 export const context = it.describe
 

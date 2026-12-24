@@ -14,7 +14,7 @@ import {
 } from "../../image/src/clean/odd.ts"
 import { cleanPhoto } from "../../image/src/clean/photo.ts"
 import { add, unsound } from "./images.ts"
-import { describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, describe, expect, it, openTool } from "./test.ts"
 
 /** The size and every pixel of a picture as this browser shows it, or nothing if it doesn't. */
 const seen = (page: Page, type: string, bytes: Uint8Array): Promise<string> =>
@@ -57,7 +57,7 @@ const tables: [format: string, type: string, rows: Odd[]][] = [
 
 describe("A photo without its hidden details", () => {
   for (const [format, type, rows] of tables) {
-    it(`looks the same in this browser as before: ${format}`, async ({ page }) => {
+    it(`looks the same in this browser as before: ${format}`, anyScreen, async ({ page }) => {
       await page.goto("/robots.txt")
       const looks = await Promise.all(
         rows.map(async ([what, before]) => {
@@ -82,7 +82,7 @@ describe("A PNG with a wrong sum behind its pixels, or none", () => {
     "remove-photo-metadata",
     "resize-image",
   ]) {
-    it(`is refused in every browser: ${slug}`, async ({ page }) => {
+    it(`is refused in every browser: ${slug}`, anyScreen, async ({ page }) => {
       for (const file of unsound()) {
         /* oxlint-disable no-await-in-loop */
         await openTool(page, `/${slug}`)

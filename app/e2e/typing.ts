@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { expect, openTool } from "./test.ts"
 
@@ -10,6 +10,17 @@ export const secrets = [
   "🔑 مرحبا",
   "https://example.com/?k=1",
 ]
+
+/**
+ * Pastes a text. Firefox gives no text to a paste event that a script makes, so this one brings its own.
+ * With `fill`, the browser itself would take many seconds for a long one.
+ */
+export const paste = (area: Locator, text: string): Promise<void> =>
+  area.evaluate((element, pasted) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true })
+    const clipboardData = { getData: () => pasted }
+    element.dispatchEvent(Object.assign(event, { clipboardData }))
+  }, text)
 
 /** What a page has asked for, and everything that it kept on the device. */
 type Traces = { asked: string[]; sent: string; kept: string }

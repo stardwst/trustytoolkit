@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { secrets, tracesOf } from "./typing.ts"
 
 const text = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true })
@@ -97,7 +97,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a book has a small barcode beside the main one", () => {
-    it("says which digits to leave out", async ({ page }) => {
+    it("says which digits to leave out", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await pick(page, "Type", "EAN-13, for products")
       await number(page).fill("9780201379624 51299")
@@ -108,7 +108,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a person types without a pause", () => {
-    it("tells a screen reader about the barcode once", async ({ page }) => {
+    it("tells a screen reader about the barcode once", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       const spoken = page.getByRole("status").filter({ hasText: "In print" })
       await page.evaluate(() => {
@@ -147,7 +147,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a person needs a QR code", () => {
-    it("has a link to that page, which has one back", async ({ page }) => {
+    it("has a link to that page, which has one back", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await text(page).fill("Hello")
       const [other] = await Promise.all([
@@ -162,7 +162,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a product's number is typed for a box", () => {
-    it("says how to make the box's number from it", async ({ page }) => {
+    it("says how to make the box's number from it", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await pick(page, "Type", "ITF-14, for boxes")
       await number(page).fill("5901234123457")
@@ -175,7 +175,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a type can't have what was typed", () => {
-    it("says which letters, and what it changed", async ({ page }) => {
+    it("says which letters, and what it changed", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await text(page).fill("Żółw")
       await expect(page.getByText("This can't be in Code 128: Ż ó ł")).toBeVisible()
@@ -194,7 +194,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when the text under the bars isn't wanted", () => {
-    it("leaves it out", async ({ page }) => {
+    it("leaves it out", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await text(page).fill("A1")
       await page.getByText("Show the text under the bars").click()
@@ -205,7 +205,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when the browser can't compress a PNG", () => {
-    it("says so, and still saves the SVG", async ({ page }) => {
+    it("says so, and still saves the SVG", anyScreen, async ({ page }) => {
       await page.addInitScript(() => Reflect.deleteProperty(globalThis, "CompressionStream"))
       await openTool(page, "/barcode-generator")
       await text(page).fill("Hello")
@@ -216,7 +216,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await text(page).fill("Hello")
       await expect(code(page, "Hello")).toBeVisible()
@@ -229,7 +229,7 @@ describe("Barcode Generator", () => {
   })
 
   context("when the page is reloaded", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/barcode-generator")
       await text(page).fill("Hello")
       await page.reload()
@@ -237,7 +237,7 @@ describe("Barcode Generator", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       secrets.map(async (secret) => {
         const page = await browser.newPage()

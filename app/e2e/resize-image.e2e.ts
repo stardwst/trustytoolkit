@@ -23,7 +23,7 @@ import {
   turnedPng,
   turnedWebp,
 } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
 
@@ -33,7 +33,7 @@ describe("Resize Image", () => {
   })
 
   context("when a WebP with see-through parts keeps its size", () => {
-    it("says that colors can still be under them", async ({ page }) => {
+    it("says that colors can still be under them", anyScreen, async ({ page }) => {
       const logo = seeThroughWebp()
       const { width } = await look(page, logo)
       await add(page, logo)
@@ -93,7 +93,7 @@ describe("Resize Image", () => {
   })
 
   context("when an image keeps its size, and says whose screen it was made on", () => {
-    it("hands it back with the same picture, and without that", async ({ page }) => {
+    it("hands it back with the same picture, and without that", anyScreen, async ({ page }) => {
       const photo = await telling()
       await add(page, photo)
       await expect(page.getByText("48 × 32 pixels")).toBeVisible()
@@ -107,7 +107,7 @@ describe("Resize Image", () => {
   })
 
   context("when a photo had extra brightness for HDR screens", () => {
-    it("says that it can look less bright on them now", async ({ page }) => {
+    it("says that it can look less bright on them now", anyScreen, async ({ page }) => {
       const notice = page.getByText("It can look less bright on those screens now.")
       await add(page, await telling())
       await expect(page.getByText("48 × 32 pixels")).toBeVisible()
@@ -123,7 +123,7 @@ describe("Resize Image", () => {
   })
 
   context("when a WebP only says how to turn it", () => {
-    it("hands it over upright, also at the size that it has", async ({ page }) => {
+    it("hands it over upright, also at the size that it has", anyScreen, async ({ page }) => {
       const size = { width: 320, height: 200, quality: 0.1 }
       const flat = await draw(page, "side.webp", size)
       await add(page, turnedWebp(flat))
@@ -137,7 +137,7 @@ describe("Resize Image", () => {
     })
   })
 
-  context("when a PNG only says how to turn it", () => {
+  context("when a PNG only says how to turn it", anyScreen, () => {
     it("shows its size as people see it, and hands it over upright", async ({ page }) => {
       await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
       await expect(page.getByText("200 × 320 pixels")).toBeVisible()
@@ -168,7 +168,7 @@ describe("Resize Image", () => {
   })
 
   context("when a person resizes several images by percent", () => {
-    it("scales each by itself, and gives all in one ZIP", async ({ page }) => {
+    it("scales each by itself, and gives all in one ZIP", anyScreen, async ({ page }) => {
       await add(
         page,
         await draw(page, "a.webp", { width: 300, height: 200 }),
@@ -223,7 +223,7 @@ describe("Resize Image", () => {
   })
 
   context("when a file is gone by the time of the work", () => {
-    it("says that it failed, and still gives the other", async ({ page }, testInfo) => {
+    it("says that it failed, and still gives the other", anyScreen, async ({ page }, testInfo) => {
       const files = await Promise.all(
         ["a.jpg", "b.jpg"].map(async (name) => {
           const { buffer } = await draw(page, name, { width: 300, height: 200 })

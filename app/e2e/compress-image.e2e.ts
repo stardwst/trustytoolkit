@@ -20,7 +20,7 @@ import {
   turnedPng,
   turnedWebp,
 } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const animated = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]),
@@ -64,7 +64,7 @@ describe("Compress Image", () => {
   })
 
   context("when a WebP only says how to turn it", () => {
-    it("hands it over upright, also where the original would do", async ({ page }) => {
+    it("hands it over upright, also where the original would do", anyScreen, async ({ page }) => {
       const size = { width: 320, height: 200, quality: 0.1 }
       const flat = await draw(page, "side.webp", size)
       await add(page, turnedWebp(flat))
@@ -82,7 +82,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG only says how to turn it", () => {
-    it("hands it over upright", async ({ page }) => {
+    it("hands it over upright", anyScreen, async ({ page }) => {
       await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
       await button(page, "Compress images").click()
       const picture = await look(page, await download(page))
@@ -93,7 +93,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG only says how to turn it, and can't get smaller", () => {
-    it("is upright nevertheless, and the page says what was done", async ({ page }) => {
+    it("is upright nevertheless, and the page says what was done", anyScreen, async ({ page }) => {
       const flat = await draw(page, "side.png", { width: 40, height: 20, look: "logo" })
       await add(page, turnedPng(flat))
       for (const strength of ["Light", "Size limit"]) {
@@ -111,7 +111,7 @@ describe("Compress Image", () => {
   })
 
   context("when a person compresses several images", () => {
-    it("gives each on its own and all in one ZIP", async ({ page }) => {
+    it("gives each on its own and all in one ZIP", anyScreen, async ({ page }) => {
       const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
       await add(
         page,
@@ -134,7 +134,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG has transparent parts", () => {
-    it("keeps them, at any strength", async ({ page }) => {
+    it("keeps them, at any strength", anyScreen, async ({ page }) => {
       const logo = await draw(page, "logo.png", { width: 400, height: 300, look: "logo" })
       await add(page, logo)
       for (const strength of ["Light", "Strong"]) {
@@ -178,7 +178,7 @@ describe("Compress Image", () => {
   })
 
   context("when a setting changes after the work is done", () => {
-    it("takes the outdated result away", async ({ page }) => {
+    it("takes the outdated result away", anyScreen, async ({ page }) => {
       await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
       await button(page, "Compress images").click()
       const link = page.getByRole("link", { name: "Download" })
@@ -190,7 +190,7 @@ describe("Compress Image", () => {
   })
 
   context("when an image can't get smaller, and says whose screen it was made on", () => {
-    it("hands it back with the same picture, and without that", async ({ page }) => {
+    it("hands it back with the same picture, and without that", anyScreen, async ({ page }) => {
       const photo = await telling()
       await add(page, photo)
       await page.getByText("Size limit", { exact: true }).click()
@@ -203,7 +203,7 @@ describe("Compress Image", () => {
   })
 
   context("when a photo had extra brightness for HDR screens", () => {
-    it("says that it can look less bright on them now", async ({ page }) => {
+    it("says that it can look less bright on them now", anyScreen, async ({ page }) => {
       const notice = page.getByText("It can look less bright on those screens now.")
       await add(page, await telling())
       await button(page, "Compress images").click()
@@ -240,7 +240,7 @@ describe("Compress Image", () => {
   })
 
   context("when a damaged photo can get smaller", () => {
-    it("hands over what it made of its pixels", async ({ page }) => {
+    it("hands over what it made of its pixels", anyScreen, async ({ page }) => {
       const photo = broken(await draw(page, "a.jpg", { width: 600, height: 400 }))
       await add(page, photo)
       await page.getByText("Light", { exact: true }).click()
@@ -252,7 +252,7 @@ describe("Compress Image", () => {
   })
 
   context("when browsers don't agree on what is see-through in a PNG", () => {
-    it("leaves it as this one shows it", async ({ page }) => {
+    it("leaves it as this one shows it", anyScreen, async ({ page }) => {
       const files = oddPngs
         .filter(([what]) => what.includes("see-through"))
         .map(([, before], index) => ({
@@ -283,7 +283,7 @@ describe("Compress Image", () => {
       expect(packed).toBeGreaterThan(0)
     })
 
-    it("doesn't settle it for the others when it loses colors", async ({ page }) => {
+    it("doesn't settle it for the others when it loses colors", anyScreen, async ({ page }) => {
       const found = oddPngs.find(([what]) => what === "a see-through ff in gray with 1 bits")
       const buffer = Buffer.from(found?.[1] ?? [])
       await add(page, { name: "a.png", mimeType: "image/png", buffer })
@@ -296,7 +296,7 @@ describe("Compress Image", () => {
     })
   })
 
-  context("when a codec can't be fetched", () => {
+  context("when a codec can't be fetched", anyScreen, () => {
     it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
       await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
       await browser.route("**/*.wasm", (route) => route.abort())
@@ -331,7 +331,7 @@ describe("Compress Image", () => {
 })
 
 // Without the content security policy, which would stop the request before the check could see it.
-describe("the check that nothing is sent", () => {
+describe("the check that nothing is sent", anyScreen, () => {
   it.use({ bypassCSP: true })
 
   it("fails on a request to another origin, from the page or a worker", async ({ page }) => {

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { datedCopies, datesIn } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** 64 by 48 pixels. The left is see-through, the middle partly, and the right solid. */
 const sample = await readFile(new URL("../../image/fixtures/transparent.webp", import.meta.url))
@@ -77,7 +77,7 @@ describe("WebP to PNG", () => {
   })
 
   context("when a person downloads images with old file dates as a ZIP", () => {
-    it("doesn't date them by their files", async ({ page }, info) => {
+    it("doesn't date them by their files", anyScreen, async ({ page }, info) => {
       const paths = await datedCopies(info, sample, new Date(2019, 4, 4), ["a.webp", "b.webp"])
       await page.locator('input[type="file"]').setInputFiles(paths)
       await expect(page.getByText("2 PNGs are ready.")).toBeVisible()
@@ -109,7 +109,7 @@ describe("WebP to PNG", () => {
     })
   })
 
-  it("sends nothing anywhere", async ({ page }) => {
+  it("sends nothing anywhere", anyScreen, async ({ page }) => {
     const sent: string[] = []
     page.on("request", (request) => {
       if (request.method() !== "GET") sent.push(request.url())
