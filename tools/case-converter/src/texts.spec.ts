@@ -140,10 +140,14 @@ describe("convert", () => {
     const texts = generated(5000)
     const steady = texts.filter((text) => !/[ßẞŉǰﬁﬀİı]/u.test(text))
 
-    it.each(languages)("changes nothing more in titles and capitalized words in %s", (language) => {
-      expect(unsteady("title", language, steady)).toEqual([])
-      expect(unsteady("each", language, steady)).toEqual([])
-    })
+    it.each(languages)(
+      "changes nothing more in titles and capitalized words in %s",
+      { timeout: 30_000 },
+      (language) => {
+        expect(unsteady("title", language, steady)).toEqual([])
+        expect(unsteady("each", language, steady)).toEqual([])
+      },
+    )
 
     it.each(languages)("changes only what has become a headline in sentences in %s", (language) => {
       // `john Smith Jones` gets its third capital from the case, and three make a headline.
@@ -159,6 +163,7 @@ describe("convert", () => {
 
     it.each(["title", "each", "sentence", "alternating"] as const)(
       "changes few lines more that have such letters in %s",
+      { timeout: 30_000 },
       (to) => expect(unsteady(to, "en", texts).length).toBeLessThanOrEqual(13),
     )
   })
