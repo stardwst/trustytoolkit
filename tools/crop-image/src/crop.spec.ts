@@ -12,6 +12,7 @@ const image = (kind: Partial<Kind>, more: Partial<Image> = {}): Image => ({
   width: 100,
   height: 80,
   bytes: 1000,
+  chroma: 1,
   original: new Uint8Array(7),
   kind: { format: "png", lossless: true, palette: false, ...kind },
   ...more,
@@ -39,7 +40,7 @@ describe("cropping", () => {
     it("cuts exactly that, and stays in the format", async () => {
       const { all, recipes, cuts } = tools()
       const { blob, ...result } = await crop(image({}), area, all)
-      expect(result).toEqual({ format: "png", width: 30, height: 40 })
+      expect(result).toEqual({ format: "png", quality: undefined, width: 30, height: 40 })
       expect(blob.type).toBe("image/png")
       expect(cuts).toEqual([area])
       expect(recipes).toEqual([{ format: "png" }])
@@ -54,22 +55,45 @@ describe("cropping", () => {
     })
   })
 
-  context("when a JPG came with a low quality", () => {
-    it("doesn't make a part of it larger than all of it was", async () => {
+  context("when a part would take more bytes than all of the image did", () => {
+    const heavy = (quality: number) => (recipe: Recipe) =>
+      "quality" in recipe && Number(recipe.quality) >= quality ? 1500 : 900
+
+    it("lowers the quality, as that of the image was low too", async () => {
+      const { all, recipes } = tools(heavy(90))
+      const { blob, quality } = await crop(image({ format: "jpeg", lossless: false }), area, all)
+      expect([blob.size, quality]).toEqual([900, 80])
+      expect(recipes).toEqual([
+        { format: "jpeg", quality: 90, chroma: 1 },
+        { format: "jpeg", quality: 80, chroma: 1 },
+      ])
+    })
+
+    it("first saves the colors as coarse as they came, and never coarser", async () => {
       const { all, recipes } = tools((recipe) =>
-        "quality" in recipe && recipe.quality === 90 ? 1500 : 900,
+        "chroma" in recipe && recipe.chroma === 2 ? 900 : 1500,
       )
-      const { blob } = await crop(image({ format: "jpeg", lossless: false }), area, all)
-      expect(blob.size).toBe(900)
-      expect(recipes.map((recipe) => "quality" in recipe && recipe.quality)).toEqual([90, 80])
+      const source = image({ format: "jpeg", lossless: false }, { chroma: 2 })
+      expect((await crop(source, area, all)).quality).toBe(90)
+      expect(recipes.at(-1)).toEqual({ format: "jpeg", quality: 90, chroma: 2 })
+    })
+
+    it("stops at 80, even if it is still larger", async () => {
+      for (const format of ["jpeg", "webp"] as const) {
+        const { all } = tools(heavy(0))
+        // oxlint-disable-next-line no-await-in-loop
+        const { blob, quality } = await crop(image({ format, lossless: false }), area, all)
+        expect([blob.size, quality]).toEqual([1500, 80])
+      }
     })
   })
 
   context("when the frame holds all of the image", () => {
     it("gives back the same picture, not saved again", async () => {
       const { all, recipes } = tools()
-      const { blob } = await crop(image({ format: "jpeg", lossless: false }), whole, all)
+      const { blob, quality } = await crop(image({ format: "jpeg", lossless: false }), whole, all)
       expect(blob.size).toBe(7)
+      expect(quality).toBeUndefined()
       expect(recipes).toEqual([])
     })
 

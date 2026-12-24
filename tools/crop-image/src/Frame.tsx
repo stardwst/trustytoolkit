@@ -10,7 +10,7 @@ import {
   type PointerEvent,
 } from "react"
 
-import { move, pull, stepOf, type Area, type Handle, type Point } from "./frame.ts"
+import { isSame, move, pull, stepOf, type Area, type Handle, type Point } from "./frame.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = {
@@ -29,23 +29,40 @@ const share = (value: number, whole: number) => `${(value / whole) * 100}%`
 
 /** Follows a pointer from where it was put down. `act` gets how far it has gone, in the picture. */
 const useDrag = (area: Area, scale: () => number, act: (start: Area, by: Point) => void) => {
-  const drag = useRef<{ x: number; y: number; area: Area }>(null)
+  const drag = useRef<{ x: number; y: number; area: Area; watch: AbortController }>(null)
+  const end = () => {
+    drag.current?.watch.abort()
+    drag.current = null
+  }
 
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0 || !event.isPrimary) return
       event.currentTarget.setPointerCapture(event.pointerId)
-      drag.current = { x: event.clientX, y: event.clientY, area }
+      end()
+      const watch = new AbortController()
+      drag.current = { x: event.clientX, y: event.clientY, area, watch }
+      const undo = () => {
+        end()
+        act(area, { x: 0, y: 0 })
+      }
+      // With a second finger, a person wants to zoom and not to drag.
+      addEventListener("pointerdown", (other) => other.isPrimary || undo(), {
+        signal: watch.signal,
+      })
     },
-    onPointerMove: ({ clientX, clientY, isPrimary }: PointerEvent) => {
+    onPointerMove: ({ clientX, clientY, isPrimary, buttons }: PointerEvent) => {
       if (drag.current === null || !isPrimary) return
+      // It was let go where the page couldn't see it.
+      if (buttons === 0) {
+        end()
+        return
+      }
       const { x, y, area: start } = drag.current
       if (clientX === x && clientY === y) return
       act(start, { x: (clientX - x) * scale(), y: (clientY - y) * scale() })
     },
-    onLostPointerCapture: () => {
-      drag.current = null
-    },
+    onLostPointerCapture: end,
   }
 }
 
@@ -83,8 +100,11 @@ const EdgeGrip = ({
   area,
   scale,
   onPull,
+  onNudge,
 }: GripProps & {
   edge: Edge
+  /** For a key, which says so when it can't move the edge. */
+  onNudge: (handle: Handle, by: Point) => void
   messages: Messages["frame"]
   picture: Size
   /** The id of the text that explains the keys. */
@@ -112,10 +132,10 @@ const EdgeGrip = ({
         aria-describedby={hint}
         onKeyDown={(event) => {
           // An arrow moves the edge the way it points. The browser would let up add to `top`.
-          const by = stepOf(event, scale())
+          const by = stepOf(event, scale(), upright ? most : undefined)
           if (by === undefined) return
           event.preventDefault()
-          onPull(area, handle, by)
+          if (upright ? by.y !== 0 : by.x !== 0) onNudge(handle, by)
         }}
         onChange={({ target }) => {
           const by = Number(target.value) - value
@@ -152,10 +172,9 @@ const CornerGrip = ({
 
 /** Lines at each third, which help to place what matters in a picture. */
 const Thirds = () => (
-  <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-cols-3">
-    <span className="border-r border-surface/50" />
-    <span className="border-r border-surface/50" />
-    <span />
+  <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <span className="absolute inset-y-0 left-1/3 border-l border-surface/50" />
+    <span className="absolute inset-y-0 left-2/3 border-l border-surface/50" />
     <span className="absolute inset-x-0 top-1/3 border-t border-surface/50" />
     <span className="absolute inset-x-0 top-2/3 border-t border-surface/50" />
   </span>
@@ -199,11 +218,27 @@ export const Frame = ({ messages, name, picture, preview, area, proportions, onC
     onChange(pull(start, handle, by, picture, proportions))
   const moving = useDrag(area, scale, (start, by) => onChange(move(start, by, picture)))
 
+  /** The same words twice wouldn't be read out again, so every other time they end with a space. */
+  const refuse = () => setSaid((last) => (last === messages.stop ? `${last}\u00a0` : messages.stop))
+  const onNudge = (handle: Handle, by: Point) => {
+    const next = pull(area, handle, by, picture, proportions)
+    if (isSame(next, area)) {
+      refuse()
+      return
+    }
+    setSaid("")
+    onChange(next)
+  }
+
   const press = (event: KeyboardEvent) => {
     const by = stepOf(event, scale())
     if (by === undefined) return
     event.preventDefault()
     const next = move(area, by, picture)
+    if (isSame(next, area)) {
+      refuse()
+      return
+    }
     onChange(next)
     setSaid(format(messages.moved, { left: next.left, top: next.top }))
   }
@@ -243,7 +278,10 @@ export const Frame = ({ messages, name, picture, preview, area, proportions, onC
             <Thirds />
           </button>
           {edges.map((edge) => (
-            <EdgeGrip key={edge.name} {...{ edge, messages, picture, hint, area, scale, onPull }} />
+            <EdgeGrip
+              key={edge.name}
+              {...{ edge, messages, picture, hint, area, scale, onPull, onNudge }}
+            />
           ))}
           {corners.map((corner) => (
             <CornerGrip key={corner.place} {...{ corner, area, scale, onPull }} />

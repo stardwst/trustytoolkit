@@ -1,9 +1,10 @@
 import type { Failure } from "@trustytoolkit/image/failure"
-import type { Problem } from "@trustytoolkit/image/open"
 import type { Size } from "@trustytoolkit/image/pixels"
+import { plainDigits } from "@trustytoolkit/utils/digits"
 
 import { begin, fit, rangeOf, set, type Area, type Side } from "./frame.ts"
-import type { Opened } from "./jobs.ts"
+import { isNamedHeic } from "./heic.ts"
+import type { Opened, Refused } from "./jobs.ts"
 
 /** The proportions on offer, wide ones first and then the same upright. */
 export const proportions = {
@@ -20,9 +21,15 @@ export const proportions = {
 export type Proportions = keyof typeof proportions
 
 /** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
-export type Refusal = { file: string; problem: Problem | "unread" }
+export type Refusal = { file: string; problem: Refused | "unread" }
 
-export type Result = Size & { url: string; bytes: number; name: string }
+export type Result = Size & {
+  url: string
+  bytes: number
+  name: string
+  /** From 0 to 100, if the picture was compressed with a loss. */
+  quality: number | undefined
+}
 
 export type Outcome =
   | { step: "ready" }
@@ -30,29 +37,32 @@ export type Outcome =
   | { step: "done"; result: Result }
   | { step: "failed"; reason: Failure }
 
-/** What a person is typing. It may not be a number yet, or not one that can be used. */
-export type Draft = {
-  side: Side
-  text: string
-  /** The frame before, so that `3000` isn't held up by what `3` did to it. */
-  before: Area
-}
+/** What people have typed. It may not be a number yet, or not one that can be used. */
+export type Drafts = Partial<Record<Side, string>>
 
 export type State = {
+  /** The one on the page. */
   file: File | undefined
-  /** `undefined` while the file is being looked at. */
   picture: Opened | undefined
-  /** The file can't be looked at for now, as the tool's own code didn't come. */
+  /** One that is being looked at. If it can't be used, the one on the page stays. */
+  next: File | undefined
+  /** It can't be looked at for now, as the tool's own code didn't come. */
   stalled: boolean
   refusal: Refusal | undefined
+  /** The last file that was turned away by its kind is a HEIC photo. */
+  heic: boolean
   proportions: Proportions
   area: Area
-  draft: Draft | undefined
+  drafts: Drafts
+  /** The field in use, and the frame before, so that `3000` isn't held up by what `3` did to it. */
+  typing: { side: Side; before: Area } | undefined
   outcome: Outcome
 }
 
 export type Action =
   | { type: "picked"; file: File | undefined }
+  /** A file was turned away before it was looked at. The page says so, and one refusal is enough. */
+  | { type: "rejected"; file: File }
   | { type: "opened"; file: File; answer: Opened | { problem: Refusal["problem"] } }
   | { type: "stalled"; file: File }
   | { type: "retried" }
@@ -69,42 +79,59 @@ const ready: Outcome = { step: "ready" }
 export const initial: State = {
   file: undefined,
   picture: undefined,
+  next: undefined,
   stalled: false,
   refusal: undefined,
+  heic: false,
   proportions: "free",
   area: { left: 0, top: 0, width: 1, height: 1 },
-  draft: undefined,
+  drafts: {},
+  typing: undefined,
   outcome: ready,
 }
 
-const numberIn = ({ side, text }: Draft, state: State): number | undefined => {
+const numberIn = (side: Side, typed: string, state: State): number | undefined => {
+  const text = plainDigits(typed)
   if (state.picture === undefined || !/^\s*\d+\s*$/.test(text)) return undefined
   const { least, most } = rangeOf(side, state.picture, proportions[state.proportions])
   const value = Number(text)
   return value >= least && value <= most ? value : undefined
 }
 
-/** Whether what is typed can't be used, so that the frame doesn't say what the person wants. */
-export const isUnclear = (state: State): boolean =>
-  state.draft !== undefined && numberIn(state.draft, state) === undefined
+/** What is typed and can't be used, so that the frame doesn't say what the person wants. */
+export const unclear = (state: State): Drafts =>
+  Object.fromEntries(
+    Object.entries(state.drafts).filter(
+      ([side, text]) => numberIn(side as Side, text, state) === undefined,
+    ),
+  )
 
 export const reduce = (state: State, action: Action): State => {
   switch (action.type) {
     case "picked":
-      return { ...initial, file: action.file, proportions: state.proportions }
+      if (action.file === undefined) return { ...initial, proportions: state.proportions }
+      return {
+        ...state,
+        next: action.file,
+        stalled: false,
+        refusal: undefined,
+        outcome: state.outcome.step === "working" ? ready : state.outcome,
+      }
+    case "rejected":
+      return { ...state, refusal: undefined, heic: isNamedHeic(action.file) }
     case "opened": {
       const { file, answer } = action
       // Another one was picked in the meantime.
-      if (file !== state.file) return state
+      if (file !== state.next) return state
       if ("problem" in answer) {
         const refusal = { file: file.name, problem: answer.problem }
-        return { ...initial, proportions: state.proportions, refusal }
+        return { ...state, next: undefined, refusal }
       }
       const area = begin(answer, proportions[state.proportions])
-      return { ...state, picture: answer, area, outcome: ready }
+      return { ...initial, file, picture: answer, proportions: state.proportions, area }
     }
     case "stalled":
-      return action.file === state.file ? { ...state, stalled: true } : state
+      return action.file === state.next ? { ...state, stalled: true } : state
     case "retried":
       return { ...state, stalled: false }
     case "shaped": {
@@ -114,28 +141,35 @@ export const reduce = (state: State, action: Action): State => {
         ...state,
         proportions: action.proportions,
         area: picture && chosen ? fit(area, picture, chosen) : area,
-        draft: undefined,
+        drafts: {},
+        typing: undefined,
         outcome: ready,
       }
     }
     case "framed":
-      return { ...state, area: action.area, draft: undefined, outcome: ready }
+      return { ...state, area: action.area, drafts: {}, typing: undefined, outcome: ready }
     case "typed": {
-      const { picture, draft: last } = state
+      const { picture, typing, drafts } = state
       if (picture === undefined) return state
       const { side, text } = action
-      const before = last?.side === side ? last.before : state.area
-      const draft = { side, text, before }
-      const value = numberIn(draft, state)
+      const before = typing?.side === side ? typing.before : state.area
+      const value = numberIn(side, text, state)
       const area =
         value === undefined
           ? before
           : set(before, side, value, picture, proportions[state.proportions])
-      return { ...state, draft, area, outcome: ready }
+      return {
+        ...state,
+        drafts: { ...drafts, [side]: text },
+        typing: { side, before },
+        area,
+        outcome: ready,
+      }
     }
     case "left":
-      return isUnclear(state) ? state : { ...state, draft: undefined }
+      return { ...state, drafts: unclear(state), typing: undefined }
     case "went":
-      return { ...state, outcome: action.outcome }
+      // Who crops goes on with the picture on the page, also if the next one is stuck.
+      return { ...state, next: undefined, stalled: false, outcome: action.outcome }
   }
 }

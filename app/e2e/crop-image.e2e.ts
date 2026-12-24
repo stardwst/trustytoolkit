@@ -49,6 +49,46 @@ const drag = async (page: Page, handle: Locator, x: number, y: number) => {
   await page.mouse.up()
 }
 
+/** A picture without loss whose pixels all differ, as each says where it is. */
+const numbered = async (page: Page, width: number, height: number): Promise<Upload> => {
+  const text = await page.evaluate(
+    async (size) => {
+      const canvas = new OffscreenCanvas(size.width, size.height)
+      const image = new ImageData(size.width, size.height)
+      for (let index = 0; index < size.width * size.height; index += 1) {
+        const [x, y] = [index % size.width, Math.floor(index / size.width)]
+        image.data.set([x & 255, y & 255, (x >> 8) * 16 + (y >> 8), 255], index * 4)
+      }
+      canvas.getContext("2d")!.putImageData(image, 0, 0)
+      const bytes = await (await canvas.convertToBlob()).arrayBuffer()
+      return Array.from(new Uint8Array(bytes), (byte) => String.fromCharCode(byte)).join("")
+    },
+    { width, height },
+  )
+  return { name: "numbered.png", mimeType: "image/png", buffer: Buffer.from(text, "latin1") }
+}
+
+/** Where the first pixel of a part comes from, and how many others don't fit that. */
+const originOf = (page: Page, { buffer }: Upload) =>
+  page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
+    const { width, height } = bitmap
+    const brush = new OffscreenCanvas(width, height).getContext("2d")!
+    brush.drawImage(bitmap, 0, 0)
+    const { data } = brush.getImageData(0, 0, width, height)
+    const placeOf = (index: number) => {
+      const [red = 0, green = 0, blue = 0] = data.subarray(index * 4)
+      return [red + (blue >> 4) * 256, green + (blue & 15) * 256] as const
+    }
+    const [left, top] = placeOf(0)
+    let strays = 0
+    for (let index = 0; index < width * height; index += 1) {
+      const [x, y] = placeOf(index)
+      if (x !== left + (index % width) || y !== top + Math.floor(index / width)) strays += 1
+    }
+    return { left, top, width, height, strays }
+  }, Array.from(buffer))
+
 const crop = async (page: Page) => {
   await button(page, "Crop image").click()
   return look(page, await download(page))
@@ -77,6 +117,7 @@ describe("Crop Image", () => {
         expect(await numbers(page)).toEqual([200, 300, 270, 15])
         await button(page, "Crop image").click()
         await expect(page.getByText("Your image is ready: 200 × 300 pixels")).toBeVisible()
+        await expect(page.getByText("It is saved at quality 90 of 100.")).toBeVisible()
         await expectAccessible()
       })
 
@@ -92,6 +133,19 @@ describe("Crop Image", () => {
       await field(page, "From the left").fill("20")
       await expect(page.getByText("Your image is ready")).toHaveCount(0)
       expect((await crop(page)).at(0.9, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when an image is saved without loss", () => {
+    it("keeps exactly the pixels in the frame", async ({ page }) => {
+      await open(page, await numbered(page, 700, 520))
+      await field(page, "Width").fill("301")
+      await field(page, "Height").fill("263")
+      await field(page, "From the left").fill("97")
+      await field(page, "From the top").fill("111")
+      await button(page, "Crop image").click()
+      const part = await originOf(page, await download(page))
+      expect(part).toEqual({ left: 97, top: 111, width: 301, height: 263, strays: 0 })
     })
   })
 
@@ -111,6 +165,37 @@ describe("Crop Image", () => {
       expect(await numbers(page)).toEqual([300, height, 0, 200 - height])
       const picture = await crop(page)
       expect([picture.width, picture.height]).toEqual([300, height])
+    })
+
+    it("lets go of it when the page missed the release, or a second finger comes", async ({
+      page,
+    }) => {
+      await open(page, await draw(page, "a.png", { width: 300, height: 200 }))
+      const start = await numbers(page)
+      const finger = { pointerType: "touch", pointerId: 1, isPrimary: true, buttons: 1 }
+      const send = (type: string, x: number, more: Partial<typeof finger>) =>
+        frame(page).evaluate(
+          (element, { type: name, ...init }) => {
+            // Only a real pointer can be captured.
+            element.setPointerCapture = () => {}
+            element.dispatchEvent(new PointerEvent(name, { bubbles: true, ...init }))
+          },
+          { type, clientX: x, clientY: 0, ...finger, ...more },
+        )
+      await send("pointerdown", 0, {})
+      await send("pointermove", 10, {})
+      const moved = await numbers(page)
+      expect(moved).not.toEqual(start)
+      await send("pointermove", 25, { buttons: 0 })
+      await send("pointermove", 25, {})
+      expect(await numbers(page)).toEqual(moved)
+
+      await send("pointerdown", 0, {})
+      await send("pointermove", 10, {})
+      await expect.poll(() => numbers(page)).not.toEqual(moved)
+      await send("pointerdown", 80, { pointerId: 2, isPrimary: false })
+      await send("pointermove", 25, {})
+      await expect.poll(() => numbers(page)).toEqual(moved)
     })
   })
 
@@ -139,6 +224,15 @@ describe("Crop Image", () => {
       expect(await numbers(page)).toEqual([230, 161, 41, 9])
       await edge(page, "Bottom edge").press("End")
       expect(await numbers(page)).toEqual([230, 191, 41, 9])
+      await expect(page.getByText("It can't go any further that way.")).toHaveCount(0)
+      await edge(page, "Bottom edge").press("ArrowDown")
+      await expect(page.getByText("It can't go any further that way.")).toBeAttached()
+      await edge(page, "Top edge").press("PageDown")
+      expect(await numbers(page)).toEqual([230, 171, 41, 29])
+
+      await button(page, "Crop image").press("Enter")
+      const link = page.getByRole("link", { name: "Download", exact: true })
+      await expect(link).toBeFocused()
     })
   })
 
@@ -173,7 +267,9 @@ describe("Crop Image", () => {
     it("says which can, and waits", async ({ page, expectAccessible }) => {
       await open(page, await draw(page, "a.png", { width: 300, height: 200 }))
       await field(page, "Width").fill("301")
+      await field(page, "Height").fill("50")
       await expect(page.getByText("Enter a whole number from 1 to 300.")).toBeVisible()
+      expect(await numbers(page)).toEqual([301, 50, 30, 20])
       await expect(button(page, "Crop image")).toBeDisabled()
       await expectAccessible()
       await field(page, "Width").fill("300")
@@ -226,6 +322,38 @@ describe("Crop Image", () => {
       await expect(page.getByText("cut.png is damaged, or too big for this device.")).toBeVisible()
       await open(page, good)
       await expect(page.getByText("cut.png is damaged")).toHaveCount(0)
+    })
+
+    it("keeps the image before it, and shows one reason at a time", async ({ page }) => {
+      const good = await draw(page, "good.png", { width: 40, height: 30 })
+      await open(page, good)
+      await field(page, "Width").fill("21")
+      await add(page, { ...good, name: "cut.png", buffer: good.buffer.subarray(0, 60) })
+      await expect(page.getByText("cut.png is damaged")).toBeVisible()
+      expect((await numbers(page))[0]).toBe(21)
+
+      const heic = { name: "IMG_1.HEIC", mimeType: "image/heic", buffer: Buffer.from("photo") }
+      await add(page, heic)
+      await expect(page.getByText("Turn it into a JPG with HEIC to JPG first.")).toBeVisible()
+      await expect(page.getByText("cut.png is damaged")).toHaveCount(0)
+      const content = Buffer.from("\0\0\0\u0018ftypheic\0\0\0\0")
+      await add(page, { name: "renamed.jpg", mimeType: "image/jpeg", buffer: content })
+      await expect(page.getByText("renamed.jpg is a HEIC photo.")).toBeVisible()
+      await expect(page.getByText("IMG_1.HEIC is")).toHaveCount(0)
+      expect((await crop(page)).width).toBe(21)
+    })
+  })
+
+  context("when a JPG has lost its end", () => {
+    it("never turns black", async ({ page, browserName }) => {
+      const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
+      await add(page, { ...photo, buffer: photo.buffer.subarray(0, -2) })
+      if (browserName === "firefox") {
+        // It shows what is there, which is all of it.
+        expect((await crop(page)).at(0.5, 0.1)[1]).toBeGreaterThan(150)
+      } else {
+        await expect(page.getByText("a.jpg is damaged, or too big for this device.")).toBeVisible()
+      }
     })
   })
 

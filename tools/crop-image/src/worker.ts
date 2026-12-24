@@ -1,12 +1,15 @@
 import { encode } from "@trustytoolkit/image/encode"
 import { reasonOf } from "@trustytoolkit/image/failure"
+import { chromaOf } from "@trustytoolkit/image/jpeg"
 import { clean, isSideways } from "@trustytoolkit/image/metadata"
 import { open, reopen } from "@trustytoolkit/image/open"
 import type { Pixels } from "@trustytoolkit/image/pixels"
 import { serve } from "@trustytoolkit/utils/worker"
 
+import { isRich } from "./colors.ts"
 import { crop } from "./crop.ts"
 import { cut, shrink } from "./cut.ts"
+import { isHeic } from "./heic.ts"
 import type { Jobs } from "./jobs.ts"
 
 /**
@@ -26,11 +29,15 @@ const loading = load().catch(() => {})
 serve({
   open: async (file) => {
     const source = await open(file)
-    if ("problem" in source) return source
-    const { bitmap, kind } = source
+    if ("problem" in source) {
+      const { problem } = source
+      return { problem: problem === "format" && (await isHeic(file)) ? "heic" : problem }
+    }
+    const { bitmap, bytes, kind } = source
     try {
       const { width, height } = bitmap
-      return { width, height, preview: shrink(bitmap), lossy: !kind.lossless }
+      const rich = await isRich(bytes, kind.format)
+      return { width, height, preview: shrink(bitmap), lossy: !kind.lossless, rich }
     } finally {
       bitmap.close()
     }
@@ -45,7 +52,8 @@ serve({
         const original = isSideways(bytes, kind.format)
           ? undefined
           : await clean(bytes, kind.format)
-        return await crop({ kind, width, height, bytes: bytes.length, original }, area, {
+        const chroma = kind.format === "jpeg" ? chromaOf(bytes) : 1
+        return await crop({ kind, width, height, bytes: bytes.length, chroma, original }, area, {
           encode,
           cut: (part) => cut(bitmap, part),
         })

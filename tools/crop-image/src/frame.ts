@@ -153,6 +153,12 @@ export const set = (
   return within({ ...area, ...size }, picture)
 }
 
+export const isSame = (one: Area, other: Area): boolean =>
+  one.left === other.left &&
+  one.top === other.top &&
+  one.width === other.width &&
+  one.height === other.height
+
 export const isWhole = (area: Area, picture: Size): boolean =>
   area.width === picture.width && area.height === picture.height
 
@@ -165,14 +171,22 @@ const directions: Partial<Record<string, Point>> = {
 
 const leap = 10
 
+/** Up is up, as for the arrows. A browser would add to the distance from the top. */
+const pages: Partial<Record<string, -1 | 1>> = { PageUp: -1, PageDown: 1 }
+
 type Press = { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }
 
 /**
  * How far a key moves what has focus, in pixels of the picture. `step` is how many of them one on
- * the screen shows, so that a press can be seen on a large photo too.
+ * the screen shows, so that a press can be seen on a large photo too. Page Up and Page Down go a
+ * tenth of `height`, if there is one.
  */
-export const stepOf = (press: Press, step: number): Point | undefined => {
+export const stepOf = (press: Press, step: number, height?: number): Point | undefined => {
   if (press.ctrlKey || press.metaKey || press.altKey) return undefined
+  const page = pages[press.key]
+  if (page !== undefined && height !== undefined) {
+    return { x: 0, y: page * Math.max(1, Math.round(height / 10)) }
+  }
   const direction = directions[press.key]
   if (direction === undefined) return undefined
   const by = Math.max(1, Math.round(step)) * (press.shiftKey ? leap : 1)

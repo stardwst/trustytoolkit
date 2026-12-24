@@ -3,7 +3,7 @@ import type { Size } from "@trustytoolkit/image/pixels"
 import { format } from "@trustytoolkit/utils/i18n"
 
 import { rangeOf, type Area, type Side } from "./frame.ts"
-import type { Draft } from "./state.ts"
+import type { Drafts } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = {
@@ -11,9 +11,9 @@ type Props = {
   picture: Size
   proportions: Size | undefined
   area: Area
-  draft: Draft | undefined
-  /** Whether what is typed can't be used. */
-  unclear: boolean
+  drafts: Drafts
+  /** Those that can't be used. */
+  unclear: Drafts
   onType: (side: Side, text: string) => void
   onLeave: () => void
 }
@@ -26,7 +26,7 @@ export const Sides = ({
   picture,
   proportions,
   area,
-  draft,
+  drafts,
   unclear,
   onType,
   onLeave,
@@ -34,19 +34,18 @@ export const Sides = ({
   <fieldset aria-label={messages.label} className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
     {sides.map((side) => {
       const { least, most } = rangeOf(side, picture, proportions)
-      const typed = draft?.side === side ? draft.text : undefined
       return (
         <Field
           key={side}
           label={messages[side]}
           error={format(messages.error, { least, most })}
-          invalid={typed !== undefined && unclear}
+          invalid={side in unclear}
           className="min-w-0"
         >
           <Input
             inputMode="numeric"
             autoComplete="off"
-            value={typed ?? String(area[side])}
+            value={drafts[side] ?? String(area[side])}
             onChange={({ target }) => onType(side, target.value)}
             onBlur={onLeave}
           />

@@ -161,6 +161,12 @@ describe("the frame", () => {
       expect(stepOf({ ...press, key: "ArrowRight", shiftKey: true }, 2)).toEqual({ x: 20, y: 0 })
     })
 
+    it("goes up by a tenth with Page Up where that is asked for", () => {
+      expect(stepOf({ ...press, key: "PageUp" }, 1, 300)).toEqual({ x: 0, y: -30 })
+      expect(stepOf({ ...press, key: "PageDown" }, 1, 4)).toEqual({ x: 0, y: 1 })
+      expect(stepOf({ ...press, key: "PageUp" }, 1)).toBeUndefined()
+    })
+
     it("leaves the browser's own shortcuts alone", () => {
       expect(stepOf({ ...press, altKey: true }, 1)).toBeUndefined()
       expect(stepOf({ ...press, key: "Tab" }, 1)).toBeUndefined()

@@ -17,12 +17,12 @@ import type { Jobs } from "./jobs.ts"
 import { Sides } from "./Sides.tsx"
 import {
   initial,
-  isUnclear,
   proportions,
   reduce,
   type Action,
   type Outcome,
   type Proportions,
+  unclear,
 } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
@@ -34,16 +34,20 @@ const names = Object.keys(proportions) as Proportions[]
 
 export const CropImage = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { file, picture, stalled, refusal, area, draft, outcome } = state
-  const active = file !== undefined
-  const opening = active && picture === undefined && !stalled
+  const { file, picture, next, stalled, refusal, area, drafts, outcome } = state
+  /** The first one is listed while it is being looked at. Later ones wait for the answer. */
+  const listed = file ?? next
+  const active = listed !== undefined
+  const opening = next !== undefined && !stalled
   const working = outcome.step === "working"
-  const unclear = isUnclear(state)
+  const wrong = unclear(state)
   const chosen = proportions[state.proportions]
   const client = useRef<Client<Jobs>>(null)
   /** The latest cropping. One that a change has ended finds another here, or none. */
   const current = useRef<symbol>(null)
   const status = useId()
+  const cropButton = useRef<HTMLButtonElement>(null)
+  const downloadLink = useRef<HTMLAnchorElement>(null)
   const items = useMemo(
     () => names.map((value) => ({ value, label: messages.proportions.items[value] })),
     [messages],
@@ -63,32 +67,40 @@ export const CropImage = ({ locale, messages }: Props) => {
     [outcome],
   )
 
+  // The button is off while it works, and a button that is off loses the focus.
+  useEffect(() => {
+    if (document.activeElement !== document.body) return
+    if (outcome.step === "done") downloadLink.current?.focus()
+    if (outcome.step === "failed") cropButton.current?.focus()
+  }, [outcome])
+
   /** For everything that makes a result outdated. */
   const change = (action: Action) => {
     current.current = null
-    if (working || opening) work().stop()
+    if (working) work().stop()
     dispatch(action)
   }
 
-  const look = async (next: File) => {
+  const look = async (added: File) => {
     try {
-      dispatch({ type: "opened", file: next, answer: await work().run("open", next) })
+      dispatch({ type: "opened", file: added, answer: await work().run("open", added) })
     } catch (error) {
-      if (error instanceof Unloaded) dispatch({ type: "stalled", file: next })
-      else dispatch({ type: "opened", file: next, answer: { problem: "unread" } })
+      if (error instanceof Unloaded) dispatch({ type: "stalled", file: added })
+      else dispatch({ type: "opened", file: added, answer: { problem: "unread" } })
     }
   }
 
-  const pick = async (next: File | undefined) => {
-    if (next === file) return
-    change({ type: "picked", file: next })
-    if (next !== undefined) await look(next)
+  const pick = async (added: File | undefined) => {
+    if (added === listed) return
+    if (opening) work().stop()
+    change({ type: "picked", file: added })
+    if (added !== undefined) await look(added)
   }
 
   const retry = async () => {
-    if (file === undefined) return
+    if (next === undefined) return
     dispatch({ type: "retried" })
-    await look(file)
+    await look(next)
   }
 
   const make = async (source: File, part: Area): Promise<Outcome> => {
@@ -99,10 +111,10 @@ export const CropImage = ({ locale, messages }: Props) => {
         work().stop()
         return { step: "failed", reason: made.failed }
       }
-      const { blob, width, height, format: type } = made
+      const { blob, width, height, quality, format: type } = made
       const name = rename(source.name, "cropped", type)
       const url = URL.createObjectURL(blob)
-      return { step: "done", result: { url, bytes: blob.size, name, width, height } }
+      return { step: "done", result: { url, bytes: blob.size, name, quality, width, height } }
     } catch (error) {
       return { step: "failed", reason: error instanceof Unloaded ? "load" : "device" }
     }
@@ -113,9 +125,9 @@ export const CropImage = ({ locale, messages }: Props) => {
     const run = Symbol("run")
     current.current = run
     dispatch({ type: "went", outcome: { step: "working" } })
-    const next = await make(file, area)
-    if (current.current === run) dispatch({ type: "went", outcome: next })
-    else if (next.step === "done") URL.revokeObjectURL(next.result.url)
+    const made = await make(file, area)
+    if (current.current === run) dispatch({ type: "went", outcome: made })
+    else if (made.step === "done") URL.revokeObjectURL(made.result.url)
   }
 
   const detail = () =>
@@ -131,10 +143,12 @@ export const CropImage = ({ locale, messages }: Props) => {
     if (outcome.step === "failed") return messages.failures[outcome.reason]
     if (outcome.step !== "done") return ""
     const { result } = outcome
-    return format(messages.done, {
-      dimensions: dimensions(result),
-      size: fileSize(result.bytes, locale),
-    })
+    const { bytes, quality } = result
+    return [
+      format(messages.done, { dimensions: dimensions(result), size: fileSize(bytes, locale) }),
+      ...(quality === undefined ? [] : [format(messages.quality, { quality })]),
+      ...(file && bytes > file.size ? [messages.larger] : []),
+    ].join(" ")
   }
 
   return (
@@ -147,12 +161,15 @@ export const CropImage = ({ locale, messages }: Props) => {
             "image/webp": [".webp"],
           }}
           maxFiles={1}
-          acceptedFiles={file ? [file] : []}
-          onFileAccept={({ files: [next] }) => void pick(next)}
+          acceptedFiles={listed ? [listed] : []}
+          onFileAccept={({ files: [added] }) => void pick(added)}
+          onFileReject={({ files: [first] }) =>
+            first && dispatch({ type: "rejected", file: first.file })
+          }
           messages={{
             ...messages.files,
             reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_INVALID_TYPE: messages.problems[state.heic ? "heic" : "format"],
               TOO_MANY_FILES: messages.files.many,
             },
           }}
@@ -168,15 +185,15 @@ export const CropImage = ({ locale, messages }: Props) => {
               preview={picture.preview}
               area={area}
               proportions={chosen}
-              onChange={(next) => change({ type: "framed", area: next })}
+              onChange={(moved) => change({ type: "framed", area: moved })}
             />
             <Select
               label={messages.proportions.label}
               items={items}
               value={[state.proportions]}
               onValueChange={({ value: [value] }) => {
-                const next = names.find((name) => name === value)
-                if (next) change({ type: "shaped", proportions: next })
+                const wanted = names.find((name) => name === value)
+                if (wanted) change({ type: "shaped", proportions: wanted })
               }}
             />
             <Sides
@@ -184,28 +201,36 @@ export const CropImage = ({ locale, messages }: Props) => {
               picture={picture}
               proportions={chosen}
               area={area}
-              draft={draft}
-              unclear={unclear}
+              drafts={drafts}
+              unclear={wrong}
               onType={(side, text) => change({ type: "typed", side, text })}
               onLeave={() => dispatch({ type: "left" })}
             />
-            <Notices messages={picture.lossy ? [messages.lossy] : []} />
+            <Notices
+              messages={[
+                ...(picture.lossy ? [messages.lossy] : []),
+                ...(picture.rich ? [messages.rich] : []),
+              ]}
+            />
           </>
         )}
         {active && (
           <Actions>
             {stalled && <Button onClick={retry}>{messages.retry}</Button>}
             <Button
+              ref={cropButton}
               variant={outcome.step === "done" || stalled ? "outline" : "solid"}
               onClick={crop}
-              disabled={picture === undefined || working || unclear}
+              disabled={
+                picture === undefined || opening || working || Object.keys(wrong).length > 0
+              }
               aria-describedby={status}
             >
               {messages.crop}
             </Button>
             {outcome.step === "done" && (
               <Button asChild>
-                <a href={outcome.result.url} download={outcome.result.name}>
+                <a ref={downloadLink} href={outcome.result.url} download={outcome.result.name}>
                   {messages.download}
                 </a>
               </Button>

@@ -10,9 +10,14 @@ export type Opened = Size & {
   preview: ImageBitmap
   /** Whether it loses something each time it is saved. */
   lossy: boolean
+  /** Whether it has more colors than a part of it will be saved with. */
+  rich: boolean
 }
 
+/** `heic` is a photo that another tool turns into a JPG. */
+export type Refused = Problem | "heic"
+
 export type Jobs = {
-  open: (file: File) => Promise<Opened | { problem: Problem }>
+  open: (file: File) => Promise<Opened | { problem: Refused }>
   crop: (order: { file: File; area: Area }) => Promise<Cropped | { failed: Failure }>
 }

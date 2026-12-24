@@ -25,6 +25,7 @@ const tool = defineTool({
       },
       problems: {
         format: "{file} isn't a JPG, PNG or WebP image.",
+        heic: "{file} is a HEIC photo. Turn it into a JPG with HEIC to JPG first.",
         animated: "{file} is animated. Only still images can be cropped here.",
         damaged: "{file} is damaged, or too big for this device.",
         blocked:
@@ -46,7 +47,8 @@ const tool = defineTool({
         },
         position: "{value} of {most} pixels",
         moved: "{left} pixels from the left, {top} from the top",
-        hint: "Drag the frame, its edges or its corners. The arrow keys move the part that has focus, and further with Shift.",
+        hint: "Drag the frame, its edges or its corners. The arrow keys move the part that has focus, and further with Shift. On a large photo that is several pixels at once, and the numbers below set single ones.",
+        stop: "It can't go any further that way.",
       },
       proportions: {
         label: "Proportions",
@@ -71,12 +73,15 @@ const tool = defineTool({
       },
       lossy:
         "This kind of image is compressed again when it is saved. The quality is high enough that a difference is hard to see.",
+      rich: "This image has more colors than usual. What you crop is saved with the colors that all screens can show (sRGB, 8 bits each). If the frame holds the whole image, it keeps its own.",
       crop: "Crop image",
       opening: "Opening your image…",
       cropping: "Cropping",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",
       retry: "Try again",
       done: "Your image is ready: {dimensions} pixels, {size}.",
+      quality: "It is saved at quality {quality} of 100.",
+      larger: "The file is larger than the one you added, which was compressed more tightly.",
       failures: {
         unread: "The image couldn't be cropped, as the file can't be read. Add it again.",
         changed: "The image couldn't be cropped, as the file has changed. Add it again.",
