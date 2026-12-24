@@ -59,13 +59,16 @@ const distanceFor = ({ top, bottom }: Box, { y }: Point, time: number): number =
   return Math.round(share * fastest * Math.min(time, longest))
 }
 
-/** Scrolls the page until the list's edge is on the screen, and then the list. */
+/** Scrolls the window until the list's edge is in it, and no further, and then the list. */
 const scroll = (scroller: HTMLElement, distance: number): void => {
   if (distance === 0) return
-  const { top, bottom } = scroller.getBoundingClientRect()
-  const hidden = distance < 0 ? -top : bottom - document.documentElement.clientHeight
+  const box = scroller.getBoundingClientRect()
+  const hidden = distance < 0 ? -box.top : box.bottom - document.documentElement.clientHeight
   const before = scrollY
-  if (hidden > 0) window.scrollBy({ top: distance, behavior: "instant" })
+  if (hidden > 0) {
+    const top = Math.sign(distance) * Math.min(Math.abs(distance), hidden)
+    window.scrollBy({ top, behavior: "instant" })
+  }
   if (scrollY === before) scroller.scrollBy({ top: distance, behavior: "instant" })
 }
 

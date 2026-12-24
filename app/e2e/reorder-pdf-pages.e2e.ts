@@ -104,8 +104,9 @@ describe("Reorder PDF Pages", () => {
 
     it("scrolls when it is held near an edge", async ({ page }) => {
       await add(page, 24)
-      await grab(page, 1)
       const list = page.getByRole("list", { name: "Pages of the PDF" }).locator("..")
+      await list.evaluate((node) => node.scrollIntoView({ block: "end" }))
+      await grab(page, 1)
       const area = (await list.boundingBox())!
       await page.mouse.move(area.x + area.width - 40, area.y + area.height - 4, { steps: 5 })
       const isAtEnd = () =>
@@ -174,6 +175,7 @@ describe("Reorder PDF Pages", () => {
 
     it("moves by its handle, and nowhere else", async ({ page }) => {
       await add(page, 3)
+      await tile(page, 3).evaluate((node) => node.scrollIntoView({ block: "center" }))
       const from = (await placeOf(page, 3)).middle
       const { front } = await placeOf(page, 1)
       const drag = async (by: string) => {
