@@ -277,7 +277,13 @@ describe("What a tool loads for a PDF", () => {
             // Each has to be gone before the next one comes.
             /* oxlint-disable no-await-in-loop */
             await openTool(page, tool.path)
+            const loaded = visit.waitForEvent("requestfinished", (request) =>
+              request.url().includes("/pdf-data"),
+            )
             await requestsHere(plain)
+            // The page may be drawn before the download begins, which would then count for the next PDF.
+            await loaded
+            expect(asked.filter((path) => path.includes("/pdf-data"))).toHaveLength(1)
             const expected = await requestsHere({ ...plain, name: "again.pdf" })
             expect(expected.filter((path) => path.includes("/pdf-data"))).toEqual([])
             for (const file of samples)
@@ -566,8 +572,9 @@ describe("What a tool loads for a PDF", () => {
       await openTool(page, tool.path)
       await use(page)
       const download = () => site.seen.find(({ path }) => isData(path))
-      // It has to go on for long enough for this test to say something.
-      expect(download()?.isComplete).toBe(false)
+      // It may begin after the page is drawn, and has to go on for long enough for this test to say
+      // something.
+      await expect.poll(() => download()?.isComplete).toBe(false)
       const second = { ...plain, name: "second.pdf" }
       await add(page, tool, second)
       await expectDrawn(page, tool, "second")
