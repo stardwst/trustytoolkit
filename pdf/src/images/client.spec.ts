@@ -2,6 +2,9 @@ import { afterEach, context, describe, expect, it, vi } from "@trustytoolkit/uti
 
 import { createClient } from "./client.ts"
 import type { Request, Result } from "./protocol.ts"
+import type { Settings } from "./settings.ts"
+
+const settings: Settings = { quality: "normal", background: "white" }
 
 const result: Result = { pictures: [] }
 
@@ -31,7 +34,7 @@ const start = () => {
     return worker
   }
   vi.stubGlobal("Worker", make)
-  return { client: createClient(), workers }
+  return { client: createClient("jpg"), workers }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -44,7 +47,7 @@ describe("the client", () => {
       for (let count = 0; count < 25; count += 1) {
         // One after another, like the person.
         // oxlint-disable-next-line no-await-in-loop
-        expect(await client.convert(file, "normal", () => {})).toBe(result)
+        expect(await client.convert(file, settings, () => {})).toBe(result)
       }
       expect(workers.map(({ ended }) => ended)).toEqual([true, true, false])
     })
@@ -52,7 +55,7 @@ describe("the client", () => {
     it("first lets the worker do what still waits in it", async () => {
       const { client, workers } = start()
       const file = new File([], "offer.pdf")
-      const convert = () => client.convert(file, "normal", () => {})
+      const convert = () => client.convert(file, settings, () => {})
       for (let count = 0; count < 9; count += 1) {
         // oxlint-disable-next-line no-await-in-loop
         await convert()

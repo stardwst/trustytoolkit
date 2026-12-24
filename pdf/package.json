@@ -17,6 +17,8 @@
     "./signature": "./src/document/signature.ts",
     "./targets": "./src/document/targets.ts",
     "./write": "./src/document/write.ts",
+    "./images/Converter": "./src/images/Converter.tsx",
+    "./images/messages": "./src/images/messages.ts",
     "./pages/PagePicker": "./src/pages/PagePicker.tsx",
     "./pages/PdfUpload": "./src/pages/PdfUpload.tsx",
     "./pages/Result": "./src/pages/Result.tsx",
@@ -35,7 +37,9 @@
   "dependencies": {
     "@cantoo/pdf-lib": "catalog:",
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
+    "client-zip": "catalog:",
     "pdfjs-dist": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

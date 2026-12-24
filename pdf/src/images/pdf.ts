@@ -16,7 +16,8 @@ import { Unloaded, watch, type Parser } from "./parser.ts"
 // The linter looks for a default export in the file itself, but Vite adds it.
 // oxlint-disable-next-line import/default
 import ParserWorker from "./parser.worker.ts?worker"
-import { resolutions, scaleFor, withResolution, type Quality } from "./resolution.ts"
+import { resolutions, scaleFor, withResolution } from "./resolution.ts"
+import type { Format, Settings } from "./settings.ts"
 
 /** Why a file can't be converted. */
 export type Problem =
@@ -156,39 +157,55 @@ export const check = async (file: Blob): Promise<Check> => {
 const imageQuality = 0.9
 const thumbnailSide = 240
 
-const jpegOf = (canvas: OffscreenCanvas, quality: number): Promise<Blob> =>
-  canvas.convertToBlob({ type: "image/jpeg", quality })
+const types: Record<Format, string> = { jpg: "image/jpeg", png: "image/png" }
 
-const shrink = (page: OffscreenCanvas): Promise<Blob> => {
+export type Look = { format: Format; settings: Settings }
+
+const shrink = (page: OffscreenCanvas, isTransparent: boolean): Promise<Blob> => {
   const scale = Math.min(1, thumbnailSide / Math.max(page.width, page.height))
   const width = Math.max(1, Math.round(page.width * scale))
   const height = Math.max(1, Math.round(page.height * scale))
   const small = new OffscreenCanvas(width, height)
-  const context = small.getContext("2d", { alpha: false })
+  const context = small.getContext("2d", { alpha: isTransparent })
   if (context === null) throw new Error("There is no canvas to draw on.")
   context.imageSmoothingQuality = "high"
   context.drawImage(page, 0, 0, width, height)
-  return jpegOf(small, 0.8)
+  return small.convertToBlob({ type: isTransparent ? types.png : types.jpg, quality: 0.8 })
 }
 
-const draw = async (page: PDFPageProxy, quality: Quality): Promise<Picture> => {
+const draw = async (
+  page: PDFPageProxy,
+  { format, settings: { quality, background } }: Look,
+): Promise<Picture> => {
+  const isTransparent = background === "transparent"
   const { scale, reduced } = scaleFor(page.getViewport({ scale: 1 }), quality)
   const viewport = page.getViewport({ scale })
   const canvas = new OffscreenCanvas(
     Math.max(1, Math.round(viewport.width)),
     Math.max(1, Math.round(viewport.height)),
   )
+  // pdf.js asks for one that isn't transparent, but a canvas keeps the first that it has.
+  if (isTransparent) canvas.getContext("2d", { willReadFrequently: true })
   try {
     // pdf.js draws on either kind of canvas, but its types only know the one in a document.
-    await page.render({ canvas: canvas as unknown as HTMLCanvasElement, viewport }).promise
+    await page.render({
+      canvas: canvas as unknown as HTMLCanvasElement,
+      viewport,
+      ...(isTransparent && { background: "rgba(0, 0, 0, 0)" }),
+    }).promise
   } catch (error) {
     throw new Undrawable(page.pageNumber, { cause: error })
   }
-  const thumbnail = await shrink(canvas)
-  const jpeg = new Uint8Array(await (await jpegOf(canvas, imageQuality)).arrayBuffer())
+  const thumbnail = await shrink(canvas, isTransparent)
+  const type = types[format]
+  const drawn = await canvas.convertToBlob({ type, quality: imageQuality })
+  // What a browser can't write, it writes as a PNG.
+  if (drawn.type !== type) throw new Error(`The browser can't write ${type}.`)
+  const bytes = new Uint8Array(await drawn.arrayBuffer())
   Object.assign(canvas, { width: 0, height: 0 })
-  const image = withResolution(jpeg, reduced ? Math.round(scale * 72) : resolutions[quality])
-  return { image: new Blob([image], { type: "image/jpeg" }), thumbnail, reduced }
+  const resolution = reduced ? Math.round(scale * 72) : resolutions[quality]
+  const image = withResolution(bytes, format, resolution)
+  return { image: new Blob([image], { type }), thumbnail, reduced }
 }
 
 const missing = () => new Error("Something needed to draw the page is missing.")
@@ -196,7 +213,7 @@ const missing = () => new Error("Something needed to draw the page is missing.")
 /** Draws every page, one after another. `report` gets the share that is done, from 0 to 1. */
 export const convert = (
   file: Blob,
-  quality: Quality,
+  look: Look,
   report: (share: number) => void,
 ): Promise<Picture[]> =>
   withDocument(file, async (doc, complete) => {
@@ -209,7 +226,7 @@ export const convert = (
           throw new Undrawable(number, { cause: error })
         })
         // oxlint-disable-next-line no-await-in-loop
-        pictures.push(await draw(page, quality))
+        pictures.push(await draw(page, look))
         page.cleanup()
       } catch (error) {
         // What didn't come explains more than the page it was needed for.

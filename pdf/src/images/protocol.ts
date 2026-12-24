@@ -1,8 +1,10 @@
 import type { Check, Picture } from "./pdf.ts"
-import type { Quality } from "./resolution.ts"
+import type { Format, Settings } from "./settings.ts"
 
 /** What the page asks of the worker. A `File` is only a reference, so passing it copies nothing. */
-export type Job = { type: "check"; file: File } | { type: "convert"; file: File; quality: Quality }
+export type Job =
+  | { type: "check"; file: File }
+  | { type: "convert"; file: File; format: Format; settings: Settings }
 
 export type Request = { id: number; job: Job }
 

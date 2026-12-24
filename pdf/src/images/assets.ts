@@ -1,6 +1,7 @@
-import { createAssets } from "@trustytoolkit/pdf/reader/assets"
-import { Unknown } from "@trustytoolkit/pdf/reader/library"
 import colorEngine from "pdfjs-dist/wasm/qcms_bg.wasm?url&inline"
+
+import { createAssets } from "../reader/assets"
+import { Unknown } from "../reader/library"
 
 /** Where pdf.js is told to ask for what it needs. Nothing is there: `serve` answers instead. */
 export const folder = "/pdfjs/"

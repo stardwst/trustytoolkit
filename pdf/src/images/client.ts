@@ -1,6 +1,6 @@
 import type { Check } from "./pdf.ts"
 import type { Job, Message, Request, Response, Result } from "./protocol.ts"
-import type { Quality } from "./resolution.ts"
+import type { Format, Settings } from "./settings.ts"
 
 /** Why a job failed, where that is known. */
 export type Reason = "unloaded" | { page: number } | undefined
@@ -18,7 +18,7 @@ type Pending = { settle: (response: Response) => void; fail: (reason: Reason) =>
 
 export type Client = {
   check: (file: File) => Promise<Check>
-  convert: (file: File, quality: Quality, report: (share: number) => void) => Promise<Result>
+  convert: (file: File, settings: Settings, report: (share: number) => void) => Promise<Result>
   /** Ends whatever is still going on. Its promises are rejected. */
   stop: () => void
 }
@@ -30,7 +30,7 @@ export type Client = {
 const conversions = 10
 
 /** Runs jobs in a Web Worker, which starts, and loads pdf.js, with the first one. */
-export const createClient = (): Client => {
+export const createClient = (format: Format): Client => {
   const pending = new Map<number, Pending>()
   let worker: Worker | undefined
   let count = 0
@@ -86,8 +86,8 @@ export const createClient = (): Client => {
       if (response.type !== "checked") throw new Error("The file couldn't be checked.")
       return response.check
     },
-    convert: async (file, quality, report) => {
-      const response = await run({ type: "convert", file, quality }, report)
+    convert: async (file, settings, report) => {
+      const response = await run({ type: "convert", file, format, settings }, report)
       if (response.type !== "converted") {
         // pdf.js remembers what it couldn't load. The next try starts afresh.
         end()
