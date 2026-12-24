@@ -1,26 +1,8 @@
-/**
- * What pdf.js needs for some files only: character maps, the standard fonts, decoders for JPEG 2000
- * and JBIG2, and the engine for color profiles. They are part of the site, and each is loaded when a
- * file asks for it.
- *
- * XFA forms are off. They would pick letters by their number in Liberation Sans 1, and most have
- * another number in version 2. Check that before turning them on.
- */
-const addresses = new Map(
-  Object.entries(
-    import.meta.glob<string>(
-      [
-        "../node_modules/pdfjs-dist/cmaps/*.bcmap",
-        "../node_modules/pdfjs-dist/standard_fonts/*.pfb",
-        "../node_modules/@trustytoolkit/utils/fonts/liberation-sans/*.ttf",
-        "../node_modules/pdfjs-dist/wasm/{jbig2,openjpeg,qcms_bg}.wasm",
-      ],
-      { eager: true, import: "default", query: "?url&no-inline" },
-    ),
-  ).map(([path, address]) => [path.slice(path.lastIndexOf("/") + 1), address]),
-)
+import { createAssets } from "@trustytoolkit/pdf/reader/assets"
+import { Unknown } from "@trustytoolkit/pdf/reader/library"
+import colorEngine from "pdfjs-dist/wasm/qcms_bg.wasm?url&inline"
 
-/** Where pdf.js is told to ask for them. Nothing is there: `serve` answers with the asset. */
+/** Where pdf.js is told to ask for what it needs. Nothing is there: `serve` answers instead. */
 export const folder = "/pdfjs/"
 
 const nameIn = (url: unknown): string | undefined =>
@@ -29,47 +11,34 @@ const nameIn = (url: unknown): string | undefined =>
 type Scope = Pick<typeof globalThis, "fetch" | "XMLHttpRequest">
 
 /**
- * Answers what pdf.js loads in the scope of its worker, which it does by name, with the asset of
- * that name. pdf.js leaves out what it can't draw without a word, and draws colors wrong without
- * their engine, so `lose` hears of everything that didn't come.
+ * Answers what pdf.js loads in the scope of its worker, which it does by name. pdf.js leaves out what
+ * it can't draw without a word, so `lose` hears of everything that didn't come, and `failed` of a
+ * download that broke off, which goes for later PDFs too.
  */
-export const serve = (scope: Scope, lose: () => void): void => {
+export const serve = (scope: Scope, { lose, failed }: { lose: () => void; failed: () => void }) => {
+  const library = createAssets(failed)
   const load = scope.fetch.bind(scope)
+  // Everything it needs is the same for every PDF, and pdf.js is there by now.
+  library.start()
+
   scope.fetch = async (input, init) => {
     const name = nameIn(input)
     if (name === undefined) return load(input, init)
-    const address = addresses.get(name)
-    // A file can ask for something that doesn't exist. pdf.js makes do without it.
-    if (address === undefined) return new Response(null, { status: 404 })
     try {
-      const response = await load(address, init)
-      if (!response.ok) throw new Error(`${address} couldn't be loaded.`)
-      return new Response(await response.arrayBuffer())
+      return new Response(await library.read(name))
     } catch (error) {
+      // A file can ask for something that doesn't exist. pdf.js makes do without it.
+      if (error instanceof Unknown) return new Response(null, { status: 404 })
       lose()
       throw error
     }
   }
 
-  // The color engine is asked for this way, as pdf.js waits for it on the spot.
+  // The engine for color profiles is asked for this way, as pdf.js waits for it on the spot. So it is
+  // part of this script.
   scope.XMLHttpRequest = class extends scope.XMLHttpRequest {
-    #asset = false
-
     override open(method: string, url: string | URL, async = true): void {
-      const name = nameIn(url)
-      const address = name === undefined ? undefined : addresses.get(name)
-      this.#asset = address !== undefined
-      super.open(method, address ?? url, async)
-    }
-
-    override send(body?: Document | XMLHttpRequestBodyInit | null): void {
-      try {
-        super.send(body)
-      } catch (error) {
-        if (this.#asset) lose()
-        throw error
-      }
-      if (this.#asset && this.status !== 200) lose()
+      super.open(method, nameIn(url) === "qcms_bg.wasm" ? colorEngine : url, async)
     }
   }
 }

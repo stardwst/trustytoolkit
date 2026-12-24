@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef } from "react"
 
 import type { Check } from "../document/document.ts"
 import { initial, reduce, type Made, type Outcome, type Session } from "./session.ts"
+import { usePreviews, type Pictures } from "./usePreviews.ts"
 
 /** Every tool's worker can look at a file before anything is done to it. */
 type Checking = { check: (file: File) => Promise<Check> }
@@ -13,6 +14,7 @@ type Make<Jobs> = (
 ) => Promise<Omit<Made, "url"> & { blob: Blob }>
 
 export type Pdf<Jobs> = Session & {
+  pictures: Pictures
   pick: (file: File | undefined) => void
   /** Checks the file again, once its check couldn't start. */
   retry: () => void
@@ -26,6 +28,7 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
   const [session, dispatch] = useReducer(reduce, initial)
   const { outcome } = session
   const client = useRef<Client<Jobs>>(null)
+  const { open, close, pictures } = usePreviews()
 
   const work = (): Client<Jobs> => {
     client.current ??= connect<Jobs>(start)
@@ -38,10 +41,19 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
   const look = async (file: File) => {
+    const checking = work() as unknown as Client<Checking>
+    // Before the check says anything, so that the server is asked for the same whatever it says. Not
+    // without a connection, as some browsers never load a script again that didn't come.
+    checking.loaded().then(
+      () => open(file),
+      () => {},
+    )
     try {
-      const check = await (work() as unknown as Client<Checking>).run("check", file)
+      const check = await checking.run("check", file)
+      if ("problem" in check) close(file)
       dispatch({ type: "checked", file, check })
     } catch (error) {
+      close(file)
       if (error instanceof Unloaded) dispatch({ type: "stalled", file })
       else dispatch({ type: "checked", file, check: { problem: "unread" } })
     }
@@ -49,6 +61,7 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
 
   const pick = async (file: File | undefined) => {
     client.current?.stop()
+    if (session.file !== undefined) close(session.file)
     dispatch({ type: "picked", file })
     if (file !== undefined) await look(file)
   }
@@ -77,5 +90,5 @@ export const usePdf = <Jobs extends Checking>(start: () => Worker): Pdf<Jobs> =>
     dispatch({ type: "went", outcome: result })
   }
 
-  return { ...session, pick, retry, change, make }
+  return { ...session, pictures, pick, retry, change, make }
 }

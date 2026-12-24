@@ -53,6 +53,8 @@ const tool = defineTool({
         previous: "Previous page",
         next: "Next page",
         failed: "This page can't be shown.",
+        unloaded: "This page couldn't be shown. Check your connection and try again.",
+        retry: "Try again",
       },
       signature: {
         name: "Signature {number}",

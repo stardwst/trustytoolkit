@@ -30,6 +30,8 @@ export const pageMessages = {
       chosen: "{chosen} of {count} chosen",
       all: "Choose all",
       none: "Clear",
+      unloaded: "Some pages couldn't be shown. Check your connection and try again.",
+      retry: "Try again",
       keys: "Hold Shift to choose all pages in between. The arrow keys move from page to page.",
     },
     checking: "Checking your PDF…",

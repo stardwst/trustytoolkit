@@ -21,7 +21,9 @@
     "./pages/ranges": "./src/pages/ranges.ts",
     "./pages/session": "./src/pages/session.ts",
     "./pages/usePdf": "./src/pages/usePdf.ts",
-    "./pages/useRanges": "./src/pages/useRanges.ts"
+    "./pages/useRanges": "./src/pages/useRanges.ts",
+    "./reader/assets": "./src/reader/assets.ts",
+    "./reader/library": "./src/reader/library.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",

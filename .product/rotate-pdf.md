@@ -20,6 +20,8 @@ Free tools online ask people to upload the scan, which is often a private docume
   offers to try again.
 - Every page is shown with its number and a small preview, which appears as people get to it. There
   are none in a browser that hides what a page draws.
+- If a font or another part for a preview can't be loaded, the page says so and offers to try again,
+  instead of showing wrong text. Pages can still be chosen meanwhile.
 - **Turn left** and **Turn right** turn the pages by a quarter each time. The previews turn too.
 - With no page chosen, all pages turn. People choose some by clicking or touching them, with a
   keyboard, or by typing numbers and ranges, such as `1-3, 7`.
@@ -43,6 +45,9 @@ Free tools online ask people to upload the scan, which is often a private docume
 ### Privacy
 
 - The PDF never leaves the device. There is no account, and no limit on how often the tool is used.
+- What the page loads is the same for every PDF, so that the site learns nothing about what is in it.
+  The first PDF therefore also loads fonts, character maps and decoders that it may not need, about
+  1.5 MB.
 
 ## Limits
 
