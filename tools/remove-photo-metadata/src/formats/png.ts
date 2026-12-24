@@ -1,50 +1,158 @@
+import { pngChunk } from "@trustytoolkit/image/chunk"
 import { pngChunks, type Chunk } from "@trustytoolkit/image/inspect"
 
-import { deflate, four, inflate, isSame, join, latin, text } from "../bytes.ts"
-import { crc32 } from "../crc.ts"
+import {
+  deflate,
+  four,
+  inflate,
+  isSame,
+  join,
+  latin,
+  text,
+  two,
+  unpacksTo,
+  viewOf,
+} from "../bytes.ts"
 import { onlyTurned } from "../exif.ts"
-import { plain, type Plain } from "../profile.ts"
-import { Refusal, type Piece, type Split } from "../split.ts"
+import { plain } from "../profile.ts"
+import { gather, Refusal, type Piece, type Split } from "../split.ts"
 
-/**
- * The parts that decide what a PNG looks like, and how long those are whose length is fixed. A longer
- * one has something else behind its content.
- */
-const visible: Record<string, number | undefined> = {
-  IHDR: 13,
-  PLTE: undefined,
-  tRNS: undefined,
-  IDAT: undefined,
-  IEND: 0,
-  sRGB: 1,
-  gAMA: 4,
-  cHRM: 32,
-  cICP: 4,
-  mDCV: 24,
-  cLLI: 8,
-  sBIT: undefined,
-  // How many pixels go into an inch, by which some programs choose the size on the screen.
-  pHYs: 9,
-  // The three that make up an animation.
-  acTL: 8,
-  fcTL: 26,
-  fdAT: undefined,
+const refuse = (): never => {
+  throw new Refusal("damaged")
 }
 
-const isVisible = ({ name, data }: Chunk): boolean => {
-  if (!Object.hasOwn(visible, name)) return false
-  const length = visible[name]
-  return length === undefined || data.length === length
+type Header = { width: number; height: number; depth: number; type: number; interlaced: boolean }
+
+/** How many numbers a pixel has, and how many bits these can take up, by the way colors are saved. */
+const kinds: Record<number, { numbers: number; depths: number[] }> = {
+  0: { numbers: 1, depths: [1, 2, 4, 8, 16] },
+  2: { numbers: 3, depths: [8, 16] },
+  3: { numbers: 1, depths: [1, 2, 4, 8] },
+  4: { numbers: 2, depths: [8, 16] },
+  6: { numbers: 4, depths: [8, 16] },
+}
+/** Pixels point into a list of colors. */
+const listed = 3
+
+const readHeader = ({ data }: Chunk): Header => {
+  if (data.length !== 13) return refuse()
+  const view = viewOf(data)
+  const [width, height] = [view.getUint32(0), view.getUint32(4)]
+  const [depth = 0, type = 0, packing, filter, interlace = 0] = data.subarray(8)
+  const isKnown = kinds[type]?.depths.includes(depth) && packing === 0 && filter === 0
+  if (!isKnown || interlace > 1 || width === 0 || height === 0) return refuse()
+  return { width, height, depth, type, interlaced: interlace === 1 }
 }
 
-const pngChunk = (name: string, data: Uint8Array): Uint8Array => {
-  const content = join(latin(name), data)
-  return join(four(data.length), content, four(crc32(content)))
+const headerChunk = ({ width, height, depth, type, interlaced }: Header): Uint8Array =>
+  pngChunk(
+    "IHDR",
+    join(four(width), four(height), Uint8Array.of(depth, type, 0, 0, interlaced ? 1 : 0)),
+  )
+
+/** Where the seven rounds of an interlaced picture start, and how far apart their pixels are. */
+const rounds = [
+  [0, 0, 8, 8],
+  [4, 0, 8, 8],
+  [0, 4, 4, 8],
+  [2, 0, 4, 4],
+  [0, 2, 2, 4],
+  [1, 0, 2, 2],
+  [0, 1, 1, 2],
+] as const
+
+/** How many bytes the pixels take up once they are unpacked. Each row starts with one of its own. */
+const sizeOf = ({ depth, type, interlaced }: Header, width: number, height: number): number => {
+  const bits = depth * (kinds[type]?.numbers ?? 0)
+  const size = (across: number, down: number) =>
+    across > 0 && down > 0 ? down * (1 + Math.ceil((across * bits) / 8)) : 0
+  if (!interlaced) return size(width, height)
+  return rounds.reduce(
+    (sum, [left, top, right, below]) =>
+      sum + size(Math.ceil((width - left) / right), Math.ceil((height - top) / below)),
+    0,
+  )
 }
 
-const unpack = (data: Uint8Array): Promise<Uint8Array> =>
-  // A note that can't be unpacked is taken out like any other. There is just less to say about it.
-  inflate(data).catch(() => new Uint8Array())
+/** What a chunk says about the colors, if it makes sense. */
+type Rule = (data: Uint8Array, header: Header, colors: number) => Uint8Array | undefined
+
+/** The list of colors is only needed by pixels that point into it. For others it is a suggestion. */
+const palette: Rule = (data, { type, depth }) =>
+  type === listed && data.length > 0 && data.length % 3 === 0 && data.length / 3 <= 2 ** depth
+    ? data
+    : undefined
+
+/** Which color is see-through, or how much so each one of the list is. */
+const transparency: Rule = (data, { type, depth }, colors) => {
+  if (type === listed) return data.length > 0 && data.length <= colors ? data : undefined
+  if ((type !== 0 && type !== 2) || data.length !== (type === 0 ? 2 : 6)) return undefined
+  const view = viewOf(data)
+  const values = Array.from({ length: data.length / 2 }, (_, index) => view.getUint16(index * 2))
+  // Only as many bits count as a pixel has.
+  return join(...values.map((value) => two(value & (2 ** depth - 1))))
+}
+
+/** How much brighter or darker, in parts of 100,000. Browsers pass over what is beyond these too. */
+const gamma: Rule = (data) => {
+  if (data.length !== 4) return undefined
+  const value = viewOf(data).getUint32(0)
+  return value >= 16 && value <= 625_000_000 ? data : undefined
+}
+
+/** White, red, green and blue as two numbers each, which are parts of a whole. */
+const primaries: Rule = (data) => {
+  if (data.length !== 32) return undefined
+  const view = viewOf(data)
+  const points = [0, 8, 16, 24].map((at) => [view.getUint32(at), view.getUint32(at + 4)] as const)
+  return points.every(([x, y]) => y > 0 && x + y <= 100_000) ? data : undefined
+}
+
+/** Colors as four numbers, which stand for a standard each. */
+const standard: Rule = ([first = 0, curve = 0, matrix, range = 0, ...rest]) =>
+  first <= 22 && curve <= 18 && matrix === 0 && range <= 1 && rest.length === 0
+    ? Uint8Array.of(first, curve, 0, range)
+    : undefined
+
+const sized =
+  (length: number): Rule =>
+  (data) =>
+    data.length === length ? data : undefined
+
+const intent: Rule = (data) =>
+  data.length === 1 && (data[0] ?? 0) <= 3 ? Uint8Array.from(data) : undefined
+
+/** Whether this is for a screen that is brighter than usual, which needs to know how bright. */
+const isBright = (code: Uint8Array | undefined): boolean => code?.[1] === 16 || code?.[1] === 18
+
+/** As many pixels to a meter as 25,400 to an inch, which is more than any scanner or printer has. */
+const mostPerMeter = 1_000_000
+
+const resolutionOf = (data: Uint8Array | undefined): Uint8Array | undefined => {
+  if (data?.length !== 9) return undefined
+  const view = viewOf(data)
+  const [across, down, unit] = [view.getUint32(0), view.getUint32(4), view.getUint8(8)]
+  // Without a unit, all it can say is that pixels aren't square.
+  const says = unit === 1 || (unit === 0 && across !== down)
+  const isReal = [across, down].every((value) => value > 0 && value <= mostPerMeter)
+  return says && isReal ? data : undefined
+}
+
+type Written = { name: string; content: Uint8Array }
+
+/** The biggest profile and note that get unpacked. Bigger ones aren't of a photo. */
+const mostProfile = 16_000_000
+const mostNote = 1_000_000
+/** How many notes get unpacked to say what is in them. */
+const mostOpen = 100
+
+/** How many bytes all pixels can unpack to: a photo with 250 million of them, as exact as can be. */
+const mostPixels = 2_000_000_000
+
+const profileOf = async (data: Uint8Array) => {
+  const { data: profile, whole } = await inflate(data.subarray(data.indexOf(0) + 2), mostProfile)
+  return whole ? plain(profile) : undefined
+}
 
 const utf8 = new TextDecoder()
 
@@ -73,9 +181,13 @@ const noteOf = (name: string, value: Uint8Array): Piece => {
   return { kind: "note", name, value: utf8.decode(value) }
 }
 
-const describe = async ({ name, data }: Chunk): Promise<Piece> => {
+/** What a chunk that is taken out says. Unless it is `open`, nothing gets unpacked for that. */
+const describe = async ({ name, data }: Chunk, open: boolean): Promise<Piece> => {
   const end = data.indexOf(0)
   const key = text(data.subarray(0, Math.max(0, end)))
+  // A note that can't be unpacked is taken out like any other. There is just less to say about it.
+  const unpack = async (packed: Uint8Array) =>
+    open ? (await inflate(packed, mostNote)).data : new Uint8Array()
   switch (name) {
     case "eXIf":
       return { kind: "exif", data }
@@ -98,44 +210,180 @@ const describe = async ({ name, data }: Chunk): Promise<Piece> => {
   }
 }
 
-const profileChunk = async ({
-  data,
-}: Chunk): Promise<(Plain & { chunk: Uint8Array }) | undefined> => {
-  const name = data.indexOf(0)
-  const profile = plain(await unpack(data.subarray(name + 2)))
-  if (profile === undefined) return undefined
-  const packed = await deflate(profile.profile)
-  return { ...profile, chunk: pngChunk("iCCP", join(latin("ICC\0\0"), packed)) }
+/** The pictures of an animation: where each goes and for how long, and its pixels. */
+type Frame = { control: Uint8Array; first: boolean; data: Uint8Array[] }
+
+/** The pixels of the main picture, and the animation, if there is one that moves. */
+const readFrames = (chunks: readonly Chunk[]) => {
+  const main: Uint8Array[] = []
+  const frames: Frame[] = []
+  let isOver = false
+  for (const [index, { name, data }] of chunks.entries()) {
+    if (name === "IDAT") {
+      // The pixels are in one row of chunks, or a browser won't show the file.
+      if (isOver) refuse()
+      main.push(data)
+      isOver = chunks[index + 1]?.name !== "IDAT"
+    } else if (name === "fcTL") frames.push({ control: data, first: main.length === 0, data: [] })
+    else if (name === "fdAT") frames.at(-1)?.data.push(data.subarray(4))
+  }
+  // Behind the pixels, it doesn't count.
+  const start = chunks.slice(
+    0,
+    chunks.findIndex(({ name }) => name === "IDAT"),
+  )
+  const plays = start.find(({ name }) => name === "acTL")?.data
+  const isMoving = plays !== undefined && chunks.some(({ name }) => name === "fdAT")
+  return { main: join(...main), frames, plays: isMoving ? plays : undefined }
 }
 
-export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
-  const chunks = [...pngChunks(bytes)]
-  const names = new Set(chunks.map(({ name }) => name))
-  if (chunks[0]?.name !== "IHDR" || !names.has("IDAT")) throw new Refusal("damaged")
-
-  const parts: Uint8Array[] = [bytes.subarray(0, 8)]
-  const removed: Piece[] = []
-  const kept = { turned: false, colors: false }
-  for (const chunk of chunks) {
-    const { name, data, start, end } = chunk
-    if (isVisible(chunk)) parts.push(bytes.subarray(start, end))
-    else if (name === "iCCP" && !kept.colors) {
-      // oxlint-disable-next-line no-await-in-loop
-      const profile = await profileChunk(chunk)
-      if (profile) parts.push(profile.chunk)
-      else removed.push({ kind: "other" })
-      if (profile?.device !== undefined) removed.push({ kind: "profile", name: profile.device })
-      kept.colors = profile !== undefined
+const animate = async (
+  { frames, plays, main }: ReturnType<typeof readFrames>,
+  header: Header,
+): Promise<{ start: Written[]; main: Written[]; rest: Written[] }> => {
+  const pixels = [{ name: "IDAT", content: main }]
+  if (plays === undefined) return { start: [], main: pixels, rest: [] }
+  if (plays.length !== 8 || viewOf(plays).getUint32(0) !== frames.length) return refuse()
+  let count = 0
+  const next = () => {
+    count += 1
+    return four(count - 1)
+  }
+  const [before, rest]: [Written[], Written[]] = [[], []]
+  for (const { control, first, data } of frames) {
+    if (control.length !== 26) return refuse()
+    const view = viewOf(control)
+    const [width = 0, height = 0, left = 0, top = 0] = [4, 8, 12, 16].map((at) =>
+      view.getUint32(at),
+    )
+    const [clear = 0, blend = 0] = control.subarray(24)
+    const fits = left + width <= header.width && top + height <= header.height
+    if (width === 0 || height === 0 || !fits || clear > 2 || blend > 1) return refuse()
+    const list = first ? before : rest
+    list.push({ name: "fcTL", content: join(next(), control.subarray(4)) })
+    // The first picture of the animation can be the main one.
+    if (first) {
+      if (before.length > 1 || width !== header.width || height !== header.height) return refuse()
     } else {
-      // It stays where it was, as browsers pass over one that comes after the pixels.
-      const turned = name === "eXIf" && !kept.turned ? onlyTurned(data) : undefined
-      if (turned) parts.push(pngChunk("eXIf", turned))
-      kept.turned ||= turned !== undefined
+      const content = join(...data)
       // oxlint-disable-next-line no-await-in-loop
-      if (!turned || !isSame(turned, data)) removed.push(await describe(chunk))
+      if (!(await unpacksTo(content, sizeOf(header, width, height)))) return refuse()
+      list.push({ name: "fdAT", content: join(next(), content) })
     }
   }
+  return { start: [{ name: "acTL", content: plays }, ...before], main: pixels, rest }
+}
+
+/** Whether a chunk is as it was written, by its checksum. */
+const isSound = (bytes: Uint8Array, { name, data, end }: Chunk): boolean =>
+  isSame(pngChunk(name, data).subarray(-4), bytes.subarray(end - 4, end))
+
+export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
+  const every = gather(pngChunks(bytes))
+  // Browsers pass over a damaged chunk if they can do without it, as a small letter in front says.
+  const chunks: Chunk[] = []
+  const lost: Piece[] = []
+  for (const chunk of every) {
+    if (isSound(bytes, chunk)) chunks.push(chunk)
+    else if (/^[A-Z]/.test(chunk.name)) return refuse()
+    else lost.push({ kind: "other" })
+  }
+  const [head] = chunks
+  const isTwice = chunks.filter(({ name }) => name === "IHDR").length > 1
+  if (head?.name !== "IHDR" || isTwice) return refuse()
+  const header = readHeader(head)
+  const pictures = readFrames(chunks)
+  const { main, plays, frames } = pictures
+  const whole = sizeOf(header, header.width, header.height)
+  // No picture of an animation is bigger than the whole.
+  if (whole * Math.max(1, plays ? frames.length : 1) > mostPixels) return refuse()
+  if (!(await unpacksTo(main, whole))) return refuse()
+  const moving = await animate(pictures, header)
+
+  // A second chunk of a kind doesn't count.
+  const first = (name: string) => chunks.find((chunk) => chunk.name === name)
+  const used = new Set<Chunk>([head])
+  const written: Written[] = []
+  let isReset = false
+  const write = (name: string, content: Uint8Array | undefined) => {
+    const chunk = first(name)
+    if (chunk === undefined || content === undefined) return
+    used.add(chunk)
+    isReset ||= !isSame(chunk.data, content)
+    written.push({ name, content })
+  }
+  const by = (name: string, rule: Rule, colors = 0) => {
+    const data = first(name)?.data
+    return data && rule(data, header, colors)
+  }
+
+  const removed = lost.slice(0, 1)
+  const list = by("PLTE", palette)
+  if (header.type === listed && list === undefined) return refuse()
+
+  // Browsers take the first of these that a file has, and nothing of the others.
+  const code = by("cICP", standard)
+  const own = first("iCCP")
+  const profile = own && (await profileOf(own.data))
+  const isStandard = profile === undefined && by("sRGB", intent) !== undefined
+  const curve = profile === undefined && !isStandard ? by("gAMA", gamma) : undefined
+  const mixture = curve ? by("cHRM", primaries) : undefined
+  write("cICP", code)
+  if (own && profile) {
+    used.add(own)
+    const packed = await deflate(profile.profile)
+    written.push({ name: "iCCP", content: join(latin("ICC\0\0"), packed) })
+    if (profile.device !== undefined) removed.push({ kind: "profile", name: profile.device })
+    else isReset ||= profile.changed || text(own.data.subarray(0, 4)) !== "ICC\0"
+  }
+  if (isStandard) write("sRGB", by("sRGB", intent))
+  write("gAMA", curve)
+  write("cHRM", mixture)
+  if (isBright(code)) {
+    write("mDCV", by("mDCV", sized(24)))
+    write("cLLI", by("cLLI", sized(8)))
+  }
+  const resolution = resolutionOf(first("pHYs")?.data)
+  write("pHYs", resolution)
+  write("PLTE", list)
+  write("tRNS", by("tRNS", transparency, (list?.length ?? 0) / 3))
+
+  // It stays where it was, as browsers pass over one that comes after the pixels.
+  const exif = first("eXIf")
+  const turned = exif && onlyTurned(exif.data)
+  const isLate = exif && chunks.indexOf(exif) > chunks.findIndex(({ name }) => name === "IDAT")
+  const note = turned ? [{ name: "eXIf", content: turned }] : []
+  if (exif && turned && isSame(exif.data, turned)) used.add(exif)
+
+  const pixels = new Set(plays ? ["IDAT", "acTL", "fcTL", "fdAT"] : ["IDAT"])
+  for (const chunk of chunks) {
+    const { name } = chunk
+    if (used.has(chunk) || name === "IEND" || (pixels.has(name) && name !== "acTL")) continue
+    if (name === "acTL" && plays && chunk === first("acTL")) continue
+    // oxlint-disable-next-line no-await-in-loop
+    removed.push(await describe(chunk, removed.length < mostOpen))
+  }
+  if (isReset || (chunks.at(-1)?.data.length ?? 0) > 0) removed.push({ kind: "other" })
   // Programs that write over a longer file can leave the end of what was there before.
   if ((chunks.at(-1)?.end ?? 0) < bytes.length) removed.push({ kind: "leftover" })
-  return { parts, removed, kept }
+
+  const parts = [
+    ...written,
+    ...(isLate ? [] : note),
+    ...moving.start,
+    ...moving.main,
+    ...moving.rest,
+    ...(isLate ? note : []),
+    { name: "IEND", content: new Uint8Array() },
+  ].map(({ name, content }) => pngChunk(name, content))
+  return {
+    parts: [bytes.subarray(0, 8), headerChunk(header), ...parts],
+    removed,
+    kept: {
+      turned: turned !== undefined,
+      colors: [code, profile, curve].some((value) => value !== undefined),
+      resolution: resolution !== undefined,
+      cropped: false,
+    },
+  }
 }

@@ -5,7 +5,7 @@ import { isHeic, splitHeic } from "./formats/heic.ts"
 import { splitJpeg } from "./formats/jpeg.ts"
 import { splitPng } from "./formats/png.ts"
 import { splitWebp } from "./formats/webp.ts"
-import { Refusal, type Split } from "./split.ts"
+import { Refusal, type Kept, type Split } from "./split.ts"
 
 export type Format = "jpeg" | "png" | "webp" | "heic"
 
@@ -43,7 +43,7 @@ export const inspect = async (bytes: Uint8Array): Promise<Report> => {
   return { format, found: describe(removed) }
 }
 
-export type Cleaned = Report & { bytes: Bytes; kept: Split["kept"] }
+export type Cleaned = Report & { bytes: Bytes; kept: Kept }
 
 /** The same picture, bit for bit, in a file that says nothing else. */
 export const clean = async (bytes: Uint8Array): Promise<Cleaned> => {

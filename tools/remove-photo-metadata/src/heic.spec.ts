@@ -6,6 +6,7 @@ import { find, four, join, latin, two, type Bytes } from "./bytes.ts"
 import { readAll } from "./exiftool.ts"
 import { types } from "./findings.ts"
 import { exif, isIn, plainHeic, plainJpeg, profile, secret, xmp } from "./fixtures.ts"
+import { cleanSetup } from "./formats/hevc.ts"
 import { clean } from "./photo.ts"
 
 const box = (type: string, ...data: (Uint8Array | string)[]): Bytes => {
@@ -108,10 +109,25 @@ const hiddenLinks = [
   box("cdsc", two(9), two(1), two(6)),
 ]
 
-type Extra = { items?: Item[]; links?: Bytes[]; between?: string; after?: Uint8Array[] }
+type Extra = {
+  items?: Item[]
+  links?: Bytes[]
+  between?: string
+  after?: Uint8Array[]
+  /** The width, height, and how far its middle is moved to the right and down. */
+  crop?: number[]
+}
 
 /** Puts a HEIC together. Items count from 1, and the third is the main one. */
-const heic = ({ items: more = [], links: others = [], between = "", after = [] }: Extra = {}) => {
+const heic = ({
+  items: more = [],
+  links: others = [],
+  between = "",
+  after = [],
+  crop,
+}: Extra = {}) => {
+  const clap = crop && box("clap", ...crop.flatMap((value) => [four(value), four(1)]))
+  const all = clap ? [...properties.slice(0, -1), clap] : properties
   const items = [...picture, ...more]
   const start = box("ftyp", "heic\0\0\0\0mif1heic")
   const inner = (offset: number): Bytes => {
@@ -146,7 +162,7 @@ const heic = ({ items: more = [], links: others = [], between = "", after = [] }
       list("iref", 0, ...links, ...others),
       box(
         "iprp",
-        box("ipco", ...properties),
+        box("ipco", ...all),
         list(
           "ipma",
           0,
@@ -212,7 +228,7 @@ describe("a HEIC with all that can be hidden in one", () => {
   it("only has its main picture afterwards", async () => {
     const { bytes, found } = await clean(full)
     // All there is to say about any photo, apart from the few that this one doesn't have.
-    const without = new Set(["lens", "software", "history", "settings"])
+    const without = new Set(["zone", "host", "lens", "id", "software", "history", "settings"])
     expect(found.map(({ type }) => type)).toEqual(types.filter((type) => !without.has(type)))
     expect(isIn(bytes, secret)).toBe(false)
     expect(isIn(bytes, "Zq7H")).toBe(false)
@@ -258,5 +274,58 @@ describe("a HEIC that says it needs something unknown", () => {
       photo[find(photo, String.fromCharCode(...row)) + row.length - 1] = 128 | 10
       await expect(clean(photo)).rejects.toThrow("damaged")
     })
+  })
+})
+
+/** Writes numbers of any amount of bits one after another, as bytes. */
+const bitsOf = (...numbers: [value: number, size: number][]): Bytes => {
+  const bits = numbers.map(([value, size]) => value.toString(2).padStart(size, "0")).join("")
+  return Uint8Array.from({ length: Math.ceil(bits.length / 8) }, (_, index) =>
+    Number.parseInt(bits.slice(index * 8, index * 8 + 8).padEnd(8, "0"), 2),
+  )
+}
+
+/** A number with as many zeros in front as it has further bits. */
+const free = (value: number): [number, number] => {
+  const size = (value + 1).toString(2).length
+  return [value + 1, size * 2 - 1]
+}
+
+describe("a HEIC of which only a part shows", () => {
+  const isCropped = async (photo: Uint8Array) => (await clean(photo)).kept.cropped
+
+  it("is said to be cropped if its size is cut at the left or the top, or by much", async () => {
+    expect(await isCropped(heic())).toBe(false)
+    expect(await isCropped(heic({ crop: [120, 60, 2, 0] }))).toBe(true)
+    expect(await isCropped(heic({ crop: [120, 60, 0, 2] }))).toBe(true)
+    expect(await isCropped(heic({ crop: [64, 64, -32, 0] }))).toBe(true)
+  })
+
+  it("isn't if only the last few rows and columns are cut, which fill up the blocks", async () => {
+    expect(await isCropped(heic({ crop: [120, 60, -4, -2] }))).toBe(false)
+  })
+
+  it("is said to be cropped if it has whole tiles that don't show", async () => {
+    const photo = heic()
+    const at = find(photo, String.fromCharCode(...grid))
+    photo[at + 5] = 100
+    expect(await isCropped(photo)).toBe(false)
+    photo[at + 5] = 64
+    expect(await isCropped(photo)).toBe(true)
+  })
+
+  it("is found to be if its compressed picture says so itself", () => {
+    // The size, and then how many pixels are cut at each side, counted in twos.
+    const sequence = join(
+      Uint8Array.of(33 << 1, 1),
+      bitsOf([0, 4], [0, 3], [1, 1], ...Array.from({ length: 12 }, (): [number, number] => [7, 8])),
+    )
+    const numbers = [0, 1, 256, 128].map(free)
+    const cut: [number, number][] = [[1, 1], ...[3, 40, 5, 6].map(free), ...[0, 0].map(free)]
+    const unit = join(sequence, bitsOf(...numbers, ...cut, [1, 1]))
+    const only = join(Uint8Array.of(1, 33), two(1), two(unit.length), unit)
+    const result = cleanSetup(join(setup.subarray(0, 22), only))
+    expect(result.cut).toEqual({ left: 6, right: 80, top: 10, bottom: 12 })
+    expect(result.found).toBe(false)
   })
 })

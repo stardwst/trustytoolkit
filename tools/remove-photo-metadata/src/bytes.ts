@@ -41,16 +41,65 @@ export const find = (bytes: Uint8Array, mark: string, from = 0): number => {
   return -1
 }
 
-const pipe = async (
-  bytes: Uint8Array,
-  through: CompressionStream | DecompressionStream,
-): Promise<Bytes> => {
-  const stream = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(through)
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+/** Packs as a PNG does. */
+export const deflate = async (bytes: Uint8Array): Promise<Bytes> => {
+  const packed = new Blob([new Uint8Array(bytes)])
+    .stream()
+    .pipeThrough(new CompressionStream("deflate"))
+  return new Uint8Array(await new Response(packed).arrayBuffer())
 }
 
-/** Packs and unpacks as a PNG does. Unpacking throws if the data is damaged or cut off. */
-export const deflate = (bytes: Uint8Array): Promise<Bytes> =>
-  pipe(bytes, new CompressionStream("deflate"))
-export const inflate = (bytes: Uint8Array): Promise<Bytes> =>
-  pipe(bytes, new DecompressionStream("deflate"))
+/**
+ * Unpacks what a PNG has packed, a piece at a time, until `use` has seen enough and says `false`. A
+ * small file can unpack to more than any device can hold. Returns whether it came to its end, with
+ * nothing behind it.
+ */
+const unpack = async (
+  packed: Uint8Array,
+  use: (piece: Uint8Array) => boolean,
+): Promise<boolean> => {
+  const stream = new Blob([new Uint8Array(packed)])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate"))
+  const pieces = stream.getReader()
+  try {
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop
+      const { done, value } = await pieces.read()
+      if (done) return true
+      if (!use(value)) {
+        // oxlint-disable-next-line no-await-in-loop
+        await pieces.cancel()
+        return false
+      }
+    }
+  } catch {
+    // It is damaged, cut short, or followed by something else.
+    return false
+  }
+}
+
+/** What was packed, or as much of it as can be had. `whole` tells whether that is all of it. */
+export const inflate = async (
+  packed: Uint8Array,
+  most: number,
+): Promise<{ data: Bytes; whole: boolean }> => {
+  const pieces: Uint8Array[] = []
+  let size = 0
+  const whole = await unpack(packed, (piece) => {
+    pieces.push(piece)
+    size += piece.length
+    return size <= most
+  })
+  return { data: join(...pieces), whole }
+}
+
+/** Whether something unpacks to this many bytes, and there is nothing else in it. */
+export const unpacksTo = async (packed: Uint8Array, wanted: number): Promise<boolean> => {
+  let size = 0
+  const whole = await unpack(packed, (piece) => {
+    size += piece.length
+    return size <= wanted
+  })
+  return whole && size === wanted
+}

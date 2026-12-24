@@ -1,7 +1,11 @@
 import { four, join, latin, text, viewOf } from "../bytes.ts"
+import { Refusal } from "../split.ts"
 
 /** A HEIC is made of boxes, which can hold boxes themselves. */
 export type Box = { type: string; data: Uint8Array; whole: Uint8Array; start: number }
+
+/** Real files have a few hundred at most. */
+const mostBoxes = 10_000
 
 /** `loose` stops at what isn't a box, as phones put things of their own behind a file's last one. */
 export const boxesIn = (bytes: Uint8Array, loose = false): Box[] => {
@@ -24,6 +28,7 @@ export const boxesIn = (bytes: Uint8Array, loose = false): Box[] => {
       if (loose) return boxes
       throw new RangeError("The HEIC is cut short.")
     }
+    if (boxes.length === mostBoxes) throw new Refusal("damaged")
     boxes.push({
       type: text(bytes.subarray(start + 4, start + 8)),
       data: bytes.subarray(start + head, end),

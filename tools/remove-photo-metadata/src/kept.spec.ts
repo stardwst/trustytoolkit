@@ -109,11 +109,13 @@ describe("the colors of a photo", () => {
   })
 
   context("when the profile says that it is for an unknown kind of numbers", () => {
-    it("doesn't take that over either", async () => {
+    it("leaves it out, as browsers don't use it either", async () => {
       const odd = make.profile()
       odd.set([0x4a, 0x61, 0x6e, 0x65], 16)
-      const { bytes } = await clean(inJpeg(odd))
-      expect(readAll("jpg", bytes)[0]?.["ICC_Profile:ProfileDescription"]).toBe("Color")
+      const { bytes, found, kept } = await clean(inJpeg(odd))
+      expect(found).toEqual([{ type: "other", values: [] }])
+      expect(kept.colors).toBe(false)
+      expect(bytes).toEqual((await clean(make.plainJpeg)).bytes)
     })
   })
 

@@ -42,6 +42,9 @@ export const segment = (marker: number, ...data: (Uint8Array | string)[]): Bytes
 
 export const plainJpeg = fixture("plain.jpg")
 export const plainHeic = fixture("plain.heic")
+export const restarts = fixture("restarts.jpg")
+export const progressive = fixture("progressive.jpg")
+export const transparent = fixture("transparent.webp")
 
 /** Puts segments right after the start of a JPG. */
 export const withSegments = (...segments: Uint8Array[]): Bytes =>
@@ -59,10 +62,10 @@ export const pngChunk = (name: string, ...data: (Uint8Array | string)[]): Bytes 
   return join(four(content.length - 4), content, four(crc32(content)))
 }
 
-const pngStart = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10)
-const pngHeader = pngChunk("IHDR", four(2), four(1), Uint8Array.of(8, 2, 0, 0, 0))
+export const pngStart = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10)
+export const pngHeader = pngChunk("IHDR", four(2), four(1), Uint8Array.of(8, 2, 0, 0, 0))
 /** Two pixels, red and blue. */
-const pixels = deflateSync(Uint8Array.of(0, 255, 0, 0, 0, 0, 255))
+export const pixels = deflateSync(Uint8Array.of(0, 255, 0, 0, 0, 0, 255))
 
 /** A PNG with more chunks before its pixels, after them, and behind its end. */
 export const png = (before: Uint8Array[] = [], after: Uint8Array[] = [], rest = ""): Bytes =>
@@ -94,12 +97,12 @@ export const webpChunk = (name: string, ...data: (Uint8Array | string)[]): Bytes
 }
 
 /** One pixel, saved without loss. */
-const webpPixels = webpChunk(
+export const webpPixels = webpChunk(
   "VP8L",
   Uint8Array.of(0x2f, 0, 0, 0, 0x10, 7, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 7),
 )
 
-const webpFile = (...chunks: Uint8Array[]): Bytes => webpChunk("RIFF", "WEBP", ...chunks)
+export const webpFile = (...chunks: Uint8Array[]): Bytes => webpChunk("RIFF", "WEBP", ...chunks)
 
 export const plainWebp = webpFile(webpPixels)
 
@@ -120,12 +123,12 @@ export const animatedWebp = (...inside: Uint8Array[]): Bytes =>
     webpChunk("ANMF", new Uint8Array(16), webpPixels),
   )
 
-type Tag = [tag: number, type: number, count: number, value: Uint8Array]
+export type Tag = [tag: number, type: number, count: number, value: Uint8Array]
 
 const word = (value: string): Uint8Array => latin(`${value}\0`)
 
 /** A list of details, with what doesn't fit into it right behind. */
-const list = (tags: Tag[], start: number, next = 0): Bytes => {
+export const list = (tags: Tag[], start: number, next = 0): Bytes => {
   const outside: Uint8Array[] = []
   let end = start + 2 + tags.length * 12 + 4
   const rows = tags.map(([tag, type, count, value]) => {
@@ -190,9 +193,21 @@ export const exif = ({ orientation = 1, thumbnail = new Uint8Array() } = {}): By
   return join(latin("MM\0*"), four(8), ...lists(8, second, third, last, last + four_), thumbnail)
 }
 
+/** EXIF data with one list, and one that it points to: that of the place, or of the camera. */
+export const exifWith = (tags: Tag[], pointer?: number, inner: Tag[] = []): Bytes => {
+  const own = (start: number): Tag[] =>
+    pointer === undefined ? tags : [...tags, [pointer, 4, 1, four(start)]]
+  const first = list(own(0), 8)
+  return join(
+    latin("MM\0*"),
+    four(8),
+    list(own(8 + first.length), 8),
+    list(inner, 8 + first.length),
+  )
+}
+
 /** EXIF data that only has the place. */
-export const placeOnly = (): Bytes =>
-  join(latin("MM\0*"), four(8), list([[0x8825, 4, 1, four(26)]], 8), list(place(48, 2), 26))
+export const placeOnly = (): Bytes => exifWith([], 0x8825, place(48, 2))
 
 export const xmp = (content = `<dc:creator>${secret}</dc:creator>`): string =>
   `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/">${content}</rdf:Description></rdf:RDF></x:xmpmeta>`
@@ -209,7 +224,7 @@ const color = (...values: number[]) => join(latin("XYZ \0\0\0\0"), ...values.map
 /** A color profile of a screen, as a program that measures it makes one. */
 export const profile = (name = `${secret} screen`): Bytes => {
   const wide = join(...Array.from(name, (letter) => two(letter.charCodeAt(0))))
-  const curve = join(latin("curv\0\0\0\0"), four(1), two(0x0233), two(0))
+  const curve = join(latin("curv\0\0\0\0"), four(1), two(0x0233))
   const tags: [string, Uint8Array][] = [
     [
       "desc",

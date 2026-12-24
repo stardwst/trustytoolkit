@@ -26,10 +26,11 @@ const inFolder = <Result>(use: (folder: string) => Result): Result => {
 }
 
 /**
- * What ExifTool says about itself and the file on this disk, what it works out from the rest, and
- * where in the file the pixels are.
+ * What ExifTool says about itself and the file on this disk, what it works out from the rest, where
+ * in the file the pixels are, and how a HEIC repeats what its picture asks of a decoder.
  */
-const aside = /^(SourceFile|ExifTool:|System:|Composite:|File:JPEG|QuickTime:MediaDataOffset)/
+const aside =
+  /^(SourceFile|ExifTool:|System:|Composite:|File:JPEG|QuickTime:(MediaDataOffset|QuickTime_HEVCConfig))/
 
 export type Tags = Record<string, unknown>
 
