@@ -1,11 +1,18 @@
+import type { Known } from "../neighbors.ts"
 import type { Problem } from "./convert.ts"
 import { defaults, type Settings } from "./layout.ts"
+import type { Notice } from "./notices.ts"
 
-/** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
-export type Refusal = { file: string; problem: Problem | "unread" }
+/**
+ * `unread` is a file that couldn't even be looked at, such as one deleted since it was picked.
+ * `found` is what a file is instead, if it is another kind of picture.
+ */
+export type Refusal = { file: string; problem: Problem | "unread"; found?: Known }
 
 /** A check as the page keeps it, with an address for the small picture. */
-export type Checked = { problem: Refusal["problem"] } | { thumbnail: string }
+export type Checked =
+  | { problem: Refusal["problem"]; found?: Known }
+  | { thumbnail: string; notices?: Notice[] }
 
 export type Outcome =
   | { step: "idle" }
@@ -18,6 +25,8 @@ export type State = {
   files: File[]
   /** The images that can be used, with their small pictures. The others are yet to be checked. */
   thumbnails: ReadonlyMap<File, string>
+  /** What the pages of some images won't show. */
+  notices: ReadonlyMap<File, Notice[]>
   /** They can't be checked for now, as the tool's own code didn't come. */
   stalled: boolean
   refusals: Refusal[]
@@ -39,6 +48,7 @@ export type Action =
 export const initial: State = {
   files: [],
   thumbnails: new Map(),
+  notices: new Map(),
   refusals: [],
   stalled: false,
   settings: defaults,
@@ -55,6 +65,7 @@ export const reduce = (state: State, action: Action): State => {
         ...state,
         files,
         thumbnails: new Map([...state.thumbnails].filter(([file]) => files.includes(file))),
+        notices: new Map([...state.notices].filter(([file]) => files.includes(file))),
         refusals: added ? [] : state.refusals,
         // New files get another try, and with no unchecked one left there is nothing to wait for.
         stalled: state.stalled && !added && files.some((file) => !state.thumbnails.has(file)),
@@ -69,10 +80,14 @@ export const reduce = (state: State, action: Action): State => {
         return {
           ...state,
           files: state.files.filter((other) => other !== file),
-          refusals: [...state.refusals, { file: file.name, problem: check.problem }],
+          refusals: [...state.refusals, { file: file.name, ...check }],
         }
       }
-      return { ...state, thumbnails: new Map([...state.thumbnails, [file, check.thumbnail]]) }
+      return {
+        ...state,
+        thumbnails: new Map([...state.thumbnails, [file, check.thumbnail]]),
+        notices: new Map([...state.notices, [file, check.notices ?? []]]),
+      }
     }
     case "stalled":
       return state.files.includes(action.file) ? { ...state, stalled: true } : state
@@ -91,6 +106,10 @@ export const reduce = (state: State, action: Action): State => {
       return state.outcome.step === "converting" ? { ...state, outcome: action.outcome } : state
   }
 }
+
+/** The names of the files whose pages won't show this. */
+export const filesWith = ({ files, notices }: State, notice: Notice): string[] =>
+  files.filter((file) => notices.get(file)?.includes(notice)).map(({ name }) => name)
 
 const isUnchecked = ({ files, thumbnails }: State): boolean =>
   files.some((file) => !thumbnails.has(file))

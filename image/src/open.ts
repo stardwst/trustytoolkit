@@ -2,20 +2,29 @@ import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { decode } from "./decode.ts"
 import { MakeError } from "./failure.ts"
-import { inspect, type Kind } from "./inspect.ts"
+import { inspect, type Format, type Kind } from "./inspect.ts"
+import { knownIn, type Known } from "./neighbors.ts"
 import type { Size } from "./pixels.ts"
 
 /** Why a file can't be used. */
 export type Problem = "format" | "animated" | "damaged" | "blocked" | "unsupported"
 
 /** What a file turned out to be. Its size is that of the picture as people see it, turned upright. */
-export type Check = (Kind & Size) | { problem: Problem }
+export type Check = (Kind & Size) | Refused
+
+/** `found` is what a file is instead, if it is another kind of picture. */
+export type Refused = { problem: Problem; found?: Known }
+
+const every: readonly Format[] = ["jpeg", "png", "webp"]
 
 /** A picture that is ready to work on. */
 export type Source = { bytes: Uint8Array<ArrayBuffer>; kind: Kind; bitmap: ImageBitmap }
 
-export const open = async (file: Blob): Promise<Source | { problem: Problem }> => {
+/** Opens a picture in one of these formats. */
+export const open = async (file: Blob, formats = every): Promise<Source | Refused> => {
   const bytes = new Uint8Array(await file.arrayBuffer())
+  const known = knownIn(bytes)
+  if (!formats.some((format) => format === known)) return { problem: "format", found: known }
   const kind = inspect(bytes)
   if ("problem" in kind) return kind
   const problem = canvasProblem()
@@ -39,8 +48,8 @@ export const reopen = async (file: Blob): Promise<Source> => {
   throw new MakeError(problem === "damaged" ? "device" : "changed")
 }
 
-export const check = async (file: Blob): Promise<Check> => {
-  const source = await open(file)
+export const check = async (file: Blob, formats?: readonly Format[]): Promise<Check> => {
+  const source = await open(file, formats)
   if ("problem" in source) return source
   const { width, height } = source.bitmap
   source.bitmap.close()

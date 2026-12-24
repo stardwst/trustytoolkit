@@ -5,4 +5,6 @@ type Props = { locale: string; messages: CompressorMessages }
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
-export const CompressImage = (props: Props) => <Compressor {...props} start={start} />
+export const CompressImage = (props: Props) => (
+  <Compressor {...props} formats={["jpeg", "png", "webp"]} limit="500" start={start} />
+)

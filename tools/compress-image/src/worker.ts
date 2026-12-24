@@ -1,3 +1,3 @@
 import { serveCompressor } from "@trustytoolkit/image/compressor/serve"
 
-serveCompressor()
+serveCompressor(["jpeg", "png", "webp"])

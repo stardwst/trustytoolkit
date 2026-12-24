@@ -8,6 +8,8 @@ import { isLacking, type Part } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useReducer, useRef, useState } from "react"
 
+import { knownBy } from "../neighbors.ts"
+import { refusal } from "../refusal.tsx"
 import { createClient, type Client } from "./client.ts"
 import { DownloadLink, save } from "./download.tsx"
 import type { ConverterMessages } from "./messages.ts"
@@ -147,16 +149,24 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
             reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_INVALID_TYPE: ({ name }) =>
+                refusal(
+                  { file: name, known: knownBy(name) },
+                  messages.neighbors,
+                  messages.problems.format,
+                  locale,
+                ),
               FILE_EXISTS: messages.files.exists,
             },
           }}
-          problems={refusals.map(({ file, problem }) =>
-            format(
+          problems={refusals.map(({ file, problem, found }) =>
+            refusal(
+              { file, known: found },
+              messages.neighbors,
               problem === "failed" && isLacking(...needs)
                 ? messages.unsupported
                 : messages.problems[problem],
-              { file },
+              locale,
             ),
           )}
           detail={detail}

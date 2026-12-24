@@ -77,6 +77,7 @@ export default defineTool<CompressorMessages>({
       download: "Download",
       downloadFile: "Download {file}",
       downloadAll: "Download all as ZIP",
+      archive: "compressed-images",
     },
   },
 })

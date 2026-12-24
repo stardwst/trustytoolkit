@@ -19,22 +19,6 @@ export type Picture = {
 
 export type Bytes = Uint8Array<ArrayBuffer>
 
-export type Format = "jpeg" | "png" | "webp" | "heic"
-
-const text = (bytes: Uint8Array, start: number, end: number): string =>
-  String.fromCharCode(...bytes.subarray(start, end))
-
-const heicBrands = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"])
-
-/** Goes by what is in the file, as its name may be wrong. */
-export const formatOf = (bytes: Uint8Array): Format | undefined => {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg"
-  if (text(bytes, 0, 8) === "\x89PNG\r\n\x1a\n") return "png"
-  if (text(bytes, 0, 4) === "RIFF" && text(bytes, 8, 12) === "WEBP") return "webp"
-  if (text(bytes, 4, 8) === "ftyp" && heicBrands.has(text(bytes, 8, 12))) return "heic"
-  return undefined
-}
-
 /** The size a person sees, with the image turned upright. */
 export const uprightSize = ({
   width,

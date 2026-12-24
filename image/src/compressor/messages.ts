@@ -2,6 +2,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
 import type { Refusal } from "../batch/state.ts"
 import type { Failure } from "../failure.ts"
+import type { Neighbors } from "../neighbors.ts"
 import type { Settings } from "./settings.ts"
 
 /** The texts of a tool that makes images smaller in file size. */
@@ -19,6 +20,8 @@ export type CompressorMessages = ToolMessages & {
     exists: string
   }
   problems: Record<Refusal["problem"], string>
+  /** Said instead of the `format` problem about another kind of picture. */
+  neighbors?: Neighbors
   strength: { label: string } & Record<Settings["mode"], { label: string; hint: string }>
   limit: { label: string; hint: string; error: string }
   compress: string
@@ -39,4 +42,6 @@ export type CompressorMessages = ToolMessages & {
   download: string
   downloadFile: string
   downloadAll: string
+  /** The name of the ZIP, without its ending. */
+  archive: string
 }

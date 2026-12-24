@@ -1,11 +1,15 @@
 import type { Failure } from "../failure.ts"
 import type { Kind } from "../inspect.ts"
+import type { Known } from "../neighbors.ts"
 import type { Check, Problem } from "../open.ts"
 import type { Size } from "../pixels.ts"
 import type { Made } from "./protocol.ts"
 
-/** `unread` is a file that couldn't even be looked at, such as one deleted since it was picked. */
-export type Refusal = { file: string; problem: Problem | "unread" }
+/**
+ * `unread` is a file that couldn't even be looked at, such as one deleted since it was picked.
+ * `found` is what a file is instead, if it is another kind of picture.
+ */
+export type Refusal = { file: string; problem: Problem | "unread"; found?: Known }
 
 export type Info = Kind & Size
 
@@ -72,7 +76,7 @@ export const reduce = <Result extends Made>(
         return {
           ...state,
           files: state.files.filter((other) => other !== file),
-          refusals: [...state.refusals, { file: file.name, problem: check.problem }],
+          refusals: [...state.refusals, { file: file.name, ...check }],
         }
       }
       return { ...state, checked: new Map([...state.checked, [file, check]]) }

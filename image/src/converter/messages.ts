@@ -1,5 +1,6 @@
 import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
+import type { Neighbors } from "../neighbors.ts"
 import type { Loss, Problem } from "./protocol.ts"
 
 /** The texts of a tool that turns one kind of picture into another. */
@@ -17,6 +18,8 @@ export type ConverterMessages = ToolMessages & {
     exists: string
   }
   problems: Record<Problem, string>
+  /** Said instead of the `format` problem about another kind of picture. */
+  neighbors?: Neighbors
   /** Instead of the `failed` problem, when it is the browser that can't do it. */
   unsupported: string
   /**

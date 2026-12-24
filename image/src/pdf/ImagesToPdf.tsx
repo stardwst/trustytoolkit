@@ -2,17 +2,21 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useReducer, useRef } from "react"
 
+import type { Format } from "../inspect.ts"
+import { knownBy } from "../neighbors.ts"
+import { refusal } from "../refusal.tsx"
 import type { Settings } from "./layout.ts"
 import type { ImagesToPdfMessages } from "./messages.ts"
 import { PageSettings } from "./PageSettings.tsx"
 import {
   canConvert,
+  filesWith,
   initial,
   isChecking,
   nameOf,
@@ -22,17 +26,17 @@ import {
 } from "./state.ts"
 import type { Jobs } from "./worker.ts"
 
-type Props = { locale: string; messages: ImagesToPdfMessages }
+type Props = { locale: string; messages: ImagesToPdfMessages; formats: readonly Format[] }
 
-const accepted = {
-  "image/jpeg": [".jpg", ".jpeg", ".jfif"],
-  "image/png": [".png"],
-  "image/webp": [".webp"],
+const endings = {
+  jpeg: { "image/jpeg": [".jpg", ".jpeg", ".jfif"] },
+  png: { "image/png": [".png"] },
+  webp: { "image/webp": [".webp"] },
 }
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
-export const ImagesToPdf = ({ locale, messages }: Props) => {
+export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const { files, thumbnails, refusals, stalled, settings, outcome } = state
   const active = files.length > 0
@@ -51,9 +55,11 @@ export const ImagesToPdf = ({ locale, messages }: Props) => {
 
   const check = async (file: File) => {
     try {
-      const result = await work().run("check", file)
+      const result = await work().run("check", { file, formats })
       const found: Checked =
-        "problem" in result ? result : { thumbnail: URL.createObjectURL(result.thumbnail) }
+        "problem" in result
+          ? result
+          : { ...result, thumbnail: URL.createObjectURL(result.thumbnail) }
       dispatch({ type: "checked", file, check: found })
     } catch (error) {
       if (error instanceof Unloaded) dispatch({ type: "stalled", file })
@@ -110,11 +116,19 @@ export const ImagesToPdf = ({ locale, messages }: Props) => {
     return ""
   }
 
+  // A text that doesn't name the file is the same for each, so it is said once.
+  const notices = new Set(
+    (["clear", "animated"] as const).flatMap((notice) => {
+      const text = messages.notices?.[notice]
+      return text ? filesWith(state, notice).map((file) => format(text, { file })) : []
+    }),
+  )
+
   return (
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
         <FileUpload
-          accept={accepted}
+          accept={Object.assign({}, ...formats.map((name) => endings[name]))}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
@@ -123,14 +137,21 @@ export const ImagesToPdf = ({ locale, messages }: Props) => {
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
             reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_INVALID_TYPE: ({ name }) =>
+                refusal(
+                  { file: name, known: knownBy(name) },
+                  messages.neighbors,
+                  messages.problems.format,
+                  locale,
+                ),
               FILE_EXISTS: messages.files.exists,
             },
           }}
-          problems={refusals.map(({ file, problem }) =>
-            format(messages.problems[problem], { file }),
+          problems={refusals.map(({ file, problem, found }) =>
+            refusal({ file, known: found }, messages.neighbors, messages.problems[problem], locale),
           )}
         />
+        <Notices messages={[...notices]} />
         {active && (
           <>
             <PageSettings messages={messages} settings={settings} onChange={set} />

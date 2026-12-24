@@ -110,8 +110,6 @@ export const isHeic = (bytes: Uint8Array): boolean => {
   return brands.some((name) => name === "mif1") && !brands.some((name) => name.startsWith("av"))
 }
 
-export const isJpeg = (bytes: Uint8Array): boolean => bytes[0] === 0xff && bytes[1] === 0xd8
-
 export type HeicPicture = Picture & {
   /** Made for screens that go brighter than white, which a JPG can't say. */
   hdr: boolean
@@ -128,7 +126,6 @@ export const decodeHeic = async (
   bytes: Uint8Array<ArrayBuffer>,
   use: (picture: HeicPicture) => Promise<void>,
 ): Promise<void> => {
-  if (isJpeg(bytes)) throw new Refusal("already")
   if (!isHeic(bytes)) throw new Refusal("format")
 
   /** What to undo at the end, in reverse. */

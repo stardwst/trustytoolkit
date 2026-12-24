@@ -2,6 +2,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import {
   canConvert,
+  filesWith,
   initial,
   isChecking,
   nameOf,
@@ -52,6 +53,20 @@ describe("creating a PDF", () => {
 })
 
 describe("a check", () => {
+  context("when an image has something that its page won't show", () => {
+    it("remembers it while the image is in the list", () => {
+      const clear: Action = {
+        type: "checked",
+        file: b,
+        check: { thumbnail: "blob:b", notices: ["clear"] },
+      }
+      const state = after(listed(a, b), checked(a), clear)
+      expect(filesWith(state, "clear")).toEqual(["b.png"])
+      expect(filesWith(state, "animated")).toEqual([])
+      expect(filesWith(reduce(state, listed(a)), "clear")).toEqual([])
+    })
+  })
+
   context("when it finds a problem", () => {
     it("takes the image off the list, says why, and keeps the others", () => {
       const refused = after(listed(a, b), checked(b), {

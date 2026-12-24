@@ -89,5 +89,11 @@ describe("a batch", () => {
       expect(state.refusals).toEqual([{ file: "a.jpg", problem: "animated" }])
       expect(isChecking(state)).toBe(false)
     })
+
+    it("remembers which other kind of picture it is", () => {
+      const other = { problem: "format", found: "heic" } as const
+      const { refusals } = after(listed(a), { type: "checked", file: a, check: other })
+      expect(refusals).toEqual([{ file: "a.jpg", ...other }])
+    })
   })
 })

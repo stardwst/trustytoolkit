@@ -106,14 +106,6 @@ describe("decoding a HEIC", () => {
     })
   })
 
-  context("when it is a JPG with the wrong name", () => {
-    it("says so", async () => {
-      await expect(decoded(Uint8Array.of(0xff, 0xd8, 0xff))).rejects.toMatchObject({
-        problem: "already",
-      })
-    })
-  })
-
   context("when it is something else", () => {
     it("says so", async () => {
       await expect(decoded(new Uint8Array(100))).rejects.toMatchObject({ problem: "format" })

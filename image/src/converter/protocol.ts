@@ -1,3 +1,5 @@
+import type { Known } from "../neighbors.ts"
+
 /** Why a file can't be converted. */
 export type Problem =
   /** It isn't what its tool converts. */
@@ -33,7 +35,8 @@ export type Output = {
 /** A file can hold several pictures. Each becomes an output. */
 export type Converted = { outputs: Output[]; losses: Loss[] }
 
-export type Conversion = Converted | { problem: Problem }
+/** `found` is what a file is instead, if it is another kind of picture. */
+export type Conversion = Converted | { problem: Problem; found?: Known }
 
 /** `modified` is the date a ZIP gives the file. Without one it is the time it is packed. */
 export type Entry = { name: string; blob: Blob; modified?: number }

@@ -5,28 +5,44 @@ import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
-import { format } from "@trustytoolkit/utils/i18n"
 import { useId, useMemo, useState } from "react"
 
 import { DownloadLink, Downloads, type Download } from "../batch/Downloads.tsx"
 import { finished, isChecking, isFailed, waiting } from "../batch/state.ts"
 import { useBatch } from "../batch/useBatch.ts"
+import type { Format } from "../inspect.ts"
 import { rename } from "../names.ts"
+import { knownBy } from "../neighbors.ts"
+import { refusal } from "../refusal.tsx"
 import type { Compressed, Goal } from "./compress.ts"
 import type { CompressorMessages } from "./messages.ts"
 import { report } from "./report.ts"
 import { goalOf, isMode, modes, type Settings } from "./settings.ts"
 
-type Props = { locale: string; messages: CompressorMessages; start: () => Worker }
+type Props = {
+  locale: string
+  messages: CompressorMessages
+  formats: readonly Format[]
+  /** The size limit to start with, in KB. */
+  limit: string
+  /** Starts the worker, which has to serve the same formats. */
+  start: () => Worker
+}
+
+const endings = {
+  jpeg: { "image/jpeg": [".jpg", ".jpeg", ".jfif"] },
+  png: { "image/png": [".png"] },
+  webp: { "image/webp": [".webp"] },
+}
 
 const downloadOf = (file: File, { blob, format: type }: Compressed): Download => ({
   name: rename(file.name, "compressed", type),
   blob,
 })
 
-export const Compressor = ({ locale, messages, start }: Props) => {
+export const Compressor = ({ locale, messages, formats, limit, start }: Props) => {
   const { state, list, retry, change, make } = useBatch<Goal, Compressed>(start)
-  const [settings, setSettings] = useState<Settings>({ mode: "balanced", limit: "500" })
+  const [settings, setSettings] = useState<Settings>({ mode: "balanced", limit })
   const { files, checked, stalled, refusals, results, working } = state
   const goal = goalOf(settings)
   const active = files.length > 0
@@ -76,11 +92,7 @@ export const Compressor = ({ locale, messages, start }: Props) => {
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
         <FileUpload
-          accept={{
-            "image/jpeg": [".jpg", ".jpeg", ".jfif"],
-            "image/png": [".png"],
-            "image/webp": [".webp"],
-          }}
+          accept={Object.assign({}, ...formats.map((name) => endings[name]))}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
@@ -88,12 +100,18 @@ export const Compressor = ({ locale, messages, start }: Props) => {
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
             reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_INVALID_TYPE: ({ name }) =>
+                refusal(
+                  { file: name, known: knownBy(name) },
+                  messages.neighbors,
+                  messages.problems.format,
+                  locale,
+                ),
               FILE_EXISTS: messages.files.exists,
             },
           }}
-          problems={refusals.map(({ file, problem }) =>
-            format(messages.problems[problem], { file }),
+          problems={refusals.map(({ file, problem, found }) =>
+            refusal({ file, known: found }, messages.neighbors, messages.problems[problem], locale),
           )}
           detail={detail}
         />
@@ -139,7 +157,11 @@ export const Compressor = ({ locale, messages, start }: Props) => {
               >
                 {messages.compress}
               </Button>
-              <Downloads files={downloads} archive="compressed-images.zip" messages={messages} />
+              <Downloads
+                files={downloads}
+                archive={`${messages.archive}.zip`}
+                messages={messages}
+              />
             </Actions>
           </>
         )}
