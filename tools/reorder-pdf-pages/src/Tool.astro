@@ -1,0 +1,13 @@
+---
+import type { Locale } from "@trustytoolkit/utils/i18n"
+
+import { ReorderPdfPages } from "./ReorderPdfPages.tsx"
+import tool from "./tool.ts"
+
+type Props = { locale: Locale }
+
+const { locale } = Astro.props
+const messages = tool.messages[locale] ?? tool.messages.en
+---
+
+<ReorderPdfPages client:load {locale} {messages} />

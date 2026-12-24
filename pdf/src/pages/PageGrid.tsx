@@ -4,15 +4,19 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type PointerEvent,
   type RefObject,
 } from "react"
 
 import type { Previews } from "./previews.ts"
-import type { Range } from "./ranges.ts"
+import { rangesOf, type Range } from "./ranges.ts"
+import { handle, useDrag } from "./useDrag.ts"
 
 /** Whether a mark means that a page is taken, or that it goes. */
 export type Tone = "take" | "remove"
@@ -33,6 +37,12 @@ type TileProps = {
   onMove: (event: KeyboardEvent<HTMLInputElement>) => void
   /** The page's picture can't be drawn for now, as something for it didn't load. */
   onUnloaded: () => void
+  /** Given where pages can be dragged to another place. */
+  onGrab?: (event: PointerEvent<HTMLElement>, page: number) => void
+  /** It is being dragged away. */
+  isHeld: boolean
+  /** The side at which a page would go that is being dragged. */
+  mark?: "before" | "after"
 }
 
 /** The page's picture, once the page has been scrolled to and drawn. */
@@ -76,6 +86,7 @@ const usePicture = (
 
 const Tile = memo((props: TileProps) => {
   const { page, label, isChosen, isCurrent, angle, tone, onChoose, onFocus, onMove } = props
+  const { onGrab, isHeld, mark } = props
   const tile = useRef<HTMLLIElement>(null)
   const url = usePicture(page, tile, props)
   const isRemoved = isChosen && tone === "remove"
@@ -93,10 +104,12 @@ const Tile = memo((props: TileProps) => {
   return (
     <li
       ref={tile}
+      onPointerDown={onGrab && ((event) => onGrab(event, page))}
       className={cn(
         "relative flex flex-col items-center gap-1 border border-line bg-surface p-2 select-none hover:border-accent",
         "[contain-intrinsic-size:auto_180px] [content-visibility:auto]",
         isChosen && (tone === "remove" ? "border-danger" : "border-accent"),
+        isHeld && "opacity-40",
       )}
     >
       {/* It covers the whole tile, so that a click with Shift reaches it in every browser. */}
@@ -154,15 +167,45 @@ const Tile = memo((props: TileProps) => {
           </svg>
         )}
       </span>
+      {onGrab && (
+        <span
+          aria-hidden="true"
+          {...handle}
+          className="absolute top-0 right-0 z-2 hidden size-11 touch-none items-center justify-center text-accent any-pointer-coarse:flex"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" className="bg-surface">
+            <path d="M6 7h12M6 12h12M6 17h12" stroke="currentColor" strokeWidth="1.7" />
+          </svg>
+        </span>
+      )}
+      {mark && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-y-0 w-1.5 bg-accent forced-colors:bg-[Highlight]",
+            mark === "before" ? "start-0" : "end-0",
+          )}
+        />
+      )}
     </li>
   )
 })
 Tile.displayName = "Tile"
 
+/** Lets people change the order of the pages. */
+export type Arrange = {
+  /** The pages, each by its number in the file, in the order that they have now. */
+  order: readonly number[]
+  /** A page was dropped with `gap` pages in front of it, itself among them if it was there. */
+  onDrop: (page: number, gap: number) => void
+  /** A page has to go some places further, or back if that is less than 0. */
+  onStep: (page: number, places: number) => void
+}
+
 type Props = Pick<TileProps, "previews" | "onUnloaded"> & {
   count: number
   chosen: ReadonlySet<number>
-  onChoose: (pages: Range, isChosen: boolean) => void
+  onChoose: (pages: readonly Range[], isChosen: boolean) => void
   /** Names a page for screen readers. */
   labelOf: (page: number) => string
   /** Names the pages together, and says how to use them. */
@@ -170,6 +213,7 @@ type Props = Pick<TileProps, "previews" | "onUnloaded"> & {
   describedBy: string
   angles?: ReadonlyMap<number, number>
   tone?: Tone
+  arrange?: Arrange
 }
 
 const columnsOf = (list: HTMLElement | null): number => {
@@ -178,24 +222,27 @@ const columnsOf = (list: HTMLElement | null): number => {
   return second === -1 ? tiles.length : second
 }
 
-/** The page that a key leads to, if it is one that moves. At the edges, focus stays. */
+/** The place that a key leads to, if it is one that moves. At the edges, focus stays. */
 const target = (
   key: string,
-  page: number,
+  place: number,
   { count, columns }: { count: number; columns: number },
 ): number | undefined => {
   const targets: Record<string, number> = {
-    ArrowLeft: page - 1,
-    ArrowRight: page + 1,
-    ArrowUp: page - columns,
-    ArrowDown: page + columns,
+    ArrowLeft: place - 1,
+    ArrowRight: place + 1,
+    ArrowUp: place - columns,
+    ArrowDown: place + columns,
     Home: 1,
     End: count,
   }
   const next = targets[key]
   if (next === undefined) return undefined
-  return next < 1 || next > count ? page : next
+  return next < 1 || next > count ? place : next
 }
+
+const focusOn = (list: HTMLElement | null, page: number): void =>
+  list?.querySelector<HTMLElement>(`[data-page="${page}"]`)?.focus()
 
 /** Every page of a PDF as a small picture, to choose some of them. */
 export const PageGrid = ({
@@ -209,6 +256,7 @@ export const PageGrid = ({
   describedBy,
   angles,
   tone = "take",
+  arrange,
 }: Props) => {
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -216,30 +264,69 @@ export const PageGrid = ({
   /** Where a range starts that is ended with Shift. */
   const anchor = useRef(1)
 
-  // The tiles get the same function every time, so that a click doesn't redraw a thousand of them.
-  const latest = useRef(onChoose)
+  const given = arrange?.order
+  const order = useMemo(
+    () => given ?? Array.from({ length: count }, (_, index) => index + 1),
+    [given, count],
+  )
+
+  // The tiles get the same functions every time, so that a click doesn't redraw a thousand of them.
+  const latest = useRef({ onChoose, arrange, order })
   useEffect(() => {
-    latest.current = onChoose
+    latest.current = { onChoose, arrange, order }
   })
   const choose = useCallback((page: number, isChosen: boolean, isRange: boolean) => {
-    const start = isRange ? anchor.current : page
+    const pages = latest.current.order
+    const places = [isRange ? anchor.current : page, page].map((one) => pages.indexOf(one))
     anchor.current = page
-    latest.current({ from: Math.min(start, page), to: Math.max(start, page) }, isChosen)
+    const between = pages.slice(Math.min(...places), Math.max(...places) + 1)
+    latest.current.onChoose(rangesOf(between), isChosen)
   }, [])
 
-  const move = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      const next = target(event.key, Number(event.currentTarget.dataset.page), {
-        count,
-        columns: columnsOf(list.current),
-      })
-      if (next === undefined) return
-      event.preventDefault()
-      list.current?.querySelector<HTMLElement>(`[data-page="${next}"]`)?.focus()
+  /** A tile that goes to another place loses focus on the way. */
+  const moved = useRef<number>(undefined)
+  useLayoutEffect(() => {
+    if (moved.current !== undefined) focusOn(list.current, moved.current)
+    moved.current = undefined
+  })
+
+  const move = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const { order: pages, arrange: moving } = latest.current
+    const page = Number(event.currentTarget.dataset.page)
+    const place = pages.indexOf(page) + 1
+    const next = target(event.key, place, {
+      count: pages.length,
+      columns: columnsOf(list.current),
+    })
+    if (next === undefined) return
+    event.preventDefault()
+    if (moving === undefined || !event.shiftKey) {
+      focusOn(list.current, pages[next - 1] ?? page)
+      return
+    }
+    if (next === place) return
+    moved.current = page
+    moving.onStep(page, next - place)
+  }, [])
+
+  const ghost = useRef<HTMLDivElement>(null)
+  const { drag, start } = useDrag({
+    list,
+    scroller,
+    ghost,
+    onDrop: (page, gap) => {
+      moved.current = page
+      arrange?.onDrop(page, gap)
     },
-    [count],
-  )
+  })
+  const held = drag && chosen.has(drag.page) ? chosen : new Set(drag && [drag.page])
+
+  const markOf = (index: number): TileProps["mark"] => {
+    if (drag === undefined) return undefined
+    if (drag.gap === index) return "before"
+    return drag.gap === order.length && index === order.length - 1 ? "after" : undefined
+  }
 
   return (
     <div ref={scroller} className="max-h-[max(20rem,60svh)] overflow-y-auto border border-line p-2">
@@ -249,7 +336,7 @@ export const PageGrid = ({
         aria-describedby={describedBy}
         className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2"
       >
-        {Array.from({ length: count }, (_, index) => index + 1).map((page) => (
+        {order.map((page, index) => (
           <Tile
             key={page}
             page={page}
@@ -263,10 +350,31 @@ export const PageGrid = ({
             onChoose={choose}
             onFocus={setCurrent}
             onMove={move}
+            onGrab={arrange && start}
+            isHeld={held.has(page)}
+            mark={markOf(index)}
             onUnloaded={onUnloaded}
           />
         ))}
       </ul>
+      {drag && (
+        <div
+          ref={ghost}
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 z-10 flex size-24 items-center justify-center"
+        >
+          {drag.picture === undefined ? (
+            <span className="h-full w-[71%] border border-accent bg-surface" />
+          ) : (
+            <img src={drag.picture} alt="" className="max-h-full max-w-full border border-accent" />
+          )}
+          {held.size > 1 && (
+            <span className="absolute top-0 right-0 bg-accent px-2 text-sm font-semibold text-surface tabular-nums">
+              {held.size}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

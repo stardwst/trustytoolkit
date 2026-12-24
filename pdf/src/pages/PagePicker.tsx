@@ -5,7 +5,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { useId, type ReactNode } from "react"
 
 import type { PageMessages } from "./messages.ts"
-import { PageGrid, type Tone } from "./PageGrid.tsx"
+import { PageGrid, type Arrange, type Tone } from "./PageGrid.tsx"
 import { everyPage } from "./ranges.ts"
 import type { Pictures } from "./usePreviews.ts"
 import type { Ranges } from "./useRanges.ts"
@@ -18,6 +18,7 @@ type Props = {
   labelOf?: (page: number) => string
   angles?: ReadonlyMap<number, number>
   tone?: Tone
+  arrange?: Arrange
   /** What can be done with the chosen pages. */
   children?: ReactNode
 }

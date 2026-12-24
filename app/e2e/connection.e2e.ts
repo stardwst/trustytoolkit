@@ -33,6 +33,7 @@ const tools: Case[] = [
   { tool: "split-pdf", file: pdf, ready: shown("0 of 2 chosen") },
   { tool: "rotate-pdf", file: pdf, ready: hasPages },
   { tool: "delete-pdf-pages", file: pdf, ready: hasPages },
+  { tool: "reorder-pdf-pages", file: pdf, ready: hasPages },
   { tool: "merge-pdf", file: pdf, ready: shown("Add at least two files") },
   { tool: "sign-pdf", file: pdf, ready: enabled("Add signature") },
 ]

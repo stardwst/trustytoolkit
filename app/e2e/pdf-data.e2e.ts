@@ -49,9 +49,10 @@ const tools: Tool[] = [
     samples: [...needy, ...colorful],
   },
   { path: "/split-pdf", ...picker, samples: [...needy, ...colorful] },
-  // These two share the page picker with Split PDF.
+  // These share the page picker with Split PDF.
   { path: "/rotate-pdf", ...picker, samples: few },
   { path: "/delete-pdf-pages", ...picker, samples: few },
+  { path: "/reorder-pdf-pages", ...picker, samples: few },
 ]
 
 /** Files that no tool takes, and what the page says about them. */

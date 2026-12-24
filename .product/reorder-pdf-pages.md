@@ -26,13 +26,14 @@ often cost money. Free tools online ask people to upload the document, which is 
 - With a mouse or a pen, people drag a page to its new place. A line shows where it will go, and the
   pages scroll when it is held near an edge. With a finger, they drag it by its handle, so that
   touching anywhere else still scrolls. Escape puts a page back that is being dragged.
-- Without dragging, people choose a page and use the buttons: **Move back** and **Move forward** by one
-  place, **Move to start** and **Move to end**. To go further, they type the place that it should have.
-- With a keyboard, the arrow keys lead from page to page and Space chooses one. Alt with an arrow key
-  moves the page, or the chosen ones, in that direction. Focus stays on the page that was moved.
+- Without dragging, people choose a page and use the buttons: **Move earlier** and **Move later** by one
+  place, or they type its new place and press **Move there**.
+- With a keyboard, the arrow keys lead from page to page and Space chooses one. Shift with an arrow key
+  moves the page in that direction, and with Home or End to the start or the end. Focus stays on the
+  page that was moved.
 - Several pages can be chosen, also by typing numbers and ranges, such as `1-3, 7`. They move
-  together, end up next to each other, and keep their order among themselves. Dragging one of them
-  takes all of them along.
+  together, end up next to each other, and keep their order among themselves. Moving one of them with
+  a mouse, a finger or a key takes all of them along.
 - **Reverse order** turns the whole document around, for a scan that came out back to front.
 - **Undo** takes back the last step, and can be used until the original order is reached.
 - Screen readers say each page's number and its place now, and announce where pages went.

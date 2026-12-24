@@ -1,6 +1,6 @@
 # Reading PDFs
 
-PDF to JPG, Sign PDF and the page picker in `pdf/` (Split, Rotate and Delete PDF Pages) draw pages with
+PDF to JPG, Sign PDF and the page picker in `pdf/` (Split and Rotate PDF, Delete and Reorder PDF Pages) draw pages with
 pdf.js. For some PDFs, pdf.js needs more than its own code: a font for text that brings none, a character
 map for Chinese, Japanese or Korean, or a decoder for JPEG 2000 or JBIG2.
 
