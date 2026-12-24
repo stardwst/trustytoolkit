@@ -54,6 +54,38 @@ describe("the client", () => {
     expect(workers.map(({ ended }) => ended)).toEqual([true])
   })
 
+  context("when files are still being looked at", () => {
+    it("loads everything at once, and has the same worker for what comes of them", async () => {
+      const { client, workers, latest } = start()
+      const close = client.open()
+      expect(latest().jobs).toEqual([{ type: "load" }])
+      latest().answer({ type: "loaded" })
+      const result = client.convert(a, signal)
+      close()
+      expect(latest().jobs).toEqual([{ type: "load" }, { type: "convert", file: a }])
+      latest().answer(done)
+      expect(await result).toEqual(conversion)
+      expect(workers.map(({ ended }) => ended)).toEqual([true])
+    })
+
+    it("loads to the end, also when nothing comes of them", () => {
+      const { client, workers, latest } = start()
+      client.open()()
+      expect(latest().ended).toBe(false)
+      latest().answer({ type: "loaded" })
+      expect(workers.map(({ ended }) => ended)).toEqual([true])
+    })
+
+    it("waits for the slower of the two", () => {
+      const { client, latest } = start()
+      const close = client.open()
+      latest().answer({ type: "loaded" })
+      expect(latest().ended).toBe(false)
+      close()
+      expect(latest().ended).toBe(true)
+    })
+  })
+
   context("when the worker breaks down over a file", () => {
     it("only gives up that file, and starts a new worker for the next", async () => {
       const { client, workers, latest } = start()

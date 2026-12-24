@@ -35,6 +35,22 @@ const tool = defineTool({
           "This browser is too old to work on images, so {file} can't be resized. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
+      neighbors: {
+        newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
+        heic: {
+          text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link>, then add that here.",
+          tool: "heic-to-jpg",
+        },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>PDF to JPG</link> makes pictures of its pages.",
+          tool: "pdf-to-jpg",
+        },
+        text: { text: "{file} is text, not a picture." },
+      },
       unit: { label: "New size in", pixels: "Pixels", percent: "Percent" },
       width: "Width",
       height: "Height",
@@ -75,7 +91,6 @@ const tool = defineTool({
       },
       veiled:
         "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
-      newTab: "opens in a new tab",
       reduced:
         "An image had more colors than usual. It is saved with the colors that all screens can show (sRGB, 8 bits each).",
       dimmed:

@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+
 import { oddPngs } from "../../image/src/clean/odd.ts"
 import {
   add,
@@ -19,7 +21,9 @@ import {
   telling,
   turnedPng,
   turnedWebp,
+  type Upload,
 } from "./images.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const animated = Buffer.concat([
@@ -298,8 +302,9 @@ describe("Compress Image", () => {
 
   context("when a codec can't be fetched", anyScreen, () => {
     it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
-      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
+      // The page asks for all of them with the first image.
       await browser.route("**/*.wasm", (route) => route.abort())
+      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
       await button(page, "Compress images").click()
       await expect(page.getByText("part of the page didn't load")).toBeVisible()
       await browser.unroute("**/*.wasm")
@@ -319,14 +324,35 @@ describe("Compress Image", () => {
         { name: "cut.jpg", mimeType: "image/jpeg", buffer: sound.buffer.subarray(0, 300) },
         { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
       )
-      await expect(page.getByText("fake.png isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByText("fake.png is text, not a picture.")).toBeVisible()
       await expect(page.getByText("wave.png is animated.")).toBeVisible()
       await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
       await expectAccessible()
       await button(page, "Compress images").click()
       expect((await download(page)).name).toBe("sound-compressed.jpg")
     })
+  })
+
+  it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
+    const compressed = (file: Upload) => async (tab: Page) => {
+      await add(tab, file)
+      await button(tab, "Compress images").click()
+      await expect(tab.getByText("Your image is ready.")).toBeVisible()
+    }
+    const size = { width: 60, height: 40 }
+    const photo = await draw(page, "photo.jpg", size)
+    const [first, ...others] = await requestsInEach(browser, "/compress-image", [
+      compressed(photo),
+      compressed(await draw(page, "Звіт.png", size)),
+      compressed(fromPhone(photo)),
+      refuse({ ...photo, buffer: photo.buffer.subarray(0, 300) }),
+      ...strangers("fake.jpg", Buffer.from("GIF89a")).map(refuse),
+    ])
+    expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(5)
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })
 

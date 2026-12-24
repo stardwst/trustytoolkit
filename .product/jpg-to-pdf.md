@@ -21,11 +21,14 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - Each file is checked as it is added. One that can't be used is named, with the reason, and the
   others stay in the list. The reasons are that the file:
   - isn't a JPG, PNG or WebP image
-  - is a HEIC photo under another name
   - is damaged
-  - has to be drawn anew, which the browser blocks or is too old to do. JPGs and most PNGs don't need
-    that
+  - has to be drawn anew, which the browser blocks or is too old to do. Every WebP
+    needs that, a JPG or PNG hardly ever
   - has the same name and size as one in the list
+- What is in a file decides what it is, not its name. A JPG, PNG or WebP is taken whatever its
+  ending. For any other picture, a PDF or text, the page says what it is and what its ending should
+  be. It links to HEIC to JPG for a HEIC photo, and to Merge PDF for a PDF. Links open a new tab, so
+  that the list stays.
 
 ### Choosing Pages
 
@@ -60,11 +63,16 @@ tools online ask people to upload them, and many make the photos blurry or add a
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
+- With the first file that is added, the page loads all that it needs. What it asks the server for
+  is the same whatever that file is, and whether it can be used.
 - There is no account, no watermark, and no limit on how many images there are.
 
 ## Limits
 
 - What is see-through in an image becomes white, as paper is. The small picture shows it.
+- A PNG with more than 100 million pixels is refused. One with 16 bits for each color gets 8 if it is
+  see-through or has a brightness curve of its own. One made for HDR screens can look duller, which the
+  page says.
 - A PDF can't hold WebP, so a WebP photo is saved again as a JPG of high quality.
 - The extra brightness that phones store for HDR screens isn't in the PDF, as a page can't hold it.
 - Text in a photo stays a picture, which can't be searched or copied.

@@ -224,7 +224,7 @@ export const CropImage = ({ locale, messages }: Props) => {
                 <LinkedText
                   message={messages.veiled}
                   values={{}}
-                  href={localePath(locale, "webp-to-png")}
+                  href={[localePath(locale, "webp-to-png")]}
                   newTab={messages.newTab}
                 />
               )}

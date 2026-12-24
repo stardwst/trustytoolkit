@@ -1,6 +1,7 @@
+import type { ImagesToPdfMessages } from "@trustytoolkit/image/pdf/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
-const tool = defineTool({
+export default defineTool<ImagesToPdfMessages>({
   slug: "jpg-to-pdf",
   messages: {
     en: {
@@ -32,14 +33,31 @@ const tool = defineTool({
       },
       problems: {
         format: "{file} isn't a JPG, PNG or WebP image.",
-        heic: "{file} is a HEIC photo. Turn it into a JPG first.",
         damaged: "{file} is damaged.",
+        size: "{file} is too big. It has more than 100 million pixels.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be put into a PDF. Allow canvas access for this site, or use another browser.",
         unsupported:
           "This browser is too old to work on images, so {file} can't be put into a PDF. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
+      neighbors: {
+        newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
+        heic: {
+          text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link>, then add that here.",
+          tool: "heic-to-jpg",
+        },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is already a PDF. <link>Merge PDF</link> puts several into one.",
+          tool: "merge-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
+      },
+      notices: { hdr: "{file} was made for HDR screens. It may look duller in the PDF." },
       paper: {
         label: "Page size",
         fit: "Same shape as the image",
@@ -67,7 +85,3 @@ const tool = defineTool({
     },
   },
 })
-
-export type Messages = typeof tool.messages.en
-
-export default tool

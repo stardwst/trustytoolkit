@@ -80,7 +80,7 @@ export const RemovePhotoMetadata = ({ locale, messages }: Props) => {
             <LinkedText
               message={messages.veiled[result.format === "heic" ? "heic" : "webp"]}
               values={{}}
-              href={localePath(locale, result.format === "heic" ? "heic-to-jpg" : "webp-to-png")}
+              href={[localePath(locale, result.format === "heic" ? "heic-to-jpg" : "webp-to-png")]}
               newTab={messages.newTab}
             />
           </p>

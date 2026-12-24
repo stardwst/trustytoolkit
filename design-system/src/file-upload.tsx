@@ -39,8 +39,11 @@ export type FileUploadMessages = {
   removeFile: string
   /** Shown for a file that `accept`, `maxFiles` or `maxFileSize` turned away: `{file} can't be used`. */
   rejected: string
-  /** Says more than `rejected` where the reason is known: `{file} is already in the list`. */
-  reasons?: Partial<Record<FileUploadFileError, string>>
+  /**
+   * Says more than `rejected` where the reason is known: `{file} is already in the list`. A function
+   * can say something else for each file.
+   */
+  reasons?: Partial<Record<FileUploadFileError, string | ((file: File) => ReactNode)>>
   /** Given when the files' order matters. Lets people change it. */
   order?: OrderMessages
 }
@@ -48,11 +51,16 @@ export type FileUploadMessages = {
 export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> & {
   messages: FileUploadMessages
   /** What turned out to be wrong with files after they were picked, in full sentences. */
-  problems?: string[]
+  problems?: ReactNode[]
   /** An image's address, to show in the list in place of the file icon. The tool makes it small. */
   thumbnail?: (file: File) => string | undefined
   /** What a file's row says or offers under its name and size, such as its result. */
   detail?: (file: File) => ReactNode
+  /**
+   * What the picker shows, as endings and types: `.png,image/png`. Unlike with `accept`, a file of
+   * another kind is still taken when it is dropped, for a tool that looks inside of it.
+   */
+  offers?: string
   /** Shows the empty picker as small as the one for more files, next to something that matters more. */
   isQuiet?: boolean
 }
@@ -74,8 +82,15 @@ const swap = (files: File[], index: number, step: Step): File[] => {
   return file && other ? files.with(index, other).with(index + step, file) : files
 }
 
-const reasonOf = (errors: FileUploadFileError[], { reasons, rejected }: FileUploadMessages) =>
-  errors.map((error) => reasons?.[error]).find((reason) => reason !== undefined) ?? rejected
+const reasonOf = (
+  file: File,
+  errors: FileUploadFileError[],
+  { reasons, rejected }: FileUploadMessages,
+): ReactNode => {
+  const reason =
+    errors.map((error) => reasons?.[error]).find((known) => known !== undefined) ?? rejected
+  return typeof reason === "string" ? format(reason, { file: file.name }) : reason(file)
+}
 
 type MoveButtonProps = { label: string; step: Step; disabled: boolean; onClick: () => void }
 
@@ -321,6 +336,7 @@ export const FileUpload = ({
   problems,
   thumbnail,
   detail,
+  offers,
   isQuiet = false,
   className,
   ...props
@@ -348,11 +364,15 @@ export const FileUpload = ({
           <output className="order-3 flex flex-col gap-2 empty:hidden">
             {rejectedFiles.map(({ file, errors }) => (
               <span key={keyOf(file)} className="text-sm font-medium text-danger">
-                {format(reasonOf(errors, messages), { file: file.name })}
+                {reasonOf(file, errors, messages)}
               </span>
             ))}
-            {problems?.map((problem) => (
-              <span key={problem} className="text-sm font-medium text-danger">
+            {problems?.map((problem, index) => (
+              // Only a text says by itself which problem it is.
+              <span
+                key={typeof problem === "string" ? problem : index}
+                className="text-sm font-medium text-danger"
+              >
                 {problem}
               </span>
             ))}
@@ -360,7 +380,7 @@ export const FileUpload = ({
         )}
       </Ark.Context>
       {/* Firefox would give it the last file back, for somebody who comes back or reloads. */}
-      <Ark.HiddenInput autoComplete="off" />
+      <Ark.HiddenInput accept={offers} autoComplete="off" />
     </Ark.Root>
   )
 }

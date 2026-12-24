@@ -1,9 +1,12 @@
 import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
+import type { Neighbors, Pointer } from "../neighbors.ts"
 import type { Loss, Problem } from "./protocol.ts"
 
 /** The texts of a tool that turns one kind of picture into another. */
 export type ConverterMessages = ToolMessages & {
+  /** What the tool is good for, and which other one may suit better. Shown until there are files. */
+  about?: Pointer
   files: {
     label: string
     choose: string
@@ -16,7 +19,10 @@ export type ConverterMessages = ToolMessages & {
     rejected: string
     exists: string
   }
-  problems: Record<Problem, string>
+  /** A format without rare kinds has no text for them, and none of its files comes to that. */
+  problems: Record<Exclude<Problem, "kind">, string> & { kind?: string }
+  /** Said instead of the `format` problem if it is known what a file is. */
+  neighbors: Neighbors
   /** Instead of the `failed` problem, when it is the browser that can't do it. */
   unsupported: string
   /**

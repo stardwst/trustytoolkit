@@ -1,9 +1,17 @@
-import decode, { init } from "@jsquash/webp/decode.js"
+import createDecoder from "@jsquash/webp/codec/dec/webp_dec.js"
+import decoderUrl from "@jsquash/webp/codec/dec/webp_dec.wasm?url"
 
+import { once } from "../once.ts"
 import { rgbOnly, type Picture } from "./picture.ts"
 import { Refusal, type Loss } from "./serve.ts"
 
-export { init }
+/** Its package's types lean on others that it doesn't bring. */
+type Decoder = { decode: (data: Uint8Array<ArrayBuffer>) => ImageData | null }
+
+/** What each picture is read with. Loading it fails with a `MakeError`, and is then tried again. */
+export const loadDecoder = once<Decoder>(() =>
+  createDecoder({ noInitialRun: true, locateFile: () => decoderUrl }),
+)
 
 type Chunk = { name: string; start: number; size: number }
 
@@ -33,12 +41,10 @@ export const decodeWebp = async (bytes: Uint8Array<ArrayBuffer>): Promise<WebpPi
   // The decoder has no use for an animation, and one frame of it isn't what people expect.
   if (has("ANIM") || has("ANMF")) throw new Refusal("animated")
 
-  const { width, height, data } = await decode(bytes.buffer).catch((error: unknown) => {
-    // It says no more than that it failed, unless memory ran out.
-    throw error instanceof Error && error.message === "Decoding error"
-      ? new Refusal("damaged")
-      : error
-  })
+  const decoder = await loadDecoder()
+  const image = decoder.decode(bytes)
+  if (image === null) throw new Refusal("damaged")
+  const { width, height, data } = image
   const color = chunks.find(({ name }) => name === "ICCP")
   return {
     picture: {

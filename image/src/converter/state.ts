@@ -1,7 +1,9 @@
 import { distinct } from "../names.ts"
+import type { Known } from "../neighbors.ts"
 import type { Conversion, Converted, Entry, Loss, Problem } from "./protocol.ts"
 
-export type Refused = { file: string; problem: Problem }
+/** `found` is what it is instead, if it is another kind of picture. */
+export type Refused = { file: string; problem: Problem; found?: Known }
 
 export type State = {
   files: File[]
@@ -39,7 +41,7 @@ export const reduce = (state: State, action: Action): State => {
         return {
           ...state,
           files: state.files.filter((other) => other !== file),
-          refusals: [...state.refusals, { file: file.name, problem: conversion.problem }],
+          refusals: [...state.refusals, { file: file.name, ...conversion }],
         }
       }
       return { ...state, results: new Map([...state.results, [file, conversion]]) }

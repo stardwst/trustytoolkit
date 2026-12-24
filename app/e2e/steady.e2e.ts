@@ -15,6 +15,7 @@ const makers = {
     return { name: "a.pdf", mimeType: "application/pdf", buffer }
   },
   jpg: (page: Page) => draw(page, "a.jpg", { width: 600, height: 400 }),
+  png: (page: Page) => draw(page, "a.png", { width: 600, height: 400 }),
   heic: async (): Promise<Upload> => {
     const path = "../../tools/heic-to-jpg/fixtures/arrow.heic"
     const buffer = await readFile(new URL(path, import.meta.url))
@@ -29,22 +30,29 @@ const makers = {
 
 const tools: [slug: string, kind: keyof typeof makers][] = [
   ["compress-image", "jpg"],
+  ["compress-jpg", "jpg"],
   ["compress-pdf", "pdf"],
+  ["compress-png", "png"],
   ["crop-image", "jpg"],
   ["delete-pdf-pages", "pdf"],
   ["gif-maker", "jpg"],
   ["heic-to-jpg", "heic"],
+  ["heic-to-png", "heic"],
   ["image-color-picker", "jpg"],
   ["jpg-to-pdf", "jpg"],
+  ["jpg-to-png", "jpg"],
   ["merge-pdf", "pdf"],
   ["pdf-to-jpg", "pdf"],
   ["pdf-to-png", "pdf"],
+  ["png-to-jpg", "png"],
+  ["png-to-pdf", "png"],
   ["reorder-pdf-pages", "pdf"],
   ["resize-image", "jpg"],
   ["rotate-pdf", "pdf"],
   ["sign-pdf", "pdf"],
   ["split-pdf", "pdf"],
   ["webp-to-jpg", "webp"],
+  ["webp-to-pdf", "webp"],
   ["webp-to-png", "webp"],
 ]
 

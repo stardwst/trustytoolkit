@@ -28,12 +28,32 @@ export default defineTool<ConverterMessages>({
       },
       problems: {
         format: "{file} isn't a WebP image.",
-        already: "{file} is already a JPG. Change the end of its name to .jpg to use it.",
         animated: "{file} is animated. A JPG can only hold a still image.",
         damaged: "{file} is damaged.",
         size: "{file} is too big for this device.",
         unread: "{file} can't be read. Try to add it again.",
         failed: "{file} couldn't be converted. Check your connection, then add it again.",
+      },
+      neighbors: {
+        newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
+        jpeg: { text: "{file} is already a JPG, so there is nothing to convert." },
+        png: {
+          text: "{file} is a PNG. <link>PNG to JPG</link> converts it.",
+          tool: "png-to-jpg",
+        },
+        heic: {
+          text: "{file} is a HEIC photo. <link>HEIC to JPG</link> converts it.",
+          tool: "heic-to-jpg",
+        },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>PDF to JPG</link> makes pictures of its pages.",
+          tool: "pdf-to-jpg",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       unsupported:
         "This browser can't convert {file}, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

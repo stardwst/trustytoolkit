@@ -76,10 +76,13 @@ describe("A photo without its hidden details", () => {
 describe("A PNG with a wrong sum behind its pixels, or none", () => {
   for (const slug of [
     "compress-image",
+    "compress-png",
     "crop-image",
     "gif-maker",
     "image-color-picker",
     "jpg-to-pdf",
+    "png-to-jpg",
+    "png-to-pdf",
     "remove-photo-metadata",
     "resize-image",
   ]) {

@@ -173,7 +173,7 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           <LinkedText
             message={messages.barcode}
             values={{}}
-            href={localePath(locale, "barcode-generator")}
+            href={[localePath(locale, "barcode-generator")]}
             newTab={messages.newTab}
           />
         </p>

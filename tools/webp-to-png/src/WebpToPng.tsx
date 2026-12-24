@@ -8,7 +8,7 @@ const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: 
 export const WebpToPng = (props: Props) => (
   <Converter
     {...props}
-    accept={{ "image/webp": [".webp"] }}
+    takes="webp"
     extension="png"
     needs={["WebAssembly", "CompressionStream"]}
     start={start}
