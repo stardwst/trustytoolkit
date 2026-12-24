@@ -18,9 +18,10 @@ export type JpegPicture = { picture: Picture; losses: Loss[] }
 /** Decodes a JPG to the pixels that it holds, upright, with the colors it states. */
 export const decodeJpeg = async (bytes: Uint8Array<ArrayBuffer>): Promise<JpegPicture> => {
   if (knownIn(bytes) !== "jpeg") throw new Refusal("format")
-  const read = isWholeJpeg(bytes) ? readJpeg(bytes) : undefined
-  // The decoder knows gray and color. One for print has four inks, and would come out wrong.
-  if (read === undefined || read.color.space === "cmyk") throw new Refusal("damaged")
+  if (!isWholeJpeg(bytes)) throw new Refusal("damaged")
+  const read = readJpeg(bytes)
+  // The decoder knows gray and color with 8 bits. One for print has four inks, and would come out wrong.
+  if (read === undefined || read.color.space === "cmyk") throw new Refusal("kind")
   if (read.width * read.height > mostPixels) throw new Refusal("size")
 
   const { width, height, data } = await decode(bytes.buffer).catch((error: unknown) => {

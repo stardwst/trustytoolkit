@@ -53,7 +53,8 @@ as well.
   and smudges stay. The page says both. For sending or posting a photo, the JPG suits better.
 - The background doesn't become see-through. A PNG only can be, and nothing in a JPG says what the
   background is.
-- JPGs for printing, in CMYK, aren't converted.
+- Rare kinds of JPG aren't converted: those for printing, in CMYK, with 12 bits, or saved without loss.
+  The page says that it is a rare kind.
 - Large photos take several seconds each, as every pixel is written.
 - Photos with more than 100 million pixels are refused. A device with little memory may not manage
   somewhat smaller ones either.

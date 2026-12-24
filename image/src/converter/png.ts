@@ -30,7 +30,10 @@ const collect = async (
   }
 }
 
-const profileChunk = async (profile: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> => {
+/** A color profile as the part of a PNG that holds one. */
+export const profileChunk = async (
+  profile: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> => {
   // A name, which nobody sees, its end, and a zero for the only way of compressing there is.
   const parts: number[] = [...new TextEncoder().encode("ICC profile"), 0, 0]
   const stream = compress((controller) => {

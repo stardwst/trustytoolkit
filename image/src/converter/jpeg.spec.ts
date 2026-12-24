@@ -5,7 +5,8 @@ import decode, { init as initDecoder } from "@jsquash/jpeg/decode.js"
 import { init as initEncoder } from "@jsquash/jpeg/encode.js"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
-import { dress, encodeJpeg, flatten } from "./jpeg.ts"
+import { dress, encodeJpeg } from "./jpeg.ts"
+import { flatten } from "./picture.ts"
 
 // Node.js has neither of these. Only the plain parts of ImageData are used.
 vi.stubGlobal(

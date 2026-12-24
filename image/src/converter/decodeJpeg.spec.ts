@@ -69,10 +69,21 @@ describe("reading a JPG", () => {
     const refused = (bytes: Uint8Array<ArrayBuffer>, problem: string) =>
       expect(decodeJpeg(bytes)).rejects.toMatchObject({ problem })
 
+    it("calls a rare kind by its name, rather than damaged", async () => {
+      await refused(print, "kind")
+      // The header of the pixels says how they are stored, and how many bits a color has.
+      const start = sample.findIndex((byte, at) => byte === 0xff && sample[at + 1] === 0xc0)
+      const finer = sample.slice()
+      finer[start + 4] = 12
+      await refused(finer, "kind")
+      const lossless = sample.slice()
+      lossless[start + 1] = 0xc3
+      await refused(lossless, "kind")
+    })
+
     it("says why, and can go on with the next", async () => {
       await refused(new TextEncoder().encode("not an image"), "format")
       await refused(sample.slice(0, 200), "damaged")
-      await refused(print, "damaged")
       // 65,535 pixels each way, which are more than any phone has room for.
       const huge = sample.slice()
       const frame = huge.findIndex((byte, at) => byte === 0xff && huge[at + 1] === 0xc0)

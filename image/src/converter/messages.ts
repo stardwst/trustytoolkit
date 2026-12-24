@@ -17,7 +17,8 @@ export type ConverterMessages = ToolMessages & {
     rejected: string
     exists: string
   }
-  problems: Record<Problem, string>
+  /** A format without rare kinds has no text for them, and none of its files comes to that. */
+  problems: Record<Exclude<Problem, "kind">, string> & { kind?: string }
   /** Said instead of the `format` problem about another kind of picture. */
   neighbors?: Neighbors
   /** Instead of the `failed` problem, when it is the browser that can't do it. */

@@ -8,6 +8,8 @@ export type Problem =
   | "already"
   | "animated"
   | "damaged"
+  /** It is of a kind that few programs read, such as a JPG for print. */
+  | "kind"
   /** The device has too little memory for it, or its browser can't hold a picture this big. */
   | "size"
   /** The browser can't open it, such as a file deleted since it was picked. */

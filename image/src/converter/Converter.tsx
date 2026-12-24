@@ -166,7 +166,7 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
               messages.neighbors,
               problem === "failed" && isLacking(...needs)
                 ? messages.unsupported
-                : messages.problems[problem],
+                : (messages.problems[problem] ?? messages.problems.damaged),
               locale,
             ),
           )}

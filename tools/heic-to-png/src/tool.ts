@@ -9,7 +9,7 @@ export default defineTool<ConverterMessages>({
       description:
         "Convert HEIC photos from your iPhone to PNGs that lose nothing when you edit them.",
       activeDescription:
-        "Each photo becomes a PNG as soon as you add it. Expect files several times larger.",
+        "Each photo becomes a PNG as soon as you add it. Expect files several times larger, with at most 8 bits for each color.",
       privacy: {
         label: "Your photos stay on this device.",
         explanation:

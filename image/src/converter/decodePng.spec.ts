@@ -2,7 +2,8 @@ import { crc32, deflateSync } from "node:zlib"
 
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { decodePng } from "./decodePng.ts"
+import { deflate, png as builtPng } from "../pdf/fixtures.ts"
+import { decodePng, isWholeStill } from "./decodePng.ts"
 
 type Part = [name: string, content: Uint8Array]
 
@@ -238,5 +239,49 @@ describe("reading a PNG", () => {
       const { picture } = await decodePng(png(header(1, 1, 8, 0), bomb))
       expect([...picture.pixels]).toEqual([0, 0, 0, 255])
     })
+  })
+})
+
+describe("isWholeStill", () => {
+  const rows = [0, 1, 2, 3, 4, 5, 6, 0, 7, 8, 9, 10, 11, 12]
+  const size = { width: 2, height: 2 }
+  /** Changes one byte, counted from the end, and leaves the checksum that a PNG has around it. */
+  const spoiled = (bytes: Uint8Array<ArrayBuffer>, fromEnd: number) => {
+    const result = bytes.slice()
+    result[result.length - fromEnd]! ^= 255
+    return result
+  }
+  const ending = 12
+
+  it("is true if only one of the two checksums is wrong", async () => {
+    const packed = await deflate(rows)
+    const inner = builtPng(size, [], spoiled(packed, 1))
+    const outer = spoiled(builtPng(size, [], packed), ending + 1)
+    for (const bytes of [inner, outer]) {
+      // oxlint-disable-next-line no-await-in-loop
+      await expect(decodePng(bytes)).rejects.toMatchObject({ problem: "damaged" })
+      // oxlint-disable-next-line no-await-in-loop
+      expect(await isWholeStill(bytes)).toBe(true)
+    }
+  })
+
+  it("doesn't mind how the pixels are split into parts", async () => {
+    const packed = spoiled(await deflate(rows), 1)
+    const single = Array.from(packed, (byte) => [byte])
+    expect(await isWholeStill(builtPng(size, [], ...single))).toBe(true)
+    const [head, tail] = [packed.subarray(0, 1), packed.subarray(-3)]
+    expect(await isWholeStill(builtPng(size, [], head, packed.subarray(1, -3), tail))).toBe(true)
+  })
+
+  it("is true if there is more than the picture", async () => {
+    expect(await isWholeStill(builtPng(size, [], await deflate([...rows, 0, 9, 9])))).toBe(true)
+  })
+
+  it("is false if both are wrong, a row is missing, or it is no PNG", async () => {
+    const packed = await deflate(rows)
+    const both = spoiled(builtPng(size, [], spoiled(packed, 1)), ending + 1)
+    expect(await isWholeStill(both)).toBe(false)
+    expect(await isWholeStill(builtPng(size, [], await deflate(rows.slice(0, 7))))).toBe(false)
+    expect(await isWholeStill(Uint8Array.of(1, 2, 3))).toBe(false)
   })
 })

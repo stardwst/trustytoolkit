@@ -7,6 +7,7 @@ import {
   type Point,
   type Primaries,
 } from "../color.ts"
+import { onScreen, stored } from "./onScreen.ts"
 import { profileForPixels } from "./profile.ts"
 import type { Loss } from "./protocol.ts"
 
@@ -58,10 +59,6 @@ const primariesIn = (data: Uint8Array): Primaries | undefined => {
 const areUsual = (points: Primaries): boolean =>
   points.flat().every((value, at) => Math.abs(value - (srgbPrimaries.flat()[at] ?? 0)) < 0.001)
 
-/** How screens store an amount of light. */
-const stored = (light: number): number =>
-  light <= 0.003_130_8 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055
-
 const linear = 8
 
 const exponentIn = (data: Uint8Array): number | undefined => {
@@ -110,4 +107,10 @@ export const colorsOf = async (
   if (points === undefined) return { tone: (value) => value ** (exponent / 2.2), losses: [] }
   const profile = areUsual(points) ? undefined : screenProfile(points, srgb)
   return { profile, tone: (value) => stored(value ** exponent), losses: [] }
+}
+
+/** The same for pixels that are read, so that what mixes them or makes a JPG of them does it well. */
+export const colorsForPixels = async (...from: Parameters<typeof colorsOf>): Promise<Colors> => {
+  const colors = await colorsOf(...from)
+  return colors.profile && !colors.tone ? { ...colors, ...onScreen(colors.profile) } : colors
 }

@@ -1,6 +1,6 @@
 import encode, { init } from "@jsquash/jpeg/encode.js"
 
-import { rowsOf, type Picture } from "./picture.ts"
+import { flatten, rowsOf, type Picture } from "./picture.ts"
 import { Refusal, type Loss, type Output } from "./protocol.ts"
 
 /** Hard to tell from the original, at about half the size of the highest setting. */
@@ -86,21 +86,6 @@ export const dress = (
     ],
     { type: "image/jpeg" },
   )
-}
-
-/** Lays pixels on white, in place, and says whether any let it through. */
-export const flatten = (pixels: Uint8ClampedArray): boolean => {
-  let seen = false
-  for (let at = 0; at < pixels.length; at += 4) {
-    const alpha = pixels[at + 3] ?? 255
-    if (alpha === 255) continue
-    seen = true
-    for (let channel = at; channel < at + 3; channel += 1) {
-      pixels[channel] = ((pixels[channel] ?? 0) * alpha + 255 * (255 - alpha)) / 255
-    }
-    pixels[at + 3] = 255
-  }
-  return seen
 }
 
 /** Solid colors that differ from pixel to pixel, so that no made-up answer matches them by chance. */

@@ -12,6 +12,12 @@ export type Picture = {
   details?: Uint8Array<ArrayBuffer>
 }
 
+/** How many rows are worked on at a time, so that a big photo isn't in memory once more. */
+export const strip = 256
+
+/** Takes a picture from the top, `strip` rows at a time. It may change them, and doesn't keep them. */
+export type Taker = { add: (rows: Uint8ClampedArray<ArrayBuffer>, top: number) => void }
+
 /** More takes 400 MB and as much again for the result, which few phones have to give. */
 export const mostPixels = 100_000_000
 
@@ -28,6 +34,21 @@ export const rowsOf = (
     result.set(pixels.subarray(start, start + width * 4), row * width * 4)
   }
   return result
+}
+
+/** Lays pixels on white, in place, and says whether any let it through. */
+export const flatten = (pixels: Uint8ClampedArray): boolean => {
+  let seen = false
+  for (let at = 0; at < pixels.length; at += 4) {
+    const alpha = pixels[at + 3] ?? 255
+    if (alpha === 255) continue
+    seen = true
+    for (let channel = at; channel < at + 3; channel += 1) {
+      pixels[channel] = ((pixels[channel] ?? 0) * alpha + 255 * (255 - alpha)) / 255
+    }
+    pixels[at + 3] = 255
+  }
+  return seen
 }
 
 /** The profile, if it is for red, green and blue. One for gray or print would spoil the colors. */

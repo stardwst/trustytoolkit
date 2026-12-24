@@ -212,6 +212,9 @@ catalogs:
     react-dom:
       specifier: ^19.3.1
       version: 19.3.1
+    sharp:
+      specifier: ^0.35.6
+      version: 0.35.6
     tailwindcss:
       specifier: ^4.3.5
       version: 4.3.5
@@ -406,6 +409,9 @@ importers:
       astro:
         specifier: 'catalog:'
         version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      sharp:
+        specifier: 'catalog:'
+        version: 0.35.6(@types/node@26.6.12)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -9197,7 +9203,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.6.12
-    optional: true
 
   shiki@4.7.0:
     dependencies:
