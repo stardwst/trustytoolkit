@@ -1,3 +1,6 @@
+import { isLacking } from "@trustytoolkit/utils/browser"
+
+import { isWhole } from "../clean/formats/png.ts"
 import { pngChunks, startsWith, type Chunk } from "../inspect.ts"
 import { orientationIn, upright } from "../metadata.ts"
 import {
@@ -211,6 +214,9 @@ export const streamPng = async <Made extends Taker>(
   const { width, height, type } = header
   const orientation = orientationIn(bytes, "png")
   const made = start(orientation > 4 ? { width: height, height: width } : { width, height })
+  // The rows alone don't tell whether the sum behind them is right, and browsers mind it differently.
+  // A browser that can't unpack anything gets as far as that, and the page then says so.
+  if (!isLacking("DecompressionStream") && !(await isWhole(bytes))) throw new Refusal("damaged")
 
   if (header.interlaced || orientation !== upright) {
     const { picture, losses } = await decodePng(bytes)

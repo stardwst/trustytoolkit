@@ -52,6 +52,24 @@ describe("streamPng", () => {
     await expectSame(new Uint8Array(readFileSync(new URL(name, folder))))
   })
 
+  context("when the sum behind the pixels is wrong or missing", () => {
+    it("refuses the PNG, also a large one whose rows all come before that", async () => {
+      const [width, height] = [900, 1200]
+      const row = width * 3 + 1
+      const packed = await deflate(
+        Array.from({ length: height * row }, (_, at) => (at % row === 0 ? 0 : (at * at * 7) % 251)),
+      )
+      const wrong = packed.slice()
+      wrong[wrong.length - 1]! ^= 255
+      const read = (data: Uint8Array) => streamPng(png({ width, height }, [], data), collect)
+      expect((await read(packed)).made.size).toEqual({ width, height })
+      for (const data of [wrong, packed.slice(0, -4)]) {
+        // oxlint-disable-next-line no-await-in-loop
+        await expect(read(data)).rejects.toMatchObject({ problem: "damaged" })
+      }
+    })
+  })
+
   it("ends with a shorter strip where the height asks for it", async () => {
     expect((await expectSame(await tall(600))).tops).toEqual([0, 256, 512])
     expect((await expectSame(await tall(512))).tops).toEqual([0, 256])
