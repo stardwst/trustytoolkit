@@ -1,12 +1,12 @@
 /** Chromium gets slow with more in a text area: with one long line, and much sooner with many lines. */
 const roomy = { letters: 1_000_000, lines: 10_000 }
 
-export const isLong = (text: string): boolean => {
+export const isLong = (text: string, most: number = roomy.lines): boolean => {
   if (text.length > roomy.letters) return true
   let lines = 1
   for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) {
     lines += 1
-    if (lines > roomy.lines) return true
+    if (lines > most) return true
   }
   return false
 }
