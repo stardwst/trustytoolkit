@@ -2,16 +2,24 @@ import { rm, writeFile } from "node:fs/promises"
 
 import type { Page } from "@playwright/test"
 
+import { oddHidden } from "../../image/src/clean/odd.ts"
 import {
   add,
+  bright,
+  broken,
   button,
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
+  expectVeilNotice,
   fromPhone,
   look,
   namesIn,
+  owner,
   place,
+  seeThroughWebp,
+  telling,
   turnedPng,
   turnedWebp,
 } from "./images.ts"
@@ -22,6 +30,37 @@ const field = (page: Page, name: string) => page.getByRole("textbox", { name, ex
 describe("Resize Image", () => {
   it.beforeEach(async ({ page }) => {
     await openTool(page, "/resize-image")
+  })
+
+  context("when a WebP with see-through parts keeps its size", () => {
+    it("says that colors can still be under them", anyScreen, async ({ page }) => {
+      const logo = seeThroughWebp()
+      const { width } = await look(page, logo)
+      await add(page, logo)
+      await field(page, "Width").fill(String(width))
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expectVeilNotice(page)
+    })
+  })
+
+  context("when an image has more colors than usual", () => {
+    it("says that they are gone, unless it keeps its size", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("An image had more colors than usual.")
+      const found = oddHidden.find(
+        ([what]) => what === "letters under see-through parts of colors with 16 bits",
+      )
+      const buffer = Buffer.from(found?.[1] ?? [])
+      await add(page, { name: "deep.png", mimeType: "image/png", buffer })
+      await field(page, "Width").fill("32")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await field(page, "Width").fill("16")
+      await button(page, "Resize images").click()
+      await expect(notice).toBeVisible()
+      await expectAccessible()
+    })
   })
 
   context("when a person sets one side", () => {
@@ -53,6 +92,36 @@ describe("Resize Image", () => {
     })
   })
 
+  context("when an image keeps its size, and says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", anyScreen, async ({ page }) => {
+      const photo = await telling()
+      await add(page, photo)
+      await expect(page.getByText("48 × 32 pixels")).toBeVisible()
+      await field(page, "Width").fill("48")
+      await button(page, "Resize images").click()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", anyScreen, async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await add(page, await telling())
+      await expect(page.getByText("48 × 32 pixels")).toBeVisible()
+      await field(page, "Width").fill("24")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, await bright())
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
+    })
+  })
+
   context("when a WebP only says how to turn it", () => {
     it("hands it over upright, also at the size that it has", anyScreen, async ({ page }) => {
       const size = { width: 320, height: 200, quality: 0.1 }
@@ -78,6 +147,23 @@ describe("Resize Image", () => {
       expect([picture.width, picture.height]).toEqual([100, 160])
       expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
       expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when a damaged photo keeps its size", () => {
+    it("says that it was saved anew", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("The file was damaged, so the picture was saved anew.")
+      const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
+      await add(page, photo)
+      await field(page, "Width").fill("320")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, { ...broken(photo), name: "b.jpg" })
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
+      await expectAccessible()
     })
   })
 

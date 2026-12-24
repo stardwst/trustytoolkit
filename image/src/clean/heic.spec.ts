@@ -4,10 +4,9 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { find, four, join, latin, two, type Bytes } from "./bytes.ts"
 import { readAll } from "./exiftool.ts"
-import { types } from "./findings.ts"
 import { exif, isIn, plainHeic, plainJpeg, profile, secret, xmp } from "./fixtures.ts"
 import { cleanSetup } from "./formats/hevc.ts"
-import { clean } from "./photo.ts"
+import { cleanPhoto } from "./photo.ts"
 
 const box = (type: string, ...data: (Uint8Array | string)[]): Bytes => {
   const content = join(...data.map((part) => (typeof part === "string" ? latin(part) : part)))
@@ -114,6 +113,8 @@ type Extra = {
   links?: Bytes[]
   between?: string
   after?: Uint8Array[]
+  /** The compressed picture of the second tile. */
+  tile?: Uint8Array
   /** The width, height, and how far its middle is moved to the right and down. */
   crop?: number[]
 }
@@ -124,11 +125,12 @@ const heic = ({
   links: others = [],
   between = "",
   after = [],
+  tile = red,
   crop,
 }: Extra = {}) => {
   const clap = crop && box("clap", ...crop.flatMap((value) => [four(value), four(1)]))
   const all = clap ? [...properties.slice(0, -1), clap] : properties
-  const items = [...picture, ...more]
+  const items = [...picture.with(1, { ...picture[1], type: "hvc1", data: tile }), ...more]
   const start = box("ftyp", "heic\0\0\0\0mif1heic")
   const inner = (offset: number): Bytes => {
     const next = { inside: 0, outside: offset }
@@ -226,22 +228,24 @@ const full = heic({
 
 describe("a HEIC with all that can be hidden in one", () => {
   it("only has its main picture afterwards", async () => {
-    const { bytes, found } = await clean(full)
-    // All there is to say about any photo, apart from the few that this one doesn't have.
-    const without = new Set(["zone", "host", "lens", "id", "software", "history", "settings"])
-    expect(found.map(({ type }) => type)).toEqual(types.filter((type) => !without.has(type)))
+    const { bytes, removed } = await cleanPhoto(full)
+    // All kinds that a file can have, apart from those that only a JPG or PNG has.
+    expect([...new Set(removed.map(({ kind }) => kind))].toSorted()).toEqual([
+      ..."comment credentials depth exif gain leftover other picture profile".split(" "),
+      ..."thumbnail video xmp".split(" "),
+    ])
     expect(isIn(bytes, secret)).toBe(false)
     expect(isIn(bytes, "Zq7H")).toBe(false)
-    expect((await clean(bytes)).bytes).toEqual(bytes)
-    expect((await clean(bytes)).found).toEqual([])
+    expect((await cleanPhoto(bytes)).bytes).toEqual(bytes)
+    expect((await cleanPhoto(bytes)).removed).toEqual([])
   })
 
   it("is the same as one that never had it", async () => {
-    expect((await clean(full)).bytes).toEqual((await clean(heic())).bytes)
+    expect((await cleanPhoto(full)).bytes).toEqual((await cleanPhoto(heic())).bytes)
   })
 
   it("looks the same to a decoder: turned, with its tiles and see-through parts", async () => {
-    const { bytes } = await clean(full)
+    const { bytes } = await cleanPhoto(full)
     const [[before], after] = [await decode(full), await decode(bytes)]
     expect(before).toMatchObject({ width: 64, height: 128 })
     expect(after).toHaveLength(1)
@@ -251,7 +255,7 @@ describe("a HEIC with all that can be hidden in one", () => {
   })
 
   it("has nothing that ExifTool would find", async () => {
-    const [before = {}, after = {}] = readAll("heic", full, (await clean(full)).bytes)
+    const [before = {}, after = {}] = readAll("heic", full, (await cleanPhoto(full)).bytes)
     const isKnown = (name: string) => /^(File|QuickTime|Meta|ICC-header|ICC_Profile):/.test(name)
     expect(Object.keys(before).every(isKnown)).toBe(false)
     expect(Object.keys(after).every(isKnown)).toBe(true)
@@ -261,7 +265,7 @@ describe("a HEIC with all that can be hidden in one", () => {
 
 describe("a HEIC that moves", () => {
   it("is refused, as only its first picture would be left", async () => {
-    await expect(clean(join(plainHeic, box("moov", secret)))).rejects.toThrow("animated")
+    await expect(cleanPhoto(join(plainHeic, box("moov", secret)))).rejects.toThrow("animated")
   })
 })
 
@@ -272,7 +276,7 @@ describe("a HEIC that says it needs something unknown", () => {
       // The mark that a property is essential, on the unknown one of the third item.
       const row = join(two(3), Uint8Array.of(5, 3, 132, 5, 9, 10))
       photo[find(photo, String.fromCharCode(...row)) + row.length - 1] = 128 | 10
-      await expect(clean(photo)).rejects.toThrow("damaged")
+      await expect(cleanPhoto(photo)).rejects.toThrow("damaged")
     })
   })
 })
@@ -291,8 +295,19 @@ const free = (value: number): [number, number] => {
   return [value + 1, size * 2 - 1]
 }
 
+describe("a HEIC that is partly see-through", () => {
+  it("is said to be, as the whole picture can still be under it", async () => {
+    expect((await cleanPhoto(heic())).kept.veiled).toBe(true)
+    // One for something else, such as extra brightness, isn't meant.
+    const other = heic()
+    const at = find(other, "urn:mpeg:hevc:2015:auxid:1")
+    other[at + 25] = "2".codePointAt(0) ?? 0
+    expect((await cleanPhoto(other)).kept.veiled).toBe(false)
+  })
+})
+
 describe("a HEIC of which only a part shows", () => {
-  const isCropped = async (photo: Uint8Array) => (await clean(photo)).kept.cropped
+  const isCropped = async (photo: Uint8Array) => (await cleanPhoto(photo)).kept.cropped
 
   it("is said to be cropped if its size is cut at the left or the top, or by much", async () => {
     expect(await isCropped(heic())).toBe(false)
@@ -327,5 +342,13 @@ describe("a HEIC of which only a part shows", () => {
     const result = cleanSetup(join(setup.subarray(0, 22), only))
     expect(result.cut).toEqual({ left: 6, right: 80, top: 10, bottom: 12 })
     expect(result.found).toBe(false)
+  })
+})
+
+describe("what follows the last pixel inside the compressed picture of a HEIC", () => {
+  it("isn't noticed, as the product document says", async () => {
+    const tile = join(four(red.length - 4 + secret.length), red.subarray(4), latin(secret))
+    const { bytes } = await cleanPhoto(heic({ tile }))
+    expect(isIn(bytes, secret)).toBe(true)
   })
 })

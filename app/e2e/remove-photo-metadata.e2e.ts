@@ -5,11 +5,15 @@ import type { Page } from "@playwright/test"
 import {
   add,
   button,
+  damaged,
   download,
   draw,
+  erased,
   expectNothingSent,
+  expectVeilNotice,
   look,
   namesIn,
+  seeThroughWebp,
   turnedPng,
   turnedWebp,
   type Upload,
@@ -19,9 +23,7 @@ import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 const fixture = async (name: string, mimeType = "image/jpeg"): Promise<Upload> => ({
   name,
   mimeType,
-  buffer: await readFile(
-    new URL(`../../tools/remove-photo-metadata/fixtures/${name}`, import.meta.url),
-  ),
+  buffer: await readFile(new URL(`../../image/fixtures/${name}`, import.meta.url)),
 })
 
 /** A phone on its side took it, and noted the place, the date, its name and its serial number. */
@@ -29,10 +31,6 @@ const phone = await fixture("phone.jpg")
 const screen = await fixture("screen.jpg")
 const plain = await fixture("plain.jpg")
 const heic = await fixture("phone.heic", "image/heic")
-
-/** One byte among its pixels is wrong, so that a browser shows only a part of it. */
-const damaged = await fixture("restarts.jpg")
-damaged.buffer[damaged.buffer.length - 300] = 0xff
 
 /** Is in the phone's name, serial number and notes. */
 const secret = "Zq7Hidden"
@@ -203,6 +201,27 @@ describe("Remove Photo Metadata", () => {
     })
   })
 
+  context("when colors are hidden under see-through parts", () => {
+    it("takes them out of a PNG, which looks the same", async ({ page, expectAccessible }) => {
+      const before = erased()
+      await add(page, before)
+      await expect(page.getByText("Colors hidden under see-through parts: yes")).toBeVisible()
+      await cleanAll(page)
+      const after = await download(page)
+      expect(await pixels(page, after)).toEqual(await pixels(page, before))
+      expect(after.buffer.equals(before.buffer)).toBe(false)
+      await expect(page.getByText("Colors can still be under them")).toHaveCount(0)
+      await expectAccessible()
+    })
+
+    it("says that they can still be in a WebP", async ({ page, expectAccessible }) => {
+      await add(page, seeThroughWebp())
+      await cleanAll(page)
+      await expectVeilNotice(page)
+      await expectAccessible()
+    })
+  })
+
   context("when a file's name has a date in it", () => {
     it("says that the name stays", anyScreen, async ({ page }) => {
       await add(page, { ...phone, name: "IMG_20240503_140509.jpg" })
@@ -217,7 +236,7 @@ describe("Remove Photo Metadata", () => {
         phone,
         { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not a photo") },
         { ...plain, name: "cut.jpg", buffer: plain.buffer.subarray(0, 900) },
-        { ...damaged, name: "damaged.jpg" },
+        await damaged(),
         { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
       )
       await expect(page.getByText("fake.png isn't a JPG, PNG, WebP or HEIC photo.")).toBeVisible()

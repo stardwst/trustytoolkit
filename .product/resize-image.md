@@ -50,7 +50,14 @@ Many sites that offer it want the photo uploaded first.
 - Quality stays high. An image that already has the new size isn't compressed again. The exception
   is a PNG or WebP that only says how to turn it, which not every browser follows: it is written anew
   to turn it, and its file can get larger.
-- What is noted in the file is left out, such as where and when a photo was taken.
+- Colors under see-through parts are taken out of a PNG, as they can be what somebody erased. They can
+  still be in a WebP that is handed back as it came. The page says so and links to WebP to PNG.
+- A PNG that is damaged is refused, as browsers show different parts of it. The same goes for a JPG or
+  WebP if they show it in different ways.
+- Any other damaged JPG or WebP that already has the new size and still opens is saved anew too if its
+  notes can't be taken out, and the page says so.
+- What is noted in the file is left out, such as where and when a photo was taken, or whose screen its
+  colors are for. The colors stay.
 
 ### Privacy
 
@@ -64,7 +71,9 @@ Many sites that offer it want the photo uploaded first.
 - A PNG with a list of at most 256 colors stays one where it can. It is saved with full color, and
   so in a larger file, if the list would lose too much or the new size has more than 16,777,216
   pixels.
-- Colors beyond the usual range of screens, and extra brightness for HDR screens, are lost.
+- Colors beyond the usual range of screens are lost, and so are more than 8 bits for each. The page says
+  so. The extra brightness that phones store for HDR screens is lost too, and the page says so when a
+  photo had it.
 - The resolution for printing (DPI) isn't kept. It changes no pixel, but some forms ask for it.
 - A very large photo takes several seconds and may be too much for a phone with little memory. The
   page then says that it couldn't be resized.

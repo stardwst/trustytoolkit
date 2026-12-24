@@ -4,7 +4,7 @@ import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { four, join, latin, two, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
-import { inspect } from "./photo.ts"
+import { look } from "./photo.ts"
 
 const { segment, pngChunk, webpChunk } = make
 
@@ -128,7 +128,7 @@ describe("a file that is made to take long", () => {
     async (_, photo) => {
       const bytes = photo()
       const start = performance.now()
-      await inspect(bytes).catch((error: Error) => expect(error.message).toContain("damaged"))
+      await look(bytes).catch((error: Error) => expect(error.message).toContain("damaged"))
       // They take well below a second. The rest is for a busy computer.
       expect(performance.now() - start).toBeLessThan(5000)
     },

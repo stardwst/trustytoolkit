@@ -547,7 +547,13 @@ export const splitHeic = (bytes: Uint8Array): Split => {
     parts: [start, metaFor(before), four(amount + 8), latin("mdat"), ...outside],
     removed,
     // It is turned by one of its properties, which isn't a note, so there is nothing to say.
-    kept: { turned: false, colors, resolution: false, cropped: isCropped(cut) },
+    kept: {
+      turned: false,
+      colors,
+      resolution: false,
+      cropped: isCropped(cut),
+      veiled: transparent.size > 0,
+    },
   }
 }
 

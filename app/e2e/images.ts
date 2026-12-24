@@ -3,6 +3,8 @@ import { crc32 } from "node:zlib"
 
 import type { Locator, Page } from "@playwright/test"
 
+import { transparent } from "../../image/src/clean/fixtures.ts"
+import { oddHidden, unclear } from "../../image/src/clean/odd.ts"
 import { expect } from "./test.ts"
 
 export type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -110,6 +112,102 @@ export const turnedWebp = ({ buffer, ...file }: Upload): Upload => {
   return { ...file, buffer: riffChunk("RIFF", Buffer.concat([Buffer.from("WEBP"), parts, exif])) }
 }
 
+/** Is in the name, model and serial number of the screen below, once for each. */
+export const owner = "Zq7Hidden"
+
+/**
+ * A small JPG that says more than its picture in the parts that the picture needs: whose screen its
+ * colors are for, and something behind its last pixel.
+ */
+export const telling = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/screen.jpg", import.meta.url))
+  return {
+    name: "screen.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.concat([buffer.subarray(0, -2), Buffer.from(owner), buffer.subarray(-2)]),
+  }
+}
+
+/** A photo from a phone that stores extra brightness for HDR screens, as a second picture. */
+export const bright = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/plain.jpg", import.meta.url))
+  const note = Buffer.from(
+    'http://ns.adobe.com/xap/1.0/\0<x hdrgm:Version="1.0" hdrgm:GainMapMax="2"/>',
+  )
+  const head = Buffer.from([0xff, 0xe1, 0, note.length + 2])
+  const second = Buffer.concat([buffer.subarray(0, 2), head, note, buffer.subarray(2)])
+  return { name: "bright.jpg", mimeType: "image/jpeg", buffer: Buffer.concat([buffer, second]) }
+}
+
+/** A JPG with one wrong byte among its pixels, so that nobody can tell what belongs to them. */
+export const damaged = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/restarts.jpg", import.meta.url))
+  buffer[buffer.length - 300] = 0xff
+  return { name: "damaged.jpg", mimeType: "image/jpeg", buffer }
+}
+
+const oddOne = (
+  rows: readonly (readonly [what: string, file: Uint8Array, ...rest: unknown[]])[],
+  name: string,
+) => {
+  const found = rows.find(([what]) => what === name)
+  if (found === undefined) throw new Error(`There is no ${name}.`)
+  return Buffer.from(found[1])
+}
+
+/** A PNG with letters for the colors of the pixels that nobody can see. */
+export const erased = (): Upload => ({
+  name: "erased.png",
+  mimeType: "image/png",
+  buffer: oddOne(oddHidden, "letters under see-through parts of colors with 8 bits"),
+})
+
+/** Two PNGs with a wrong sum, or none, behind their pixels. Browsers show different parts of them. */
+export const unsound = (): Upload[] =>
+  [
+    ["missing.png", "a PNG without a sum behind its packed pixels"],
+    ["wrong.png", "a PNG with a wrong sum behind its packed pixels"],
+  ].map(([name = "", what = ""]) => ({
+    name,
+    mimeType: "image/png",
+    buffer: oddOne(unclear, what),
+  }))
+
+/** A WebP that is partly see-through. */
+export const seeThroughWebp = (): Upload => ({
+  name: "logo.webp",
+  mimeType: "image/webp",
+  buffer: Buffer.from(transparent),
+})
+
+/** The link under the notice that colors can still be under the see-through parts of a WebP. */
+export const expectVeilNotice = async (page: Page) => {
+  await expect(page.getByText("Colors can still be under them")).toBeVisible()
+  const link = page.getByRole("link", { name: "WebP to PNG (opens in a new tab)" })
+  await expect(link).toHaveAttribute("href", "/webp-to-png")
+}
+
+/** The same JPG without the last few bytes of its pixels. Browsers still show it. */
+export const broken = ({ buffer, ...file }: Upload): Upload => ({
+  ...file,
+  buffer: Buffer.concat([buffer.subarray(0, -6), buffer.subarray(-2)]),
+})
+
+/**
+ * A WebP so rough that no setting makes it smaller. Its color profile says that it has more parts than
+ * any has, so it can't be cleaned, but browsers show it.
+ */
+export const rough = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/rough.webp", import.meta.url))
+  const parts = withWebpHeader(buffer.subarray(12))
+  parts.writeUInt8(parts.readUInt8(8) | 32, 8)
+  const profile = Buffer.alloc(132 + 101 * 12)
+  profile.writeUInt32BE(101, 128)
+  const [header, picture] = [parts.subarray(0, 18), parts.subarray(18)]
+  const all = Buffer.concat([Buffer.from("WEBP"), header, riffChunk("ICCP", profile), picture])
+  return { name: "rough.webp", mimeType: "image/webp", buffer: riffChunk("RIFF", all) }
+}
+
 export const add = (page: Page, ...files: Upload[]) =>
   page.locator('input[type="file"]').setInputFiles(files)
 
@@ -176,6 +274,15 @@ export const look = async (page: Page, { buffer }: Upload): Promise<Look> => {
       return [...data.subarray(pixel * 4, pixel * 4 + 4)]
     },
   }
+}
+
+/** Fails unless the browser shows both images with the very same colors all over. */
+export const expectSamePicture = async (page: Page, one: Upload, other: Upload): Promise<void> => {
+  const [before, after] = [await look(page, one), await look(page, other)]
+  expect([after.width, after.height]).toEqual([before.width, before.height])
+  const shares = Array.from({ length: 12 }, (_, index) => index / 11)
+  const colorsOf = ({ at }: Look) => shares.flatMap((y) => shares.map((x) => at(x, y)))
+  expect(colorsOf(after)).toEqual(colorsOf(before))
 }
 
 /** The names of the files in a ZIP, from the list at its end. */

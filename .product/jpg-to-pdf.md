@@ -51,7 +51,11 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - Photos are upright, the way they were taken, in every browser and for every kind of image.
 - A JPG goes in as it is, so it loses no quality and keeps its colors. So does a PNG.
 - Where and with which camera a photo was taken stays out of the PDF. So does the short video that
-  some phones add to a photo.
+  some phones add to a photo, and the name or serial number of the screen that its colors are for.
+- A JPG or PNG with something in it that can't be accounted for is drawn anew, so that nothing hidden
+  gets into the PDF. A JPG then loses a little quality, and the page names the file and says that it is
+  damaged. Data that a program left behind the pixels of a PNG is only left out.
+- A PNG whose pixels are damaged is refused, as browsers show different parts of it.
 
 ### Privacy
 
@@ -62,6 +66,7 @@ tools online ask people to upload them, and many make the photos blurry or add a
 
 - What is see-through in an image becomes white, as paper is. The small picture shows it.
 - A PDF can't hold WebP, so a WebP photo is saved again as a JPG of high quality.
+- The extra brightness that phones store for HDR screens isn't in the PDF, as a page can't hold it.
 - Text in a photo stays a picture, which can't be searched or copied.
 - An animated image becomes a still one.
 - Images move one step at a time, which is slow in a long list.

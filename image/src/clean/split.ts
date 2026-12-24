@@ -15,6 +15,8 @@ export type Plain =
   | "date"
   | "depth"
   | "gain"
+  /** Colors under parts that are see-through. */
+  | "hidden"
   | "leftover"
   | "other"
   | "picture"
@@ -36,18 +38,24 @@ export type Kept = {
   resolution: boolean
   /** Only a part of the picture shows, and the rest is still among its pixels. */
   cropped: boolean
+  /** A part is see-through, and its colors can still be under it, where nobody sees them. */
+  veiled: boolean
 }
 
 /**
  * A photo that can't be used. `damaged` is also said of one that is put together in a way that leaves
- * something unaccounted for, as the page never calls a photo clean without knowing all of it.
+ * something unaccounted for, as the page never calls a photo clean without knowing all of it. `device`
+ * is one that is too big to be written anew here.
  */
 export class Refusal extends Error {
-  readonly problem: "format" | "damaged" | "animated"
+  readonly problem: "format" | "damaged" | "animated" | "device"
+  /** Whether browsers show it in different ways, so that none of them can say how it looks. */
+  readonly unclear: boolean
 
-  constructor(problem: Refusal["problem"]) {
+  constructor(problem: Refusal["problem"], { unclear = false } = {}) {
     super(`The photo can't be used: ${problem}.`)
     this.problem = problem
+    this.unclear = unclear
   }
 }
 

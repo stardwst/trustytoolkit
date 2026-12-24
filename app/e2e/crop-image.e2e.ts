@@ -2,13 +2,20 @@ import type { Locator, Page } from "@playwright/test"
 
 import {
   add,
+  bright,
+  broken,
   button,
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
+  expectVeilNotice,
   fromPhone,
   look,
+  owner,
   place,
+  seeThroughWebp,
+  telling,
   turnedPng,
   turnedWebp,
   type Upload,
@@ -275,6 +282,83 @@ describe("Crop Image", () => {
       await field(page, "Width").fill("300")
       await expect(page.getByText("Enter a whole number")).toHaveCount(0)
       await expect(button(page, "Crop image")).toBeEnabled()
+    })
+  })
+
+  context("when all of an image is kept, and it says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", anyScreen, async ({ page }) => {
+      const photo = await telling()
+      await open(page, photo)
+      await field(page, "From the left").fill("0")
+      await field(page, "From the top").fill("0")
+      await field(page, "Width").fill("48")
+      await field(page, "Height").fill("32")
+      await button(page, "Crop image").click()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", anyScreen, async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await open(page, await telling())
+      await crop(page)
+      await expect(notice).toHaveCount(0)
+      await open(page, await bright())
+      await crop(page)
+      await expect(notice).toBeVisible()
+    })
+  })
+
+  context("when all of a damaged photo is kept", () => {
+    it("says that it was saved anew", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("The file was damaged, so the picture was saved anew")
+      const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
+      const keepAll = async (file: Upload) => {
+        await open(page, file)
+        for (const [name, value] of [
+          ["From the left", "0"],
+          ["From the top", "0"],
+          ["Width", "320"],
+          ["Height", "200"],
+        ] as const) {
+          // oxlint-disable-next-line no-await-in-loop
+          await field(page, name).fill(value)
+        }
+        await field(page, "Height").press("Enter")
+        expect(await numbers(page)).toEqual([320, 200, 0, 0])
+        await crop(page)
+      }
+      await keepAll(photo)
+      await expect(notice).toHaveCount(0)
+      await keepAll(broken(photo))
+      await expect(notice).toBeVisible()
+      await expectAccessible()
+    })
+  })
+
+  context("when all of a WebP with see-through parts is kept", () => {
+    it("says that colors can still be under them", async ({ page, expectAccessible }) => {
+      const logo = seeThroughWebp()
+      const { width, height } = await look(page, logo)
+      await open(page, logo)
+      for (const [name, value] of [
+        ["From the left", 0],
+        ["From the top", 0],
+        ["Width", width],
+        ["Height", height],
+      ] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        await field(page, name).fill(String(value))
+      }
+      await field(page, "Height").press("Enter")
+      expect(await numbers(page)).toEqual([width, height, 0, 0])
+      await crop(page)
+      await expectVeilNotice(page)
+      await expectAccessible()
     })
   })
 

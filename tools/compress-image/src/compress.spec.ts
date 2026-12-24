@@ -36,6 +36,19 @@ describe("compress", () => {
     expect(sizes).toEqual([8500, 7500, 5500])
   })
 
+  context("when browsers don't agree on what is see-through in a PNG", () => {
+    it("only packs it, and loses colors only for a limit", async () => {
+      const unclear = { ...image(graphic, 20_000), unclear: true }
+      for (const strength of ["light", "balanced", "strong"] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(unclear, { strength }, tools(0.9))
+        expect(result).toMatchObject({ kept: true, blob: { size: 18_000 } })
+      }
+      const { kept } = await compress(unclear, { limit: 6000 }, tools(0.9))
+      expect(kept).toBe(false)
+    })
+  })
+
   context("when a lower quality makes a tiny file larger", () => {
     it("never lets a stronger setting give a larger file", async () => {
       const contrary: Tools = {
@@ -144,6 +157,40 @@ describe("compress", () => {
     it("loses only as many as a list needs, if that gets it under the limit", async () => {
       const result = await compress(large, { limit: 20_000 }, limited)
       expect(result).toMatchObject({ width: 5016, height: 3344, fits: true, kept: false })
+    })
+  })
+
+  context("when the original is damaged and can't be handed back", () => {
+    const damaged = (size: number, kind = photo) => ({ ...image(kind, size), damaged: true })
+
+    it("takes any smaller file, if need be with a stronger setting", async () => {
+      const results = await Promise.all(
+        [8600, 8000, 6000].flatMap((size) =>
+          [{ strength: "light" } as const, { limit: 50_000 }].map((goal) =>
+            compress(damaged(size), goal, tools()),
+          ),
+        ),
+      )
+      expect(results.map(({ blob, kept }) => [blob.size, kept])).toEqual([
+        [8500, false],
+        [8500, false],
+        [7500, false],
+        [7500, false],
+        [5500, false],
+        [5500, false],
+      ])
+    })
+
+    it("tells if there is none", async () => {
+      for (const goal of [{ strength: "light" }, { limit: 50_000 }] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        expect((await compress(damaged(5000), goal, tools())).kept).toBe(true)
+      }
+    })
+
+    it("writes a PNG anew, which costs it nothing", async () => {
+      const result = await compress(damaged(3000, graphic), { strength: "light" }, tools())
+      expect(result.kept).toBe(false)
     })
   })
 

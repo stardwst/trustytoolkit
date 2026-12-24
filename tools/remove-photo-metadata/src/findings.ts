@@ -1,6 +1,6 @@
-import { find, text, viewOf } from "./bytes.ts"
-import { readExif, thumbnailIn, type Entry } from "./exif.ts"
-import type { Piece, Plain } from "./split.ts"
+import { find, text, viewOf } from "@trustytoolkit/image/clean/bytes"
+import { readExif, thumbnailIn, type Entry } from "@trustytoolkit/image/clean/exif"
+import type { Piece, Plain } from "@trustytoolkit/image/clean/split"
 
 /** What people get to know about a photo, in the order in which they see it. */
 export const types = [
@@ -24,6 +24,7 @@ export const types = [
   "picture",
   "video",
   "depth",
+  "hidden",
   "gain",
   "leftover",
   "other",
@@ -359,7 +360,7 @@ const fromPicture = (bytes: Uint8Array): Hint[] => {
     if (marker === 0xda || marker === 0xd9) break
     const end = at + 2 + viewOf(bytes).getUint16(at + 2)
     const data = bytes.subarray(at + 4, end)
-    const isExif = marker === 0xe1 && text(data.subarray(0, 6)) === "Exif\0\0"
+    const isExif = marker === 0xe1 && text(data.subarray(0, 5)) === "Exif\0"
     if (isExif) hints.push(...fromExif(data, true))
     else if (marker === 0xe1) hints.push(...fromXmp(data))
     else if (marker === 0xed) hints.push(...fromPhotoshop(data))
@@ -375,6 +376,7 @@ const names: Record<Plain, FindingType> = {
   date: "date",
   depth: "depth",
   gain: "gain",
+  hidden: "hidden",
   leftover: "leftover",
   other: "other",
   picture: "picture",
