@@ -21,7 +21,8 @@ const tool = defineTool({
       strength: {
         weak: "Weak: {bits} bits. Fine only where a few wrong guesses lock the account. Make it longer.",
         fair: "Fair: {bits} bits. Enough for guesses on a login page, but maybe not if the site's passwords leak.",
-        strong: "Strong: {bits} bits. Too many to guess, even if the site's passwords leak.",
+        strong:
+          "Strong: {bits} bits. Out of reach for almost anybody, even if the site's passwords leak.",
         ample: "Very strong: {bits} bits. More than anybody can guess. A longer one adds nothing.",
       },
       missing: "The list of words didn't load. Check your connection and reload the page.",
