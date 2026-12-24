@@ -4,6 +4,7 @@ import { downloadZip } from "client-zip"
 import { useEffect, useMemo, useState } from "react"
 
 import { distinct } from "../names.ts"
+import { useUrl } from "../useUrl.ts"
 
 export type Download = { name: string; blob: Blob }
 
@@ -12,13 +13,6 @@ export type DownloadMessages = {
   /** Names a file's own link for screen readers: `Download {file}`. */
   downloadFile: string
   downloadAll: string
-}
-
-/** An address for a file made on this page, for as long as it is shown. */
-const useUrl = (blob: Blob): string => {
-  const url = useMemo(() => URL.createObjectURL(blob), [blob])
-  useEffect(() => () => URL.revokeObjectURL(url), [url])
-  return url
 }
 
 /** One file's own link, for its row in the list. */

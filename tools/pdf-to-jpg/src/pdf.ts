@@ -11,6 +11,7 @@ import {
 
 import { folder } from "./assets.ts"
 import { Canvases, Filters } from "./canvas.ts"
+import { lasting } from "./fonts.ts"
 import { Unloaded, watch, type Parser } from "./parser.ts"
 // The linter looks for a default export in the file itself, but Vite adds it.
 // oxlint-disable-next-line import/default
@@ -87,7 +88,7 @@ const load = async (file: Blob) => {
     // The same standard fonts everywhere. Which ones a device has differs a lot.
     useSystemFonts: false,
     // This is a worker, which has fonts but no document.
-    ownerDocument: globalThis as unknown as HTMLDocument,
+    ownerDocument: { fonts: lasting } as unknown as HTMLDocument,
     CanvasFactory: Canvases,
     FilterFactory: Filters,
     verbosity: VerbosityLevel.ERRORS,

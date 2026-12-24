@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import {
   drawObject,
   PDFDocument,
+  PDFName,
   popGraphicsState,
   pushGraphicsState,
   scale,
@@ -30,6 +31,43 @@ const pdf = async (
     doc.addPage(size).drawText(`Page ${index + 1}`, { x: 50, y: size[1] / 2, size: 60, font }),
   )
   if (protection) await doc.encrypt(protection)
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
+}
+
+/** A PDF with a font of its own. Whichever it is, the PDF calls it the same. */
+const lettered = async (name: string, font: string): Promise<Upload> => {
+  const doc = await PDFDocument.create()
+  const { context: objects } = doc
+  const path = `../../utils/fonts/liberation-sans/LiberationSans-${font}.ttf`
+  const program = objects.flateStream(await readFile(new URL(path, import.meta.url)))
+  const entry = objects.obj({
+    Type: "Font",
+    Subtype: "TrueType",
+    BaseFont: "AAAAAA+Letters",
+    Encoding: "WinAnsiEncoding",
+    FirstChar: 32,
+    LastChar: 126,
+    Widths: Array.from({ length: 95 }, () => 700),
+    FontDescriptor: objects.register(
+      objects.obj({
+        Type: "FontDescriptor",
+        FontName: "AAAAAA+Letters",
+        Flags: 32,
+        FontBBox: [-500, -300, 1200, 1000],
+        ItalicAngle: 0,
+        Ascent: 905,
+        Descent: -212,
+        CapHeight: 729,
+        StemV: 80,
+        FontFile2: objects.register(program),
+      }),
+    ),
+  })
+  const sheet = doc.addPage([400, 200])
+  sheet.node.setFontDictionary(PDFName.of("F1"), objects.register(entry))
+  sheet.node.addContentStream(
+    objects.register(objects.stream("BT /F1 60 Tf 30 80 Td (Rgaf&) Tj ET")),
+  )
   return { name, mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
 }
 
@@ -222,6 +260,44 @@ describe("PDF to JPG", () => {
       expect(file.suggestedFilename()).toBe("scan.jpg")
       expect(sent).toEqual([])
       expect(await look(page, file)).toMatchObject({ width: 1240, height: 1754 })
+    })
+  })
+
+  context("when a PDF has been converted, and somebody leaves the page", () => {
+    // Taking a font out of a worker can crash the tab in WebKit once the worker ends.
+    it("still has the fonts of the PDF, so that the tab survives", async ({ page }) => {
+      await add(page, await pdf("scan.pdf", [a4]))
+      await button(page, "Convert to JPG").click()
+      await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
+      const sizes = await Promise.all(
+        page
+          .workers()
+          .map((worker) => worker.evaluate(() => Reflect.get(globalThis, "fonts")?.size)),
+      )
+      expect(Math.max(...sizes)).toBeGreaterThan(0)
+      await page.reload()
+      await expect(page.getByText("scan.pdf")).toHaveCount(0)
+    })
+  })
+
+  context("when two PDFs call different fonts the same", () => {
+    it("draws each with its own, although the first one's stays", async ({ page }) => {
+      const files = [await lettered("a.pdf", "Regular"), await lettered("b.pdf", "BoldItalic")]
+      const convert = async (file?: Upload) => {
+        if (file) await add(page, file)
+        await button(page, "Convert to JPG").click()
+        const [saved] = await Promise.all([
+          page.waitForEvent("download"),
+          page.getByRole("link", { name: "Download" }).click(),
+        ])
+        return readFile(await saved.path())
+      }
+      const first = await convert(files[0])
+      const second = await convert(files[1])
+      expect(second.equals(first)).toBe(false)
+
+      await openTool(page, "/pdf-to-jpg")
+      expect((await convert(files[1])).equals(second)).toBe(true)
     })
   })
 

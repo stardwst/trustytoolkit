@@ -3,7 +3,7 @@ import { turning } from "@trustytoolkit/image/pixels"
 
 import { filterRows } from "./filter.ts"
 import { readJpeg } from "./jpeg.ts"
-import { uprightSize, type Bytes, type Format, type Orientation, type Picture } from "./picture.ts"
+import { uprightSize, type Bytes, type Format, type Picture } from "./picture.ts"
 
 /** An image file with what is known about it. */
 export type Source = { file: Blob; bytes: Bytes; format: Exclude<Format, "heic"> }
@@ -74,7 +74,7 @@ const asRows = async (image: ImageBitmap): Promise<Picture> => {
 /** The browser's own picture of an image, and how it is still to be turned. */
 const decode = async ({ file, bytes, format }: Source) => {
   const { bitmap, orientation } = await decodeAsStored(file, bytes, format)
-  return { image: bitmap, orientation: orientation as Orientation }
+  return { image: bitmap, orientation }
 }
 
 /**

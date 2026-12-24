@@ -153,21 +153,27 @@ type Look = {
 
 /** Opens an image as the browser shows it. */
 export const look = async (page: Page, { buffer }: Upload): Promise<Look> => {
-  const { width, height, data } = await page.evaluate(async (text) => {
-    const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+  const { width, height, text } = await page.evaluate(async (file) => {
+    const bytes = Uint8Array.from(atob(file), (char) => char.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes]))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const brush = canvas.getContext("2d")!
     brush.drawImage(bitmap, 0, 0)
     const pixels = brush.getImageData(0, 0, bitmap.width, bitmap.height)
-    return { width: bitmap.width, height: bitmap.height, data: [...pixels.data] }
+    // Playwright packs a list number by number, which takes seconds for a million of them.
+    const reader = new FileReader()
+    const loaded = new Promise((resolve) => reader.addEventListener("load", resolve))
+    reader.readAsDataURL(new Blob([pixels.data]))
+    await loaded
+    return { width: bitmap.width, height: bitmap.height, text: String(reader.result) }
   }, buffer.toString("base64"))
+  const data = Buffer.from(text.slice(text.indexOf(",") + 1), "base64")
   return {
     width,
     height,
     at: (x, y) => {
       const pixel = Math.floor(y * (height - 1)) * width + Math.floor(x * (width - 1))
-      return data.slice(pixel * 4, pixel * 4 + 4)
+      return [...data.subarray(pixel * 4, pixel * 4 + 4)]
     },
   }
 }
