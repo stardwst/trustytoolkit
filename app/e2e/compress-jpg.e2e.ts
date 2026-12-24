@@ -136,9 +136,14 @@ describe("Compress JPG", () => {
       await add(page, first, second)
       await compress(page)
       await expect(page.getByText("Your JPGs are ready.")).toBeVisible()
-      const numbered = await download(page, "Download same-compressed (2).jpg")
-      expect(numbered.name).toBe("same-compressed (2).jpg")
-      expect((await look(page, numbered)).height).toBe(300)
+      const name = "Download same-compressed (2).jpg"
+      // The name that the page asks for. On Ubuntu 26.04, as on GitHub, WebKit saves the space as an
+      // underscore. A system library does that, libsoup, which Safari doesn't use.
+      await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute(
+        "download",
+        "same-compressed (2).jpg",
+      )
+      expect((await look(page, await download(page, name))).height).toBe(300)
       expect((await download(page, "Download same-compressed.jpg")).name).toBe(
         "same-compressed.jpg",
       )
