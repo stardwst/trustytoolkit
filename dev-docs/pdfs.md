@@ -6,8 +6,8 @@ map for Chinese, Japanese or Korean, or a decoder for JPEG 2000 or JBIG2.
 
 **Every PDF loads the same.** What a PDF needs says something about it, such as its language, and a
 request with a file's name would tell the server. So all of it is one file, `pdf-data.bin`, which each
-tool loads with the first file, whatever that is. `pdf/src/reader/assets.ts` is the only place that
-loads it. `app/e2e/pdf-data.e2e.ts` compares the requests for PDFs that each need another part.
+tool loads with the first file, whatever that is. Only `pdf/src/reader/download.worker.ts` loads it.
+`app/e2e/pdf-data.e2e.ts` compares the requests for PDFs that each need another part.
 
 Keep to this when you change it or add a tool:
 
@@ -20,8 +20,9 @@ Keep to this when you change it or add a tool:
 - Once it has stopped, everybody gets a message and a button, `LoadAgain`, whether or not their PDF needs
   anything. That somebody presses it is something the server sees, like any other thing a person does.
   A message about a page that misses something never has a button.
-- The library belongs to the page, and so does the download, which nothing ends: not a failed page, not
-  another PDF. A worker borrows from it (`pdf/src/reader/lending.ts`). A worker of its own only unpacks.
+- The library belongs to the page. The download has a worker of its own, which nothing ends or holds up:
+  not a page that can't be drawn, not another PDF, not one that keeps the page busy. A tool's worker
+  borrows from the library (`pdf/src/reader/lending.ts`).
 - `read` waits for a file and never asks the server for it. After a moment, the page says that fonts are
   loading, but only if the PDF waits for one.
 - If something didn't come, pdf.js draws the page without it, wrongly and without a word, and keeps the
@@ -49,7 +50,7 @@ in its two scripts when you take a new version.
 ## The File
 
 `pnpm fonts` makes it, from pdf.js's package and our Liberation Sans, with `devscripts/pdf-data/`. It
-takes out long repeats and zips the rest, so its size doesn't depend on the server. The page unpacks it
+takes out long repeats and zips the rest, so its size doesn't depend on the server. A worker unpacks it
 while it arrives (`pdf/src/reader/unpack.ts`) and can use each part as soon as it is there:
 
 | Part                                    | Size           | For                                 |

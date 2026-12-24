@@ -160,9 +160,6 @@ const expectDrawn = (page: Page, { drawn }: Tool, name: string) =>
 /** pdf.js's two scripts. The browser is told to load both before it reads the PDF, in no fixed order. */
 const isPdfjs = (path: string) => /\/pdf\.(?:worker|renderer)\.min/.test(path)
 
-/** Unpacks the file. The browser is told to load it together with the file, in no fixed order either. */
-const isUnpacker = (path: string) => path.includes("/unpacker.worker")
-
 /** All that the server is asked for because of a file, in order, on a page that has seen none yet. */
 const requestsFor = async (
   browser: Browser,
@@ -195,12 +192,7 @@ const requestsFor = async (
   await page.waitForLoadState("networkidle")
   await visit.close()
   const scripts = asked.filter(isPdfjs).toSorted()
-  return [
-    ...asked
-      .filter((path) => !isUnpacker(path))
-      .map((path) => (isPdfjs(path) ? (scripts.shift() ?? path) : path)),
-    ...asked.filter(isUnpacker),
-  ]
+  return asked.map((path) => (isPdfjs(path) ? (scripts.shift() ?? path) : path))
 }
 
 const requestsForPdf = (browser: Browser, tool: Tool, file: Upload) =>
