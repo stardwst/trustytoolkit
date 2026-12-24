@@ -5,7 +5,7 @@ import { baseOf, initial, reduce, type Action, type Session } from "./session.ts
 
 const a = new File(["a"], "a.pdf")
 const b = new File(["b"], "b.pdf")
-const about: Check = { pages: 3, signed: false, attachments: false }
+const about: Check = { pages: 3, signed: false, rights: false, attachments: false }
 
 const after = (...actions: Action[]): Session => actions.reduce(reduce, initial)
 const picked = (file?: File): Action => ({ type: "picked", file })

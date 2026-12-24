@@ -31,6 +31,8 @@ const tool = defineTool({
         done: { left: "Turned left.", right: "Turned right." },
       },
       signature: "This PDF is signed. The digital signature won't be valid in the new PDF.",
+      rights:
+        "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. The new PDF won't.",
       missing: "Turn the pages first.",
       turned: { one: "1 page is turned.", several: "{count} pages are turned." },
       make: "Save rotated PDF",

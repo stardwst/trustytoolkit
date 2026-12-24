@@ -21,7 +21,7 @@ import {
   type PDFField,
   type PDFPage,
 } from "@cantoo/pdf-lib"
-import { appearanceOf, formOf, isVisible } from "@trustytoolkit/pdf/form"
+import { appearanceOf, formOf, isVisible, strip, toStamp } from "@trustytoolkit/pdf/form"
 
 type Box = { left: number; bottom: number; right: number; top: number }
 
@@ -59,26 +59,61 @@ const boundsOf = (appearance: PDFDict): Box | undefined => {
   return boxAround(corners.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]))
 }
 
-/** Draws a field's appearance on its page, fitted into its place as a PDF reader would. */
-const draw = (page: PDFPage, widget: PDFDict, resources: PDFDict | undefined): void => {
-  const ref = appearanceOf(widget)
-  const appearance = ref && widget.context.lookup(ref)
-  if (ref === undefined || !(appearance instanceof PDFStream) || !isVisible(widget)) return
-
-  const bounds = boundsOf(appearance.dict)
-  const [x1, y1, x2, y2] = numbersOf(widget.lookupMaybe(name("Rect"), PDFArray))
-  if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) return
-  const place = boxAround([
+/** Where an annotation is on its page. */
+const placeOf = (annotation: PDFDict): Box | undefined => {
+  const [x1, y1, x2, y2] = numbersOf(annotation.lookupMaybe(name("Rect"), PDFArray))
+  if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) return undefined
+  return boxAround([
     [x1, y1],
     [x2, y2],
   ])
-  if (bounds === undefined || bounds.right === bounds.left || bounds.top === bounds.bottom) return
+}
+
+const isOver = (one: Box, other: Box): boolean =>
+  one.left < other.right &&
+  other.left < one.right &&
+  one.bottom < other.top &&
+  other.bottom < one.top
+
+const subtypeOf = (annotation: PDFDict): unknown => annotation.lookup(name("Subtype"))
+
+/** Whether people see an annotation on the page. A link's text is a part of the page itself. */
+const isSeen = (annotation: PDFDict): boolean =>
+  isVisible(annotation) && ![name("Link"), name("Popup")].includes(subtypeOf(annotation) as PDFName)
+
+/**
+ * Draws a field's appearance on its page, fitted into its place as a PDF reader would. Readers show
+ * annotations above everything that is drawn on a page. So a field over one of `below` stays an
+ * annotation too, but only as a picture. Gives its place then.
+ */
+const draw = (
+  page: PDFPage,
+  widget: PDFDict,
+  resources: PDFDict | undefined,
+  below: Box[],
+): Box | undefined => {
+  const ref = appearanceOf(widget)
+  const appearance = ref && widget.context.lookup(ref)
+  if (ref === undefined || !(appearance instanceof PDFStream) || !isVisible(widget))
+    return undefined
+
+  const bounds = boundsOf(appearance.dict)
+  const place = placeOf(widget)
+  if (place === undefined || bounds === undefined) return undefined
+  if (bounds.right === bounds.left || bounds.top === bounds.bottom) return undefined
 
   // Readers don't need these in a field, but do in what is drawn on a page.
   appearance.dict.set(name("Type"), name("XObject"))
   appearance.dict.set(name("Subtype"), name("Form"))
   if (resources !== undefined && !appearance.dict.has(name("Resources"))) {
     appearance.dict.set(name("Resources"), resources)
+  }
+
+  if (below.some((other) => isOver(place, other))) {
+    strip(widget)
+    toStamp(widget)
+    widget.set(name("AP"), widget.context.obj({ N: ref }))
+    return place
   }
 
   const width = (place.right - place.left) / (bounds.right - bounds.left)
@@ -96,6 +131,7 @@ const draw = (page: PDFPage, widget: PDFDict, resources: PDFDict | undefined): v
     drawObject(page.node.newXObject("Field", ref)),
     popGraphicsState(),
   )
+  return undefined
 }
 
 type Choice = PDFDropdown | PDFOptionList
@@ -215,7 +251,7 @@ export const flatten = (doc: PDFDocument): void => {
     if (annotations === undefined) continue
     const isWidget = (index: number) => {
       const annotation = annotations.lookup(index)
-      return annotation instanceof PDFDict && annotation.lookup(name("Subtype")) === name("Widget")
+      return annotation instanceof PDFDict && subtypeOf(annotation) === name("Widget")
     }
     const indexes = annotations.asArray().map((_, index) => index)
     const widgets = indexes.filter(isWidget)
@@ -225,8 +261,17 @@ export const flatten = (doc: PDFDocument): void => {
     }
     if (isUnbalanced(page)) throw new Error("The fields would end up in the wrong place.")
 
-    widgets.forEach((index) => draw(page, annotations.lookup(index, PDFDict), resources))
-    const others = indexes.filter((index) => !widgets.includes(index))
+    /** Where something stays above the page, in the order in which readers show it. */
+    const above: Box[] = []
+    const others = indexes.filter((index) => {
+      const annotation = annotations.lookup(index)
+      if (!(annotation instanceof PDFDict)) return true
+      const place = isWidget(index)
+        ? draw(page, annotation, resources, above)
+        : isSeen(annotation) && placeOf(annotation)
+      if (place) above.push(place)
+      return !isWidget(index) || place !== undefined
+    })
     page.node.set(name("Annots"), doc.context.obj(others.map((index) => annotations.get(index))))
   }
 }

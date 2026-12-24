@@ -10,7 +10,6 @@
     "./fixtures": "./src/document/fixtures.ts",
     "./form": "./src/document/form.ts",
     "./header": "./src/document/header.ts",
-    "./lenient": "./src/document/lenient.ts",
     "./pick": "./src/document/pick.ts",
     "./signature": "./src/document/signature.ts",
     "./write": "./src/document/write.ts",
