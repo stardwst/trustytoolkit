@@ -170,7 +170,7 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
             {...confidential}
             readOnly
             dir="ltr"
-            wrap={style === "format" ? "off" : "soft"}
+            wrap={made && style === "format" ? "off" : "soft"}
             placeholder={fault ? messages.none : messages.empty}
             value={made?.preview ?? ""}
             className="h-[clamp(9rem,34svh,22rem)] font-mono text-sm"
