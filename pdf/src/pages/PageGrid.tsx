@@ -115,7 +115,9 @@ const Tile = memo((props: TileProps) => {
       onPointerDown={onGrab && ((event) => onGrab(event, page))}
       className={cn(
         "relative flex flex-col items-center gap-1 border border-line bg-surface p-2 select-none hover:border-accent",
-        "[contain-intrinsic-size:auto_180px] [content-visibility:auto]",
+        // Until a tile is drawn, its height is a guess. Those that decide how tall the grid is are drawn
+        // at once, so that the button below stays in place.
+        "[contain-intrinsic-size:auto_180px] nth-[n+33]:[content-visibility:auto]",
         isChosen && (tone === "remove" ? "border-danger" : "border-accent"),
         isHeld && "opacity-40",
       )}
