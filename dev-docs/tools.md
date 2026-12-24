@@ -154,10 +154,10 @@ Use `choose` for the main action, `prompt` for its drop hint and `add` for the s
 below the list. Pass the current files, the localized summary and any validation problems from
 the tool. The component has no knowledge of file formats or what processing will follow.
 
-For files, these rules hold in every image tool:
+The tools that convert, compress and resize pictures follow these rules, and a new one should too:
 
 - **What is in a file decides what it is, not its name.** Pictures saved from websites and chats often
-  have a wrong ending. `kindOf` in `@trustytoolkit/image/neighbors` looks at the first bytes on the
+  have a wrong ending. `kindsOf` in `@trustytoolkit/image/neighbors` looks at the first bytes on the
   page. `refusal` says what a file is instead, that its ending is wrong, and which tool takes it. That
   tool has to take it whatever its ending: pass `offers` to `FileUpload`, not `accept`, which would turn
   a file away by its name. `app/e2e/file-kinds.e2e.ts` tries every kind with every ending.

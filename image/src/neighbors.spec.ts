@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { kindOf, knownIn, offered, wrongEnding } from "./neighbors.ts"
+import { kindsOf, knownIn, offered, wrongEnding } from "./neighbors.ts"
 
 const bytes = (text: string) => Uint8Array.from(text, (letter) => letter.charCodeAt(0))
 
@@ -39,9 +39,20 @@ describe("telling what a file is", () => {
 
   it("needs only the start of a file", async () => {
     const long = new Blob([bytes("\x89PNG\r\n\x1a\n"), new Uint8Array(100_000)])
-    expect(await kindOf(long)).toBe("png")
     // A letter that the look cuts in two is still text.
-    expect(await kindOf(new Blob(["a", "ż".repeat(5000)]))).toBe("text")
+    const text = new Blob(["a", "ż".repeat(5000)])
+    expect(await kindsOf([long, text])).toEqual(["png", "text"])
+  })
+
+  context("when one of several files can't be read", () => {
+    it("says so for that one, and keeps the order", async () => {
+      const gone = new Blob(["gone"])
+      gone.slice = () => {
+        throw new Error("It was moved.")
+      }
+      const gif = new Blob([bytes("GIF89a")])
+      expect(await kindsOf([gone, gif, new Blob()])).toEqual(["unread", "gif", undefined])
+    })
   })
 })
 

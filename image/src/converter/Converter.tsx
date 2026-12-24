@@ -10,7 +10,7 @@ import { save } from "@trustytoolkit/utils/save"
 import { useEffect, useReducer, useRef, useState } from "react"
 
 import { About } from "../About.tsx"
-import { kindOf, offered, type Known } from "../neighbors.ts"
+import { kindsOf, offered, type Known } from "../neighbors.ts"
 import { refusal } from "../refusal.tsx"
 import { createClient, type Client } from "./client.ts"
 import { DownloadLink } from "./download.tsx"
@@ -77,20 +77,15 @@ export const Converter = ({ locale, messages, takes, extension, needs, start }: 
     dispatch({ type: "converted", file, conversion })
   }
 
-  const look = async (file: File): Promise<Conversion | undefined> => {
-    try {
-      const found = await kindOf(file)
-      return found === takes ? undefined : { problem: "format", found }
-    } catch {
-      return { problem: "unread" }
-    }
+  const refusedAs = (found: Known | "unread" | undefined): Conversion | undefined => {
+    if (found === takes) return undefined
+    return found === "unread" ? { problem: "unread" } : { problem: "format", found }
   }
 
   const begin = async (added: File[]) => {
     added.forEach((file) => jobs.current.set(file, new AbortController()))
-    // Together, as they are converted in the order of the list.
-    const looks = await Promise.all(added.map(look))
-    added.forEach((file, index) => void convert(file, looks[index]))
+    const kinds = await kindsOf(added)
+    added.forEach((file, index) => void convert(file, refusedAs(kinds[index])))
   }
 
   const list = (next: File[]) => {

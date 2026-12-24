@@ -33,7 +33,7 @@ export type State<Result extends Made> = {
 
 export type Action<Result extends Made> =
   | { type: "listed"; files: File[] }
-  | { type: "checked"; file: File; check: Check | { problem: "unread" } }
+  | { type: "checked"; file: File; check: Check | Omit<Refusal, "file"> }
   /** A check couldn't start. */
   | { type: "stalled"; file: File }
   | { type: "retried" }

@@ -10,7 +10,7 @@ import { useEffect, useId, useReducer, useRef } from "react"
 
 import { About } from "../About.tsx"
 import type { Format } from "../inspect.ts"
-import { kindOf, offered } from "../neighbors.ts"
+import { kindsOf, offered, type Known } from "../neighbors.ts"
 import { refusal } from "../refusal.tsx"
 import type { Settings } from "./layout.ts"
 import type { ImagesToPdfMessages } from "./messages.ts"
@@ -48,13 +48,16 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
   const url = outcome.step === "done" ? outcome.url : undefined
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
 
-  const check = async (file: File) => {
+  const check = async (file: File, kind: Known | "unread" | undefined) => {
+    if (kind === "unread") {
+      dispatch({ type: "checked", file, check: { problem: "unread" } })
+      return
+    }
+    if (!formats.some((taken) => taken === kind)) {
+      dispatch({ type: "checked", file, check: { problem: "format", found: kind } })
+      return
+    }
     try {
-      const kind = await kindOf(file)
-      if (!formats.some((taken) => taken === kind)) {
-        dispatch({ type: "checked", file, check: { problem: "format", found: kind } })
-        return
-      }
       const result = await work().run("check", { file, formats })
       const found: Checked =
         "problem" in result
@@ -65,6 +68,11 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
       if (error instanceof Unloaded) dispatch({ type: "stalled", file })
       else dispatch({ type: "checked", file, check: { problem: "unread" } })
     }
+  }
+
+  const checkAll = async (added: File[]) => {
+    const kinds = await kindsOf(added)
+    added.forEach((file, index) => void check(file, kinds[index]))
   }
 
   const interrupt = () => {
@@ -80,12 +88,12 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
     const added = next.filter((file) => !files.includes(file))
     // Once more are added, those that couldn't be checked get another try too.
     const waiting = stalled && added.length > 0
-    next.filter((file) => (waiting ? !thumbnails.has(file) : added.includes(file))).forEach(check)
+    void checkAll(next.filter((file) => (waiting ? !thumbnails.has(file) : added.includes(file))))
   }
 
   const retry = () => {
     dispatch({ type: "retried" })
-    files.filter((file) => !thumbnails.has(file)).forEach(check)
+    void checkAll(files.filter((file) => !thumbnails.has(file)))
   }
 
   const set = (changed: Partial<Settings>) => {

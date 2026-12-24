@@ -72,12 +72,16 @@ export const knownIn = (bytes: Uint8Array): Known | undefined => {
   return inText(bytes)
 }
 
-/**
- * Looks at the start of a file on the page itself, so that nothing has to be loaded for one that the
- * tool doesn't take. Fails if the file can't be read.
- */
-export const kindOf = async (file: Blob): Promise<Known | undefined> =>
+const kindOf = async (file: Blob): Promise<Known | undefined> =>
   knownIn(new Uint8Array(await file.slice(0, start).arrayBuffer()))
+
+/**
+ * Looks at the start of each file on the page itself, so that nothing has to be loaded for one that
+ * the tool doesn't take. All together, so that work on them goes in the order of the list, and not in
+ * the order in which they happened to be read.
+ */
+export const kindsOf = (files: readonly Blob[]): Promise<(Known | "unread" | undefined)[]> =>
+  Promise.all(files.map((file) => kindOf(file).catch(() => "unread" as const)))
 
 const endings: Record<Exclude<Known, "text">, readonly [string, ...string[]]> = {
   jpeg: ["jpg", "jpeg", "jfif", "jpe"],

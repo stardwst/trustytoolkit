@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, type Reducer } from "react"
 
 import { MakeError, reasonOf } from "../failure.ts"
-import { kindOf, type Known } from "../neighbors.ts"
+import { kindsOf, type Known } from "../neighbors.ts"
 import { createClient, type Client } from "./client.ts"
 import type { Made } from "./protocol.ts"
 import { initial, reduce, unchecked, waiting, type Action, type State } from "./state.ts"
@@ -36,18 +36,27 @@ export const useBatch = <Goal, Result extends Made>({ takes, start }: Tool) => {
     work().stop()
   }
 
-  const look = async (file: File) => {
+  const look = async (file: File, found: Known | "unread" | undefined) => {
+    if (found === "unread") {
+      dispatch({ type: "checked", file, check: { problem: "unread" } })
+      return
+    }
+    if (!takes.some((kind) => kind === found)) {
+      dispatch({ type: "checked", file, check: { problem: "format", found } })
+      return
+    }
     try {
-      const found = await kindOf(file)
-      const check = takes.some((kind) => kind === found)
-        ? await work().check(file)
-        : ({ problem: "format", found } as const)
-      dispatch({ type: "checked", file, check })
+      dispatch({ type: "checked", file, check: await work().check(file) })
     } catch (error) {
       // Nothing can be said about the file if the tool's own code didn't come.
       if (error instanceof MakeError && error.reason === "load") dispatch({ type: "stalled", file })
       else dispatch({ type: "checked", file, check: { problem: "unread" } })
     }
+  }
+
+  const lookAt = async (files: File[]) => {
+    const kinds = await kindsOf(files)
+    files.forEach((file, index) => void look(file, kinds[index]))
   }
 
   const list = (files: File[]) => {
@@ -56,12 +65,12 @@ export const useBatch = <Goal, Result extends Made>({ takes, start }: Tool) => {
     const added = files.filter((file) => !state.files.includes(file))
     const stalled = state.stalled && added.length > 0 ? unchecked(state) : []
     dispatch({ type: "listed", files })
-    ;[...stalled.filter((file) => files.includes(file)), ...added].forEach(look)
+    void lookAt([...stalled.filter((file) => files.includes(file)), ...added])
   }
 
   const retry = () => {
     dispatch({ type: "retried" })
-    unchecked(state).forEach(look)
+    void lookAt(unchecked(state))
   }
 
   /** Has to be called when a setting changes. */
