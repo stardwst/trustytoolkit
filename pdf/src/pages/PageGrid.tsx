@@ -14,6 +14,8 @@ import {
   type RefObject,
 } from "react"
 
+import { assets } from "../reader/assets.ts"
+import { Missing } from "../reader/library.ts"
 import type { Previews } from "./previews.ts"
 import { rangesOf, type Range } from "./ranges.ts"
 import { handle, useDrag } from "./useDrag.ts"
@@ -36,7 +38,7 @@ type TileProps = {
   onFocus: (page: number) => void
   onMove: (event: KeyboardEvent<HTMLInputElement>) => void
   /** The page's picture can't be drawn for now, as something for it didn't load. */
-  onUnloaded: () => void
+  onUnloaded: (error: Unloaded) => void
   /** Given where pages can be dragged to another place. */
   onGrab?: (event: PointerEvent<HTMLElement>, page: number) => void
   /** It is being dragged away. */
@@ -61,16 +63,21 @@ const usePicture = (
         looking?.abort()
         if (!entry?.isIntersecting) return
         looking = new AbortController()
-        previews.draw(page, looking.signal).then(
-          (drawn) => {
-            setUrl(drawn)
+        const { signal } = looking
+        const draw = async (): Promise<void> => {
+          try {
+            setUrl(await previews.draw(page, signal))
             observer.disconnect()
-          },
-          // Otherwise nobody looks anymore, or the page can't be drawn. Its number is there all the same.
-          (error: unknown) => {
-            if (error instanceof Unloaded) onUnloaded()
-          },
-        )
+          } catch (error) {
+            // Otherwise nobody looks anymore, or the page can't be drawn. Its number is there all the same.
+            if (signal.aborted || !(error instanceof Unloaded)) return
+            onUnloaded(error)
+            if (!(error instanceof Missing) || error.isUnsupported) return
+            await assets.whole()
+            if (!signal.aborted) await draw()
+          }
+        }
+        void draw()
       },
       { root: scroller.current, rootMargin: "200px" },
     )

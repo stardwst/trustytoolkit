@@ -272,6 +272,8 @@ describe("PDF to JPG", () => {
       const sizes = await Promise.all(
         page
           .workers()
+          // The tool's own. The one for the download ends as soon as everything is there.
+          .filter((worker) => worker.url().includes("/_astro/worker"))
           .map((worker) => worker.evaluate(() => Reflect.get(globalThis, "fonts")?.size)),
       )
       expect(Math.max(...sizes)).toBeGreaterThan(0)

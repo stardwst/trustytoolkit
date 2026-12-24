@@ -45,6 +45,12 @@ export const imageMessages = {
     downloadPage: "Download page {number}",
     retry: "Try again",
     unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+    loading: "Loading fonts…",
+    missing:
+      "This PDF can't be converted yet, as its fonts couldn't be loaded. Check your connection.",
+    stopped: "Fonts that some PDFs need couldn't be loaded. Check your connection and try again.",
+    unsupported:
+      "This PDF can't be converted, as this browser lacks something it needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
     undrawable: "Page {page} can't be drawn, so no images were made. The PDF may be damaged there.",
     failed:
       "The PDF couldn't be converted. Check your connection and try again. If the file is very big, normal quality may work.",

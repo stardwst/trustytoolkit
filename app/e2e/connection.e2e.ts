@@ -29,6 +29,7 @@ const hasPages = (page: Page) => expect(page.getByRole("checkbox")).toHaveCount(
 const tools: Case[] = [
   { tool: "compress-image", file: photo, ready: enabled("Compress images") },
   { tool: "resize-image", file: photo, ready: shown("60 × 40 pixels") },
+  { tool: "image-color-picker", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "crop-image", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "jpg-to-pdf", file: photo, ready: enabled("Create PDF") },
   { tool: "split-pdf", file: pdf, ready: shown("0 of 2 chosen") },

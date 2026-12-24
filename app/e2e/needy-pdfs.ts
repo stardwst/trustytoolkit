@@ -1,3 +1,5 @@
+import { PDFDocument } from "@cantoo/pdf-lib"
+
 import type { Upload } from "./images.ts"
 
 /** A PDF of one page, written out by hand. `objects` are numbered from 5. */
@@ -98,3 +100,39 @@ export const colorful: Upload[] = [
     square,
   ),
 ]
+
+/** One page that needs all of it. */
+export const everything = async (): Promise<Upload> => {
+  const doc = await PDFDocument.create()
+  const page = doc.addPage([900, 1000])
+  const all = [...needy, ...colorful]
+  const parts = await Promise.all(all.map(async ({ buffer }) => (await doc.embedPdf(buffer))[0]!))
+  parts.forEach((part, index) =>
+    page.drawPage(part, { x: (index % 3) * 300, y: 800 - Math.floor(index / 3) * 200 }),
+  )
+  const buffer = Buffer.from(await doc.save())
+  return { name: "everything.pdf", mimeType: "application/pdf", buffer }
+}
+
+/** The same page two times, as some tools have to leave one. */
+export const twice = async (file: Upload): Promise<Upload> => {
+  const doc = await PDFDocument.load(file.buffer)
+  const [copy] = await doc.copyPages(doc, [0])
+  doc.addPage(copy)
+  return { ...file, buffer: Buffer.from(await doc.save()) }
+}
+
+/** A page that needs something, and one that doesn't. */
+export const mixed = async (file: Upload): Promise<Upload> => {
+  const doc = await PDFDocument.load(file.buffer)
+  const [page] = await doc.copyPages(await PDFDocument.load(plain.buffer), [0])
+  doc.addPage(page)
+  return { ...file, name: `mixed-${file.name}`, buffer: Buffer.from(await doc.save()) }
+}
+
+/** The second of its pages isn't there, so it can't be drawn. */
+export const torn = async (): Promise<Upload> => {
+  const doc = await PDFDocument.load((await twice(plain)).buffer)
+  doc.context.delete(doc.getPage(1).ref)
+  return { ...plain, name: "torn.pdf", buffer: Buffer.from(await doc.save()) }
+}

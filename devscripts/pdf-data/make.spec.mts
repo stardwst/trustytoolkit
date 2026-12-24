@@ -4,7 +4,7 @@ import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { gunzipSync } from "node:zlib"
 
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { unpack } from "../../pdf/src/reader/unpack.ts"
 import { makePdfData, orders, pack, sourcesOf } from "./make.mts"
@@ -78,6 +78,18 @@ describe("pack", () => {
   }
 })
 
+describe("unpack", () => {
+  it("lets go of a damaged file, which would otherwise stay open", async () => {
+    const cancel = vi.fn<() => void>()
+    const stream = new ReadableStream<Uint8Array>({
+      start: (control) => control.enqueue(new Uint8Array(64).fill(255)),
+      cancel,
+    })
+    await expect(unpack(stream, () => {})).rejects.toThrow("damaged")
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("makePdfData", () => {
   // It packs all of it, which takes a while on a busy computer.
   it(
@@ -114,8 +126,13 @@ describe("makePdfData", () => {
     const fonts = [...worker.matchAll(/"((?:Foxit|LiberationSans)[\w-]*\.(?:pfb|ttf))"/g)].map(
       ([, name = ""]) => name,
     )
+    const decoders = [...worker.matchAll(/([a-z]\w{3,}\.wasm)/g)]
+      .map(([, name = ""]) => name)
+      // PDF to JPG has it in its own script, and the other tools do without.
+      .filter((name) => name !== "qcms_bg.wasm")
     expect(maps.length).toBeGreaterThan(100)
     expect(fonts.length).toBeGreaterThan(13)
-    expect([...maps, ...fonts].filter((name) => !names.has(name))).toEqual([])
+    expect(decoders.length).toBeGreaterThan(1)
+    expect([...maps, ...fonts, ...decoders].filter((name) => !names.has(name))).toEqual([])
   })
 })

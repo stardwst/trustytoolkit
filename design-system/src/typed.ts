@@ -6,12 +6,14 @@ const isReturn = (): boolean => {
 }
 
 /**
- * The text in a text area. React reads it and never holds it, as it would write a whole book back with
+ * The text in a text area, or in an input: `useTyped<HTMLInputElement>()`. React reads it and never holds it, as it would write a whole book back with
  * every letter. Somebody who comes back to the page finds it empty: at a shared computer that can be
  * the next person, and WebKit fills the text in again.
  */
-export const useTyped = () => {
-  const area = useRef<HTMLTextAreaElement>(null)
+export const useTyped = <
+  Element extends HTMLInputElement | HTMLTextAreaElement = HTMLTextAreaElement,
+>() => {
+  const area = useRef<Element>(null)
   const [text, setText] = useState("")
 
   const empty = useCallback(() => {

@@ -31,10 +31,11 @@ export const decodeAsStored = async (
   file: Blob,
   bytes: Uint8Array,
   format: Format,
+  options?: ImageBitmapOptions,
 ): Promise<Decoded> => {
   const orientation = format === "jpeg" ? upright : orientationIn(bytes, format)
   const plain = format === "jpeg" || orientation === upright
-  const bitmap = await createImageBitmap(plain ? file : new Blob([leveled(bytes, format)]))
+  const bitmap = await createImageBitmap(plain ? file : new Blob([leveled(bytes, format)]), options)
   if (format === "jpeg" && isEmpty(bitmap)) {
     bitmap.close()
     throw new Error("The JPG is damaged.")
@@ -47,7 +48,8 @@ export const decode = async (
   file: Blob,
   bytes: Uint8Array,
   format: Format,
+  options?: ImageBitmapOptions,
 ): Promise<ImageBitmap> => {
-  const { bitmap, orientation } = await decodeAsStored(file, bytes, format)
+  const { bitmap, orientation } = await decodeAsStored(file, bytes, format, options)
   return turn(bitmap, orientation)
 }

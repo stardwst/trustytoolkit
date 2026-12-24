@@ -3,13 +3,13 @@ import { useEffect, useState } from "react"
 /** What it takes until a person has stopped typing and a screen reader may speak. */
 const pause = 1500
 
-/** The last value that has stayed for a while. */
-export const useSettled = (value: string): string => {
+/** The last value that has stayed for a while. Keys and buttons need less of a pause than typing. */
+export const useSettled = (value: string, wait = pause): string => {
   const [settled, setSettled] = useState(value)
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), pause)
+    const timer = setTimeout(() => setSettled(value), wait)
     return () => clearTimeout(timer)
-  }, [value])
+  }, [value, wait])
   return settled
 }
 

@@ -18,6 +18,7 @@
     "./write": "./src/document/write.ts",
     "./images/Converter": "./src/images/Converter.tsx",
     "./images/messages": "./src/images/messages.ts",
+    "./pages/LoadAgain": "./src/pages/LoadAgain.tsx",
     "./pages/PagePicker": "./src/pages/PagePicker.tsx",
     "./pages/PdfUpload": "./src/pages/PdfUpload.tsx",
     "./pages/Result": "./src/pages/Result.tsx",
@@ -27,6 +28,8 @@
     "./pages/usePdf": "./src/pages/usePdf.ts",
     "./pages/useRanges": "./src/pages/useRanges.ts",
     "./reader/assets": "./src/reader/assets.ts",
+    "./reader/lending": "./src/reader/lending.ts",
+    "./reader/open": "./src/reader/open.ts",
     "./reader/library": "./src/reader/library.ts"
   },
   "scripts": {

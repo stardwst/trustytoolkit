@@ -1,6 +1,6 @@
-import { Button } from "@trustytoolkit/design-system/button"
+import { assets } from "@trustytoolkit/pdf/reader/assets"
+import { Missing } from "@trustytoolkit/pdf/reader/library"
 import { cn } from "@trustytoolkit/utils/cn"
-import { Unloaded } from "@trustytoolkit/utils/worker"
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Sheet } from "./placement.ts"
@@ -13,11 +13,11 @@ type Props = {
   /** Counted from 0. */
   page: number
   sheet: Sheet | undefined
+  /** The page has waited a while for something, such as a font. */
+  isWaiting: boolean
   name: string
   messages: Messages["page"]
   onLeave: () => void
-  /** Opens the file anew, once something for its page didn't load. */
-  onRetry: () => void
   children: ReactNode
 }
 
@@ -30,27 +30,42 @@ export const PageView = ({
   viewer,
   page,
   sheet,
+  isWaiting,
   name,
   messages,
   onLeave,
-  onRetry,
   children,
 }: Props) => {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [failure, setFailure] = useState<{ viewer: Viewer; problem: "failed" | "unloaded" }>()
-  // A file that was opened anew gets another try.
-  const problem = failure?.viewer === viewer ? failure.problem : undefined
+  const [failure, setFailure] = useState<{ viewer: Viewer; error: unknown }>()
+  const error = failure?.viewer === viewer ? failure.error : undefined
 
   useEffect(() => {
     if (canvas.current === null) return undefined
     const controller = new AbortController()
     const { signal } = controller
-    viewer.draw(page, canvas.current, signal).catch((error: unknown) => {
-      if (signal.aborted) return
-      setFailure({ viewer, problem: error instanceof Unloaded ? "unloaded" : "failed" })
-    })
+    const draw = async (target: HTMLCanvasElement): Promise<void> => {
+      try {
+        await viewer.draw(page, target, signal)
+        if (!signal.aborted) setFailure(undefined)
+      } catch (reason) {
+        if (signal.aborted) return
+        setFailure({ viewer, error: reason })
+        if (!(reason instanceof Missing) || reason.isUnsupported) return
+        await assets.whole()
+        if (!signal.aborted) await draw(target)
+      }
+    }
+    void draw(canvas.current)
     return () => controller.abort()
   }, [viewer, page])
+
+  const problem = () => {
+    if (error === undefined) return isWaiting ? messages.loading : ""
+    if (!(error instanceof Missing)) return messages.failed
+    // No button, as pressing it would tell the server that this page needs something.
+    return error.isUnsupported ? messages.unsupported : messages.missing
+  }
 
   const { width, height } = sheet ?? usual
 
@@ -70,16 +85,11 @@ export const PageView = ({
         role="img"
         aria-label={name}
         // Some browsers show an empty canvas as a black page.
-        className={cn("absolute inset-0 size-full", problem && "invisible")}
+        className={cn("absolute inset-0 size-full", error !== undefined && "invisible")}
       />
       {/* At the top, as the end of a page is often further down than the screen shows. */}
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center gap-4 px-5 py-8 text-center text-muted">
-        <output className="empty:hidden">{problem && messages[problem]}</output>
-        {problem === "unloaded" && (
-          <Button variant="outline" className="pointer-events-auto" onClick={onRetry}>
-            {messages.retry}
-          </Button>
-        )}
+        <output className="empty:hidden">{problem()}</output>
       </div>
       {children}
     </div>

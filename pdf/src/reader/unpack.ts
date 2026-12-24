@@ -62,6 +62,11 @@ class Bytes {
     return Array.from({ length: count }, (_, index) => view.getUint32(index * numberSize, true))
   }
 
+  /** Lets the stream go, as nobody needs the rest of a damaged file. */
+  async cancel(): Promise<void> {
+    await this.#reader.cancel().catch(() => {})
+  }
+
   /** Reads what is left, so that the browser can keep the file. */
   async rest(): Promise<void> {
     // oxlint-disable-next-line no-await-in-loop
@@ -69,15 +74,10 @@ class Bytes {
   }
 }
 
-/**
- * Unpacks the files, and tells of each as soon as all of it is there. It reads on at full speed
- * whatever becomes of them: the server could notice a pause.
- */
-export const unpack = async (
-  stream: ReadableStream<Uint8Array>,
+const unpackFrom = async (
+  bytes: Bytes,
   found: (name: string, bytes: Uint8Array) => void,
 ): Promise<void> => {
-  const bytes = new Bytes(stream)
   const [length = 0, checksum] = await bytes.numbers(2)
   insist(length <= most.list)
   const list = await bytes.exactly(length)
@@ -116,4 +116,21 @@ export const unpack = async (
     tell()
   }
   await bytes.rest()
+}
+
+/**
+ * Unpacks the files, and tells of each as soon as all of it is there. It reads on at full speed
+ * whatever becomes of them: the server could notice a pause.
+ */
+export const unpack = async (
+  stream: ReadableStream<Uint8Array>,
+  found: (name: string, bytes: Uint8Array) => void,
+): Promise<void> => {
+  const bytes = new Bytes(stream)
+  try {
+    await unpackFrom(bytes, found)
+  } catch (error) {
+    await bytes.cancel()
+    throw error
+  }
 }
