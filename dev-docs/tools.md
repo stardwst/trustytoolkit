@@ -158,8 +158,9 @@ For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter
 
 - Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
 - Read the text with a `ref` when the page starts, as people can type before React runs.
-- Set `autoComplete="off"` and `spellCheck={false}`. Some browsers keep what is typed for the next
-  visit, or send it away to check it.
+- Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
+  what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
+  translate it. Add `literal` for a link or code, which a phone would correct otherwise.
 - Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
   seconds on a very long line.
 - Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in

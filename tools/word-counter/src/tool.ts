@@ -10,7 +10,7 @@ const tool = defineTool({
       privacy: {
         label: "Your text stays on this device.",
         explanation:
-          "Your browser counts the text on this device. Trusty Toolkit never receives it and doesn't save it. Closing or reloading this page clears it. The spelling check of the browser is off here, as some browsers send text away for it.",
+          "Your browser counts the text on this device. Trusty Toolkit never receives it and doesn't save it. Closing or reloading this page clears it. The browser's spelling check and writing suggestions are off here, as some browsers send text away for them.",
       },
       text: "Your text",
       placeholder: "Type or paste your text here",

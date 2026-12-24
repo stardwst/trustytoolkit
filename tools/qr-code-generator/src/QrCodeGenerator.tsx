@@ -1,5 +1,5 @@
 import { Button } from "@trustytoolkit/design-system/button"
-import { Field, Textarea } from "@trustytoolkit/design-system/field"
+import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
@@ -112,11 +112,10 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           invalid={tooLong !== undefined}
         >
           <Textarea
+            {...confidential}
+            {...literal}
             ref={area}
             dir={directionOf(text)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
             placeholder={messages.placeholder}
             className="min-h-24"
             onChange={({ target }) => setText(target.value)}
