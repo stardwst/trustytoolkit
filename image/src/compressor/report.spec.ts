@@ -2,7 +2,15 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Compressed } from "./compress.ts"
 import { report } from "./report.ts"
-import tool from "./tool.ts"
+
+const words = {
+  result: "Now {size}, {percent} smaller",
+  same: "Already as small as it gets at this setting",
+  under: "Already under the limit: {size}",
+  shrunk: "{dimensions} pixels, to fit the limit",
+  turned: "Turned upright, now {size}",
+  over: "Couldn't get under the limit. This is the smallest: {size}",
+}
 
 const before = { width: 4000, height: 3000, size: 2_000_000 }
 const made = (size: number, rest: Partial<Compressed> = {}): Compressed => ({
@@ -15,13 +23,7 @@ const made = (size: number, rest: Partial<Compressed> = {}): Compressed => ({
   ...rest,
 })
 const say = (result: Compressed, limit?: number) =>
-  report(
-    before,
-    result,
-    limit === undefined ? { strength: "balanced" } : { limit },
-    tool.messages.en,
-    "en",
-  )
+  report(before, result, limit === undefined ? { strength: "balanced" } : { limit }, words, "en")
 
 describe("report", () => {
   it("compares the new file with the original", () => {

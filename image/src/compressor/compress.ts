@@ -1,8 +1,7 @@
-import type { Made } from "@trustytoolkit/image/batch/protocol"
-import type { Recipe } from "@trustytoolkit/image/encode"
-import { types, type Kind } from "@trustytoolkit/image/inspect"
-import { paletteArea, type Pixels, type Size } from "@trustytoolkit/image/pixels"
-
+import type { Made } from "../batch/protocol.ts"
+import type { Recipe } from "../encode.ts"
+import { types, type Kind } from "../inspect.ts"
+import { paletteArea, type Pixels, type Size } from "../pixels.ts"
 import { fit } from "./search.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>

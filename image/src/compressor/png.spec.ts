@@ -1,11 +1,11 @@
 import { crc32, deflateSync } from "node:zlib"
 
-import { encode, repack } from "@trustytoolkit/image/encode"
-import type { Pixels } from "@trustytoolkit/image/pixels"
-import { scale } from "@trustytoolkit/image/scale"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import { vi } from "vitest"
 
+import { encode, repack } from "../encode.ts"
+import type { Pixels } from "../pixels.ts"
+import { scale } from "../scale.ts"
 import { compress, type Image, type Tools } from "./compress.ts"
 
 // The real codecs. Only the addresses that the build gives their WebAssembly are swapped for it.

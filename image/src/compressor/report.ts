@@ -1,12 +1,12 @@
-import type { Size } from "@trustytoolkit/image/pixels"
-import { dimensions } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
 import { fileSize } from "@trustytoolkit/utils/size"
 
+import type { Size } from "../pixels.ts"
+import { dimensions } from "../words.ts"
 import type { Compressed, Goal } from "./compress.ts"
-import type { Messages } from "./tool.ts"
+import type { CompressorMessages } from "./messages.ts"
 
-type Words = Pick<Messages, "result" | "same" | "under" | "shrunk" | "over" | "turned">
+type Words = Pick<CompressorMessages, "result" | "same" | "under" | "shrunk" | "over" | "turned">
 
 /** What to say about an image's result, as one or two short lines. */
 export const report = (

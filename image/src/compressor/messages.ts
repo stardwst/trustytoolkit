@@ -1,0 +1,42 @@
+import type { ToolMessages } from "@trustytoolkit/utils/tool"
+
+import type { Refusal } from "../batch/state.ts"
+import type { Failure } from "../failure.ts"
+import type { Settings } from "./settings.ts"
+
+/** The texts of a tool that makes images smaller in file size. */
+export type CompressorMessages = ToolMessages & {
+  files: {
+    label: string
+    choose: string
+    prompt: string
+    add: string
+    single: string
+    multiple: string
+    remove: string
+    removeFile: string
+    rejected: string
+    exists: string
+  }
+  problems: Record<Refusal["problem"], string>
+  strength: { label: string } & Record<Settings["mode"], { label: string; hint: string }>
+  limit: { label: string; hint: string; error: string }
+  compress: string
+  checking: string
+  unloaded: string
+  retry: string
+  compressing: string
+  result: string
+  same: string
+  under: string
+  shrunk: string
+  turned: string
+  over: string
+  failures: Record<Failure, string>
+  done: string
+  doneSingle: string
+  failed: string
+  download: string
+  downloadFile: string
+  downloadAll: string
+}

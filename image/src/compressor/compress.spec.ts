@@ -1,7 +1,7 @@
-import type { Recipe } from "@trustytoolkit/image/encode"
-import type { Kind } from "@trustytoolkit/image/inspect"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import type { Recipe } from "../encode.ts"
+import type { Kind } from "../inspect.ts"
 import { compress, type Image, type Tools } from "./compress.ts"
 
 const photo: Kind = { format: "jpeg", lossless: false, palette: false }

@@ -1,6 +1,7 @@
+import type { CompressorMessages } from "@trustytoolkit/image/compressor/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
-const tool = defineTool({
+export default defineTool<CompressorMessages>({
   slug: "compress-image",
   messages: {
     en: {
@@ -79,7 +80,3 @@ const tool = defineTool({
     },
   },
 })
-
-export type Messages = typeof tool.messages.en
-
-export default tool
