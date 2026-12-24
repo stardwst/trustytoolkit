@@ -106,6 +106,7 @@ both.
 - A period and small letters behind it look like the name of a file: `the end.start again` keeps `end.start`, and `hello.world` stays in titles. The page names
   what it left alone for that reason, and what to do.
 - In titles, `и т.д.` becomes `И т.д.`, like any word, and `o'clock` becomes `O'clock`, as `don't` becomes `Don't`.
+- Each line starts with a capital, also where a sentence goes on from the line before, as in text copied from a PDF.
 - In a text with one capital at the start of a sentence, later sentences typed small stay small.
 - Georgian stays as it is in capitals. Unicode has them, but people hardly write them and many fonts lack them. The page
   says so.
