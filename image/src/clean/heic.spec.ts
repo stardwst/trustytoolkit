@@ -295,6 +295,17 @@ const free = (value: number): [number, number] => {
   return [value + 1, size * 2 - 1]
 }
 
+describe("a HEIC that is partly see-through", () => {
+  it("is said to be, as the whole picture can still be under it", async () => {
+    expect((await cleanPhoto(heic())).kept.veiled).toBe(true)
+    // One for something else, such as extra brightness, isn't meant.
+    const other = heic()
+    const at = find(other, "urn:mpeg:hevc:2015:auxid:1")
+    other[at + 25] = "2".codePointAt(0) ?? 0
+    expect((await cleanPhoto(other)).kept.veiled).toBe(false)
+  })
+})
+
 describe("a HEIC of which only a part shows", () => {
   const isCropped = async (photo: Uint8Array) => (await cleanPhoto(photo)).kept.cropped
 
