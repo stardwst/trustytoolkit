@@ -66,7 +66,7 @@ export const RemovePhotoMetadata = ({ locale, messages }: Props) => {
     }
     const { removed, kept } = result
     return (
-      <div className="flex flex-col items-start text-sm">
+      <div className="flex flex-col items-start gap-1 text-sm">
         {removed.length === 0 ? (
           <p className="font-medium">{messages.unneeded}</p>
         ) : (
