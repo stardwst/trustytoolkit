@@ -1,7 +1,7 @@
 import type { Made } from "@trustytoolkit/image/batch/protocol"
 import type { Recipe } from "@trustytoolkit/image/encode"
 import { types, type Kind } from "@trustytoolkit/image/inspect"
-import { writeLossy, written } from "@trustytoolkit/image/lossy"
+import { high, writeLossy, written } from "@trustytoolkit/image/lossy"
 import type { Pixels, Size } from "@trustytoolkit/image/pixels"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -26,14 +26,18 @@ const write = async (pixels: Pixels, image: Image, tools: Tools): Promise<Bytes>
   const { kind } = image
   const { encode } = tools
   if (kind.format !== "png" && !kind.lossless) {
-    return writeLossy(
+    const { format } = kind
+    const { bytes } = await writeLossy(
       pixels,
-      {
-        format: kind.format,
-        most: isLarger(pixels, image) ? Number.POSITIVE_INFINITY : image.bytes,
-      },
+      [
+        { format, quality: high },
+        { format, quality: 80 },
+        { format, quality: 70 },
+      ],
+      isLarger(pixels, image) ? Number.POSITIVE_INFINITY : image.bytes,
       tools,
     )
+    return bytes
   }
   // A graphic with few colors stays one, or its file would grow while its picture shrinks.
   const few =
