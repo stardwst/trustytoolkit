@@ -13,10 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
-    name: E2E (${{ matrix.browser }})
+  browsers:
+    name: E2E (${{ matrix.browser }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     runs-on: ubuntu-latest
-    # WebKit takes 8 minutes to test, and a slow package mirror up to 13 to install.
+    # A slow package mirror takes up to 13 minutes to install. If a browser needs more than 12 for its
+    # tests, give it one more shard.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -26,8 +27,21 @@ jobs:
             projects: --project=desktop --project=mobile
           - browser: firefox
             projects: --project=firefox
+          # Shards have the same number of tests, in the order of their files, first all of one project
+          # and then all of the other. With three, each leaves out another third of the files, so that
+          # one slow file can't make one shard slow alone.
           - browser: webkit
             projects: --project=safari --project=iphone
+            shard: 1
+            shards: 3
+          - browser: webkit
+            projects: --project=safari --project=iphone
+            shard: 2
+            shards: 3
+          - browser: webkit
+            projects: --project=safari --project=iphone
+            shard: 3
+            shards: 3
     steps:
       - name: Check Out Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,13 +78,26 @@ jobs:
         run: sudo apt-get install --yes --no-install-recommends poppler-utils
 
       - name: Test
-        run: pnpm test:e2e -- ${{ matrix.projects }}
+        run: pnpm test:e2e -- ${{ matrix.projects }} ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }}
 
       - name: Upload Report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: app/playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  # One check that stays the same however many shards there are, for rules about merging.
+  e2e:
+    name: E2E
+    needs: browsers
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Every Browser
+        env:
+          RESULT: ${{ needs.browsers.result }}
+        run: test "$RESULT" = success
