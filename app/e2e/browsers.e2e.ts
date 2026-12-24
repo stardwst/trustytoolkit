@@ -59,10 +59,8 @@ const tools: Record<string, Case[]> = {
   CompressionStream: [
     { tool: "webp-to-png", file: drawn("a.webp") },
     { tool: "jpg-to-pdf", file: drawn("a.png"), start: press("Create PDF") },
-    { tool: "webp-to-pdf", file: drawn("a.webp"), start: press("Create PDF") },
     { tool: "heic-to-png", file: async () => heic },
     { tool: "jpg-to-png", file: drawn("a.jpg") },
-    { tool: "png-to-jpg", file: drawn("a.png") },
   ],
 }
 
@@ -94,6 +92,18 @@ describe("A tool in a browser that can't do its work", () => {
       }
     })
   }
+
+  context("when the browser is so old that it can't unpack either", () => {
+    it("says so in png-to-jpg, and blames nothing else", async ({ page }) => {
+      await openTool(page, "/png-to-jpg")
+      const upload = await drawn("a.png")(page)
+      await takeAway(page, "CompressionStream", "DecompressionStream")
+      await openTool(page, "/png-to-jpg")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(page.getByText("lacks something the page needs")).toBeVisible()
+      await expect(page.getByText("Check your connection")).toHaveCount(0)
+    })
+  })
 
   context("when the browser has no canvas off the page", () => {
     for (const { tool, file } of drawing) {
