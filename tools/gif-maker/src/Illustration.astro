@@ -1,0 +1,53 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="gm-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="gm-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <path id="gm-face" d="M72 74 220 9l108 54-148 65z" />
+    <pattern id="gm-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+  </defs>
+  <path d="M8 115 205 28l187 89-198 87Z" fill="url(#gm-grid)" />
+  <use href="#gm-face" y="85" x="8" fill="#046862" opacity=".28" filter="url(#gm-cast)" />
+  <g transform="translate(0 76)">
+    <path fill="#048281" d="M72 74v11l108 54v-11z" />
+    <path fill="#024949" d="M180 128v11l148-65V63z" />
+    <g transform="matrix(1.48 -.65 1.08 .54 72 74)">
+      <path d="M0 0h100v100H0z" fill="#36b5a4" />
+      <path d="M0 100V74h100v26z" fill="#005451" />
+      <circle cx="22" cy="60" r="13" fill="#fcffff" />
+    </g>
+    <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+  </g>
+  <g data-layer="middle">
+    <use href="#gm-face" y="54" x="5" fill="#024949" opacity=".28" filter="url(#gm-blur)" />
+    <g transform="translate(0 40)">
+      <path fill="#048281" d="M72 74v11l108 54v-11z" />
+      <path fill="#024949" d="M180 128v11l148-65V63z" />
+      <g transform="matrix(1.48 -.65 1.08 .54 72 74)">
+        <path d="M0 0h100v100H0z" fill="#5bcfbd" />
+        <path d="M0 100V74h100v26z" fill="#007771" />
+        <circle cx="50" cy="30" r="13" fill="#fcffff" />
+      </g>
+      <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+    </g>
+  </g>
+  <g data-layer="top">
+    <use href="#gm-face" y="18" x="5" fill="#024949" opacity=".28" filter="url(#gm-blur)" />
+    <g transform="translate(0 4)">
+      <path fill="#048281" d="M72 74v11l108 54v-11z" />
+      <path fill="#024949" d="M180 128v11l148-65V63z" />
+      <g transform="matrix(1.48 -.65 1.08 .54 72 74)">
+        <path d="M0 0h100v100H0z" fill="#75e8d1" />
+        <path d="M0 100V74h100v26z" fill="#02ac9c" />
+        <path d="M22 60Q50-8 78 60" stroke="#005451" stroke-width="3" stroke-dasharray="5 6" />
+        <circle cx="78" cy="60" r="13" fill="#fcffff" />
+      </g>
+      <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+    </g>
+  </g>
+</svg>
