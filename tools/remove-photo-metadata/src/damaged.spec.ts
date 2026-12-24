@@ -1,0 +1,60 @@
+import { describe, expect, it } from "@trustytoolkit/utils/test"
+
+import { join, text } from "./bytes.ts"
+import { plainJpeg, progressive, restarts } from "./fixtures.ts"
+import { clean } from "./photo.ts"
+
+/** Where the compressed pixels of a JPG with one round of them start. */
+const pixelsOf = (bytes: Uint8Array): number => {
+  const start = bytes.lastIndexOf(0xda) + 1
+  return start + (bytes[start + 1] ?? 0)
+}
+
+/** Without the bytes that only fill up the space before another one of them, as decoders read it. */
+const filled = (bytes: Uint8Array): string => text(bytes).replaceAll(/\u00ff+/g, "\u00ff")
+
+describe("a JPG with one damaged byte among its pixels", () => {
+  it.each([
+    ["with marks for a fresh start", restarts],
+    ["without them", plainJpeg],
+    ["in several rounds", progressive],
+  ])(
+    "%s keeps all that a browser would show, or is refused",
+    async (_, photo) => {
+      const whole = (await clean(photo)).bytes
+      const start = pixelsOf(whole)
+      let refused = 0
+      for (let at = start; at < whole.length - 2; at += 1) {
+        const damaged = join(whole)
+        damaged[at] = 0xff
+        // A browser finds the end of the picture here, so the rest isn't part of it.
+        if (damaged[at + 1] === 0xd9) continue
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await clean(damaged).catch((error: Error) => error)
+        if (result instanceof Error) {
+          expect(result.message).toContain("damaged")
+          refused += 1
+        } else if (result.found.length === 0) {
+          expect(filled(result.bytes) === filled(damaged), `byte ${at}`).toBe(true)
+        } else {
+          // The codes come to an end sooner now, as they do for a browser. The page says so.
+          expect(result.found).toEqual([{ type: "other", values: [] }])
+        }
+      }
+      expect(refused).toBeGreaterThan((whole.length - start) / 2)
+    },
+    20_000,
+  )
+
+  it("is refused if a mark for a fresh start is missing or counts wrong", async () => {
+    const start = pixelsOf(restarts)
+    const mark = restarts.findIndex(
+      (byte, at) => at > start && byte === 0xff && (restarts[at + 1] ?? 0) >= 0xd0,
+    )
+    const without = join(restarts.subarray(0, mark), restarts.subarray(mark + 2))
+    const wrong = join(restarts)
+    wrong[mark + 1] = 0xd5
+    await expect(clean(without)).rejects.toThrow("damaged")
+    await expect(clean(wrong)).rejects.toThrow("damaged")
+  })
+})
