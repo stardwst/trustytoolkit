@@ -1,6 +1,6 @@
 import { Field as Ark } from "@ark-ui/react/field"
 import { cn } from "@trustytoolkit/utils/cn"
-import type { ReactNode } from "react"
+import type { ReactNode, RefAttributes } from "react"
 
 export type FieldProps = Ark.RootProps & {
   label: ReactNode
@@ -26,6 +26,8 @@ export const Input = ({ className, ...props }: Ark.InputProps) => (
   <Ark.Input className={cn(control, "min-h-11", className)} {...props} />
 )
 
-export const Textarea = ({ className, ...props }: Ark.TextareaProps) => (
+type TextareaProps = Ark.TextareaProps & RefAttributes<HTMLTextAreaElement>
+
+export const Textarea = ({ className, ...props }: TextareaProps) => (
   <Ark.Textarea className={cn(control, "min-h-32 py-2", className)} {...props} />
 )

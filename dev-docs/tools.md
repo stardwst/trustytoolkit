@@ -154,6 +154,15 @@ Use `choose` for the main action, `prompt` for its drop hint and `add` for the s
 below the list. Pass the current files, the localized summary and any validation problems from
 the tool. The component has no knowledge of file formats or what processing will follow.
 
+For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter` is an example:
+
+- Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
+- Read the text with a `ref` when the page starts, as people can type before React runs.
+- Set `autoComplete="off"` and `spellCheck={false}`. Some browsers keep what is typed for the next
+  visit, or send it away to check it.
+- Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
+  `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
+
 ## Processing and checks
 
 A page can only send data to this site, so that people's files stay in their browser. A tool that
