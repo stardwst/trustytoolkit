@@ -73,9 +73,10 @@ export const Picked = ({ messages, patch, color, copied, failed, onCopy }: Props
             const code = codes[name](color)
             const label = code === copied ? messages.copied : messages.copyCode
             return (
-              <div key={name} className="flex min-h-11 items-center gap-3">
+              // Low enough for two lines of a long code, so that the image below never moves.
+              <div key={name} className="flex h-11 items-center gap-3">
                 <dt className="w-10 shrink-0 text-sm text-muted">{messages.names[name]}</dt>
-                <dd id={`${id}-${name}`} className="min-w-0 grow font-mono select-all">
+                <dd id={`${id}-${name}`} className="min-w-0 grow font-mono text-sm select-all">
                   {code}
                 </dd>
                 <dd>

@@ -124,12 +124,14 @@ describe("Image Color Picker", () => {
   })
 
   context("when a part of the image is see-through", () => {
-    it("says how much", async ({ page }) => {
+    it("says how much, in a longer code that doesn't push the image down", async ({ page }) => {
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
+      const before = await placeOf(page, 0, 0)
       await field(page, "top").fill("190")
       await expect(picked(page)).toContainText("#0000ff66")
       await expect(picked(page)).toContainText("rgba(0, 0, 255, 0.4)")
+      expect(await placeOf(page, 0, 0)).toEqual(before)
     })
   })
 
