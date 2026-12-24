@@ -50,6 +50,14 @@ describe("Case Converter", () => {
       await expect(page.getByText("The word i becomes I")).toHaveCount(0)
     })
 
+    it("leaves a line small that goes on from the one before, and says so", async ({ page }) => {
+      await openTool(page, "/case-converter")
+      await pick(page, "Change to", "Sentence case")
+      await area(page).fill("The rain falls\non the roof.\nit stopped.")
+      await expect(result(page)).toHaveValue("The rain falls\non the roof.\nIt stopped.")
+      await expect(page.getByText("may go on from the line before")).toBeVisible()
+    })
+
     it("names what it left alone, and the short words of titles", async ({ page }) => {
       await openTool(page, "/case-converter")
       await area(page).fill("the 1990s of node.js in the U.S.")
@@ -58,7 +66,7 @@ describe("Case Converter", () => {
       await pick(page, "Change to", "Title Case")
       await expect(page.getByText("the name of a file: node.js.")).toBeVisible()
       await expect(result(page)).toHaveValue("The 1990s of node.js in the U.S.")
-      await expect(page.getByText("The list is for English.")).toContainText("via, yet, 'n'")
+      await expect(page.getByText("The list is for English.")).toContainText("via, vs., yet, 'n'")
       await pick(page, "Language of the text", "Dutch")
       await expect(page.getByText("Every word gets a capital")).toBeVisible()
     })
