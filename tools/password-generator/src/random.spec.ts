@@ -13,14 +13,18 @@ describe("pick", () => {
   })
 
   context("when the source gives a number from the uneven end of its range", () => {
-    it("draws again", () => {
-      const values = [2 ** 32 - 1, 2 ** 32 - 6, 12]
+    // All sizes that the settings can lead to and that don't divide the range, and the word list.
+    it.each([
+      10, 13, 21, 23, 24, 25, 26, 33, 36, 37, 38, 39, 45, 46, 49, 52, 57, 62, 65, 70, 75, 7776,
+    ])("draws again, for %d", (count) => {
+      const uneven = 2 ** 32 % count
+      expect(uneven).toBeGreaterThan(0)
+      const values = [2 ** 32 - 1, 2 ** 32 - uneven, 2 ** 32 - uneven - 1]
       vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
         ;(array as Uint32Array)[0] = values.shift() ?? 0
         return array
       })
-      // 4,294,967,290 is the last multiple of ten in the range.
-      expect(pick(10)).toBe(2)
+      expect(pick(count)).toBe(count - 1)
       expect(values).toEqual([])
     })
   })

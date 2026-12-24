@@ -4,9 +4,11 @@ import { Choice } from "@trustytoolkit/design-system/choice"
 import { Field, Input } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useLasting } from "@trustytoolkit/design-system/timing"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { separators, type Separator } from "./passphrase.ts"
 import { kinds, type Kind } from "./password.ts"
@@ -32,7 +34,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
   const [words, setWords] = useState<string[]>()
   const [missing, setMissing] = useState(false)
   const [secret, setSecret] = useState<Secret>()
-  const [copy, setCopy] = useState<"copied" | "blocked">()
+  const [copy, setCopy] = useState<{ of: Secret; how: "copied" | "blocked" }>()
 
   // For everyone, and as the page opens. Later, the request would tell who wants a passphrase.
   useEffect(() => {
@@ -45,20 +47,38 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     if (secret === undefined) setSecret(make(settings, words, pick))
   }, [secret, settings, words])
 
+  // A copy can take a moment, and only counts for the password that is still on the page.
+  const copied = copy !== undefined && copy.of === secret ? copy.how : undefined
+
+  useEffect(() => {
+    if (copied === "blocked") select(shown.current)
+  }, [copied])
+
+  /** How often a person has asked for another one. The text for screen readers is new each time. */
+  const [asked, setAsked] = useState(0)
+
   const renew = () => {
     setSecret(undefined)
-    setCopy(undefined)
+    setAsked(0)
   }
 
-  // A browser can keep the whole page for when somebody comes back to it.
+  const renewAgain = () => {
+    setSecret(undefined)
+    setAsked(asked + 1)
+  }
+
+  // A browser can keep the whole page for when somebody comes back to it, who may be another person.
+  // So the password goes as the page is left, and the new one is one that nobody has seen.
   useEffect(() => {
-    const forget = ({ persisted }: PageTransitionEvent) => {
-      if (!persisted) return
-      setSecret(undefined)
-      setCopy(undefined)
-    }
-    addEventListener("pageshow", forget)
-    return () => removeEventListener("pageshow", forget)
+    const forget = () =>
+      flushSync(() => {
+        setSettings(usual)
+        setSecret(undefined)
+        setCopy(undefined)
+        setAsked(0)
+      })
+    addEventListener("pagehide", forget)
+    return () => removeEventListener("pagehide", forget)
   }, [])
 
   const set = (change: Partial<Settings>) => {
@@ -73,10 +93,9 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     if (secret === undefined) return
     try {
       await navigator.clipboard.writeText(secret.text)
-      setCopy("copied")
+      setCopy({ of: secret, how: "copied" })
     } catch {
-      select(shown.current)
-      setCopy("blocked")
+      setCopy({ of: secret, how: "blocked" })
     }
   }
 
@@ -103,6 +122,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
   }
 
   const passphrase = settings.mode === "passphrase"
+  const loading = useLasting(passphrase && words === undefined && !missing)
 
   return (
     <LocaleProvider locale={locale}>
@@ -133,16 +153,20 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
               bits: number(Math.floor(secret.bits)),
             })}
         </Status>
-        {passphrase && missing && <Status>{messages.missing}</Status>}
+        <Status>{passphrase && missing ? messages.missing : loading && messages.loading}</Status>
         <Actions>
           <Button disabled={secret === undefined} onClick={copySecret}>
             {messages.copy}
           </Button>
-          <Button variant="outline" disabled={secret === undefined} onClick={renew}>
+          <Button variant="outline" disabled={secret === undefined} onClick={renewAgain}>
             {messages.renew[settings.mode]}
           </Button>
         </Actions>
-        <Status>{copy && messages[copy]}</Status>
+        {/* The password itself isn't read out, as others may hear it. */}
+        <output className="sr-only">
+          {asked > 0 && <span key={asked}>{messages.made[settings.mode]}</span>}
+        </output>
+        <Status>{copied && messages[copied]}</Status>
         {passphrase ? (
           <>
             <div className="grid gap-4 sm:grid-cols-2">

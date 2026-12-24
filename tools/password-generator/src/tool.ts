@@ -10,7 +10,7 @@ const tool = defineTool({
       privacy: {
         label: "Your password never leaves this device.",
         explanation:
-          "Your browser makes the password on this device, from the system's own source of randomness. Trusty Toolkit never receives it and doesn't save it. What the page loads is the same for everyone, whatever you choose. It reaches your clipboard only when you copy it, and reloading this page makes a new one.",
+          "Your browser makes the password on this device, from the system's own source of randomness. Trusty Toolkit never receives it and doesn't save it. What the page loads is the same for everyone, whatever you choose. It reaches your clipboard only when you copy it, and reloading or leaving this page forgets it.",
       },
       mode: {
         label: "What to make",
@@ -21,10 +21,13 @@ const tool = defineTool({
       strength: {
         weak: "Weak: {bits} bits. Fine only where a few wrong guesses lock the account. Make it longer.",
         fair: "Fair: {bits} bits. Enough for guesses on a login page, but maybe not if the site's passwords leak.",
-        strong: "Strong: {bits} bits. Too many to guess, even if the site's passwords leak.",
+        strong:
+          "Strong: {bits} bits. Out of reach for almost anybody, even if the site's passwords leak.",
         ample: "Very strong: {bits} bits. More than anybody can guess. A longer one adds nothing.",
       },
+      loading: "The list of words is still loading.",
       missing: "The list of words didn't load. Check your connection and reload the page.",
+      made: { password: "New password made.", passphrase: "New passphrase made." },
       copy: "Copy",
       renew: { password: "New password", passphrase: "New passphrase" },
       copied:

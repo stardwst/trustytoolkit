@@ -4,15 +4,19 @@ import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-sy
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
-import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
+import { useSettled } from "@trustytoolkit/design-system/timing"
+import { useResultArea, useReturn, useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { fileSize } from "@trustytoolkit/utils/size"
-import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent } from "react"
+import { useCallback, useId, useMemo, useState, type ClipboardEvent } from "react"
 
-import { Fault, sentenceOf } from "./Fault.tsx"
+import { Fault, locate, Notice, sentenceOf } from "./Fault.tsx"
+import { largest as largestResult } from "./format.ts"
+import { isLong, joinedWith } from "./paste.ts"
 import type { Messages } from "./tool.ts"
+import { useDrop } from "./useDrop.ts"
 import { useResult } from "./useResult.ts"
 
 type Props = { locale: string; messages: Messages }
@@ -26,32 +30,60 @@ type Indent = keyof typeof indents
 const isIndent = (value: string | undefined): value is Indent =>
   value !== undefined && value in indents
 
-/** Browsers get slow with more than this in a text area, above all when it is one line. */
-const roomy = 1_000_000
-
 const largest = 100_000_000
+
+/** A file, or a long pasted text that is listed like one. The text stays, as a file can't hold it all. */
+type Given = { file: File; text?: string }
 
 const nameOf = (file: File | undefined, suffix: string): string =>
   file === undefined ? `${suffix}.json` : `${file.name.replace(/\.[^.]*$/, "")}-${suffix}.json`
 
 export const JsonFormatter = ({ locale, messages }: Props) => {
   const id = useId()
-  const area = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState("")
-  const [file, setFile] = useState<File>()
+  const { area, text, setText, empty } = useTyped()
+  const resultArea = useResultArea()
+  const [given, setGiven] = useState<Given>()
+  /** Why a dropped file wasn't taken. */
+  const [refusal, setRefusal] = useState<string>()
   const [style, setStyle] = useState<(typeof styles)[number]>("format")
   const [indent, setIndent] = useState<Indent>("two")
   const [copy, setCopy] = useState<{ from: Blob; problem?: true }>()
 
-  // What was typed before React took over.
-  useEffect(() => setText(area.current?.value ?? ""), [])
-
-  const input = useMemo(
-    () => ({ source: file ?? text, indent: style === "format" ? indents[indent] : undefined }),
-    [file, text, style, indent],
+  const file = given?.file
+  const task = useMemo(
+    () => ({
+      input: {
+        source: given?.text ?? given?.file ?? text,
+        indent: style === "format" ? indents[indent] : undefined,
+      },
+      bulk: given !== undefined,
+    }),
+    [given, text, style, indent],
   )
-  const { result, working, failed, retry } = useResult(input)
-  const slow = useLasting(working)
+  const { result, working, slow, failed, retry } = useResult(task)
+
+  useReturn(
+    useCallback(() => {
+      setGiven(undefined)
+      setRefusal(undefined)
+      setCopy(undefined)
+    }, []),
+  )
+
+  const tooLarge = format(messages.files.large, { limit: fileSize(largest, locale) })
+  useDrop(
+    file === undefined && text !== "",
+    useCallback(
+      ([first, ...others]: File[]) => {
+        if (first === undefined) return
+        const problem =
+          others.length > 0 ? messages.files.many : first.size > largest ? tooLarge : undefined
+        setRefusal(problem && format(problem, { file: first.name }))
+        if (problem === undefined) setGiven({ file: first })
+      },
+      [messages, tooLarge],
+    ),
+  )
 
   const made = result.type === "made" ? result : undefined
   const fault = result.type === "broken" ? result : undefined
@@ -62,21 +94,27 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
       before: fileSize(made.sizes.before, locale),
       after: fileSize(made.sizes.after, locale),
     })
-  const summary = useSettled(sentence ?? verdict ?? "")
+  const repeated = made?.repeated && locate(made.repeated, messages.repeated, locale, messages)
+  const marked = made?.marked === true ? messages.marked : undefined
+  const huge =
+    result.type === "huge"
+      ? format(messages.huge, { limit: new Intl.NumberFormat(locale).format(largestResult) })
+      : undefined
+  const summary = useSettled(
+    [sentence, huge, verdict, marked, repeated].filter((part) => part !== undefined).join(" "),
+  )
 
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const { selectionStart, selectionEnd, value } = event.currentTarget
-    const pasted = event.clipboardData.getData("text/plain")
-    if (pasted.length <= roomy || selectionStart > 0 || selectionEnd < value.length) return
+    const all = joinedWith(event.currentTarget, event.clipboardData.getData("text/plain"))
+    if (!isLong(all)) return
     event.preventDefault()
-    setFile(new File([pasted], messages.pasted))
+    setGiven({ file: new File([all], messages.pasted), text: all })
   }
 
   const clear = () => {
-    if (area.current === null) return
-    area.current.value = ""
-    area.current.focus()
-    setText("")
+    empty()
+    setRefusal(undefined)
+    area.current?.focus()
   }
 
   const goToFault = () => {
@@ -115,23 +153,30 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
             placeholder={messages.placeholder}
             className="h-[clamp(9rem,28svh,18rem)] font-mono text-sm"
             onPaste={paste}
-            onChange={({ target }) => setText(target.value)}
+            onChange={({ target }) => {
+              setText(target.value)
+              setRefusal(undefined)
+            }}
           />
         </Field>
+        {refusal && <output className="text-sm font-medium text-danger">{refusal}</output>}
         {(text === "" || file !== undefined) && (
           <FileUpload
             maxFiles={1}
             maxFileSize={largest}
             acceptedFiles={file === undefined ? [] : [file]}
-            onFileAccept={({ files }) => setFile(files.at(-1))}
+            onFileAccept={({ files }) => {
+              const chosen = files.at(-1)
+              setGiven(chosen && { file: chosen })
+            }}
             messages={{
               ...messages.files,
               reasons: {
-                FILE_TOO_LARGE: format(messages.files.large, { limit: fileSize(largest, locale) }),
+                FILE_TOO_LARGE: tooLarge,
                 TOO_MANY_FILES: messages.files.many,
               },
             }}
-            problems={result.type === "unreadable" ? [messages.unreadable] : []}
+            problems={result.type === "unreadable" ? [messages.unreadable[result.problem]] : []}
           />
         )}
         <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -155,7 +200,7 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
           />
         </div>
         {fault && sentence && (
-          <Fault id={`${id}-fault`} fault={fault} sentence={sentence}>
+          <Fault id={`${id}-fault`} place={fault.place} sentence={sentence}>
             {file === undefined && (
               <Button variant="outline" className="self-start" onClick={goToFault}>
                 {messages.go}
@@ -163,13 +208,20 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
             )}
           </Fault>
         )}
-        {verdict && <p className="text-center text-muted">{verdict}</p>}
+        {huge && <p className="font-medium text-danger">{huge}</p>}
+        {verdict && (
+          <p className="text-center text-muted">
+            {verdict} {marked}
+          </p>
+        )}
+        {made?.repeated && repeated && <Notice place={made.repeated} sentence={repeated} />}
         <output className="sr-only">{summary}</output>
         <Status>{failed ? messages.failed : slow && messages.working}</Status>
         <Field label={messages.result}>
           <Textarea
             {...confidential}
             {...literal}
+            ref={resultArea}
             readOnly
             dir="ltr"
             wrap={made && style === "format" ? "off" : "soft"}

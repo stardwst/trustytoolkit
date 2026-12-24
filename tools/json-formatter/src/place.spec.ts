@@ -25,6 +25,12 @@ describe("placeOf", () => {
     expect(placeOf("[1,", 3)).toMatchObject({ before: "[1,", mark: "", after: "" })
   })
 
+  it("marks more than a character, if asked", () => {
+    expect(placeOf('{"a":1}', 1, 3)).toMatchObject({ before: "{", mark: '"a"', after: ":1}" })
+    const { mark, after } = placeOf(`"${"a".repeat(98)}":1`, 0, 100)
+    expect([mark, after]).toEqual([`"${"a".repeat(59)}…`, ":1"])
+  })
+
   it("cuts long lines, and no character in half", () => {
     const { before, mark, after } = placeOf(`${"🎉".repeat(40)}x${"🎉".repeat(40)}`, 80)
     expect({ before, mark, after }).toEqual({

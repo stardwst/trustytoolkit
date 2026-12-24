@@ -36,6 +36,16 @@ describe("makePassphrase", () => {
     expect(parts.every((word) => words.includes(word))).toBe(true)
   })
 
+  it("picks from the whole list, the last word too", () => {
+    const counts: number[] = []
+    const last = (count: number) => {
+      counts.push(count)
+      return count - 1
+    }
+    expect(makePassphrase({ ...usual, count: 3 }, words, last)).toBe("zoom.zoom.zoom")
+    expect(counts).toEqual([7776, 7776, 7776])
+  })
+
   it("can start words with a capital and end one with a digit", () => {
     const settings = { ...usual, separator: "space", capitals: true, digit: true } as const
     for (let index = 0; index < 100; index += 1) {
