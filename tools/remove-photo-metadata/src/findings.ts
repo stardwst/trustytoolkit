@@ -6,9 +6,12 @@ import type { Piece, Plain } from "./split.ts"
 export const types = [
   "location",
   "date",
+  "zone",
   "camera",
+  "host",
   "lens",
   "serial",
+  "id",
   "person",
   "text",
   "software",
@@ -57,25 +60,32 @@ const dated = (value: string): Hint[] => {
 
 /** Degrees, minutes and seconds as one number, which is negative in the south and west. */
 const degrees = (numbers: readonly number[], side: string): number => {
-  const [whole = Number.NaN, minutes = 0, seconds = 0] = numbers
+  const [whole = Number.NaN, ...rest] = numbers
+  // Some write 0/0 for minutes and seconds that they don't know.
+  const [minutes = 0, seconds = 0] = rest.map((part) => (Number.isFinite(part) ? part : 0))
   const value = whole + minutes / 60 + seconds / 3600
   return /^[SW]/i.test(side) ? -value : value
 }
 
+const places = { height: 6, area: 0x1c, day: 0x1d }
+
+/** Further numbers about the place: height, speed, direction, and what the camera pointed at. */
+const around = new Set([places.height, 0x0b, 0x0d, 0x0f, 0x11, 0x14, 0x16, 0x18, 0x1a, 0x1f])
+
 /** As maps take it. Four digits are exact to about ten meters. */
 const placeOf = (entries: readonly Entry[]): Hint[] => {
   const place = entries.filter(({ list }) => list === "place")
+  if (place.length === 0) return []
   const entryOf = (tag: number) => place.find((entry) => entry.tag === tag)
   const latitude = degrees(entryOf(2)?.numbers ?? [], entryOf(1)?.text ?? "")
   const longitude = degrees(entryOf(4)?.numbers ?? [], entryOf(3)?.text ?? "")
-  // Cameras without a signal leave the numbers empty.
-  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-    return [hint("location", `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`)]
-  }
-  // The name of an area, or the place that the camera pointed at.
-  const isNamed = place.some(({ tag, text: value }) => tag === 0x1c && value.trim() !== "")
-  const isAimed = Number.isFinite(entryOf(0x14)?.numbers[0])
-  return isNamed || isAimed ? [hint("location")] : []
+  const isOnMap = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+  if (isOnMap) return [hint("location", `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`)]
+  // Cameras without a signal leave the numbers empty. Each one that is there tells something.
+  const isNamed = (entryOf(places.area)?.text ?? "").trim() !== ""
+  const isKnown = place.some(({ tag, numbers }) => around.has(tag) && Number.isFinite(numbers[0]))
+  const isHalf = Number.isFinite(latitude) || Number.isFinite(longitude)
+  return [hint(isNamed || isKnown || isHalf ? "location" : "other")]
 }
 
 const cameraOf = (make: string, model: string): Hint[] => {
@@ -89,6 +99,7 @@ const cameraOf = (make: string, model: string): Hint[] => {
 
 /** The tags that hold a text, by what it is about. */
 const texts: Record<number, FindingType> = {
+  0x010d: "text",
   0x010e: "text",
   0x0131: "software",
   0x000b: "software",
@@ -99,6 +110,19 @@ const texts: Record<number, FindingType> = {
   0xa435: "serial",
   0xc62f: "serial",
   0xa434: "lens",
+  0xa433: "lens",
+  0xa436: "text",
+  0xa437: "person",
+  0xa438: "person",
+  0xa439: "software",
+  0xa43a: "software",
+  0xa43b: "software",
+  0xa43c: "software",
+  0x013c: "host",
+  0xa420: "id",
+  0x9010: "zone",
+  0x9011: "zone",
+  0x9012: "zone",
   0x9286: "text",
   0x9c9b: "text",
   0x9c9c: "text",
@@ -110,24 +134,46 @@ const texts: Record<number, FindingType> = {
 /** The date of the photo comes before that of its last change. */
 const dates = [0x9003, 0x9004, 0x0132]
 
-/** Exposure, aperture, sensitivity and focal length. */
-const settings = new Set([0x829a, 0x829d, 0x8827, 0x9201, 0x9202, 0x920a, 0xa405])
+/** Exposure, aperture, sensitivity, focal length, flash and the like. */
+const settings = new Set([
+  0x829a, 0x829d, 0x8822, 0x8827, 0x8830, 0x8831, 0x8832, 0x9201, 0x9202, 0x9203, 0x9204, 0x9205,
+  0x9206, 0x9207, 0x9208, 0x9209, 0x920a, 0x9214, 0xa20e, 0xa20f, 0xa210, 0xa214, 0xa215, 0xa217,
+  0xa300, 0xa301, 0xa401, 0xa402, 0xa403, 0xa404, 0xa405, 0xa406, 0xa407, 0xa408, 0xa409, 0xa40a,
+  0xa40c, 0xa432, 0xa460, 0xa461, 0xa462,
+])
+
+/** How the picture is laid out, and where to find the rest. Every program notes that. */
+const layout = new Set([
+  0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x0112, 0x0115, 0x011a, 0x011b, 0x0128, 0x0201, 0x0202,
+  0x0213, 0x8769, 0x8825, 0x9000, 0x9101, 0xa000, 0xa001, 0xa002, 0xa003, 0xa005,
+])
+
+/** Parts of a second. */
+const moments = new Set([0x9290, 0x9291, 0x9292])
 
 const makerNote = 0x927c
 
 /** Kinds of which the page only says that they are there. */
-const quiet = new Set<FindingType>(["text", "serial"])
+const quiet = new Set<FindingType>(["text", "serial", "id"])
 
-const fromExif = (data: Uint8Array): Hint[] => {
+/** Whether a detail is of a kind that has no line of its own. */
+const isUnnamed = ({ list, tag }: Entry): boolean => {
+  if (list === "thumbnail" || list === "place") return false
+  const isNamed = tag in texts || settings.has(tag) || moments.has(tag) || dates.includes(tag)
+  return !isNamed && !layout.has(tag) && ![0x010f, 0x0110, makerNote].includes(tag)
+}
+
+/** `inside` is for the details of a small picture, whose own small picture isn't looked at. */
+const fromExif = (data: Uint8Array, inside = false): Hint[] => {
   const entries = readExif(data)
   const main = entries.filter(({ list }) => list !== "thumbnail" && list !== "place")
   const textOf = (tag: number) => main.find((entry) => entry.tag === tag)?.text ?? ""
-  const thumbnail = thumbnailIn(data)
+  const thumbnail = inside ? undefined : thumbnailIn(data)
   return [
     ...placeOf(entries),
     ...dates.flatMap((tag) => dated(textOf(tag))),
     ...entries
-      .filter(({ list, tag }) => list === "place" && tag === 0x1d)
+      .filter(({ list, tag }) => list === "place" && tag === places.day)
       .flatMap((entry) => dated(entry.text)),
     ...cameraOf(textOf(0x010f), textOf(0x0110)),
     ...main.flatMap(({ tag, text: value }) => {
@@ -139,6 +185,7 @@ const fromExif = (data: Uint8Array): Hint[] => {
     ...(main.some(({ tag }) => tag === makerNote) ? [hint("maker")] : []),
     // The small picture is a JPG with details of its own, such as the place.
     ...(thumbnail ? [hint("thumbnail"), ...fromPicture(thumbnail)] : []),
+    ...(entries.some(isUnnamed) ? [hint("other")] : []),
   ]
 }
 
@@ -148,19 +195,36 @@ const utf8 = new TextDecoder()
 const properties: [FindingType, RegExp][] = [
   [
     "location",
-    /GPSL(?:at|ong)itude|photoshop:(?:City|State|Country)|Iptc4xmp\w+:(?:Location|City)/,
+    /\bGPS(?!Version|TimeStamp|DateStamp)|photoshop:(?:City|State|Country)|:(?:Location|City|State|Country|ProvinceState|Sublocation|WorldRegion)/,
   ],
-  ["date", /(?:DateTimeOriginal|DateCreated|CreateDate|DateTimeDigitized)\b/],
+  ["date", /:(?:DateTime|DateCreated|CreateDate|ModifyDate|MetadataDate|GPS(?:Time|Date)Stamp)/],
+  ["zone", /:OffsetTime/],
+  ["lens", /aux:Lens(?!ID|Serial)|:Lens(?:Model|Make)\b/],
   ["serial", /SerialNumber|LensID/],
-  ["person", /dc:(?:creator|rights)\b|OwnerName|mwg-rs:Name|PersonDisplayName|photoshop:Credit/],
-  ["text", /dc:(?:description|title|subject)\b|photoshop:Headline|hierarchicalSubject|UserComment/],
-  ["software", /xmp:CreatorTool/],
+  ["id", /:ImageUniqueID|:DigImageGUID/],
+  [
+    "person",
+    /dc:(?:creator|rights|contributor|publisher)\b|xmpRights:|OwnerName|:Owner\b|:Artist|:Copyright|mwg-rs:Name|PersonDisplayName|PersonInImage|photoshop:(?:Credit|Source|AuthorsPosition|CaptionWriter)|:CreatorContactInfo|:Ci(?:Email|Tel|Adr|Url)|[Ee]mail/,
+  ],
+  [
+    "text",
+    /dc:(?:description|title|subject)\b|photoshop:(?:Headline|Instructions|Category)|hierarchicalSubject|UserComment|ImageDescription|:AltText|:ExtDescr/,
+  ],
+  ["software", /xmp:CreatorTool|tiff:Software/],
   ["history", /xmpMM:|crs:|photoshop:History|DerivedFrom/],
+  [
+    "settings",
+    /exif(?:EX)?:(?:FNumber|Exposure|Aperture|Shutter|ISO|Photographic|FocalLength|Flash|Metering|WhiteBalance|Brightness|SceneType|LightSource)/,
+  ],
   ["thumbnail", /xmp:Thumbnails|xmpGImg:/],
   ["depth", /GDepth:|GImage:|DepthMap/],
   ["gain", /hdrgm:|HDRGainMap/],
   ["video", /MotionPhoto|MicroVideo/],
 ]
+
+/** Names that are part of how XMP is written, or say how the picture is laid out. */
+const frame =
+  /^(?:x|xml|xmlns|rdf|st\w+|crs|tiff|Container|Item):|^exif:(?:ExifVersion|FlashpixVersion|ColorSpace|Pixel[XY]Dimension|ComponentsConfiguration|Compressed)|^dc:format|^photoshop:(?:ColorMode|ICCProfile)/
 
 /** A property's text, whether it is written as an attribute or as an element. */
 const xmpText = (xmp: string, name: string): string => {
@@ -169,30 +233,66 @@ const xmpText = (xmp: string, name: string): string => {
   return (attribute ?? element ?? "").replaceAll("&amp;", "&")
 }
 
+const wides = { little: new TextDecoder("utf-16le"), big: new TextDecoder("utf-16be") }
+
+/** It can be written with two bytes to a letter, one of which is empty in most. */
+const xmpOf = (data: Uint8Array): string => {
+  const [first, second] = data[0] === 0xfe || data[0] === 0xff ? data.subarray(2) : data
+  if (first === 0) return wides.big.decode(data)
+  return second === 0 ? wides.little.decode(data) : utf8.decode(data)
+}
+
 const fromXmp = (data: Uint8Array): Hint[] => {
-  const xmp = utf8.decode(data)
-  const software = xmpText(xmp, "xmp:CreatorTool")
+  const xmp = xmpOf(data)
+  const textOf = (...names: string[]) =>
+    names.map((name) => xmpText(xmp, name)).find((value) => value !== "") ?? ""
+  const software = textOf("xmp:CreatorTool")
+  const names = new Set(
+    Array.from(xmp.matchAll(/[\s<]([A-Za-z_][\w.-]*:[A-Za-z_][\w.-]*)/g), ([, name = ""]) => name),
+  )
+  const isKnown = (name: string) =>
+    frame.test(name) || properties.some(([, pattern]) => pattern.test(name))
   return [
-    ...dated(xmpText(xmp, "exif:DateTimeOriginal") || xmpText(xmp, "photoshop:DateCreated")),
-    ...cameraOf(xmpText(xmp, "tiff:Make"), xmpText(xmp, "tiff:Model")),
+    ...dated(
+      textOf(
+        "exif:DateTimeOriginal",
+        "photoshop:DateCreated",
+        "xmp:CreateDate",
+        "xmp:ModifyDate",
+        "xmp:MetadataDate",
+      ),
+    ),
+    ...cameraOf(textOf("tiff:Make"), textOf("tiff:Model")),
     ...properties
       .filter(([, pattern]) => pattern.test(xmp))
       .map(([type]) => hint(type, type === "software" ? software : "")),
+    ...([...names].every(isKnown) ? [] : [hint("other")]),
   ]
 }
 
 /** The older way in which newspapers and picture agencies note who, where and what. */
 const captions: Record<number, FindingType> = {
   5: "text",
+  15: "text",
+  20: "text",
   25: "text",
+  26: "location",
+  27: "location",
+  40: "text",
   55: "date",
   60: "date",
+  62: "date",
+  63: "date",
   65: "software",
+  70: "software",
   80: "person",
+  85: "person",
   90: "location",
   92: "location",
   95: "location",
+  100: "location",
   101: "location",
+  103: "id",
   105: "text",
   110: "person",
   116: "person",
@@ -206,7 +306,9 @@ const fromIptc = (data: Uint8Array): Hint[] => {
   let at = data.indexOf(0x1c)
   while (at !== -1 && at + 5 <= data.length) {
     const size = viewOf(data).getUint16(at + 3)
-    const type = data[at + 1] === 2 ? captions[data[at + 2] ?? 0] : undefined
+    // The first list, and the first part of the second, only say how it is written.
+    const isOwn = data[at + 1] === 2 && data[at + 2] !== 0
+    const type = isOwn ? (captions[data[at + 2] ?? 0] ?? "other") : undefined
     const value = utf8.decode(data.subarray(at + 5, at + 5 + size))
     if (type) hints.push(type === "person" || type === "location" ? hint(type, value) : hint(type))
     at = data.indexOf(0x1c, at + 5 + size)
@@ -230,10 +332,12 @@ const fromPhotoshop = (data: Uint8Array): Hint[] => {
     else if (id === 0x0409 || id === 0x040c) hints.push(hint("thumbnail"))
     else if (id === 0x0422) hints.push(...fromExif(content))
     else if (id === 0x0424) hints.push(...fromXmp(content))
+    else hints.push(hint("other"))
     at = find(data, "8BIM", end)
   }
   // Without that wrapping, it may be IPTC as it is.
-  return hints.length === 0 ? fromIptc(data) : hints
+  if (hints.length === 0) return fromIptc(data)
+  return hints
 }
 
 const fromNote = (name: string, value: string): Hint[] => {
@@ -255,11 +359,11 @@ const fromPicture = (bytes: Uint8Array): Hint[] => {
     if (marker === 0xda || marker === 0xd9) break
     const end = at + 2 + viewOf(bytes).getUint16(at + 2)
     const data = bytes.subarray(at + 4, end)
-    if (marker === 0xe1 && text(data.subarray(0, 6)) === "Exif\0\0") {
-      // Not those of a small picture in there in turn, which would never end.
-      const own = readExif(data).filter(({ list }) => list === "place")
-      hints.push(...placeOf(own))
-    } else if (marker === 0xe1) hints.push(...fromXmp(data))
+    const isExif = marker === 0xe1 && text(data.subarray(0, 6)) === "Exif\0\0"
+    if (isExif) hints.push(...fromExif(data, true))
+    else if (marker === 0xe1) hints.push(...fromXmp(data))
+    else if (marker === 0xed) hints.push(...fromPhotoshop(data))
+    else if (marker === 0xfe) hints.push(hint("text"))
     at = end
   }
   return hints

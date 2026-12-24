@@ -44,7 +44,7 @@ const jpegs: Case[] = [
   [
     "a small picture in the EXIF that has a place of its own",
     make.withSegments(segment(0xe1, exifMark, make.exif({ thumbnail: inner }))),
-    ["location", "date", "camera", "serial", "maker", "thumbnail"],
+    ["location", "date", "camera", "serial", "text", "maker", "thumbnail"],
   ],
   [
     "a second EXIF block",
@@ -104,7 +104,7 @@ const jpegs: Case[] = [
   [
     "a second picture, as phones and 3D cameras save it",
     join(make.withSegments(segment(0xe2, "MPF\0MM\0*", four(8), two(0), four(0))), inner),
-    ["location", "picture", "other"],
+    ["location", "text", "picture", "other"],
   ],
   [
     "a video, as phones save it with a photo",
@@ -130,7 +130,7 @@ const pngs: Case[] = [
   [
     "EXIF",
     make.png([pngChunk("eXIf", make.exif({ thumbnail: inner }))]),
-    ["location", "date", "camera", "serial", "maker", "thumbnail"],
+    ["location", "date", "camera", "serial", "text", "maker", "thumbnail"],
   ],
   [
     "EXIF behind the pixels",
@@ -167,7 +167,7 @@ const webps: Case[] = [
   [
     "EXIF",
     make.webp(8, [], [webpChunk("EXIF", make.exif({ thumbnail: inner }))]),
-    ["location", "date", "camera", "serial", "maker", "thumbnail"],
+    ["location", "date", "camera", "serial", "text", "maker", "thumbnail"],
   ],
   ["XMP", make.webp(4, [], [webpChunk("XMP ", long)]), ["location", "text"]],
   ["a chunk that nobody knows", make.webp(0, [webpChunk("ZQXX", secret)], []), ["other"]],
