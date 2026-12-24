@@ -155,7 +155,8 @@ describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
     context(`on ${tool.path}`, () => {
       it("is the same whatever the PDF holds", async ({ browser }) => {
-        it.slow()
+        // Up to 14 PDFs, each on a new page.
+        it.setTimeout(240_000)
         const expected = await requestsForPdf(browser, tool, plain)
         expect(expected.filter((path) => path.includes("/pdf-data"))).toHaveLength(1)
         for (const file of tool.samples) {
@@ -227,6 +228,9 @@ describe("What a tool loads for a PDF", () => {
           await add(page, tool, file)
           // oxlint-disable-next-line no-await-in-loop
           await expect(page.getByText(tool.unloaded), file.name).toBeVisible(patient)
+          // Nothing wrong or empty stands behind the message, where nobody could read it.
+          // oxlint-disable-next-line no-await-in-loop
+          await expect(page.locator(tool.drawn), file.name).toBeHidden()
         }
         await expectAccessible()
 
