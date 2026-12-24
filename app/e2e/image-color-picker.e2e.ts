@@ -12,7 +12,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { displayP3, pngOf } from "./png.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const green = "#00655f"
 const orange = "#ff8000"
@@ -360,7 +360,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when a person wants the main colors", () => {
-    it("lists them, and goes to the one they choose", async ({ page }) => {
+    it("lists them, and goes to the one they choose", anyScreen, async ({ page }) => {
       await watchClipboard(page, true)
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
@@ -377,7 +377,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when the main colors are close to each other, or partly see-through", () => {
-    it("lists each as it is", async ({ page }) => {
+    it("lists each as it is", anyScreen, async ({ page }) => {
       await openTool(page, "/image-color-picker")
       const cards = [
         [253, 226, 226, 255],
@@ -397,7 +397,7 @@ describe("Image Color Picker", () => {
     })
   })
 
-  context("when an image says which colors it has", () => {
+  context("when an image says which colors it has", anyScreen, () => {
     const at = () => [200, 16, 46, 255] as const
     const red = { width: 40, height: 30, at }
 
@@ -443,7 +443,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when a person copies a code", () => {
-    it("puts it on the clipboard, and says so", async ({ page }) => {
+    it("puts it on the clipboard, and says so", anyScreen, async ({ page }) => {
       await watchClipboard(page, true)
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
@@ -465,7 +465,7 @@ describe("Image Color Picker", () => {
       await expect(button(page, "Copy RGB")).toHaveText("Copy")
     })
 
-    it("says so when the browser doesn't allow it", async ({ page }) => {
+    it("says so when the browser doesn't allow it", anyScreen, async ({ page }) => {
       await watchClipboard(page, false)
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
@@ -475,7 +475,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when a photo was taken with the phone on its side", () => {
-    it("finds each pixel where it is shown", async ({ page }) => {
+    it("finds each pixel where it is shown", anyScreen, async ({ page }) => {
       await openTool(page, "/image-color-picker")
       await open(page, turnedPng(await flag(page)))
       await expect(page.getByText("200 × 400 pixels")).toBeVisible()
@@ -489,7 +489,7 @@ describe("Image Color Picker", () => {
       await expect(picked(page)).toContainText(orange)
     })
 
-    it("reads it the way it is shown", async ({ page }) => {
+    it("reads it the way it is shown", anyScreen, async ({ page }) => {
       await openTool(page, "/image-color-picker")
       const photo = await draw(page, "photo.jpg", { width: 300, height: 200 })
       await open(page, fromPhone(photo))
@@ -506,7 +506,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when a file can't be used", () => {
-    it("says why, and takes the next one", async ({ page }) => {
+    it("says why, and takes the next one", anyScreen, async ({ page }) => {
       await openTool(page, "/image-color-picker")
       const good = await flag(page)
       await add(page, { ...good, name: "cut.png", buffer: good.buffer.subarray(0, 60) })
@@ -515,7 +515,7 @@ describe("Image Color Picker", () => {
       await expect(page.getByText("cut.png is damaged")).toHaveCount(0)
     })
 
-    it("names the tool for a HEIC photo, and keeps the image", async ({ page }) => {
+    it("names the tool for a HEIC photo, and keeps the image", anyScreen, async ({ page }) => {
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
       const advice = page.getByText("Turn it into a JPG with HEIC to JPG first.")
@@ -529,7 +529,7 @@ describe("Image Color Picker", () => {
   })
 
   context("when images of different formats are opened, and different colors picked", () => {
-    it("asks the server for the same, in the same order", async ({ page }) => {
+    it("asks the server for the same, in the same order", anyScreen, async ({ page }) => {
       const lists: string[][] = []
       for (const [name, left] of [
         ["photo.jpg", "10"],

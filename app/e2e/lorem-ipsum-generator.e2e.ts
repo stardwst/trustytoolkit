@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { tracesOf } from "./typing.ts"
 
 const count = (page: Page) => page.getByRole("textbox", { name: "How much" })
@@ -13,7 +13,7 @@ const pick = async (page: Page, option: string) => {
 }
 
 describe("Lorem Ipsum Generator", () => {
-  it("has three paragraphs ready, also without scripts", async ({ browser, page }) => {
+  it("has three paragraphs ready, also without scripts", anyScreen, async ({ browser, page }) => {
     await openTool(page, "/lorem-ipsum-generator")
     const text = await result(page).inputValue()
     expect(text).toMatch(/^Lorem ipsum dolor sit amet, /)
@@ -65,7 +65,7 @@ describe("Lorem Ipsum Generator", () => {
   })
 
   context("when a person copies the text", () => {
-    it("says so", async ({ page, browserName }) => {
+    it("says so", anyScreen, async ({ page, browserName }) => {
       // The other browsers don't let a test read what was copied.
       it.skip(browserName !== "chromium")
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
@@ -78,7 +78,7 @@ describe("Lorem Ipsum Generator", () => {
     })
   })
 
-  it("asks for the same whatever is chosen, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is chosen, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       ["3", "77", "hunter2"].map(async (typed) => {
         const page = await browser.newPage()

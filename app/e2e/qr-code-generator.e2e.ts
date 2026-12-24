@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Link or text" })
@@ -66,7 +66,7 @@ describe("QR Code Generator", () => {
   })
 
   context("when a person picks another level and size", () => {
-    it("makes the code with them", async ({ page }) => {
+    it("makes the code with them", anyScreen, async ({ page }) => {
       await openTool(page, "/qr-code-generator")
       await area(page).fill("Zażółć gęślą jaźń 你好 🎉")
       await pick(page, "Error correction", "Highest (30%)")
@@ -104,7 +104,7 @@ describe("QR Code Generator", () => {
   })
 
   context("when phones may not open a link", () => {
-    it("says why", async ({ page }) => {
+    it("says why", anyScreen, async ({ page }) => {
       await openTool(page, "/qr-code-generator")
       await area(page).fill("example.com/menu")
       await expect(page.getByText("put https:// in front of it")).toBeVisible()
@@ -115,7 +115,7 @@ describe("QR Code Generator", () => {
   })
 
   context("when the browser can't compress a PNG", () => {
-    it("says so, and still saves the SVG", async ({ page }) => {
+    it("says so, and still saves the SVG", anyScreen, async ({ page }) => {
       await page.addInitScript(() => Reflect.deleteProperty(globalThis, "CompressionStream"))
       await openTool(page, "/qr-code-generator")
       await area(page).fill("Hello")
@@ -126,7 +126,7 @@ describe("QR Code Generator", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/qr-code-generator")
       await area(page).fill("Hello")
       await expect(code(page)).toBeVisible()
@@ -139,7 +139,7 @@ describe("QR Code Generator", () => {
   })
 
   context("when the page is reloaded", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/qr-code-generator")
       await area(page).fill("Hello")
       await page.reload()
@@ -147,7 +147,7 @@ describe("QR Code Generator", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       secrets.map(async (text) => {
         const page = await browser.newPage()

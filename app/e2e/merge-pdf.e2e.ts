@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises"
 import { PDFBool, PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
 
@@ -107,7 +107,7 @@ describe("Merge PDF", () => {
       expect(await mergedWidths(page)).toEqual([103, 101, 104])
     })
 
-    it("sends nothing anywhere", async ({ page }) => {
+    it("sends nothing anywhere", anyScreen, async ({ page }) => {
       const sent: string[] = []
       page.on("request", (request) => {
         if (request.method() !== "GET") sent.push(request.url())
@@ -120,7 +120,7 @@ describe("Merge PDF", () => {
   })
 
   context("when a form was filled in in Polish", () => {
-    it("keeps every letter", async ({ page }) => {
+    it("keeps every letter", anyScreen, async ({ page }) => {
       const form = await PDFDocument.create()
       const field = form.getForm().createTextField("name")
       field.setText("Zażółć gęślą jaźń")
@@ -139,7 +139,7 @@ describe("Merge PDF", () => {
   })
 
   context("when the list changes after a merge", () => {
-    it("takes the outdated result away", async ({ page }) => {
+    it("takes the outdated result away", anyScreen, async ({ page }) => {
       await add(page, await pdf("a.pdf", 101), await pdf("b.pdf", 102))
       await button(page, "Merge PDFs").click()
       await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
@@ -172,7 +172,7 @@ describe("Merge PDF", () => {
   })
 
   context("when a file is gone by the time of the merge", () => {
-    it("says that it failed, and keeps the list", async ({ page }, testInfo) => {
+    it("says that it failed, and keeps the list", anyScreen, async ({ page }, testInfo) => {
       const files = await Promise.all(
         [await pdf("a.pdf", 101), await pdf("b.pdf", 102)].map(async ({ name, buffer }) => {
           const path = testInfo.outputPath(name)
