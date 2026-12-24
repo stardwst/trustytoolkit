@@ -15,9 +15,15 @@ import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }
 
-/** The number that was typed, if there can be so many. */
-const countIn = (typed: string, unit: Unit): number | undefined => {
-  const digits = plainDigits(typed).trim()
+/** The number that was typed, if there can be so many. `1,000` is one too, as the page writes it so. */
+const countIn = (typed: string, unit: Unit, locale: string): number | undefined => {
+  const parts = new Intl.NumberFormat(locale).formatToParts(1_000_000)
+  const sign = parts.find(({ type }) => type === "group")?.value ?? ","
+  const plain = plainDigits(typed).trim()
+  const isGrouped = plain
+    .split(sign)
+    .every((part, index) => (index === 0 ? /^\d{1,3}$/ : /^\d{3}$/).test(part))
+  const digits = isGrouped ? plain.replaceAll(sign, "") : plain
   const count = /^\d+$/.test(digits) ? Number(digits) : 0
   return count >= 1 && count <= limits[unit] ? count : undefined
 }
@@ -28,7 +34,7 @@ export const LoremIpsumGenerator = ({ locale, messages }: Props) => {
   const [classic, setClassic] = useState(true)
   const [html, setHtml] = useState(false)
 
-  const count = countIn(typed, unit)
+  const count = countIn(typed, unit, locale)
   const made = useMemo(
     () => (count === undefined ? [] : generate({ unit, count, classic })),
     [unit, count, classic],

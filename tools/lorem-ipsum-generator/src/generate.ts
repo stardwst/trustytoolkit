@@ -53,48 +53,91 @@ const paragraphs = function* (startsClassic: boolean): Generator<string[]> {
   for (;;) yield Array.from({ length: next(4, 7) }, sentence)
 }
 
-const wordsOf = (sentence: string): string[] => sentence.split(" ")
+const wordsOf = (sentence: string): string[] => sentence.replace(/\.$/, "").split(" ")
 
-const cut = (sentence: string, count: number): string =>
-  `${wordsOf(sentence).slice(0, count).join(" ").replace(/[,.]$/, "")}.`
+const endWith = (own: readonly string[]): string => `${own.join(" ").replace(/,$/, "")}.`
 
-/** Takes sentences until `count` of what `sizeOf` counts is there, and cuts the last one to fit. */
-const take = (
-  { count, classic: startsClassic }: Settings,
-  sizeOf: (sentence: string) => number,
-): string[][] => {
+/** One sentence of two, as a last one of a single word looks like a mistake. */
+const merge = (sentence: string, next: readonly string[]): string[] => [
+  ...wordsOf(sentence),
+  ...next.map((word) => word.toLowerCase()),
+]
+
+/** Exactly so many sentences, or words, in paragraphs. */
+const take = ({ unit, count, classic: startsClassic }: Settings): string[][] => {
   const taken: string[][] = []
   let left = count
   for (const paragraph of paragraphs(startsClassic)) {
     const own: string[] = []
     for (const sentence of paragraph) {
       if (left <= 0) break
-      const size = sizeOf(sentence)
-      own.push(size > left ? cut(sentence, left) : sentence)
-      left -= size
+      const all = wordsOf(sentence)
+      const kept = unit === "words" ? all.slice(0, left) : all
+      const last = own.length > 0 ? own : taken.at(-1)
+      const before = last?.at(-1)
+      if (unit === "words" && left === 1 && last !== undefined && before !== undefined) {
+        last[last.length - 1] = endWith(merge(before, kept))
+      } else own.push(endWith(kept))
+      left -= unit === "words" ? kept.length : 1
     }
-    taken.push(own)
+    if (own.length > 0) taken.push(own)
     if (left <= 0) break
   }
   return taken
 }
 
+/** A word of exactly so many letters that isn't among the last ones. */
+const wordOf = (length: number, before: readonly string[]): string | undefined => {
+  const recent = new Set(before.slice(-5).map((word) => word.toLowerCase().replace(",", "")))
+  const fitting = words.filter((word) => word.length === length && !recent.has(word))
+  return fitting[before.length % fitting.length]
+}
+
+/** One word for so many letters, or several where none is that long. */
+const fill = (length: number, before: readonly string[]): string | undefined => {
+  const one = wordOf(length, before)
+  if (one !== undefined || length < 15) return one
+  const next = wordOf(5, before) ?? ""
+  const rest = fill(length - 6, [...before, next])
+  return rest === undefined ? undefined : `${next} ${rest}`
+}
+
+/** The first of the words, and where they don't end at `length`, another one that does. */
+const fit = (own: readonly string[], length: number): string | undefined => {
+  for (let count = own.length; count > 0; count -= 1) {
+    const kept = own.slice(0, count)
+    const text = kept.join(" ")
+    if (text.length === length && count > 1 && !text.endsWith(",")) return text
+    const last = fill(length - text.length - 1, kept)
+    if (last !== undefined) return `${text} ${last}`
+  }
+  return undefined
+}
+
 /** Exactly so many letters, in one paragraph. */
 const bytes = ({ count, classic: startsClassic }: Settings): string => {
-  let text = ""
+  const made: string[] = []
+  // The space after a sentence counts with it.
+  let left = count + 1
   for (const paragraph of paragraphs(startsClassic)) {
-    text += `${paragraph.join(" ")} `
-    // What comes after it can be needed for its last word.
-    if (text.length > count + 40) break
+    for (const sentence of paragraph) {
+      if (sentence.length + 1 <= left) {
+        made.push(sentence)
+        left -= sentence.length + 1
+        if (left === 0) return made.join(" ")
+        continue
+      }
+      const own = wordsOf(sentence)
+      const end = fit(own, left - 2)
+      if (end !== undefined) return [...made, `${end}.`].join(" ")
+      const before = made.pop()
+      // Too short for two words.
+      if (before === undefined) return `${capitalize(wordOf(count - 1, []) ?? "")}.`.slice(-count)
+      const merged = fit(merge(before, own), left + before.length - 1)
+      return [...made, `${merged}.`].join(" ")
+    }
   }
-  if (count < 2) return text.slice(0, count)
-  // Before the period stands a letter. Where a space or a sign would, the next word goes on instead.
-  const kept = text.slice(0, count - 1).replace(/[^a-z]+$/i, "")
-  const rest = text
-    .slice(kept.length)
-    .replace(/[^a-z]/gi, "")
-    .toLowerCase()
-  return `${kept}${rest.slice(0, count - 1 - kept.length)}.`
+  return ""
 }
 
 /** The same settings always make the same text, and more of it starts like less. */
@@ -109,8 +152,7 @@ export const generate = (settings: Settings): string[] => {
     }
     return made
   }
-  const sizeOf = unit === "words" ? (sentence: string) => wordsOf(sentence).length : () => 1
-  return take(settings, sizeOf).map((sentences) => sentences.join(" "))
+  return take(settings).map((sentences) => sentences.join(" "))
 }
 
 export const write = (made: readonly string[], html: boolean): string =>

@@ -57,6 +57,10 @@ describe("Lorem Ipsum Generator", () => {
       await pick(page, "Bytes")
       await expect(count(page)).not.toHaveAttribute("aria-invalid", "true")
       expect((await result(page).inputValue()).length).toBe(101)
+      await count(page).fill("1,000")
+      await expect(page.locator("p", { hasText: "Characters: 1,000." })).toBeVisible()
+      await count(page).fill("1,00")
+      await expect(count(page)).toHaveAttribute("aria-invalid", "true")
     })
   })
 

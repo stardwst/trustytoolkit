@@ -1,7 +1,9 @@
-import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { generate, limits, units, write, type Settings, type Unit } from "./generate.ts"
 import { classic, words } from "./latin.ts"
+
+const known = new Set(words)
 
 const usual: Settings = { unit: "paragraphs", count: 3, classic: true }
 
@@ -29,7 +31,7 @@ describe("generate", () => {
   it("starts with the classic passage, or without it", () => {
     expect(generate(usual)[0]).toBe(classic.join(" "))
     expect(text("words", 5)).toBe("Lorem ipsum dolor sit amet.")
-    expect(text("bytes", 11)).toBe("Lorem ipsu.")
+    expect(text("bytes", 12)).toBe("Lorem ipsum.")
     expect(text("paragraphs", 100, false)).not.toContain("Lorem ipsum dolor")
   })
 
@@ -54,12 +56,24 @@ describe("generate", () => {
     }
   })
 
-  context("when bytes run out inside of a word, or after one", () => {
-    it("still ends with a letter and a period", () => {
-      for (let count = 2; count < 3000; count += 1) {
-        expect(text("bytes", count, false)).toMatch(/[a-z]\.$/i)
+  it.each(["bytes", "words"] as const)("ends with whole words, two at least, in %s", (unit) => {
+    for (const startsClassic of [true, false]) {
+      for (let count = 9; count < 700; count += 1) {
+        const made = text(unit, count, startsClassic)
+        const [end = ""] = /[^.]+\.$/.exec(made) ?? []
+        const own = end.toLowerCase().match(/[a-z]+/g) ?? []
+        expect(end).toMatch(/^\s*[A-Z][a-z]*(?:,? [a-z]+)+\.$/)
+        expect(own.every((word) => known.has(word))).toBe(true)
+        expect(own.some((word, index) => word === own[index + 1])).toBe(false)
       }
-    })
+    }
+  })
+
+  it("makes the shortest ones too", () => {
+    expect(text("bytes", 1)).toBe(".")
+    expect(text("bytes", 2)).toBe("A.")
+    expect(text("bytes", 6)).toMatch(/^[A-Z][a-z]{4}\.$/)
+    expect(text("words", 1)).toBe("Lorem.")
   })
 })
 

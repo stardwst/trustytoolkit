@@ -11,6 +11,7 @@ the length that the real one will have.
 
 - People choose how much: 1 to 100 paragraphs, 1 to 1,000 sentences, 1 to 10,000 words or 1 to 100,000 bytes. The text is
   there at once, three paragraphs at first.
+- The number can be typed as `1,000` too, as the page writes it.
 - **Start with "Lorem ipsum dolor sit amet"** puts the classic passage first. Without it, all sentences are made up.
 - **Wrap paragraphs in `<p>`** gives HTML.
 - **Copy** takes it along.
@@ -21,8 +22,9 @@ the length that the real one will have.
   14 words and paragraphs of 4 to 7 sentences. It means nothing.
 - **The same settings always give the same text**, and more of it starts with the same words as less. So a layout doesn't jump
   when somebody makes the text again, a screenshot test stays the same, and two people get the same. There is no chance in it.
-- **Words** and **sentences** are exact. The last sentence is cut where the words run out.
-- **Bytes** are exact too, in one paragraph. The last word is cut where needed. The text has only plain letters, so a byte is
+- **Words** and **sentences** are exact. The last sentence is cut where the words run out. If only one word is left for it, that goes
+  into the sentence before.
+- **Bytes** are exact too, in one paragraph. No word is cut: another one that fits takes the place of the last. The text has only plain letters, so a byte is
   a character. The page counts characters the same way, and says that tags come on top.
 
 ### Privacy
