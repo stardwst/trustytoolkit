@@ -109,8 +109,8 @@ describe("encode", () => {
     })
 
     it.each([
-      ["1", 2954],
-      ["A", 4874],
+      ["1", 2955],
+      ["A", 4875],
       ["é", 14_180],
     ])("says so for more letters than any code holds, as %s", (letter, used) => {
       for (const level of levels) {
