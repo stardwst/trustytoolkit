@@ -56,6 +56,11 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   thumbnail?: (file: File) => string | undefined
   /** What a file's row says or offers under its name and size, such as its result. */
   detail?: (file: File) => ReactNode
+  /**
+   * What the picker shows, as endings and types: `.png,image/png`. Unlike with `accept`, a file of
+   * another kind is still taken when it is dropped, for a tool that looks inside of it.
+   */
+  offers?: string
 }
 
 /** A held key would go on to press whatever gets focus next. */
@@ -327,6 +332,7 @@ export const FileUpload = ({
   problems,
   thumbnail,
   detail,
+  offers,
   className,
   ...props
 }: FileUploadProps) => {
@@ -368,7 +374,7 @@ export const FileUpload = ({
           </output>
         )}
       </Ark.Context>
-      <Ark.HiddenInput />
+      <Ark.HiddenInput accept={offers} />
     </Ark.Root>
   )
 }

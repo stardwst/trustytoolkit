@@ -72,6 +72,18 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when the tool looks inside of files itself", () => {
+    it("shows what usually fits in the picker, and still takes anything", async () => {
+      const accept = vi.fn<(details: { files: File[] }) => void>()
+      render(<FileUpload messages={messages} offers=".jpg" onFileAccept={accept} />)
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+      expect(input.accept).toBe(".jpg")
+      await userEvent.setup({ applyAccept: false }).upload(input, cat)
+      expect(await screen.findByText("cat.png")).toBeTruthy()
+      expect(accept).toHaveBeenCalledWith({ files: [cat] })
+    })
+  })
+
   context("when one file is taken, and a person picks its namesake", () => {
     it("takes it in place of the first, every time", async () => {
       const accept = vi.fn<(details: { files: File[] }) => void>()
