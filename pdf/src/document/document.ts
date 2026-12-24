@@ -12,7 +12,7 @@ import { isDynamic } from "./form.ts"
 import { isPdf } from "./header.ts"
 import { mendParser } from "./parser.ts"
 import { repairReferences } from "./references.ts"
-import { isSigned } from "./signature.ts"
+import { hasUsageRights, isSigned } from "./signature.ts"
 import { readAgain, traceable } from "./streams.ts"
 import { tidy } from "./tidy.ts"
 import { entriesOf } from "./tree.ts"
@@ -23,7 +23,13 @@ const name = PDFName.of
 export type Problem = "format" | "password" | "form" | "portfolio" | "damaged"
 
 /** What a tool has to know about a file before it changes its pages. */
-export type About = { pages: number; signed: boolean; attachments: boolean }
+export type About = {
+  pages: number
+  signed: boolean
+  /** Whether it unlocks features in Adobe Reader, which a changed file can't. */
+  rights: boolean
+  attachments: boolean
+}
 
 export type Check = { problem: Problem } | About
 
@@ -86,6 +92,7 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
     return {
       pages: doc.getPageCount(),
       signed: isSigned(doc),
+      rights: hasUsageRights(doc),
       attachments: hasAttachments(doc),
     }
   } catch (error) {

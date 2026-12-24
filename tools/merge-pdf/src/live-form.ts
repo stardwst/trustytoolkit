@@ -99,10 +99,6 @@ export const keepForm = (source: PDFDocument, target: PDFDocument, pages: PDFPag
     root.set(name("Parent"), parent)
     if (!root.has(name("T"))) root.set(name("T"), PDFString.of(`Field ${index + 1}`))
   })
-  // A signature is no longer valid, and readers would warn about it. What it looks like stays.
-  fields
-    .filter((field) => field.lookup(name("FT")) === name("Sig"))
-    .forEach((field) => field.delete(name("V")))
 
   if (original !== undefined) {
     const copier = PDFObjectCopier.for(source.context, context)

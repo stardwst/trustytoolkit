@@ -23,6 +23,8 @@ const tool = defineTool({
       },
       attachments: "This PDF has other files attached to it. They stay in the new PDF.",
       signature: "This PDF is signed. The digital signature won't be valid in the new PDF.",
+      rights:
+        "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. The new PDF won't.",
       single: "This PDF has only one page, so there is nothing to delete.",
       missing: "Choose at least one page to delete.",
       everything: "At least one page has to stay.",
