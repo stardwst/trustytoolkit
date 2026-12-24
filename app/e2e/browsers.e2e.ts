@@ -46,14 +46,23 @@ const tools: Record<string, Case[]> = {
       },
     },
     { tool: "compress-pdf", file: async () => pdf },
+    { tool: "heic-to-png", file: async () => heic },
+    { tool: "jpg-to-png", file: drawn("a.jpg") },
+    { tool: "compress-jpg", file: drawn("a.jpg"), start: press("Compress JPGs") },
+    { tool: "compress-png", file: drawn("a.png"), start: press("Compress PNGs") },
   ],
   OffscreenCanvas: [
+    { tool: "png-to-jpg", file: drawn("a.png") },
     { tool: "heic-to-jpg", file: async () => heic },
     { tool: "webp-to-jpg", file: drawn("a.webp") },
   ],
   CompressionStream: [
     { tool: "webp-to-png", file: drawn("a.webp") },
     { tool: "jpg-to-pdf", file: drawn("a.png"), start: press("Create PDF") },
+    { tool: "webp-to-pdf", file: drawn("a.webp"), start: press("Create PDF") },
+    { tool: "heic-to-png", file: async () => heic },
+    { tool: "jpg-to-png", file: drawn("a.jpg") },
+    { tool: "png-to-jpg", file: drawn("a.png") },
   ],
 }
 
@@ -63,6 +72,9 @@ const drawing: Case[] = [
   { tool: "resize-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
+  { tool: "webp-to-pdf", file: drawn("a.webp") },
+  { tool: "compress-jpg", file: drawn("a.jpg") },
+  { tool: "compress-png", file: drawn("a.png") },
 ]
 
 describe("A tool in a browser that can't do its work", () => {
