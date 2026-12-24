@@ -13,7 +13,16 @@ import { flushSync } from "react-dom"
 import { separators, type Separator } from "./passphrase.ts"
 import { kinds, type Kind } from "./password.ts"
 import { pick } from "./random.ts"
-import { limits, make, modes, numberIn, usual, type Secret, type Settings } from "./settings.ts"
+import {
+  limits,
+  bitsOf,
+  make,
+  modes,
+  numberIn,
+  usual,
+  type Secret,
+  type Settings,
+} from "./settings.ts"
 import { strengthOf } from "./strength.ts"
 import type { Messages } from "./tool.ts"
 import { loadWords } from "./words.ts"
@@ -122,6 +131,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
   }
 
   const passphrase = settings.mode === "passphrase"
+  const bits = bitsOf(settings, words)
   const loading = useLasting(passphrase && words === undefined && !missing)
 
   return (
@@ -148,10 +158,9 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
           </p>
         </fieldset>
         <Status>
-          {secret &&
-            format(messages.strength[strengthOf(secret.bits)], {
-              bits: number(Math.floor(secret.bits)),
-            })}
+          {/* The page is sent with it. If it came with the password, it would move the buttons. */}
+          {bits !== undefined &&
+            format(messages.strength[strengthOf(bits)], { bits: number(Math.floor(bits)) })}
         </Status>
         <Status>{passphrase && missing ? messages.missing : loading && messages.loading}</Status>
         <Actions>
