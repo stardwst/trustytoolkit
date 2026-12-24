@@ -1,7 +1,9 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import sharp from "sharp"
 
-import { screenProfile, srgb, srgbPrimaries } from "../color.ts"
+import { isIn, profile as profileOfScreen, secret } from "../clean/fixtures.ts"
+import { plain } from "../clean/profile.ts"
+import { screenProfile, srgbPrimaries } from "../color.ts"
 import { codesFor, createJpeg, createWriter } from "./writeJpeg.ts"
 
 type Size = { width: number; height: number }
@@ -185,16 +187,41 @@ describe("making a JPG of strips", () => {
   })
 
   it("keeps a color profile that takes several parts", async () => {
-    const short = screenProfile(srgbPrimaries, srgb)
-    const profile = new Uint8Array(150_000)
-    profile.set(short)
-    new DataView(profile.buffer).setUint32(0, profile.length)
+    // Its curve is a list of 65,000 numbers, as programs that measure a screen write them.
+    const curve = Buffer.alloc(12 + 65_000 * 2)
+    curve.write("curv")
+    curve.writeUInt32BE(65_000, 8)
+    for (let at = 0; at < 65_000; at += 1) curve.writeUInt16BE(at, 12 + at * 2)
+    const profile = screenProfile(srgbPrimaries, Uint8Array.from(curve))
+    const kept = plain(profile)?.profile ?? profile
+    expect(kept.length).toBeGreaterThan(130_000)
     const jpeg = createJpeg(size)
     jpeg.add(drawn(size, paints["a soft blend"]!), 0)
     const { output, losses } = jpeg.finish({ profile })
     const { icc } = await sharp(await output.blob.arrayBuffer(), { failOn: "warning" }).metadata()
-    expect(icc && Buffer.compare(icc, profile)).toBe(0)
+    expect(icc && Buffer.compare(icc, kept)).toBe(0)
     expect(losses).toEqual([])
+  })
+
+  it("keeps the colors of a screen, and not whose screen it is", async () => {
+    const own = profileOfScreen()
+    const jpeg = createJpeg(size)
+    jpeg.add(drawn(size, paints["a soft blend"]!), 0)
+    const { output, losses } = jpeg.finish({ profile: own })
+    const bytes = new Uint8Array(await output.blob.arrayBuffer())
+    expect(isIn(bytes, secret)).toBe(false)
+    expect(Buffer.from(bytes).includes(plain(own)?.profile ?? own)).toBe(true)
+    expect(losses).toEqual([])
+  })
+
+  context("when the color profile can't be read", () => {
+    it("says that the colors may look different", async () => {
+      const jpeg = createJpeg(size)
+      jpeg.add(drawn(size, paints["a soft blend"]!), 0)
+      const { output, losses } = jpeg.finish({ profile: Uint8Array.of(1, 2, 3) })
+      expect((await sharp(await output.blob.arrayBuffer()).metadata()).icc).toBeUndefined()
+      expect(losses).toEqual(["colors"])
+    })
   })
 
   context("when a side is longer than programs open", () => {

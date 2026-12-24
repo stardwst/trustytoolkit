@@ -155,12 +155,12 @@ export const screenProfile = (
 
   let offset = 128 + 4 + tags.length * 12
   const table: number[] = []
-  const content: number[] = []
+  const content: number[][] = []
   for (const [name, data] of tags) {
     table.push(...ascii(name), ...long(offset), ...long(data.length))
     // Each starts at a multiple of four.
     const padded = [...data, ...Array<number>((4 - (data.length % 4)) % 4).fill(0)]
-    content.push(...padded)
+    content.push(padded)
     offset += padded.length
   }
 
@@ -172,7 +172,7 @@ export const screenProfile = (
   header.set([0x07, 0xe8, 0, 1, 0, 1], 24)
   header.set(ascii("acsp"), 36)
   header.set(fixed(...d50), 68)
-  return Uint8Array.from([...header, ...long(tags.length), ...table, ...content])
+  return Uint8Array.from([...header, ...long(tags.length), ...table, ...content.flat()])
 }
 
 /**

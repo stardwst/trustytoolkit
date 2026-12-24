@@ -1,16 +1,7 @@
+import { kinds, type Header } from "../png.ts"
 import type { Tone } from "./pngColors.ts"
 import { Refusal } from "./protocol.ts"
 
-export type Header = {
-  width: number
-  height: number
-  bits: number
-  type: number
-  interlaced: boolean
-}
-
-/** Numbers for each pixel, by the color type: gray, colors, a place in a list, and with opacity. */
-export const channelsOf: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }
 const palette = 3
 
 /** Adds the neighbors that a row was stored without. `size` is how far away the one before is. */
@@ -57,11 +48,11 @@ const tableOf = (bits: 8 | 16, tone: Tone): Uint8Array => {
 
 /** Turns the numbers of a row into pixels of red, green, blue and opacity. */
 export const createPainter = (
-  { bits, type }: Header,
+  { depth: bits, type }: Header,
   find: (name: string) => Uint8Array | undefined,
   tone: Tone = (value) => value,
 ) => {
-  const channels = channelsOf[type] ?? 1
+  const channels = kinds[type]?.numbers ?? 1
   const toned = tableOf(8, tone)
   // From all 16 bits, as a curve can pull the dark ones far apart.
   const tonedLong = bits === 16 ? tableOf(16, tone) : toned

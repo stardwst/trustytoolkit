@@ -21,7 +21,7 @@ const checked = (file: File): Action => ({
   file,
   check: { thumbnail: `blob:${file.name}` },
 })
-const done: Action = { type: "went", outcome: { step: "done", url: "blob:1" } }
+const done: Action = { type: "went", outcome: { step: "done", url: "blob:1", renewed: [] } }
 const finished = after(listed(a, b), checked(a), checked(b), { type: "started" }, done)
 
 describe("creating a PDF", () => {

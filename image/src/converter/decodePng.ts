@@ -1,32 +1,22 @@
-import { checksum } from "../chunk.ts"
 import { pngChunks, startsWith, type Chunk } from "../inspect.ts"
 import { orientationIn, upright } from "../metadata.ts"
+import {
+  bitsOf,
+  headerIn,
+  isSound,
+  roundsOf,
+  rowSize,
+  sizeOf,
+  type Header,
+  type Round,
+} from "../png.ts"
 import { mostPixels, rowsOf, strip, type Picture, type Taker } from "./picture.ts"
 import { colorsForPixels } from "./pngColors.ts"
-import { channelsOf, createPainter, unfilter, type Header } from "./pngRows.ts"
+import { createPainter, unfilter } from "./pngRows.ts"
 import { Refusal, type Loss } from "./protocol.ts"
 import { turnUpright } from "./turn.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
-
-const bitsOf: Record<number, number[]> = {
-  0: [1, 2, 4, 8, 16],
-  2: [8, 16],
-  3: [1, 2, 4, 8],
-  4: [8, 16],
-  6: [8, 16],
-}
-
-const headerOf = (data: Uint8Array | undefined): Header => {
-  if (data?.length !== 13) throw new Refusal("damaged")
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const [width, height] = [view.getUint32(0), view.getUint32(4)]
-  const [bits = 0, type = 0, compression = 0, filter = 0, interlace = 0] = data.subarray(8)
-  const isKnown =
-    bitsOf[type]?.includes(bits) && compression === 0 && filter === 0 && interlace <= 1
-  if (!isKnown || width === 0 || height === 0) throw new Refusal("damaged")
-  return { width, height, bits, type, interlaced: interlace === 1 }
-}
 
 /** Hands out the bytes of a stream by the row, so that they aren't all in memory at once. */
 const createReader = (stream: ReadableStream<Uint8Array>) => {
@@ -61,17 +51,6 @@ const createReader = (stream: ReadableStream<Uint8Array>) => {
   return { fill, more, stop, isOver }
 }
 
-/** Which pixels each round of an interlaced PNG brings: where they start, and how far apart. */
-const rounds: Round[] = [
-  { left: 0, top: 0, across: 8, down: 8 },
-  { left: 4, top: 0, across: 8, down: 8 },
-  { left: 0, top: 4, across: 4, down: 8 },
-  { left: 2, top: 0, across: 4, down: 4 },
-  { left: 0, top: 2, across: 2, down: 4 },
-  { left: 1, top: 0, across: 2, down: 2 },
-  { left: 0, top: 1, across: 1, down: 2 },
-]
-
 /** How much is unpacked at a time. Safari would otherwise hand out the whole picture at once. */
 const portion = 65_536
 
@@ -83,20 +62,8 @@ const portionsOf = function* (parts: Uint8Array[]): Generator<Bytes> {
   }
 }
 
-/** The same without the two bytes in front of the packed data and the checksum of four behind it. */
-const uncovered = (parts: Uint8Array[]): Uint8Array[] => {
-  let skipped = 2
-  let left = parts.reduce((sum, { length }) => sum + length, 0) - 6
-  return parts.map((part) => {
-    const inner = part.subarray(skipped, skipped + Math.max(0, left))
-    skipped -= Math.min(skipped, part.length)
-    left -= inner.length
-    return inner
-  })
-}
-
-const inflate = (parts: Uint8Array[], checked: boolean): ReadableStream<Uint8Array> => {
-  const portions = portionsOf(checked ? parts : uncovered(parts))
+const inflate = (parts: Uint8Array[]): ReadableStream<Uint8Array> => {
+  const portions = portionsOf(parts)
   const packed = new ReadableStream<Bytes>(
     {
       pull: (controller) => {
@@ -107,7 +74,7 @@ const inflate = (parts: Uint8Array[], checked: boolean): ReadableStream<Uint8Arr
     },
     { highWaterMark: 0 },
   )
-  return packed.pipeThrough(new DecompressionStream(checked ? "deflate" : "deflate-raw"))
+  return packed.pipeThrough(new DecompressionStream("deflate"))
 }
 
 /** What programs and cameras note in a PNG, which nobody sees in the picture. */
@@ -115,11 +82,6 @@ const notes = new Set(["eXIf", "tEXt", "zTXt", "iTXt"])
 
 /** The parts that nothing can be read without, which start with a capital letter. */
 const vital = new Set(["IHDR", "PLTE", "IDAT", "IEND"])
-
-/** Whether a part is as it was written, which the checksum behind it tells. */
-const isSound = (bytes: Bytes, { start, end }: Chunk): boolean =>
-  checksum(bytes.subarray(start + 4, end - 4)) ===
-  new DataView(bytes.buffer, bytes.byteOffset + end - 4, 4).getUint32(0)
 
 const partsOf = (bytes: Bytes): Chunk[] => {
   try {
@@ -129,12 +91,12 @@ const partsOf = (bytes: Bytes): Chunk[] => {
   }
 }
 
-const chunksOf = (bytes: Bytes, strict: boolean): Chunk[] => {
+const chunksOf = (bytes: Bytes): Chunk[] => {
   if (!startsWith(bytes, "\u0089PNG\r\n\u001a\n")) throw new Refusal("format")
   const chunks = partsOf(bytes)
   // Also of parts that nobody needs to know, as it may be the name that is damaged.
   const isWrong = (chunk: Chunk) =>
-    (strict && !isSound(bytes, chunk)) || (/^[A-Z]/.test(chunk.name) && !vital.has(chunk.name))
+    !isSound(bytes, chunk) || (/^[A-Z]/.test(chunk.name) && !vital.has(chunk.name))
   if (chunks[0]?.name !== "IHDR" || chunks.some(isWrong)) throw new Refusal("damaged")
   return chunks
 }
@@ -142,55 +104,46 @@ const chunksOf = (bytes: Bytes, strict: boolean): Chunk[] => {
 /** Deflate can't make anything smaller than this share of it. */
 const mostShrunk = 1032
 
-type Round = { left: number; top: number; across: number; down: number }
-
-/** How many pixels a round has, in rows of so many. The byte in front says how a row is stored. */
-const roundOf = ({ width, height }: Header, depth: number, { left, top, across, down }: Round) => {
-  const columns = Math.max(0, Math.ceil((width - left) / across))
-  const rows = columns === 0 ? 0 : Math.max(0, Math.ceil((height - top) / down))
-  return { left, top, across, down, columns, rows, length: 1 + Math.ceil((columns * depth) / 8) }
-}
-
 const hasNotes = (chunks: Chunk[]): boolean => chunks.some(({ name }) => notes.has(name))
 
 export type PngPicture = { picture: Picture; losses: Loss[] }
 
+/** Whether it has more pixels than a device can be expected to work on. */
+export const isTooBig = ({ width, height }: Header): boolean => width * height > mostPixels
+
 /** Looks through a PNG's parts, and refuses what can't be a picture before any memory is taken. */
-const opened = (bytes: Bytes, still: boolean, strict = true) => {
-  const chunks = chunksOf(bytes, strict)
+const opened = (bytes: Bytes, still: boolean) => {
+  const chunks = chunksOf(bytes)
   const find = (name: string) => chunks.find((chunk) => chunk.name === name)?.data
   if (!still && find("acTL")) throw new Refusal("animated")
-  const header = headerOf(find("IHDR"))
-  const { width, height, bits, type, interlaced } = header
-  if (width * height > mostPixels) throw new Refusal("size")
-
-  const depth = bits * (channelsOf[type] ?? 1)
-  const plan = (interlaced ? rounds : [{ left: 0, top: 0, across: 1, down: 1 }]).map((round) =>
-    roundOf(header, depth, round),
-  )
+  const header = headerIn(find("IHDR") ?? new Uint8Array())
+  if (header === undefined) throw new Refusal("damaged")
+  if (isTooBig(header)) throw new Refusal("size")
   const stored = chunks
     .filter(({ name, data }) => name === "IDAT" && data.length > 0)
     .map(({ data }) => data)
-  const needed = plan.reduce((sum, { rows, length }) => sum + rows * length, 0)
   // Too little data for the size it states.
-  if (needed > stored.reduce((sum, { length }) => sum + length, 0) * mostShrunk) {
+  if (sizeOf(header) > stored.reduce((sum, { length }) => sum + length, 0) * mostShrunk) {
     throw new Refusal("damaged")
   }
-  return { chunks, find, header, plan, stored, size: Math.max(1, depth >> 3) }
+  return { chunks, find, header, stored }
 }
 
 type Opened = ReturnType<typeof opened>
 
 /** Hands every row to `take` as it was before it was stored. `true` if nothing comes after them. */
 const eachRow = async (
-  { plan, stored, size }: Opened,
-  take: (row: Uint8Array, round: ReturnType<typeof roundOf>, y: number) => void,
-  { restore = true, toEnd = false, checked = true } = {},
+  { header, stored }: Opened,
+  take: (row: Uint8Array, round: Round, y: number) => void,
+  { restore = true, toEnd = false } = {},
 ): Promise<boolean> => {
-  const { fill, more, stop, isOver } = createReader(inflate(stored, checked))
+  const { fill, more, stop, isOver } = createReader(inflate(stored))
+  const size = Math.max(1, bitsOf(header) >> 3)
   try {
-    for (const round of plan) {
-      let [line, last] = [new Uint8Array(round.length), new Uint8Array(round.length)]
+    for (const round of roundsOf(header)) {
+      if (round.columns === 0) continue
+      const length = rowSize(header, round.columns)
+      let [line, last] = [new Uint8Array(length), new Uint8Array(length)]
       for (let y = 0; y < round.rows; y += 1) {
         const state = { at: 0 }
         // Only what isn't there yet is waited for, as there can be many thousand rows.
@@ -225,28 +178,6 @@ export const checkPng = async (bytes: Bytes): Promise<boolean> => {
     restore: paint !== undefined,
     toEnd: true,
   })
-}
-
-const hasRows = (png: Opened, checked: boolean): Promise<boolean> =>
-  eachRow(png, () => {}, { restore: false, checked }).then(
-    () => true,
-    () => false,
-  )
-
-/**
- * Whether a PNG that `decodePng` refuses as damaged still has its whole picture, so that what a browser
- * makes of it can be used. Its pixels have two checksums, one inside the other. If only one of them is
- * wrong, a program got that wrong. If both are, or a row is missing, the pixels aren't what they were.
- */
-export const isWholeStill = async (bytes: Bytes): Promise<boolean> => {
-  try {
-    const png = opened(bytes, true, false)
-    if (await hasRows(png, true)) return true
-    const pixels = png.chunks.filter(({ name }) => name === "IDAT")
-    return pixels.every((chunk) => isSound(bytes, chunk)) && (await hasRows(png, false))
-  } catch {
-    return false
-  }
 }
 
 /** Decodes a PNG of any kind to the pixels it holds, with 8 bits for each number, upright. */

@@ -60,6 +60,7 @@ export default defineTool<ConverterMessages>({
       losses: {
         details:
           "An image has hidden details, such as a date or location. They aren't copied to the PNG.",
+        colors: "{file} states its colors in a way that can't be kept. Its PNG may look different.",
       },
       converting: "Converting",
       convertingFile: "Converting {file}",

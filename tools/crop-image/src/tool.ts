@@ -73,15 +73,22 @@ const tool = defineTool({
       },
       lossy:
         "This kind of image is compressed again when it is saved. The quality is high enough that a difference is hard to see.",
-      rich: "This image has more colors than usual. What you crop is saved with the colors that all screens can show (sRGB, 8 bits each). If the frame holds the whole image, it keeps its own.",
+      rich: "This image has more colors than usual. What you crop is saved with the colors that all screens can show (sRGB, 8 bits each). If the frame holds the whole image, it keeps its own, unless the file is damaged.",
       crop: "Crop image",
       opening: "Opening your image…",
       cropping: "Cropping",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",
       retry: "Try again",
       done: "Your image is ready: {dimensions} pixels, {size}.",
+      renewed:
+        "The file was damaged, so the picture was saved anew, with the colors that all screens can show.",
       quality: "It is saved at quality {quality} of 100.",
       larger: "The file is larger than the one you added, which was compressed more tightly.",
+      dimmed:
+        "The photo had extra brightness for HDR screens. It can look less bright on those screens now.",
+      veiled:
+        "This WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
+      newTab: "opens in a new tab",
       failures: {
         unread: "The image couldn't be cropped, as the file can't be read. Add it again.",
         changed: "The image couldn't be cropped, as the file has changed. Add it again.",

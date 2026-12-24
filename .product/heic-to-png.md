@@ -48,6 +48,8 @@ often say where they were taken.
   says so.
 - When a photo states its colors in a way that can't be kept, the page names it and says that its PNG
   may look different.
+- Colors under parts that are fully see-through are left out, as they can be what somebody erased, and
+  so is the name or serial number of a screen that the colors were made for.
 - The PNGs leave out when, where and with what a photo was taken. The page says so when a photo has
   such details. In the ZIP, a PNG is dated when the ZIP is made.
 

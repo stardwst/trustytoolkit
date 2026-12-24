@@ -1,3 +1,4 @@
+import { plain } from "../clean/profile.ts"
 import { decodeJpeg } from "../converter/decodeJpeg.ts"
 import { decodePng } from "../converter/decodePng.ts"
 import { dress } from "../converter/jpeg.ts"
@@ -64,8 +65,10 @@ export const colorsIn = async (bytes: Bytes, format: Format): Promise<Colors> =>
   }))
   if (profile === undefined || isUsual(Uint8Array.from(profile))) return { loss }
   const picture = await read(bytes, format)
-  if (picture?.profile === undefined) return { loss: "colors" }
-  const { width, height, pixels, profile: own } = picture
+  // The one of a screen can say whose it is.
+  const own = picture?.profile && plain(picture.profile)?.profile
+  if (picture === undefined || own === undefined) return { loss: "colors" }
+  const { width, height, pixels } = picture
   const data = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length)
   return { own: { pixels: { width, height, data }, profile: own } }
 }

@@ -37,6 +37,8 @@ export type ImagesToPdfMessages = ToolMessages & {
   checking: string
   converting: string
   done: string
+  /** Said of a damaged file, whose picture had to be drawn anew. */
+  renewed: string
   download: string
   retry: string
   unloaded: string

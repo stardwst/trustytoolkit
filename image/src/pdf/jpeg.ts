@@ -1,4 +1,4 @@
-import { orientationOf, upright } from "../metadata.ts"
+import { lookOf } from "../clean/exif.ts"
 import type { Bytes, Picture } from "./picture.ts"
 
 const marker = {
@@ -130,12 +130,12 @@ export const readJpeg = (bytes: Bytes): Picture | undefined => {
     return code !== marker.comment && (code < marker.jfif || code > marker.lastApp)
   })
   const profile = profileOf(all(marker.profile))
-  const exif = all(marker.exif).find((part) => startsWith(part, "Exif\0\0"))
 
   return {
     width,
     height,
-    orientation: exif ? orientationOf(exif) : upright,
+    // Browsers don't always agree on it. Most go the way of Chromium then.
+    orientation: lookOf(all(marker.exif)).turned.chromium,
     bits,
     color: {
       space,

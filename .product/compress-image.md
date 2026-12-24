@@ -51,9 +51,20 @@ private photos, limit how many they can do, or give little control over what is 
 - A PNG or WebP that only says how to turn it, which not every browser follows, is always written anew
   to turn it. Its file can then be larger than the original, and the page says that it was turned.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
-  video or second picture that a phone put in the same file.
-- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
-  handed back as it is, it fails instead, and the page says why.
+  video or second picture that a phone put in the same file. Colors stay, but not the name or serial
+  number of the screen that they were made for.
+- Data that a program left behind the pixels of a PNG is left out, and nothing else changes.
+- Colors under see-through parts are taken out of a PNG, as they can be what somebody erased. They can
+  still be in a WebP that is handed back as it came. The page says so and links to WebP to PNG.
+- A PNG that is damaged is refused, as browsers show different parts of it. The same goes for a JPG or
+  WebP if they show it in different ways.
+- Any other damaged JPG or WebP that still opens may be one whose notes can't be taken out, so it isn't
+  handed back as it is. Any smaller file is taken, if need be with a stronger setting than the one chosen. If there is none, it
+  fails, and the page says why.
+- A few PNGs say something about their colors or what is see-through that browsers don't agree on.
+  Packing them more tightly would change the picture in one of them, so they aren't packed.
+  If it is about what is see-through, they don't lose colors either at any of the three strengths, as
+  that would fix for everybody what this browser shows. Only a size limit that they don't fit does that.
 
 ### Privacy
 
@@ -76,11 +87,9 @@ private photos, limit how many they can do, or give little control over what is 
   many pixels before its colors are reduced.
 - A WebP that is written anew loses colors beyond the usual range of screens, and the page says so. JPGs
   and PNGs keep them.
-- Extra brightness for HDR screens is lost.
+- The extra brightness that phones store for HDR screens is always lost, and the page says so when a
+  photo had it. A PNG that was made for HDR screens may look duller with fewer colors, which it says too.
 - With **Balanced** and **Strong**, colored edges in a JPG get softer.
-- Colors that a PNG holds below its fully see-through parts, which nobody sees, may change.
-- A PNG that browsers show although a program got a checksum wrong or left data behind the picture is
-  written anew, and the page says so.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 - How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers

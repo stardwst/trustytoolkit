@@ -51,9 +51,13 @@ few tools explain, so people don't know what they are giving up. Many sites also
 - Transparency stays, also where an image is only partly see-through.
 - What is noted in the file is left out, such as the program it was made with.
 - Its colors stay, also strong ones that only some screens show, as in a PNG in Display P3.
-- A PNG that browsers show although a program got a checksum wrong or left data behind the picture can't be
-  packed. It is written anew with 8 bits for each color, and the page says so. If the picture itself
-  isn't whole, it fails.
+- Its colors don't bring along the name or serial number of the screen that they were made for.
+- Colors under see-through parts are taken out, as they can be what somebody erased. Data that a program
+  left behind the pixels is left out too.
+- A PNG that is damaged is refused, as browsers show different parts of it.
+- A few PNGs say something about their colors or what is see-through that browsers don't agree on. They
+  aren't packed, as that would change the picture in one of them. If it is about what is see-through,
+  they only lose colors for a size limit that they don't fit.
 - A PNG that only says how to turn it, which not every browser follows, is written anew, upright. Its
   file can then be larger than the original, and the page says that it was turned.
 
@@ -73,7 +77,6 @@ few tools explain, so people don't know what they are giving up. Many sites also
 - A PNG with more than 16,777,216 pixels, such as one of 6000 × 4000, can't be reduced to a list of
   colors. It is only packed, and the page says why. With **Size limit**, if packing isn't enough, it
   gets no more than that many pixels before its colors are reduced.
-- Colors that a PNG holds below its fully see-through parts, which nobody sees, may change.
 - An HDR image that gets fewer colors may look duller. The page says so.
 - Safari's engine on Linux leaves out some ways in which a PNG states its colors. There they can change
   when a PNG gets fewer of them.

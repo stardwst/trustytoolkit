@@ -48,7 +48,7 @@ photos uploaded, although they are private and often say where they were taken.
 ### Date, Location and Camera
 
 - The JPGs leave out when, where and with what a photo was taken, so that nobody shares it by
-  accident.
+  accident. Its colors stay, but not the name or serial number of a screen that they were made for.
 - **Keep the date, location and camera details in the JPGs** puts them back in. It appears when a
   photo has them, and works at once, without converting again. A photo whose details are too large
   for a JPG to hold is named, as its JPG doesn't have them.

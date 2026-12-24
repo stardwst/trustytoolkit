@@ -1,15 +1,24 @@
 import type { Page } from "@playwright/test"
 
+import { oddPngs } from "../../image/src/clean/odd.ts"
 import {
   add,
+  bright,
+  broken,
   button,
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
   fromPhone,
   look,
   namesIn,
+  owner,
   place,
+  expectVeilNotice,
+  rough,
+  seeThroughWebp,
+  telling,
   turnedPng,
   turnedWebp,
   type Upload,
@@ -184,19 +193,110 @@ describe("Compress Image", () => {
     })
   })
 
-  context("when a file has notes that can't be taken out", () => {
-    it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
-      const photo = await draw(page, "cut.jpg", { width: 300, height: 200 })
-      // A stray byte between its first two parts, which browsers pass over.
-      const second = 4 + photo.buffer.readUInt16BE(4)
-      const parts = [photo.buffer.subarray(0, second), Buffer.of(0), photo.buffer.subarray(second)]
-      await add(page, { ...photo, buffer: Buffer.concat(parts) })
-      // Already under the limit, it would be handed back as it is.
+  context("when an image can't get smaller, and says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", anyScreen, async ({ page }) => {
+      const photo = await telling()
+      await add(page, photo)
       await page.getByText("Size limit", { exact: true }).click()
       await button(page, "Compress images").click()
-      await expect(page.getByText("can't be taken out, so it isn't handed back")).toBeVisible()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", anyScreen, async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await add(page, await telling())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, await bright())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
+    })
+  })
+
+  context("when a file has notes that can't be taken out", () => {
+    it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
+      // Under the limit, it would be handed back as it is.
+      await add(page, await rough())
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("can't be taken out safely. It isn't handed back.")).toBeVisible()
       await expect(page.getByText("too big for this device")).toHaveCount(0)
       await expectAccessible()
+    })
+  })
+
+  context("when a WebP with see-through parts stays as it is", () => {
+    it("says that colors can still be under them", async ({ page, expectAccessible }) => {
+      await add(page, seeThroughWebp())
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Already under the limit")).toBeVisible()
+      await expectVeilNotice(page)
+      await expectAccessible()
+    })
+  })
+
+  context("when a damaged photo can get smaller", () => {
+    it("hands over what it made of its pixels", anyScreen, async ({ page }) => {
+      const photo = broken(await draw(page, "a.jpg", { width: 600, height: 400 }))
+      await add(page, photo)
+      await page.getByText("Light", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      const { buffer } = await download(page)
+      expect(buffer.length).toBeLessThan(photo.buffer.length)
+    })
+  })
+
+  context("when browsers don't agree on what is see-through in a PNG", () => {
+    it("leaves it as this one shows it", anyScreen, async ({ page }) => {
+      const files = oddPngs
+        .filter(([what]) => what.includes("see-through"))
+        .map(([, before], index) => ({
+          name: `${index}.png`,
+          mimeType: "image/png",
+          buffer: Buffer.from(before),
+        }))
+      await add(page, ...files)
+      await page.getByText("Light", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      let packed = 0
+      for (const file of files) {
+        /* oxlint-disable no-await-in-loop */
+        const name = `Download ${file.name.replace(".", "-compressed.")}`
+        const link = page.getByRole("link", { name, exact: true })
+        // Without one, the file couldn't get smaller, and there is nothing new to look at.
+        if ((await link.count()) === 0) continue
+        packed += 1
+        // Chromium stops after some twenty downloads, so this reads what the link has.
+        const bytes = await link.evaluate(async (element) => {
+          const response = await fetch((element as HTMLAnchorElement).href)
+          return [...new Uint8Array(await response.arrayBuffer())]
+        })
+        await expectSamePicture(page, file, { ...file, buffer: Buffer.from(bytes) })
+        /* oxlint-enable no-await-in-loop */
+      }
+      expect(packed).toBeGreaterThan(0)
+    })
+
+    it("doesn't settle it for the others when it loses colors", anyScreen, async ({ page }) => {
+      const found = oddPngs.find(([what]) => what === "a see-through ff in gray with 1 bits")
+      const buffer = Buffer.from(found?.[1] ?? [])
+      await add(page, { name: "a.png", mimeType: "image/png", buffer })
+      await page.getByText("Strong", { exact: true }).click()
+      await button(page, "Compress images").click()
+      const result = await download(page)
+      const at = result.buffer.indexOf("tRNS")
+      expect(result.buffer.readUInt8(25)).toBe(0)
+      expect([...result.buffer.subarray(at + 4, at + 6)].some((byte) => byte > 1)).toBe(true)
     })
   })
 

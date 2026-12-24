@@ -76,6 +76,7 @@ const tool = defineTool({
       now: "{dimensions} pixels",
       planned: "{before} → {after} pixels",
       result: "Now {dimensions} pixels, {size}",
+      renewed: "The file was damaged, so the picture was saved anew.",
       failures: {
         unread: "Couldn't be resized, as the file can't be read. Remove it and add it again.",
         changed: "Couldn't be resized, as the file has changed. Remove it and add it again.",
@@ -88,6 +89,12 @@ const tool = defineTool({
           "Couldn't be resized, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be resized. It may be too big for this device.",
       },
+      veiled:
+        "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
+      reduced:
+        "An image had more colors than usual. It is saved with the colors that all screens can show (sRGB, 8 bits each).",
+      dimmed:
+        "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
       failed: "Some images couldn't be resized. Each of them says why.",

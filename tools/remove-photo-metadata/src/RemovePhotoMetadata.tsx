@@ -1,10 +1,11 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { DownloadLink, Downloads, type Download } from "@trustytoolkit/image/batch/Downloads"
-import { format } from "@trustytoolkit/utils/i18n"
+import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { useId, useMemo } from "react"
 
 import type { Finding } from "./findings.ts"
@@ -74,6 +75,16 @@ export const RemovePhotoMetadata = ({ locale, messages }: Props) => {
         )}
         <p className="font-medium">{leftOf(kept, messages, locale)}</p>
         {kept.cropped && <p>{messages.cropped}</p>}
+        {kept.veiled && (
+          <p>
+            <LinkedText
+              message={messages.veiled[result.format === "heic" ? "heic" : "webp"]}
+              values={{}}
+              href={[localePath(locale, result.format === "heic" ? "heic-to-jpg" : "webp-to-png")]}
+              newTab={messages.newTab}
+            />
+          </p>
+        )}
         {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
       </div>
     )

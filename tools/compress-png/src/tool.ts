@@ -80,7 +80,6 @@ export default defineTool<CompressorMessages>({
       turned: "Turned upright, now {size}",
       exact: "Everything you can see is kept",
       crowded: "Everything you can see is kept, as an image this large can't get fewer colors",
-      mended: "It was slightly damaged, so it was written anew: {size}",
       losses: {
         hdr: "It was made for HDR screens, and may look duller now",
         colors: "Its strongest colors may be weaker now",
@@ -101,7 +100,7 @@ export default defineTool<CompressorMessages>({
         blocked:
           "Couldn't be compressed, as this browser blocks pages from reading images. Allow canvas access for this site, or use another browser.",
         metadata:
-          "Couldn't be compressed. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
+          "This file is damaged, so its hidden notes can't be taken out safely. It isn't handed back.",
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

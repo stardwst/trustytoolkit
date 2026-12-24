@@ -114,7 +114,11 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
       .run("convert", { files, settings }, (share) =>
         dispatch({ type: "went", outcome: { step: "converting", share } }),
       )
-      .then((blob): Outcome => ({ step: "done", url: URL.createObjectURL(blob) }))
+      .then(({ pdf, renewed }): Outcome => ({
+        step: "done",
+        url: URL.createObjectURL(pdf),
+        renewed,
+      }))
       .catch((error: unknown): Outcome => ({ step: "failed", unloaded: error instanceof Unloaded }))
     dispatch({ type: "went", outcome: result })
   }
@@ -129,6 +133,8 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
     }
     return ""
   }
+
+  const renewed = outcome.step === "done" ? outcome.renewed : []
 
   // A text that doesn't name the file is the same for each, so it is said once.
   const notices = new Set(
@@ -163,6 +169,7 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
         {active && (
           <>
             <PageSettings messages={messages} settings={settings} onChange={set} />
+            <Notices messages={renewed.map((file) => format(messages.renewed, { file }))} />
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

@@ -42,6 +42,8 @@ as well.
   told apart by a number.
 - The PNG has every pixel that the JPG holds, its size and its color profile, and is upright when the
   phone was held on its side. Saving it again as a PNG costs nothing further.
+- The color profile is kept without the name or serial number of the screen that it was made for. The
+  page says so if one is damaged, as the photo may then look different.
 - Where, when and with which camera a photo was taken isn't copied. The page says so when a photo has
   such details. In the ZIP, a PNG is dated when the ZIP is made.
 

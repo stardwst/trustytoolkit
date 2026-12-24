@@ -126,18 +126,25 @@ export const waiting = ({ files, results }: State<Made>): File[] =>
 export const isFinished = ({ files, results, working }: State<Made>): boolean =>
   !working && files.every((file) => results.has(file))
 
+/** The images that are made, in the order of the list. */
+export const finished = <Result extends Made>({
+  files,
+  results,
+}: State<Result>): { file: File; result: Result }[] =>
+  files.flatMap((file) => {
+    const result = results.get(file)
+    return result === undefined || isFailed(result) ? [] : [{ file, result }]
+  })
+
 /**
  * What the new images are saved as, by the file they are from. No two have the same name, as they
  * may end up in one folder.
  */
 export const downloadsOf = <Result extends Made>(
-  { files, results }: State<Result>,
+  state: State<Result>,
   nameOf: (file: File, result: Result) => string,
 ): Map<File, Download> => {
-  const made = files.flatMap((file) => {
-    const result = results.get(file)
-    return result === undefined || isFailed(result) ? [] : [{ file, result }]
-  })
+  const made = finished(state)
   const names = distinct(made.map(({ file, result }) => nameOf(file, result)))
   return new Map(
     made.map(({ file, result }, index) => [

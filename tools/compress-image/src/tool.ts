@@ -74,7 +74,7 @@ export default defineTool<CompressorMessages>({
       under: "Already under the limit: {size}",
       shrunk: "{dimensions} pixels, to fit the limit",
       turned: "Turned upright, now {size}",
-      mended: "It was slightly damaged, so it was written anew: {size}",
+      renewed: "The file was damaged, so the picture was saved anew. Now {size}",
       losses: {
         hdr: "It was made for HDR screens, and may look duller now",
         colors: "Its strongest colors may be weaker now",
@@ -86,12 +86,16 @@ export default defineTool<CompressorMessages>({
         blocked:
           "Couldn't be compressed, as this browser blocks pages from reading images. Allow canvas access for this site, or use another browser.",
         metadata:
-          "Couldn't be compressed. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
+          "This file is damaged, so its hidden notes can't be taken out safely. It isn't handed back.",
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be compressed. It is damaged, or too big for this device.",
       },
+      veiled:
+        "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
+      dimmed:
+        "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
       failed: "Some images couldn't be compressed. Each of them says why.",

@@ -1,5 +1,6 @@
 import encode, { init } from "@jsquash/jpeg/encode.js"
 
+import { plain } from "../clean/profile.ts"
 import { flatten, rowsOf, type Picture } from "./picture.ts"
 import { Refusal, type Loss, type Output } from "./protocol.ts"
 
@@ -149,7 +150,9 @@ const encodeWithoutCanvas = async (picture: Picture): Promise<Encoded> => {
 }
 
 export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
-  const { profile, details } = picture
+  const { details } = picture
+  // The one of a screen can say whose it is.
+  const profile = picture.profile && plain(picture.profile)?.profile
   const kept = details && fits(details) ? details : undefined
   const { jpeg, transparent } = await (canReadCanvas()
     ? encodeOnCanvas(picture)
@@ -157,6 +160,7 @@ export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; lo
   const losses: Loss[] = []
   if (transparent) losses.push("transparency")
   if (details && !kept) losses.push("unkept")
+  if (picture.profile && !profile) losses.push("colors")
   return {
     output: {
       blob: dress(jpeg, { profile }),

@@ -10,7 +10,9 @@ serve({
     const outputs: Output[] = []
     const losses = new Set<Loss>()
     await decodeHeic(await loadLibheif(), bytes, async (picture) => {
-      outputs.push({ blob: await encodePng(picture) })
+      const { output, losses: missing } = await encodePng(picture)
+      outputs.push(output)
+      missing.forEach((loss) => losses.add(loss))
       if (picture.details) losses.add("details")
       if (picture.hdr) losses.add("hdr")
       if (picture.offColors) losses.add("colors")

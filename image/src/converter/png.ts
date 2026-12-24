@@ -1,5 +1,7 @@
 import { pngChunk } from "../chunk.ts"
+import { plain } from "../clean/profile.ts"
 import { rowsOf, type Picture } from "./picture.ts"
+import type { Loss, Output } from "./protocol.ts"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -47,6 +49,18 @@ const isOpaque = ({ width, height, pixels, stride }: Picture): boolean => {
     for (let at = row * stride + 3; at < end; at += 4) if (pixels[at] !== 255) return false
   }
   return true
+}
+
+/**
+ * Takes the colors out from under pixels that are fully see-through. Nobody sees them, but they can be
+ * a background that somebody erased.
+ */
+const clearHidden = (rows: Uint8ClampedArray<ArrayBuffer>): Uint8ClampedArray<ArrayBuffer> => {
+  const result = new Uint8ClampedArray(rows)
+  for (let at = 0; at < result.length; at += 4) {
+    if (result[at + 3] === 0) result.fill(0, at, at + 3)
+  }
+  return result
 }
 
 const withoutAlpha = (rows: Uint8ClampedArray<ArrayBuffer>): Uint8ClampedArray<ArrayBuffer> => {
@@ -106,9 +120,11 @@ const filterRow = (
   return best
 }
 
-/** Writes a picture as a PNG with the very same pixels, transparency and color profile. */
-export const encodePng = async (picture: Picture): Promise<Blob> => {
-  const { width, height, profile } = picture
+/** Writes a picture as a PNG that looks the very same, with its transparency and color profile. */
+export const encodePng = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
+  const { width, height } = picture
+  // The one of a screen can say whose it is.
+  const profile = picture.profile && plain(picture.profile)?.profile
   const opaque = isOpaque(picture)
   const size = opaque ? 3 : 4
 
@@ -126,7 +142,7 @@ export const encodePng = async (picture: Picture): Promise<Blob> => {
   let above: Uint8ClampedArray = new Uint8ClampedArray(width * size)
   const stream = compress((controller) => {
     const pixels = rowsOf(picture, next, strip)
-    const rows = opaque ? withoutAlpha(pixels) : pixels
+    const rows = opaque ? withoutAlpha(pixels) : clearHidden(pixels)
     const count = rows.length / (width * size)
     const filtered = new Uint8Array(count * (width * size + 1))
     for (let index = 0; index < count; index += 1) {
@@ -140,5 +156,8 @@ export const encodePng = async (picture: Picture): Promise<Blob> => {
   })
   await collect(stream, (bytes) => parts.push(pngChunk("IDAT", bytes)))
   parts.push(pngChunk("IEND", new Uint8Array()))
-  return new Blob(parts, { type: "image/png" })
+  return {
+    output: { blob: new Blob(parts, { type: "image/png" }) },
+    losses: picture.profile && !profile ? ["colors"] : [],
+  }
 }

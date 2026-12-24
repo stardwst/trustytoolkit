@@ -1,4 +1,4 @@
-import type { Format } from "./photo.ts"
+import type { Format } from "@trustytoolkit/image/clean/photo"
 
 const extensions: Record<Format, readonly string[]> = {
   jpeg: ["jpg", "jpeg", "jfif", "mpo"],

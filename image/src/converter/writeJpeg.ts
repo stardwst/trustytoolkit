@@ -1,3 +1,4 @@
+import { plain } from "../clean/profile.ts"
 import { dress } from "./jpeg.ts"
 import { flatten, type Picture, type Taker } from "./picture.ts"
 import { Refusal, type Loss, type Output } from "./protocol.ts"
@@ -404,9 +405,12 @@ export const createJpeg = (size: Size) => {
       transparent = flatten(rows) || transparent
       writer.add(rows, top)
     },
-    finish: ({ profile }: Pick<Picture, "profile">): { output: Output; losses: Loss[] } => ({
-      output: { blob: dress(writer.finish(), { profile }) },
-      losses: transparent ? ["transparency"] : [],
-    }),
+    finish: ({ profile: own }: Pick<Picture, "profile">): { output: Output; losses: Loss[] } => {
+      // The one of a screen can say whose it is.
+      const profile = own && plain(own)?.profile
+      const losses: Loss[] = transparent ? ["transparency"] : []
+      if (own && !profile) losses.push("colors")
+      return { output: { blob: dress(writer.finish(), { profile }) }, losses }
+    },
   }
 }

@@ -1,7 +1,7 @@
+import type { Kept } from "@trustytoolkit/image/clean/split"
 import { format } from "@trustytoolkit/utils/i18n"
 
 import type { Finding } from "./findings.ts"
-import type { Kept } from "./split.ts"
 import type { Messages } from "./tool.ts"
 
 type Words = Pick<Messages, "detail" | "present" | "empty" | "details" | "left">

@@ -9,7 +9,7 @@ const words = {
   under: "Already under the limit: {size}",
   shrunk: "{dimensions} pixels, to fit the limit",
   turned: "Turned upright, now {size}",
-  mended: "It was slightly damaged, so it was written anew: {size}",
+  renewed: "The file was damaged, so the picture was saved anew. Now {size}",
   losses: { colors: "Its strongest colors are weaker", hdr: "It may look duller" },
   over: "Couldn't get under the limit. This is the smallest: {size}",
 }
@@ -52,14 +52,11 @@ describe("report", () => {
     })
   })
 
-  context("when the file was slightly damaged", () => {
-    it("says that it was written anew, also when it got larger", () => {
-      const mended = "It was slightly damaged, so it was written anew: "
-      expect(say(made(500_000, { mended: true }))).toEqual([
-        "Now 500 kB, 75% smaller",
-        `${mended}500 kB`,
+  context("when the file was damaged and got larger", () => {
+    it("says that, and nothing about turning it", () => {
+      expect(say(made(2_500_000, { renewed: true }))).toEqual([
+        "The file was damaged, so the picture was saved anew. Now 2.5 MB",
       ])
-      expect(say(made(2_500_000, { mended: true }))).toEqual([`${mended}2.5 MB`])
     })
   })
 

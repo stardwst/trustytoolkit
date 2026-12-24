@@ -42,8 +42,15 @@ export type CompressorMessages = ToolMessages & {
   exact?: string
   /** Said where a PNG has too many pixels to get fewer colors. */
   crowded?: string
-  /** Said where a slightly damaged file had to be written anew. */
-  mended?: string
+  /** Said where a damaged file had to be written anew. That is never done for a PNG. */
+  renewed?: string
+  /** Said while a result is of a photo that had extra brightness for HDR screens, which only JPGs do. */
+  dimmed?: string
+  /**
+   * Said while a WebP that stayed as it was can still have colors under its see-through parts. The link
+   * in it goes to WebP to PNG.
+   */
+  veiled?: string
   /** What the new file has less of than the original. */
   losses?: Partial<Record<Loss, string>>
   over: string

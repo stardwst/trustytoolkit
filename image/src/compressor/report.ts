@@ -16,14 +16,14 @@ type Words = Pick<
   | "turned"
   | "exact"
   | "crowded"
-  | "mended"
+  | "renewed"
   | "losses"
 >
 
 /** What to say about an image's result, as one or two short lines. */
 export const report = (
   before: Size & { size: number },
-  { blob, format: type, width, height, fits, kept, mended, loss }: Compressed,
+  { blob, format: type, width, height, fits, kept, renewed, loss }: Compressed,
   goal: Goal | undefined,
   words: Words,
   locale: string,
@@ -36,16 +36,13 @@ export const report = (
     width === before.width && height === before.height
       ? []
       : [format(words.shrunk, { dimensions: dimensions({ width, height }) })]
-  const notices = [
-    mended && words.mended && format(words.mended, { size }),
-    loss && words.losses?.[loss],
-  ].filter((line) => typeof line === "string")
+  const lost = loss && words.losses?.[loss]
+  const notices = lost ? [lost] : []
   if (!fits) return [format(words.over, { size }), ...shrunk, ...notices]
-  if (mended && saved < 0.01) return notices
-  // Only a picture that had to be turned upright is written anew without getting smaller.
-  if (!kept && saved <= 0 && words.turned) {
-    return [format(words.turned, { size }), ...shrunk, ...notices]
-  }
+  // Only a picture that had to be turned upright, or came in a damaged file, is written anew without
+  // getting smaller.
+  const anew = renewed ? words.renewed : words.turned
+  if (!kept && saved <= 0 && anew) return [format(anew, { size }), ...shrunk, ...notices]
   // Asked for fewer colors, which only a picture up to a certain size can get.
   const crowded =
     kept &&

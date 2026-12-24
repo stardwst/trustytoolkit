@@ -2,14 +2,16 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { Choice } from "@trustytoolkit/design-system/choice"
 import { Field, Input } from "@trustytoolkit/design-system/field"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { localePath } from "@trustytoolkit/utils/i18n"
 import { useId, useMemo, useState } from "react"
 
 import { About } from "../About.tsx"
 import { DownloadLink, Downloads } from "../batch/Downloads.tsx"
-import { downloadsOf, isChecking, isFailed, isFinished, waiting } from "../batch/state.ts"
+import { downloadsOf, finished, isChecking, isFailed, isFinished, waiting } from "../batch/state.ts"
 import { useBatch } from "../batch/useBatch.ts"
 import type { Format } from "../inspect.ts"
 import { rename } from "../names.ts"
@@ -45,6 +47,9 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
 
   const made = useMemo(() => downloadsOf(state, nameOf), [state])
   const downloads = useMemo(() => (isFinished(state) ? [...made.values()] : []), [state, made])
+
+  const isDimmed = finished(state).some(({ result }) => result.dimmed)
+  const isVeiled = finished(state).some(({ result }) => result.veiled)
 
   const set = (next: Partial<Settings>) => {
     setSettings({ ...settings, ...next })
@@ -127,6 +132,16 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
                 />
               </Field>
             )}
+            <Notices messages={isDimmed && messages.dimmed ? [messages.dimmed] : []}>
+              {isVeiled && messages.veiled && (
+                <LinkedText
+                  message={messages.veiled}
+                  values={{}}
+                  href={[localePath(locale, "webp-to-png")]}
+                  newTab={messages.neighbors.newTab}
+                />
+              )}
+            </Notices>
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

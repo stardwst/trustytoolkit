@@ -2,6 +2,8 @@ import { crc32, inflateSync } from "node:zlib"
 
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import { isIn, profile as screenProfile, secret } from "../clean/fixtures.ts"
+import { plain } from "../clean/profile.ts"
 import { knownIn } from "../neighbors.ts"
 import type { Picture } from "./picture.ts"
 import { encodePng } from "./png.ts"
@@ -87,31 +89,47 @@ const expected = ({ width, height, pixels, stride }: Picture, size: number): num
 
 describe("writing a PNG", () => {
   context("when the picture is partly see-through", () => {
-    it("keeps every pixel exactly, colors under see-through ones too", async () => {
+    it("keeps every pixel exactly, but no color that is hidden under a see-through one", async () => {
       const source = picture((at) => at % 256)
-      const png = await read(await encodePng(source))
+      const png = await read((await encodePng(source)).output.blob)
       expect(png).toMatchObject({ width: 37, height: 150, size: 4 })
       expect(png.names).toEqual(["IHDR", "IDAT", "IEND"])
-      expect(png.rows).toEqual(expected(source, 4))
+      const shown = expected(source, 4).map((row) =>
+        row.map((value, at) => (row[at - (at % 4) + 3] === 0 ? 0 : value)),
+      )
+      expect(shown).not.toEqual(expected(source, 4))
+      expect(png.rows).toEqual(shown)
     })
   })
 
   context("when the picture is solid", () => {
     it("leaves transparency out, and keeps every pixel", async () => {
       const source = picture(() => 255, 12)
-      const png = await read(await encodePng(source))
+      const png = await read((await encodePng(source)).output.blob)
       expect(png.size).toBe(3)
       expect(png.rows).toEqual(expected(source, 3))
     })
   })
 
   context("when the picture has a color profile", () => {
-    it("keeps it, before the pixels", async () => {
-      const profile = Uint8Array.from({ length: 5000 }, (_, at) => at % 256)
-      const png = await read(await encodePng({ ...picture(() => 255), profile }))
+    it("keeps its colors, before the pixels, and not whose screen they are for", async () => {
+      const profile = screenProfile()
+      const { output, losses } = await encodePng({ ...picture(() => 255), profile })
+      const png = await read(output.blob)
+      expect(losses).toEqual([])
       expect(png.names).toEqual(["IHDR", "iCCP", "IDAT", "IEND"])
       expect(png.profile?.toString("latin1", 0, 13)).toBe("ICC profile\0\0")
-      expect(new Uint8Array(inflateSync(png.profile?.subarray(13) ?? ""))).toEqual(profile)
+      const kept = new Uint8Array(inflateSync(png.profile?.subarray(13) ?? ""))
+      expect(isIn(profile, secret)).toBe(true)
+      expect(isIn(kept, secret)).toBe(false)
+      expect(kept).toEqual(plain(profile)?.profile)
+    })
+
+    it("says so if it can't be read, and leaves it out", async () => {
+      const profile = new Uint8Array(200)
+      const { output, losses } = await encodePng({ ...picture(() => 255), profile })
+      expect(losses).toEqual(["colors"])
+      expect((await read(output.blob)).profile).toBeUndefined()
     })
   })
 })

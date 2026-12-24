@@ -276,13 +276,14 @@ export const createPicture = () => {
     return undefined
   }
 
-  /** The parts of the new file, how many colors there are, and whether something isn't in it. */
+  /** The parts of the new file, its size and colors, and whether something isn't in it. */
   const finish = () => {
-    const components = frame?.components ?? refuse()
+    const { components, width, height } = frame ?? refuse()
     if (components.some(({ exact }) => exact[0] === -1)) refuse()
     return {
       parts,
       count: components.length,
+      size: { width, height },
       changed: changed || hasRest || all.some(({ used }) => !used),
     }
   }

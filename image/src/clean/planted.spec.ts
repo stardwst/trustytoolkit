@@ -5,7 +5,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import { find, four, isSame, join, latin, two, viewOf, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
 import { boxesIn } from "./formats/boxes.ts"
-import { clean, inspect } from "./photo.ts"
+import { cleanPhoto, look } from "./photo.ts"
 
 const { secret, segment, pngChunk, webpChunk, webpFile } = make
 
@@ -173,13 +173,8 @@ const pngs: Case[] = [
   [
     "rows below the last one",
     pngWith(head(), pngChunk("IDAT", deflateSync(join(row, latin(secret)))), end),
-    "refused",
   ],
-  [
-    "bytes behind the packed pixels",
-    pngWith(head(), pngChunk("IDAT", make.pixels, secret), end),
-    "refused",
-  ],
+  ["bytes behind the packed pixels", pngWith(head(), pngChunk("IDAT", make.pixels, secret), end)],
   [
     "a text between two parts of the pixels",
     pngWith(
@@ -221,8 +216,8 @@ const pngs: Case[] = [
     make.png([pngChunk("cLLI", secret.slice(0, 8))]),
   ],
   [
-    "the first of two chunks for the brightness",
-    make.png([pngChunk("gAMA", number), pngChunk("gAMA", four(45_455))]),
+    "the second of two chunks for the brightness",
+    make.png([pngChunk("gAMA", four(45_455)), pngChunk("gAMA", number)]),
   ],
   ["a resolution that nothing has", make.png([pngChunk("pHYs", number, number, "\x01")])],
   [
@@ -259,7 +254,6 @@ const pngs: Case[] = [
       [pngChunk("acTL", four(2), four(0)), control(0)],
       [control(1), pngChunk("fdAT", four(2), deflateSync(join(row, latin(secret))))],
     ),
-    "refused",
   ],
   [
     "the end of what says when a picture shows",
@@ -343,8 +337,6 @@ const profiles: Case[] = (
     ["marks that nothing goes by", 44, "Zq7H"],
     ["the maker and model of a device", 48, "Zq7HZq7H"],
     ["what the device is like", 56, "Zq7HZq7H"],
-    ["what to do with colors that don't fit", 64, "Zq7H"],
-    ["which white all colors refer to", 68, "Zq7HZq7HZq7H"],
     ["who wrote it, its number, and what is left empty", 80, "Zq7HZq7HZq7HZq7HZq7HZq7HZq7H"],
     ["the empty part of a color", tagAt("rXYZ") + 4, "Zq7H"],
     ["the empty part of a curve", tagAt("rTRC") + 4, "Zq7H"],
@@ -527,28 +519,34 @@ describe.each(all)("something hidden in a %s", (format, plain, cases) => {
       async () => {
         expect(isSame(photo, plain)).toBe(false)
         if (answer === "refused") {
-          await expect(inspect(photo)).rejects.toThrow("damaged")
-          await expect(clean(photo)).rejects.toThrow("damaged")
+          await expect(look(photo)).rejects.toThrow("damaged")
+          await expect(cleanPhoto(photo)).rejects.toThrow("damaged")
           return
         }
-        const { bytes, found } = await clean(photo)
-        expect(found).not.toEqual([])
+        const { bytes, removed } = await cleanPhoto(photo)
+        expect(removed).not.toEqual([])
         expect(make.isIn(bytes, short)).toBe(false)
-        const again = await clean(bytes)
-        expect(again.found).toEqual([])
+        const again = await cleanPhoto(bytes)
+        expect(again.removed).toEqual([])
         expect(again.bytes).toEqual(bytes)
         // Whatever was there, nothing of it makes a difference to the new file.
-        if (format === "color profile") expect(bytes).toEqual((await clean(plain)).bytes)
+        if (format === "color profile") expect(bytes).toEqual((await cleanPhoto(plain)).bytes)
       },
     )
   })
 })
 
 describe("bits of a WebP that mean nothing, next to how its see-through parts are packed", () => {
-  it("are taken out", async () => {
-    const { bytes, found } = await clean(webpFile(about(16), oddTransparency, lossy))
-    expect(found).toEqual([{ type: "other", values: [] }])
-    expect(bytes).toEqual((await clean(make.transparent)).bytes)
-    expect(bytes).toEqual(make.transparent)
+  it("are refused, as browsers don't agree on what such a photo looks like", async () => {
+    await expect(cleanPhoto(webpFile(about(16), oddTransparency, lossy))).rejects.toThrow("damaged")
+  })
+})
+
+describe("what follows the last pixel inside the compressed picture of a WebP", () => {
+  it("isn't noticed, as the product document says", async () => {
+    const { bytes } = await cleanPhoto(
+      webpFile(webpChunk("VP8 ", lossy.subarray(8, 8 + viewOf(lossy).getUint32(4, true)), secret)),
+    )
+    expect(make.isIn(bytes, secret)).toBe(true)
   })
 })

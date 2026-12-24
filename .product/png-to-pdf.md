@@ -23,8 +23,7 @@ also ask people to upload what is on their screen.
   others stay in the list. The reasons are that the file:
   - isn't a PNG
   - is damaged, or has more than 100 million pixels
-  - can't be read, as the browser is too old. One that is slightly damaged, but that browsers show, also
-    needs a browser that lets the page draw it
+  - can't be read, as the browser is too old
   - has the same name and size as one in the list, or can't be read
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.
@@ -59,7 +58,10 @@ also ask people to upload what is on their screen.
 - The colors look as they do in a browser, however the PNG states them: as a profile, in numbers or as a
   brightness curve.
 - An image that says how to turn it is upright, in every browser.
-- Notes saved in a PNG, such as a program's name, stay out of the PDF.
+- Notes saved in a PNG, such as a program's name, stay out of the PDF, and so does the name or serial
+  number of the screen that its colors are for.
+- A PNG whose pixels are damaged is refused, as browsers show different parts of it. One with something
+  else in it that can't be accounted for is drawn anew, and the page names it and says that it is damaged.
 
 ### Privacy
 

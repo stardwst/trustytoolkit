@@ -50,11 +50,13 @@ they can do.
 ### The Compressed Photo
 
 - It is upright in every browser, also when the phone was held on its side.
-- Its colors stay, also the strong ones that iPhones save and only some screens show.
+- Its colors stay, also the strong ones that iPhones save and only some screens show, but not the name
+  or serial number of the screen that they were made for.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file.
-- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
-  handed back as it is, it fails instead, and the page says why.
+- A damaged file that still opens may be one whose notes can't be taken out, so it isn't handed back as
+  it is. Any smaller file is taken, if need be with a stronger setting than the one chosen. If there is
+  none, or if browsers show it in different ways, it fails, and the page says why.
 
 ### Privacy
 
@@ -69,8 +71,8 @@ they can do.
   original on the device isn't changed.
 - A photo that was compressed well before hardly gets smaller. The page says when that is so.
 - Screenshots and drawings saved as JPG show the loss sooner than photos do.
-- Extra brightness for HDR screens is lost. So are strong colors where a color profile can't be read,
-  which the page then says.
+- The extra brightness that phones store for HDR screens is lost, and the page says so when a photo had
+  it. So are strong colors where a color profile can't be read, which the page says too.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 

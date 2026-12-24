@@ -6,6 +6,7 @@ serve({
   load: loadDecoder,
   convert: async (bytes) => {
     const { picture, losses } = await decodeWebp(bytes)
-    return { outputs: [{ blob: await encodePng(picture) }], losses }
+    const encoded = await encodePng(picture)
+    return { outputs: [encoded.output], losses: [...losses, ...encoded.losses] }
   },
 })

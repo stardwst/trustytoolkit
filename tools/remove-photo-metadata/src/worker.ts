@@ -1,9 +1,10 @@
+import type { Bytes } from "@trustytoolkit/image/clean/bytes"
+import type { Format } from "@trustytoolkit/image/clean/photo"
+import { Refusal, type Kept } from "@trustytoolkit/image/clean/split"
 import { serve } from "@trustytoolkit/utils/worker"
 
-import type { Bytes } from "./bytes.ts"
 import type { Finding } from "./findings.ts"
-import { clean, inspect, type Format, type Report } from "./photo.ts"
-import { Refusal, type Kept } from "./split.ts"
+import { clean, inspect, type Report } from "./photo.ts"
 
 /** Why a photo can't be used. `unread` is a file that is gone, and `device` one that is too big. */
 export type Problem = Refusal["problem"] | "unread" | "device"

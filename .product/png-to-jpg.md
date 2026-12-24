@@ -44,7 +44,8 @@ now, and most sites that make one want the image uploaded.
 - The image keeps its size in pixels, and is upright if the PNG says how to turn it. A PNG of any kind
   works, also interlaced, with a list of colors, in gray or with 16 bits.
 - Its colors look the same as before in a browser, however the PNG states them: as a profile, in numbers
-  or as a brightness curve.
+  or as a brightness curve. A profile is kept without the name or serial number of the screen that it
+  was made for.
 - The quality is high enough that a difference is hard to see in a photo. There is no setting for it.
 - Every pixel keeps its own color, where many programs share one between four. So red letters on blue
   stay readable. This makes a JPG larger, by a third for screenshots and more for photos.

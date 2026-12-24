@@ -17,7 +17,8 @@ export type Checked =
 export type Outcome =
   | { step: "idle" }
   | { step: "converting"; share: number }
-  | { step: "done"; url: string }
+  /** `renewed` are the names of damaged files, whose pictures had to be saved anew. */
+  | { step: "done"; url: string; renewed: string[] }
   /** `unloaded` if the tool's own code didn't come. */
   | { step: "failed"; unloaded?: boolean }
 
