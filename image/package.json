@@ -10,6 +10,8 @@
     "./encode": "./src/encode.ts",
     "./failure": "./src/failure.ts",
     "./inspect": "./src/inspect.ts",
+    "./jpeg": "./src/jpeg.ts",
+    "./lossy": "./src/lossy.ts",
     "./metadata": "./src/metadata.ts",
     "./names": "./src/names.ts",
     "./open": "./src/open.ts",

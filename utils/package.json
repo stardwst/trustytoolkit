@@ -8,6 +8,7 @@
     "./browser": "./src/browser.ts",
     "./canvas": "./src/canvas.ts",
     "./cn": "./src/cn.ts",
+    "./digits": "./src/digits.ts",
     "./i18n": "./src/i18n.ts",
     "./size": "./src/size.ts",
     "./test": "./src/test.ts",
