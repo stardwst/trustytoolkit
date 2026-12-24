@@ -9,7 +9,7 @@ const tool = defineTool({
       privacy: {
         label: "Your text stays on this device.",
         explanation:
-          "Your browser makes the code on this device. Trusty Toolkit never receives your text and doesn't save it. The code holds exactly what you typed: it leads through no address of ours, so nobody counts who scans it, and it works for as long as your link does. Closing or reloading this page clears the text.",
+          "Your browser makes the code on this device. Trusty Toolkit never receives your text and doesn't save it. The code holds exactly what you typed: it leads through no address of ours, so nobody counts who scans it, and it works for as long as your link does. Leaving or reloading this page clears the text.",
       },
       text: "Link or text",
       placeholder: "https://example.com",

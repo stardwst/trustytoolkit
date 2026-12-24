@@ -123,6 +123,19 @@ describe("QR Code Generator", () => {
     })
   })
 
+  context("when a person goes to another page and back", () => {
+    it("has forgotten the text", async ({ page }) => {
+      await openTool(page, "/qr-code-generator")
+      await area(page).fill("Hello")
+      await expect(code(page)).toBeVisible()
+      await page.goto("/licenses")
+      await page.goBack()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("QR Code Generator")
+      await expect(area(page)).toHaveValue("")
+      await expect(code(page)).toHaveCount(0)
+    })
+  })
+
   context("when the page is reloaded", () => {
     it("has forgotten the text", async ({ page }) => {
       await openTool(page, "/qr-code-generator")

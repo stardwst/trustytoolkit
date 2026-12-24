@@ -48,7 +48,8 @@ account before the download.
 ### Privacy
 
 - The text never leaves the device, and what the page asks the server for is the same whatever is
-  typed. Nothing is saved: closing or reloading the page clears the text.
+  typed. Nothing is saved: leaving or reloading the page clears the text, also for somebody who comes
+  back to it.
 - The browser's spelling check and writing suggestions are off in the text, as some browsers send what is
   typed away for them.
 

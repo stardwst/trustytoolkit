@@ -2,12 +2,13 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useDeferredValue, useMemo, useState } from "react"
 
 import { hasEdges, hasHidden, isBroken, isDense, lacksScheme, printWidth } from "./advice.ts"
 import { toSvg } from "./picture.ts"
@@ -34,14 +35,10 @@ const name = "qr-code"
 type Result = { code?: Code; tooLong?: Room }
 
 export const QrCodeGenerator = ({ locale, messages }: Props) => {
-  const area = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState("")
+  const { area, text, setText } = useTyped()
   const [level, setLevel] = useState<Level>("M")
   const [size, setSize] = useState<Size>("medium")
   const [problem, setProblem] = useState<"unsupported" | "failed">()
-
-  // What was typed before React took over.
-  useEffect(() => setText(area.current?.value ?? ""), [])
 
   // A long text takes a moment, for which typing doesn't wait.
   const current = useDeferredValue(text)
