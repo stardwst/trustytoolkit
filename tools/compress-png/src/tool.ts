@@ -8,7 +8,7 @@ export default defineTool<CompressorMessages>({
       title: "Compress PNG",
       description:
         "Make PNG files smaller with their transparency kept, without loss or with fewer colors.",
-      activeDescription: "Keep every pixel, or save much more with fewer colors.",
+      activeDescription: "Keep all that can be seen, or save much more with fewer colors.",
       privacy: {
         label: "Your images stay on this device.",
         explanation:
@@ -54,7 +54,7 @@ export default defineTool<CompressorMessages>({
       },
       strength: {
         label: "Compression",
-        light: { label: "Lossless", hint: "Keeps every pixel" },
+        light: { label: "Lossless", hint: "Keeps all you can see" },
         balanced: { label: "Balanced", hint: "Up to 256 colors" },
         strong: { label: "Strong", hint: "Down to 128 colors" },
         limit: { label: "Size limit", hint: "Fits an upload limit" },
@@ -65,8 +65,13 @@ export default defineTool<CompressorMessages>({
         error: "Enter a whole number from 1 to 100000.",
       },
       turned: "Turned upright, now {size}",
-      exact: "Every pixel is kept",
-      crowded: "Every pixel is kept, as an image this large can't get fewer colors",
+      exact: "Everything you can see is kept",
+      crowded: "Everything you can see is kept, as an image this large can't get fewer colors",
+      mended: "It was slightly damaged, so it was written anew: {size}",
+      losses: {
+        hdr: "It was made for HDR screens, and may look duller now",
+        colors: "Its strongest colors may be weaker now",
+      },
       compress: "Compress PNGs",
       checking: "Checking your PNGs…",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",
@@ -87,7 +92,7 @@ export default defineTool<CompressorMessages>({
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
-        device: "Couldn't be compressed. It may be too big for this device.",
+        device: "Couldn't be compressed. It is damaged, or too big for this device.",
       },
       done: "Your PNGs are ready.",
       doneSingle: "Your PNG is ready.",

@@ -2,6 +2,7 @@ import type { Made } from "../batch/protocol.ts"
 import type { Recipe } from "../encode.ts"
 import { types, type Kind } from "../inspect.ts"
 import { paletteArea, type Pixels, type Size } from "../pixels.ts"
+import type { Loss } from "./colors.ts"
 import { fit } from "./search.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -16,6 +17,9 @@ export type Compressed = Made & {
   kept: boolean
   /** Only `false` if there was a limit and nothing was small enough for it. */
   fits: boolean
+  /** Whether the file was slightly damaged, so that its picture had to be written anew. */
+  mended?: boolean
+  loss?: Loss
 }
 
 /** What compressing needs from the codecs, so that a spec can do without them. */
@@ -23,6 +27,8 @@ export type Tools = {
   encode: (pixels: Pixels, recipe: Recipe) => Promise<Bytes | undefined>
   repack: (bytes: Bytes) => Promise<Bytes>
   scale: (pixels: Pixels, size: Size) => Pixels
+  /** Whether a PNG that can't be packed still has its whole picture. */
+  isWhole: (bytes: Bytes) => Promise<boolean>
 }
 
 export type Image = {
@@ -30,7 +36,7 @@ export type Image = {
   pixels: Pixels
   /** The file as it came, without its metadata if that could be taken out. */
   original: Bytes
-  /** Whether the original shows sideways, so that the picture is always written anew. */
+  /** Whether the original shows sideways or is damaged, so that the picture is always written anew. */
   sideways?: boolean
 }
 
@@ -217,4 +223,26 @@ export const compress = async (image: Image, goal: Goal, tools: Tools): Promise<
   }
   const { bytes, kept } = await squeeze(image, goal.strength, tools)
   return finish(bytes, { width, height }, kept)
+}
+
+/**
+ * Whether a PNG was too damaged to be packed, though the browser shows it. That comes as a plain
+ * error, and a lack of memory as one of WebAssembly's or a `RangeError`.
+ */
+const isDamage = (error: unknown): boolean => error instanceof Error && error.constructor === Error
+
+/** Compresses, and writes the picture of a slightly damaged PNG anew from what the browser shows. */
+export const compressOrMend = async (
+  image: Image,
+  goal: Goal,
+  tools: Tools,
+): Promise<Compressed> => {
+  try {
+    return await compress(image, goal, tools)
+  } catch (error) {
+    const { kind, original, sideways } = image
+    if (kind.format !== "png" || sideways || !isDamage(error)) throw error
+    if (!(await tools.isWhole(original))) throw error
+    return { ...(await compress({ ...image, sideways: true }, goal, tools)), mended: true }
+  }
 }

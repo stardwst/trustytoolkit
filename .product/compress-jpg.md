@@ -29,7 +29,8 @@ they can do.
 
 - People choose how strongly to compress, for all photos at once. What goes is fine detail:
   - **Light** looks the same.
-  - **Balanced**, the default, is hard to tell from the original.
+  - **Balanced**, the default, is hard to tell from the original. Colored edges get softer, such as those
+    of red letters.
   - **Strong** gives the smallest file. Blur and blocks may show, around letters first.
   - **Size limit** takes a number in KB, 200 to start with. The page finds the best quality that fits.
     If that would look bad, the photo gets fewer pixels instead, and the page says how many are left.
@@ -47,6 +48,7 @@ they can do.
 ### The Compressed Photo
 
 - It is upright in every browser, also when the phone was held on its side.
+- Its colors stay, also the strong ones that iPhones save and only some screens show.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file.
 - A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
@@ -64,7 +66,8 @@ they can do.
   original on the device isn't changed.
 - A photo that was compressed well before hardly gets smaller. The page says when that is so.
 - Screenshots and drawings saved as JPG show the loss sooner than photos do.
-- Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
+- Extra brightness for HDR screens is lost. So are strong colors where a color profile can't be read,
+  which the page then says.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 

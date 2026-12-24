@@ -27,13 +27,13 @@ few tools explain, so people don't know what they are giving up. Many sites also
 
 - A PNG gets smaller in two ways: by packing the same pixels more tightly, and by using fewer colors.
   People choose, for all images at once:
-  - **Lossless** only packs. Every pixel looks exactly as before.
+  - **Lossless** only packs. Everything that can be seen stays exactly as before.
   - **Balanced**, the default, also reduces the image to at most 256 colors.
   - **Strong** tries 128 colors too, and takes the smaller file.
   - **Size limit** takes a number in KB, 500 to start with. The image is packed first, then gets fewer
     colors. If that isn't enough, it also gets fewer pixels, and the page says how many are left.
 - Colors are only given up when that makes the file at least 5% smaller and the image still looks like
-  itself. Otherwise the image is only packed, and the page says that every pixel is kept.
+  itself. Otherwise the image is only packed, and the page says that everything one can see is kept.
 - Each image shows its size before and after, and how much smaller it is. A file never comes back
   larger, apart from one that had to be turned.
 - A stronger setting never gives a larger file than a lighter one.
@@ -48,6 +48,10 @@ few tools explain, so people don't know what they are giving up. Many sites also
 
 - Transparency stays, also where an image is only partly see-through.
 - What is noted in the file is left out, such as the program it was made with.
+- Its colors stay, also strong ones that only some screens show, as in a PNG in Display P3.
+- A PNG that browsers show although a program got a checksum wrong or left data behind the picture can't be
+  packed. It is written anew with 8 bits for each color, and the page says so. If the picture itself
+  isn't whole, it fails.
 - A PNG that only says how to turn it, which not every browser follows, is written anew, upright. Its
   file can then be larger than the original, and the page says that it was turned.
 
@@ -67,6 +71,9 @@ few tools explain, so people don't know what they are giving up. Many sites also
   colors. It is only packed, and the page says why. With **Size limit**, if packing isn't enough, it
   gets no more than that many pixels before its colors are reduced.
 - Colors that a PNG holds below its fully see-through parts, which nobody sees, may change.
+- An HDR image that gets fewer colors may look duller. The page says so.
+- Safari's engine on Linux leaves out some ways in which a PNG states its colors. There they can change
+  when a PNG gets fewer of them.
 - A very large image can take a minute, longer with a size limit, and may be too much for a phone with
   little memory. The page then says that it couldn't be compressed.
 

@@ -23,6 +23,7 @@ const tools = (packed = 1): Tools => ({
   encode: (pixels, recipe) => Promise.resolve(new Uint8Array(Math.round(lossy(pixels, recipe)))),
   repack: (bytes) => Promise.resolve(new Uint8Array(Math.round(bytes.length * packed))),
   scale: (pixels, size) => ({ ...pixels, ...size }),
+  isWhole: () => Promise.resolve(true),
 })
 
 describe("compress", () => {
@@ -131,6 +132,7 @@ describe("compress", () => {
       },
       repack: (bytes) => Promise.resolve(bytes),
       scale: (pixels, size) => ({ ...pixels, ...size }),
+      isWhole: () => Promise.resolve(true),
     }
 
     it("keeps its pixels at every strength", async () => {

@@ -3,6 +3,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 import type { Refusal } from "../batch/state.ts"
 import type { Failure } from "../failure.ts"
 import type { Neighbors } from "../neighbors.ts"
+import type { Loss } from "./colors.ts"
 import type { Settings } from "./settings.ts"
 
 /** The texts of a tool that makes images smaller in file size. */
@@ -39,6 +40,10 @@ export type CompressorMessages = ToolMessages & {
   exact?: string
   /** Said where a PNG has too many pixels to get fewer colors. */
   crowded?: string
+  /** Said where a slightly damaged file had to be written anew. */
+  mended?: string
+  /** What the new file has less of than the original. */
+  losses?: Partial<Record<Loss, string>>
   over: string
   failures: Record<Failure, string>
   done: string

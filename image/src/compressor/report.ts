@@ -8,13 +8,22 @@ import type { CompressorMessages } from "./messages.ts"
 
 type Words = Pick<
   CompressorMessages,
-  "result" | "same" | "under" | "shrunk" | "over" | "turned" | "exact" | "crowded"
+  | "result"
+  | "same"
+  | "under"
+  | "shrunk"
+  | "over"
+  | "turned"
+  | "exact"
+  | "crowded"
+  | "mended"
+  | "losses"
 >
 
 /** What to say about an image's result, as one or two short lines. */
 export const report = (
   before: Size & { size: number },
-  { blob, format: type, width, height, fits, kept }: Compressed,
+  { blob, format: type, width, height, fits, kept, mended, loss }: Compressed,
   goal: Goal | undefined,
   words: Words,
   locale: string,
@@ -27,9 +36,16 @@ export const report = (
     width === before.width && height === before.height
       ? []
       : [format(words.shrunk, { dimensions: dimensions({ width, height }) })]
-  if (!fits) return [format(words.over, { size }), ...shrunk]
+  const notices = [
+    mended && words.mended && format(words.mended, { size }),
+    loss && words.losses?.[loss],
+  ].filter((line) => typeof line === "string")
+  if (!fits) return [format(words.over, { size }), ...shrunk, ...notices]
+  if (mended && saved < 0.01) return notices
   // Only a picture that had to be turned upright is written anew without getting smaller.
-  if (!kept && saved <= 0 && words.turned) return [format(words.turned, { size }), ...shrunk]
+  if (!kept && saved <= 0 && words.turned) {
+    return [format(words.turned, { size }), ...shrunk, ...notices]
+  }
   // Asked for fewer colors, which only a picture up to a certain size can get.
   const crowded =
     kept &&
@@ -38,7 +54,7 @@ export const report = (
     goal !== undefined &&
     "strength" in goal &&
     goal.strength !== "light"
-  const about = [crowded ? words.crowded : undefined].filter((line) => line !== undefined)
+  const about = [...(crowded && words.crowded ? [words.crowded] : []), ...notices]
   if (saved < 0.01) {
     return [goal && "limit" in goal ? format(words.under, { size }) : words.same, ...about]
   }

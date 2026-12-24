@@ -3,10 +3,11 @@ import { crc32, deflateSync } from "node:zlib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import { vi } from "vitest"
 
+import { isWholeStill } from "../converter/decodePng.ts"
 import { encode, repack } from "../encode.ts"
 import type { Pixels } from "../pixels.ts"
 import { scale } from "../scale.ts"
-import { compress, type Image, type Tools } from "./compress.ts"
+import { compress, compressOrMend, type Image, type Tools } from "./compress.ts"
 
 // The real codecs. Only the addresses that the build gives their WebAssembly are swapped for it.
 const wasm = vi.hoisted(() => async (path: string) => {
@@ -64,6 +65,7 @@ describe("the strengths of compression", () => {
   const tools: Tools = {
     encode,
     repack,
+    isWhole: isWholeStill,
     scale: (pixels, size) => scale(pixels, [{ ...pixels, top: 0 }], size),
   }
 
@@ -90,5 +92,52 @@ describe("the strengths of compression", () => {
         expect(light!.blob.size).toBeLessThan(image.original.length)
       },
     )
+  })
+})
+
+describe("a slightly damaged PNG that the browser shows", () => {
+  const pixels = shadow()
+  const whole = saved(pixels)
+  /** The last four bytes of the packed pixels are a checksum. After them come the PNG's own. */
+  const damaged = whole.slice()
+  const end = whole.length - 12 - 4 - 4
+  damaged.set([1, 2, 3, 4], end)
+  const start = 8 + 25
+  const name = start + 4
+  const size = new DataView(whole.buffer).getUint32(start)
+  new DataView(damaged.buffer).setUint32(
+    name + 4 + size,
+    crc32(damaged.subarray(name, name + 4 + size)),
+  )
+  const kind = { format: "png", lossless: true, palette: false } as const
+  const tools: Tools = {
+    encode,
+    repack,
+    isWhole: isWholeStill,
+    scale: (part, to) => scale(part, [{ ...part, top: 0 }], to),
+  }
+
+  it("is written anew at every strength, and says so", async () => {
+    for (const strength of ["light", "balanced", "strong"] as const) {
+      // oxlint-disable-next-line no-await-in-loop
+      const made = await compressOrMend({ kind, pixels, original: damaged }, { strength }, tools)
+      expect(made).toMatchObject({ mended: true, kept: false, width: 600, height: 200 })
+      // The new file is sound: it can be packed.
+      // oxlint-disable-next-line no-await-in-loop
+      await repack(new Uint8Array(await made.blob.arrayBuffer()))
+    }
+  })
+
+  it("isn't mistaken for a lack of memory", async () => {
+    const full: Tools = { ...tools, repack: () => Promise.reject(new RangeError("No memory.")) }
+    const image = { kind, pixels, original: whole }
+    await expect(compressOrMend(image, { strength: "light" }, full)).rejects.toThrow("No memory.")
+  })
+
+  it("doesn't change what happens to a sound one", async () => {
+    const image = { kind, pixels, original: whole }
+    const made = await compressOrMend(image, { strength: "light" }, tools)
+    expect(made).toMatchObject({ kept: true })
+    expect(made.mended).toBeUndefined()
   })
 })

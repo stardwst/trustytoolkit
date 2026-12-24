@@ -9,6 +9,8 @@ const words = {
   under: "Already under the limit: {size}",
   shrunk: "{dimensions} pixels, to fit the limit",
   turned: "Turned upright, now {size}",
+  mended: "It was slightly damaged, so it was written anew: {size}",
+  losses: { colors: "Its strongest colors are weaker", hdr: "It may look duller" },
   over: "Couldn't get under the limit. This is the smallest: {size}",
 }
 
@@ -47,6 +49,30 @@ describe("report", () => {
   context("when turning the picture upright made the file larger", () => {
     it("says why it was written anew", () => {
       expect(say(made(2_500_000))).toEqual(["Turned upright, now 2.5 MB"])
+    })
+  })
+
+  context("when the file was slightly damaged", () => {
+    it("says that it was written anew, also when it got larger", () => {
+      const mended = "It was slightly damaged, so it was written anew: "
+      expect(say(made(500_000, { mended: true }))).toEqual([
+        "Now 500 kB, 75% smaller",
+        `${mended}500 kB`,
+      ])
+      expect(say(made(2_500_000, { mended: true }))).toEqual([`${mended}2.5 MB`])
+    })
+  })
+
+  context("when colors were lost", () => {
+    it("says so below the size", () => {
+      expect(say(made(500_000, { loss: "colors" }))).toEqual([
+        "Now 500 kB, 75% smaller",
+        "Its strongest colors are weaker",
+      ])
+      expect(say(made(3_000_000, { loss: "hdr", fits: false }), 100_000)).toEqual([
+        "Couldn't get under the limit. This is the smallest: 3 MB",
+        "It may look duller",
+      ])
     })
   })
 

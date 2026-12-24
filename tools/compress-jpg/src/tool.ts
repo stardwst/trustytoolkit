@@ -55,7 +55,7 @@ export default defineTool<CompressorMessages>({
       strength: {
         label: "Compression",
         light: { label: "Light", hint: "Looks the same" },
-        balanced: { label: "Balanced", hint: "Hard to tell apart" },
+        balanced: { label: "Balanced", hint: "Colored edges get softer" },
         strong: { label: "Strong", hint: "Smallest, blur may show" },
         limit: { label: "Size limit", hint: "Fits an upload limit" },
       },
@@ -73,6 +73,7 @@ export default defineTool<CompressorMessages>({
       same: "Already as small as it gets at this setting",
       under: "Already under the limit: {size}",
       shrunk: "{dimensions} pixels, to fit the limit",
+      losses: { colors: "Its strongest colors may be weaker now" },
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {
         unread: "Couldn't be compressed, as the file can't be read. Remove it and add it again.",

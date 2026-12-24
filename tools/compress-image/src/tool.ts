@@ -58,6 +58,11 @@ export default defineTool<CompressorMessages>({
       under: "Already under the limit: {size}",
       shrunk: "{dimensions} pixels, to fit the limit",
       turned: "Turned upright, now {size}",
+      mended: "It was slightly damaged, so it was written anew: {size}",
+      losses: {
+        hdr: "It was made for HDR screens, and may look duller now",
+        colors: "Its strongest colors may be weaker now",
+      },
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {
         unread: "Couldn't be compressed, as the file can't be read. Remove it and add it again.",
@@ -69,7 +74,7 @@ export default defineTool<CompressorMessages>({
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
-        device: "Couldn't be compressed. It may be too big for this device.",
+        device: "Couldn't be compressed. It is damaged, or too big for this device.",
       },
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
