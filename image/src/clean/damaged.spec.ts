@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { join, text } from "./bytes.ts"
-import { plainJpeg, progressive, restarts } from "./fixtures.ts"
+import { join, latin, text } from "./bytes.ts"
+import { isIn, plainJpeg, progressive, rare, restarts, secret, twelve } from "./fixtures.ts"
 import { cleanPhoto } from "./photo.ts"
 
 /** Where the compressed pixels of a JPG with one round of them start. */
@@ -56,5 +56,25 @@ describe("a JPG with one damaged byte among its pixels", () => {
     wrong[mark + 1] = 0xd5
     await expect(cleanPhoto(without)).rejects.toThrow("damaged")
     await expect(cleanPhoto(wrong)).rejects.toThrow("damaged")
+  })
+})
+
+describe("a rare kind of JPG", () => {
+  it.each(Object.entries(rare))("with %s stays as it is", async (_, photo) => {
+    const { bytes, removed } = await cleanPhoto(photo)
+    expect(removed).toEqual([])
+    expect(bytes).toEqual(photo)
+  })
+
+  it.each(Object.entries(rare))("with %s loses what follows its last pixel", async (_, photo) => {
+    const longer = join(photo.subarray(0, -2), latin(secret), photo.subarray(-2))
+    const { bytes, removed } = await cleanPhoto(longer)
+    expect(removed).toEqual([{ kind: "other" }])
+    expect(isIn(bytes, secret)).toBe(false)
+    expect(bytes).toEqual(photo)
+  })
+
+  it("is refused if browsers don't show it either", async () => {
+    await expect(cleanPhoto(twelve)).rejects.toThrow("damaged")
   })
 })

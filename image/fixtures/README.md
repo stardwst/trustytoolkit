@@ -11,6 +11,11 @@ The specs plant some in them. PNGs and WebPs are put together in `src/clean/fixt
 `restarts.jpg`, `progressive.jpg` and `lossy.webp` are the same made-up gradient, saved with
 Pillow: with marks for a fresh start among its pixels, in several rounds, and with see-through parts.
 
+`411.jpg`, `ycck.jpg` and `twelve.jpg` are a made-up gradient, written with TurboJPEG: with one color
+sample for four pixels, with the four colors of ink stored as light, and with twelve bits a color.
+`separate.jpg` and `separate-restarts.jpg` have a round of pixels for each color. They were put
+together by hand from random patterns, and TurboJPEG reads them without a warning.
+
 The E2E tests of several tools use the same two with made-up details:
 
 - `phone.jpg` has the EXIF of a phone that was held on its side: `exif({ orientation: 6 })`.

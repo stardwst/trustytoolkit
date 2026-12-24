@@ -552,3 +552,12 @@ describe("bits of a WebP that mean nothing, next to how its see-through parts ar
     expect(bytes).toEqual(make.transparent)
   })
 })
+
+describe("what follows the last pixel inside the compressed picture of a WebP", () => {
+  it("isn't noticed, as the product document says", async () => {
+    const { bytes } = await cleanPhoto(
+      webpFile(webpChunk("VP8 ", lossy.subarray(8, 8 + viewOf(lossy).getUint32(4, true)), secret)),
+    )
+    expect(make.isIn(bytes, secret)).toBe(true)
+  })
+})

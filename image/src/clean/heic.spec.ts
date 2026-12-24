@@ -113,6 +113,8 @@ type Extra = {
   links?: Bytes[]
   between?: string
   after?: Uint8Array[]
+  /** The compressed picture of the second tile. */
+  tile?: Uint8Array
   /** The width, height, and how far its middle is moved to the right and down. */
   crop?: number[]
 }
@@ -123,11 +125,12 @@ const heic = ({
   links: others = [],
   between = "",
   after = [],
+  tile = red,
   crop,
 }: Extra = {}) => {
   const clap = crop && box("clap", ...crop.flatMap((value) => [four(value), four(1)]))
   const all = clap ? [...properties.slice(0, -1), clap] : properties
-  const items = [...picture, ...more]
+  const items = [...picture.with(1, { ...picture[1], type: "hvc1", data: tile }), ...more]
   const start = box("ftyp", "heic\0\0\0\0mif1heic")
   const inner = (offset: number): Bytes => {
     const next = { inside: 0, outside: offset }
@@ -328,5 +331,13 @@ describe("a HEIC of which only a part shows", () => {
     const result = cleanSetup(join(setup.subarray(0, 22), only))
     expect(result.cut).toEqual({ left: 6, right: 80, top: 10, bottom: 12 })
     expect(result.found).toBe(false)
+  })
+})
+
+describe("what follows the last pixel inside the compressed picture of a HEIC", () => {
+  it("isn't noticed, as the product document says", async () => {
+    const tile = join(four(red.length - 4 + secret.length), red.subarray(4), latin(secret))
+    const { bytes } = await cleanPhoto(heic({ tile }))
+    expect(isIn(bytes, secret)).toBe(true)
   })
 })

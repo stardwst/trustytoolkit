@@ -45,6 +45,15 @@ export const plainHeic = fixture("plain.heic")
 export const restarts = fixture("restarts.jpg")
 export const progressive = fixture("progressive.jpg")
 export const transparent = fixture("lossy.webp")
+/** Kinds of JPG that few programs write, but all browsers show. */
+export const rare = {
+  "one color sample for four pixels": fixture("411.jpg"),
+  "ink colors stored as light": fixture("ycck.jpg"),
+  "a round of pixels for each color": fixture("separate.jpg"),
+  "that, and marks for a fresh start": fixture("separate-restarts.jpg"),
+}
+/** Twelve bits for each color, which no browser shows. */
+export const twelve = fixture("twelve.jpg")
 
 /** Puts segments right after the start of a JPG. */
 export const withSegments = (...segments: Uint8Array[]): Bytes =>
