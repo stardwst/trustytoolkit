@@ -1,3 +1,4 @@
+import { pngChunk } from "@trustytoolkit/image/chunk"
 import { rowsOf, type Picture } from "@trustytoolkit/image/converter/picture"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -7,31 +8,6 @@ export const isPng = (bytes: Uint8Array): boolean =>
 
 /** Rows compressed at a time. The rest of the picture isn't copied until it is their turn. */
 const strip = 64
-
-const remainders = Uint32Array.from({ length: 256 }, (_, byte) => {
-  let value = byte
-  for (let bit = 0; bit < 8; bit += 1) {
-    value = (value & 1) === 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-  }
-  return value
-})
-
-/** The checksum that ends each part of a PNG. */
-const checksum = (bytes: Uint8Array): number => {
-  let value = 0xffffffff
-  for (const byte of bytes) value = (remainders[(value ^ byte) & 0xff] ?? 0) ^ (value >>> 8)
-  return (value ^ 0xffffffff) >>> 0
-}
-
-const chunk = (name: string, content: Uint8Array): Uint8Array<ArrayBuffer> => {
-  const bytes = new Uint8Array(12 + content.length)
-  const view = new DataView(bytes.buffer)
-  view.setUint32(0, content.length)
-  bytes.set(new TextEncoder().encode(name), 4)
-  bytes.set(content, 8)
-  view.setUint32(8 + content.length, checksum(bytes.subarray(4, 8 + content.length)))
-  return bytes
-}
 
 const compress = (
   pull: (controller: ReadableStreamDefaultController<BufferSource>) => void,
@@ -62,7 +38,7 @@ const profileChunk = async (profile: Uint8Array<ArrayBuffer>): Promise<Uint8Arra
     controller.close()
   })
   await collect(stream, (bytes) => bytes.forEach((byte) => parts.push(byte)))
-  return chunk("iCCP", Uint8Array.from(parts))
+  return pngChunk("iCCP", Uint8Array.from(parts))
 }
 
 const isOpaque = ({ width, height, pixels, stride }: Picture): boolean => {
@@ -143,7 +119,7 @@ export const encodePng = async (picture: Picture): Promise<Blob> => {
   // Eight bits for each of three colors, or of three colors and alpha.
   header.set([8, opaque ? 2 : 6], 8)
 
-  const parts: Uint8Array<ArrayBuffer>[] = [Uint8Array.from(signature), chunk("IHDR", header)]
+  const parts: Uint8Array<ArrayBuffer>[] = [Uint8Array.from(signature), pngChunk("IHDR", header)]
   if (profile) parts.push(await profileChunk(profile))
 
   let next = 0
@@ -162,7 +138,7 @@ export const encodePng = async (picture: Picture): Promise<Blob> => {
     next += count
     if (next >= height) controller.close()
   })
-  await collect(stream, (bytes) => parts.push(chunk("IDAT", bytes)))
-  parts.push(chunk("IEND", new Uint8Array()))
+  await collect(stream, (bytes) => parts.push(pngChunk("IDAT", bytes)))
+  parts.push(pngChunk("IEND", new Uint8Array()))
   return new Blob(parts, { type: "image/png" })
 }
