@@ -27,6 +27,14 @@ describe("remove", () => {
     expect(contentOf(doc)).not.toContain(hex("Page 2"))
   })
 
+  it("takes out who signed them, though the document as a whole leads there too", async () => {
+    const source = await sample("certified-page.pdf")
+    expect(contentOf(await load(new Blob([source as BlobPart])))).toContain("(Ann)")
+    const content = contentOf(await load(await removed(source, new Set([2]))))
+    expect(content).toContain(hex("Page 1"))
+    expect(content).not.toContain("(Ann)")
+  })
+
   it("takes out what a design program kept of them", async () => {
     const source = await sample("private-data.pdf")
     expect(contentOf(await load(await removed(source, new Set([2]))))).not.toContain("SECRET")

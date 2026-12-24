@@ -387,6 +387,7 @@ describe("an optional entry that isn't what it should be", () => {
     expect(await check(await sample(file))).toEqual({
       pages: 3,
       signed: false,
+      rights: false,
       attachments: false,
     })
     expect((await pickSample(file, [1, 3])).getPageCount()).toBe(2)

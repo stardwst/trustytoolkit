@@ -23,6 +23,8 @@ const tool = defineTool({
       attachments:
         "This PDF has other files attached to it. They won't be in the files you make here.",
       signature: "This PDF is signed. The digital signature won't be valid in the files you make.",
+      rights:
+        "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. The files you make won't.",
       single: "This PDF has only one page, so there is nothing to split.",
       missing: "Choose at least one page.",
       one: "You will get one PDF.",

@@ -46,7 +46,8 @@ export const inherited = (field: PDFDict, key: string): unknown => {
 
 /** What a field looks like now. A checkbox has one appearance for each of its states. */
 export const appearanceOf = (widget: PDFDict): PDFRef | undefined => {
-  const normal = widget.lookupMaybe(name("AP"), PDFDict)?.get(name("N"))
+  const looks = widget.lookup(name("AP"))
+  const normal = looks instanceof PDFDict ? looks.get(name("N")) : undefined
   if (normal === undefined) return undefined
   const found = widget.context.lookup(normal)
   if (found instanceof PDFStream) return normal instanceof PDFRef ? normal : undefined

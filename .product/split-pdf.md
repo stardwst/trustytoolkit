@@ -60,6 +60,8 @@ the whole document to get that part, though it is often private.
   unless it has others below it that stay.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
   PDF is signed. What a signature looks like stays on its page.
+- Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the
+  new files. The page says this when the PDF has them.
 - What design programs, such as Illustrator, keep to edit the file again isn't in the new files,
   as it can hold every page. Neither are the small pictures of pages in the file's details.
 - The names of all layers are in every new file, also of layers that only pages in other files

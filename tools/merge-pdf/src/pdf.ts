@@ -6,7 +6,7 @@ import {
   type Problem as Unopened,
 } from "@trustytoolkit/pdf/document"
 import { refsIn } from "@trustytoolkit/pdf/edit"
-import { isSigned } from "@trustytoolkit/pdf/signature"
+import { isSigned, unsign } from "@trustytoolkit/pdf/signature"
 import { write } from "@trustytoolkit/pdf/write"
 
 import { flatten } from "./form.ts"
@@ -59,6 +59,7 @@ const copy = async (
   const flat = canFlatten(doc)
   // Trying has changed the document, so a form that has to stay one is read again.
   const source = flat ? doc : await open(bytes, left)
+  unsign(source)
   unlink(source)
   const pages = await target.copyPages(source, source.getPageIndices())
   if (!flat) keepForm(source, target, pages)

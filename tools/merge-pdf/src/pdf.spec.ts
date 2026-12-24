@@ -11,6 +11,7 @@ import {
   PDFString,
   type PDFObject,
   type PDFPage,
+  type PDFRef,
 } from "@cantoo/pdf-lib"
 import { bytesOf, contentOf, sample, sign } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
@@ -394,16 +395,23 @@ describe("merge", () => {
         .getFields()
         .map((field) => [field.getName(), doc.getForm().getTextField(field.getName()).getText()])
 
-    it("keeps the place of a signature, but not what it said about who signed", async () => {
+    it("keeps what a signature looks like, but not what it said about who signed", async () => {
       const doc = await withField("Καλημέρα")
-      const field = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray).get(0)
+      const [text] = doc.getForm().getFields()
       sign(doc, doc.getPage(0), "Ann")
-      const signature = doc.getPage(0).node.Annots()?.lookup(1, PDFDict)
-      const said = signature?.lookup(name("V"))
-      if (said) signature?.set(name("V"), doc.context.register(said))
-      if (field) doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray).push(field)
+      // As many programs write it: what it is in a field, and who signed in the part on the page.
+      const part = doc.getPage(0).node.Annots()?.get(1) as PDFRef
+      const field = doc.context.register(doc.context.obj({ FT: "Sig", Kids: [part] }))
+      const shown = doc.context.lookup(part, PDFDict)
+      shown.set(name("V"), doc.context.register(shown.lookup(name("V"), PDFDict)))
+      shown.delete(name("FT"))
+      shown.set(name("Parent"), field)
+      const fields = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray)
+      fields?.set(0, field)
+      if (text) fields?.push(text.ref)
       const file = await merged(await leftToReader(doc))
-      expect(contentOf(file)).toContain("/FT /Sig")
+      expect(texts(file)).toEqual([["File 1.name", "Καλημέρα"]])
+      expect(subtypes(file.getPage(0))).toEqual(["Widget", "Stamp"])
       expect(contentOf(file)).not.toContain("(Ann)")
     })
 
