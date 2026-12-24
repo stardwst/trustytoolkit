@@ -8,6 +8,7 @@ import { useLasting } from "@trustytoolkit/design-system/timing"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { separators, type Separator } from "./passphrase.ts"
 import { kinds, type Kind } from "./password.ts"
@@ -66,14 +67,18 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     setAsked(asked + 1)
   }
 
-  // A browser can keep the whole page for when somebody comes back to it.
+  // A browser can keep the whole page for when somebody comes back to it, who may be another person.
+  // So the password goes as the page is left, and the new one is one that nobody has seen.
   useEffect(() => {
-    const forget = ({ persisted }: PageTransitionEvent) => {
-      if (!persisted) return
-      setSecret(undefined)
-    }
-    addEventListener("pageshow", forget)
-    return () => removeEventListener("pageshow", forget)
+    const forget = () =>
+      flushSync(() => {
+        setSettings(usual)
+        setSecret(undefined)
+        setCopy(undefined)
+        setAsked(0)
+      })
+    addEventListener("pagehide", forget)
+    return () => removeEventListener("pagehide", forget)
   }, [])
 
   const set = (change: Partial<Settings>) => {

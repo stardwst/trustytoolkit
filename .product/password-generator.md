@@ -34,12 +34,14 @@ that make one don't say where it comes from, whether they keep it, or how strong
 ### Privacy
 
 - The password never leaves the device, and what the page asks the server for is the same for every
-  setting. Nothing is saved: reloading the page, or coming back to it, makes a new one.
+  setting. Nothing is saved: reloading or leaving the page forgets it. Somebody
+  who comes back finds a new password and the usual settings.
 
 ## Limits
 
-- The strength holds only for what the page made. A password that somebody changes or picks out of many
-  is weaker by an amount that nobody can tell.
+- The strength holds only for what the page made. How much weaker a password gets when somebody changes
+  it, nobody can tell. Pressing **New password** until one pleases costs little: at most 4 bits for 16
+  tries, and one more each time their number doubles.
 - A strong password doesn't help against a fake site that asks for it, or if it is used twice.
 - A copied password stays on the clipboard until something else is copied. Some systems keep a history of
   it or share it between devices. The page says so after copying.

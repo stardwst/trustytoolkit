@@ -10,7 +10,7 @@ const tool = defineTool({
       privacy: {
         label: "Your password never leaves this device.",
         explanation:
-          "Your browser makes the password on this device, from the system's own source of randomness. Trusty Toolkit never receives it and doesn't save it. What the page loads is the same for everyone, whatever you choose. It reaches your clipboard only when you copy it, and reloading this page makes a new one.",
+          "Your browser makes the password on this device, from the system's own source of randomness. Trusty Toolkit never receives it and doesn't save it. What the page loads is the same for everyone, whatever you choose. It reaches your clipboard only when you copy it, and reloading or leaving this page forgets it.",
       },
       mode: {
         label: "What to make",
