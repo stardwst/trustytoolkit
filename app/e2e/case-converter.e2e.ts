@@ -1,0 +1,130 @@
+import type { Page } from "@playwright/test"
+
+import { button } from "./images.ts"
+import { context, describe, expect, it, openTool } from "./test.ts"
+import { secrets, tracesOf } from "./typing.ts"
+
+const area = (page: Page) => page.getByRole("textbox", { name: "Your text" })
+const result = (page: Page) => page.getByRole("textbox", { name: "Result" })
+
+const pick = async (page: Page, list: string, option: string) => {
+  await page.getByRole("combobox", { name: list }).click()
+  await page.getByRole("option", { name: option, exact: true }).click()
+}
+
+describe("Case Converter", () => {
+  context("when a person types a text", () => {
+    it("changes it to every case", async ({ page, expectAccessible }) => {
+      await openTool(page, "/case-converter")
+      await expectAccessible()
+      await area(page).fill("the end of NASA. see https://example.com/A")
+      await expect(result(page)).toHaveValue("THE END OF NASA. SEE HTTPS://EXAMPLE.COM/A")
+      await pick(page, "Change to", "Title Case")
+      await expect(result(page)).toHaveValue("The End of NASA. See https://example.com/A")
+      await pick(page, "Change to", "Sentence case")
+      await expect(result(page)).toHaveValue("The end of NASA. See https://example.com/A")
+      await expect(page.getByText("Names of people and places lose their capitals")).toBeVisible()
+      await expectAccessible()
+      await area(page).fill("parse HTML text")
+      await pick(page, "Change to", "snake_case")
+      await expect(result(page)).toHaveValue("parse_html_text")
+      await expect(page.getByRole("combobox", { name: "Language of the text" })).toBeDisabled()
+      await expectAccessible()
+    })
+
+    it("follows the rules of the language", async ({ page }) => {
+      await openTool(page, "/case-converter")
+      await area(page).fill("ılık istanbul")
+      await expect(result(page)).toHaveValue("ILIK ISTANBUL")
+      await expect(page.getByText("This text has letters of Turkish")).toBeVisible()
+      await pick(page, "Language of the text", "Turkish")
+      await expect(result(page)).toHaveValue("ILIK İSTANBUL")
+      await expect(page.getByText("This text has letters of Turkish")).toHaveCount(0)
+      await pick(page, "Language of the text", "Dutch")
+      await pick(page, "Change to", "Capitalize Each Word")
+      await area(page).fill("ijsberg")
+      await expect(result(page)).toHaveValue("IJsberg")
+      await pick(page, "Language of the text", "Any other language")
+      await pick(page, "Change to", "UPPERCASE")
+      await area(page).fill("Οδυσσέας Straße")
+      await expect(result(page)).toHaveValue("ΟΔΥΣΣΕΑΣ STRASSE")
+      await expect(page.getByText("German also allows")).toBeVisible()
+    })
+
+    it("clears it", async ({ page }) => {
+      await openTool(page, "/case-converter")
+      await expect(button(page, "Copy")).toBeDisabled()
+      await area(page).fill("a")
+      await expect(button(page, "Copy")).toBeEnabled()
+      await button(page, "Clear text").click()
+      await expect(area(page)).toBeFocused()
+      await expect(area(page)).toHaveValue("")
+      await expect(result(page)).toHaveValue("")
+    })
+  })
+
+  context("when a person copies the result", () => {
+    it("says so until it changes", async ({ page, browserName }) => {
+      // The other browsers don't let a test read what was copied.
+      it.skip(browserName !== "chromium")
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+      await openTool(page, "/case-converter")
+      await area(page).fill("one\ntwo")
+      await expect(result(page)).toHaveValue("ONE\nTWO")
+      await button(page, "Copy").click()
+      await expect(page.getByText("Copied.")).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("ONE\nTWO")
+      await area(page).fill("three")
+      await expect(page.getByText("Copied.")).toHaveCount(0)
+    })
+  })
+
+  context("when the part that does the work didn't load", () => {
+    it("keeps the text, and works with the next try", async ({ page, expectAccessible }) => {
+      await page.route(/\/worker-/, (route) => route.abort())
+      await openTool(page, "/case-converter")
+      await area(page).fill("a")
+      await expect(page.getByText("The tool couldn't do this.")).toBeVisible()
+      await expectAccessible()
+      await page.unroute(/\/worker-/)
+      await button(page, "Try again").click()
+      await expect(result(page)).toHaveValue("A")
+    })
+  })
+
+  context("when a person goes to another page and back", () => {
+    it("has forgotten the text", async ({ page }) => {
+      await openTool(page, "/case-converter")
+      await area(page).fill("a")
+      await expect(result(page)).toHaveValue("A")
+      await page.goto("/licenses")
+      await page.goBack()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case Converter")
+      await expect(area(page)).toHaveValue("")
+      await expect(result(page)).toHaveValue("")
+    })
+  })
+
+  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+    const all = await Promise.all(
+      [...secrets, "ağır ß", ""].map(async (text, index) => {
+        const page = await browser.newPage()
+        const traces = await tracesOf(page, "/case-converter", async () => {
+          await area(page).fill(text)
+          if (index % 2 === 0) await pick(page, "Change to", "Sentence case")
+          if (index % 3 === 0) await pick(page, "Language of the text", "Turkish")
+          if (text !== "") await expect(result(page)).not.toHaveValue("")
+        })
+        await page.close()
+        if (text !== "") expect(traces.sent + traces.kept).not.toContain(text)
+        return traces
+      }),
+    )
+    const [first] = all
+    expect(first?.asked.length).toBeGreaterThan(0)
+    for (const { asked, kept } of all) {
+      expect(asked).toEqual(first?.asked)
+      expect(kept).toBe(first?.kept)
+    }
+  })
+})
