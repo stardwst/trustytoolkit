@@ -17,6 +17,7 @@
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
     "./fonts": "./src/fonts.ts",
+    "./linked-text": "./src/linked-text.tsx",
     "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx",
