@@ -13,7 +13,7 @@ import {
   unpacksTo,
   viewOf,
 } from "../bytes.ts"
-import { onlyTurned } from "../exif.ts"
+import { onlyLook } from "../exif.ts"
 import { plain } from "../profile.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
 
@@ -85,27 +85,27 @@ const palette: Rule = (data, { type, depth }) =>
 
 /** Which color is see-through, or how much so each one of the list is. */
 const transparency: Rule = (data, { type, depth }, colors) => {
-  if (type === listed) return data.length > 0 && data.length <= colors ? data : undefined
-  if ((type !== 0 && type !== 2) || data.length !== (type === 0 ? 2 : 6)) return undefined
+  // One that is too long only counts in Chromium, so it stays too long, by a single zero.
+  const more = new Uint8Array(data.length > (type === listed ? colors : type === 0 ? 2 : 6) ? 1 : 0)
+  if (type === listed) return data.length > 0 ? join(data.subarray(0, colors), more) : undefined
+  const size = type === 0 ? 2 : 6
+  if ((type !== 0 && type !== 2) || data.length < size) return undefined
   const view = viewOf(data)
-  const values = Array.from({ length: data.length / 2 }, (_, index) => view.getUint16(index * 2))
-  // Only as many bits count as a pixel has.
-  return join(...values.map((value) => two(value & (2 ** depth - 1))))
+  const values = Array.from({ length: size / 2 }, (_, index) => view.getUint16(index * 2))
+  // Only as many bits count as a pixel has. But Chromium compares a pixel with the whole last byte, so
+  // if any other bit is set there, it finds no such color. Whether one is set is kept, not which.
+  const counted = 2 ** depth - 1
+  const others = 0xff & ~counted
+  const colorsLeft = values.map((value) => two((value & counted) | (value & others ? others : 0)))
+  return join(...colorsLeft, more)
 }
 
-/** How much brighter or darker, in parts of 100,000. Browsers pass over what is beyond these too. */
-const gamma: Rule = (data) => {
-  if (data.length !== 4) return undefined
-  const value = viewOf(data).getUint32(0)
-  return value >= 16 && value <= 625_000_000 ? data : undefined
-}
-
-/** White, red, green and blue as two numbers each, which are parts of a whole. */
+/** White, red, green and blue as two numbers each. The second can't be zero, as it is divided by. */
 const primaries: Rule = (data) => {
   if (data.length !== 32) return undefined
   const view = viewOf(data)
   const points = [0, 8, 16, 24].map((at) => [view.getUint32(at), view.getUint32(at + 4)] as const)
-  return points.every(([x, y]) => y > 0 && x + y <= 100_000) ? data : undefined
+  return points.every(([, y]) => y > 0) ? data : undefined
 }
 
 /** Colors as four numbers, which stand for a standard each. */
@@ -119,8 +119,9 @@ const sized =
   (data) =>
     data.length === length ? data : undefined
 
-const intent: Rule = (data) =>
-  data.length === 1 && (data[0] ?? 0) <= 3 ? Uint8Array.from(data) : undefined
+/** There are four, from 0 to 3. WebKit goes by this chunk even if it has another, like the first. */
+const intent: Rule = ([value = 0, ...rest]) =>
+  rest.length === 0 ? Uint8Array.of(Math.min(value, 4)) : undefined
 
 /** Whether this is for a screen that is brighter than usual, which needs to know how bright. */
 const isBright = (code: Uint8Array | undefined): boolean => code?.[1] === 16 || code?.[1] === 18
@@ -300,17 +301,34 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   if (!(await unpacksTo(main, whole))) return refuse()
   const moving = await animate(pictures, header)
 
-  // A second chunk of a kind doesn't count.
-  const first = (name: string) => chunks.find((chunk) => chunk.name === name)
+  // A second chunk of a kind doesn't count, and neither does one behind the pixels. What is
+  // see-through is counted by the list of colors, so it has to come after that.
+  const start = chunks.slice(
+    0,
+    chunks.findIndex(({ name }) => name === "IDAT"),
+  )
+  const first = (name: string) => {
+    const after = name === "tRNS" && header.type === listed ? "PLTE" : "IHDR"
+    const from = start.findIndex((chunk) => chunk.name === after)
+    return start.slice(from).find((chunk) => chunk.name === name)
+  }
   const used = new Set<Chunk>([head])
-  const written: Written[] = []
+  // Browsers don't agree on what is said about the colors behind their list, or on which color is
+  // see-through in front of it. So each stays on its side.
+  const listing = start.find(({ name }) => name === "PLTE")
+  const isBehind = (chunk: Chunk): boolean =>
+    listing !== undefined && start.indexOf(chunk) > start.indexOf(listing)
+  const front: Written[] = []
+  const behind: Written[] = []
   let isReset = false
   const write = (name: string, content: Uint8Array | undefined) => {
     const chunk = first(name)
     if (chunk === undefined || content === undefined) return
     used.add(chunk)
-    isReset ||= !isSame(chunk.data, content)
-    written.push({ name, content })
+    // Packing a profile again gives other bytes, which says nothing about what is in it.
+    if (name !== "iCCP") isReset ||= !isSame(chunk.data, content)
+    const side = isBehind(chunk) ? behind : front
+    side.push({ name, content })
   }
   const by = (name: string, rule: Rule, colors = 0) => {
     const data = first(name)?.data
@@ -321,37 +339,68 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const list = by("PLTE", palette)
   if (header.type === listed && list === undefined) return refuse()
 
-  // Browsers take the first of these that a file has, and nothing of the others.
-  const code = by("cICP", standard)
   const own = first("iCCP")
+  // Next to a profile or a standard, each may be there once. If one is there twice, Firefox and WebKit
+  // go by others than Chromium, depending on the order. No file from a real program has that.
+  const isDoubled = (name: string): boolean =>
+    start.filter((chunk) => chunk.name === name).length > 1
+  const isNamed = own !== undefined || first("sRGB") !== undefined
+  if (isNamed && ["iCCP", "sRGB", "gAMA", "cHRM"].some(isDoubled)) return refuse()
   const profile = own && (await profileOf(own.data))
-  const isStandard = profile === undefined && by("sRGB", intent) !== undefined
-  const curve = profile === undefined && !isStandard ? by("gAMA", gamma) : undefined
-  const mixture = curve ? by("cHRM", primaries) : undefined
+  const code = by("cICP", standard)
   write("cICP", code)
-  if (own && profile) {
-    used.add(own)
-    const packed = await deflate(profile.profile)
-    written.push({ name: "iCCP", content: join(latin("ICC\0\0"), packed) })
-    if (profile.device !== undefined) removed.push({ kind: "profile", name: profile.device })
-    else isReset ||= profile.changed || text(own.data.subarray(0, 4)) !== "ICC\0"
+  // Firefox also goes by a brightness next to a standard, and WebKit by whatever is next to a profile
+  // or a standard, depending on the order. So these stay in the order that they came in. Only basic
+  // colors by themselves count nowhere.
+  const curve = by("gAMA", sized(4))
+  const standing = by("sRGB", intent)
+  const isAlone = !curve && !standing && !profile
+  const contents: Record<string, Uint8Array | undefined> = {
+    iCCP: profile && join(latin("ICC\0\0"), await deflate(profile.profile)),
+    sRGB: standing,
+    gAMA: curve,
+    cHRM: isAlone ? undefined : by("cHRM", primaries),
   }
-  if (isStandard) write("sRGB", by("sRGB", intent))
-  write("gAMA", curve)
-  write("cHRM", mixture)
+  // Chromium passes over a brightness of zero, and goes by the next one.
+  const isZero = curve !== undefined && viewOf(curve).getUint32(0) === 0
+  const next = start.find(
+    ({ name, data }) => name === "gAMA" && data.length === 4 && viewOf(data).getUint32(0) > 0,
+  )
+  for (const chunk of start) {
+    if (chunk === first(chunk.name)) write(chunk.name, contents[chunk.name])
+    else if (isZero && chunk === next) {
+      used.add(chunk)
+      const side = isBehind(chunk) ? behind : front
+      side.push({ name: "gAMA", content: chunk.data })
+    }
+  }
   if (isBright(code)) {
     write("mDCV", by("mDCV", sized(24)))
     write("cLLI", by("cLLI", sized(8)))
   }
+  if (profile?.device !== undefined) removed.push({ kind: "profile", name: profile.device })
+  else if (own && profile) isReset ||= profile.changed || text(own.data.subarray(0, 4)) !== "ICC\0"
   const resolution = resolutionOf(first("pHYs")?.data)
-  write("pHYs", resolution)
-  write("PLTE", list)
+  const resolved = first("pHYs")
+  if (resolved && resolution) {
+    used.add(resolved)
+    isReset ||= !isSame(resolved.data, resolution)
+    front.push({ name: "pHYs", content: resolution })
+  }
   write("tRNS", by("tRNS", transparency, (list?.length ?? 0) / 3))
+  // A list that no pixel needs only stays, with a single black, to mark the sides.
+  const isMark = behind.length > 0 || front.some(({ name }) => name === "tRNS")
+  const colors = list ?? (isMark ? new Uint8Array(3) : undefined)
+  if (listing && colors) {
+    used.add(listing)
+    isReset ||= !isSame(listing.data, colors)
+    front.push({ name: "PLTE", content: colors })
+  }
 
   // It stays where it was, as browsers pass over one that comes after the pixels.
-  const exif = first("eXIf")
-  const turned = exif && onlyTurned(exif.data)
-  const isLate = exif && chunks.indexOf(exif) > chunks.findIndex(({ name }) => name === "IDAT")
+  const exif = chunks.find(({ name }) => name === "eXIf")
+  const turned = exif && onlyLook(exif.data)
+  const isLate = exif && !start.includes(exif)
   const note = turned ? [{ name: "eXIf", content: turned }] : []
   if (exif && turned && isSame(exif.data, turned)) used.add(exif)
 
@@ -368,7 +417,8 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   if ((chunks.at(-1)?.end ?? 0) < bytes.length) removed.push({ kind: "leftover" })
 
   const parts = [
-    ...written,
+    ...front,
+    ...behind,
     ...(isLate ? [] : note),
     ...moving.start,
     ...moving.main,

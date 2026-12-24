@@ -1,5 +1,6 @@
 import {
   add,
+  bright,
   button,
   damaged,
   download,
@@ -194,6 +195,20 @@ describe("Compress Image", () => {
       expect(photo.buffer.includes(owner)).toBe(true)
       expect(result.buffer.includes(owner)).toBe(false)
       await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await add(page, await telling())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, await bright())
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
     })
   })
 

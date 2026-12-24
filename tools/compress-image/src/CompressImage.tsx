@@ -4,7 +4,7 @@ import { Field, Input } from "@trustytoolkit/design-system/field"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { DownloadLink, Downloads, type Download } from "@trustytoolkit/image/batch/Downloads"
 import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/image/batch/state"
 import { useBatch } from "@trustytoolkit/image/batch/useBatch"
@@ -40,6 +40,8 @@ export const CompressImage = ({ locale, messages }: Props) => {
     () => finished(state).map(({ file, result }) => downloadOf(file, result)),
     [state],
   )
+
+  const isDimmed = finished(state).some(({ result }) => result.dimmed)
 
   const set = (next: Partial<Settings>) => {
     setSettings({ ...settings, ...next })
@@ -125,6 +127,7 @@ export const CompressImage = ({ locale, messages }: Props) => {
                 />
               </Field>
             )}
+            <Notices messages={isDimmed ? [messages.dimmed] : []} />
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

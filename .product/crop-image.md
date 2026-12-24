@@ -84,7 +84,7 @@ uploaded first or make it hard to hit an exact size.
   the closer it is to invisible. On any ground, that is at most 1 or 2 of 255. What color a fully
   see-through pixel had is lost.
 - A part of an image loses colors beyond the usual range of screens, and has 8 bits for each color. Extra
-  brightness for HDR screens is lost too.
+  brightness for HDR screens is lost too, also if all of the image is in the frame. The page says so.
 - A PNG or WebP that only says how to turn it is written anew even if all of it is in the frame, as not
   every browser follows that.
 - The resolution for printing (DPI) isn't kept.

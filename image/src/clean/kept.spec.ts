@@ -2,7 +2,7 @@ import { deflateSync } from "node:zlib"
 
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import type { Bytes } from "./bytes.ts"
+import { latin, type Bytes } from "./bytes.ts"
 import { readAll } from "./exiftool.ts"
 import * as make from "./fixtures.ts"
 import { cleanPhoto } from "./photo.ts"
@@ -76,16 +76,6 @@ describe("the way a photo is turned", () => {
     })
   })
 
-  context("when the EXIF starts with an unusual byte", () => {
-    it("stays, as Chromium and WebKit go by it", async () => {
-      const data = make.exif({ orientation: 6 })
-      const odd = await cleanPhoto(make.withSegments(segment(0xe1, "Exif\0\u00ff", data)))
-      const usual = await cleanPhoto(make.withSegments(segment(0xe1, exifMark, data)))
-      expect(odd.bytes).toEqual(usual.bytes)
-      expect(odd.removed.map(({ kind }) => kind)).toEqual(["exif"])
-    })
-  })
-
   context("when two EXIF blocks disagree", () => {
     it("is what the first one says, as in browsers", async () => {
       const blocks = [6, 3].map((orientation) =>
@@ -131,13 +121,13 @@ describe("the colors of a photo", () => {
   })
 
   context("when the profile says that it is for an unknown kind of numbers", () => {
-    it("leaves it out, as browsers don't use it either", async () => {
+    it("keeps it without that kind, as Chromium uses it anyway", async () => {
       const odd = make.profile()
-      odd.set([0x4a, 0x61, 0x6e, 0x65], 16)
-      const { bytes, removed, kept } = await cleanPhoto(inJpeg(odd))
-      expect(removed).toEqual([{ kind: "other" }])
-      expect(kept.colors).toBe(false)
-      expect(bytes).toEqual((await cleanPhoto(make.plainJpeg)).bytes)
+      odd.set(latin("Jane"), 16)
+      const { bytes, kept } = await cleanPhoto(inJpeg(odd))
+      expect(kept.colors).toBe(true)
+      expect(make.isIn(bytes, "Jane")).toBe(false)
+      expect((await cleanPhoto(bytes)).removed).toEqual([])
     })
   })
 

@@ -64,6 +64,7 @@ tools online ask people to upload them, and many make the photos blurry or add a
 
 - What is see-through in an image becomes white, as paper is. The small picture shows it.
 - A PDF can't hold WebP, so a WebP photo is saved again as a JPG of high quality.
+- The extra brightness that phones store for HDR screens isn't in the PDF, as a page can't hold it.
 - Text in a photo stays a picture, which can't be searched or copied.
 - An animated image becomes a still one.
 - Images move one step at a time, which is slow in a long list.

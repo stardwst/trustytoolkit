@@ -29,6 +29,8 @@ export type Result = Size & {
   name: string
   /** From 0 to 100, if the picture was compressed with a loss. */
   quality: number | undefined
+  /** Whether extra brightness for HDR screens is gone. */
+  dimmed: boolean
 }
 
 export type Outcome =

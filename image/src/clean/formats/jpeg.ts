@@ -1,6 +1,6 @@
-import { statedOrientation } from "../../metadata.ts"
+import { statedOrientation, upright } from "../../metadata.ts"
 import { find, isSame, join, latin, text, two } from "../bytes.ts"
-import { onlyTurned } from "../exif.ts"
+import { lookIn, onlyLook } from "../exif.ts"
 import { plain } from "../profile.ts"
 import { Refusal, type Piece, type Split } from "../split.ts"
 import { createPicture, segment, type Picture, type Scan } from "./jpegPicture.ts"
@@ -237,19 +237,21 @@ const describe = (part: Segment): Piece => {
 
 export const splitJpeg = (bytes: Uint8Array): Split => {
   const { heads, notes, picture, loose, rest } = read(bytes)
-  const { parts, count, changed } = picture.finish()
+  const { parts, count, size, changed } = picture.finish()
 
   // Decoders go by the last one of these two.
   const jfif = heads.findLast((part) => isMark(part, "jfif") && part.data.length >= 14)
   const adobe = heads.findLast((part) => isMark(part, "adobe") && part.data.length >= 12)
   // Of several, the first that says how the picture is turned counts, as an empty one may be before it.
-  const exif = heads.find(
-    (part) => isMark(part, "exif") && statedOrientation(part.data) !== undefined,
-  )
+  const exifs = heads.filter((part) => isMark(part, "exif"))
+  const exif =
+    exifs.find(({ data }) => statedOrientation(data) !== undefined) ??
+    exifs.find(({ data }) => onlyLook(data, size) !== undefined)
   const density = jfif && jfifOf(jfif.data)
   // Without a color there is nothing to say about how it was stored.
   const stored = adobe && count > 1 ? adobeOf(adobe.data, count) : undefined
-  const turned = exif && onlyTurned(exif.data)
+  const turned = exif && onlyLook(exif.data, size)
+  const look = exif && lookIn(exif.data, size)
   const own = profileIn(heads)
   const colors = own && plain(own)
 
@@ -285,9 +287,9 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
     ],
     removed,
     kept: {
-      turned: turned !== undefined,
+      turned: look !== undefined && look.orientation !== upright,
       colors: colors !== undefined,
-      resolution: density?.resolution ?? false,
+      resolution: density?.resolution === true || look?.shown !== undefined,
       cropped: false,
     },
   }

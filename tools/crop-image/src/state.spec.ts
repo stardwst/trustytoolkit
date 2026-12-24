@@ -14,7 +14,15 @@ const picture: Opened = {
 }
 const done: Outcome = {
   step: "done",
-  result: { url: "blob:1", bytes: 1, name: "beach-cropped.jpg", quality: 90, width: 1, height: 1 },
+  result: {
+    url: "blob:1",
+    bytes: 1,
+    name: "beach-cropped.jpg",
+    quality: 90,
+    dimmed: false,
+    width: 1,
+    height: 1,
+  },
 }
 
 const after = (state: State, ...actions: Action[]): State => actions.reduce(reduce, state)

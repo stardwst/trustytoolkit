@@ -82,6 +82,8 @@ const tool = defineTool({
       done: "Your image is ready: {dimensions} pixels, {size}.",
       quality: "It is saved at quality {quality} of 100.",
       larger: "The file is larger than the one you added, which was compressed more tightly.",
+      dimmed:
+        "The photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       failures: {
         unread: "The image couldn't be cropped, as the file can't be read. Add it again.",
         changed: "The image couldn't be cropped, as the file has changed. Add it again.",

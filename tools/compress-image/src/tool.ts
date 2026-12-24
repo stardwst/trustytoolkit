@@ -70,6 +70,8 @@ const tool = defineTool({
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be compressed. It may be too big for this device.",
       },
+      dimmed:
+        "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
       failed: "Some images couldn't be compressed. Each of them says why.",

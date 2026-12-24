@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test"
 
 import {
   add,
+  bright,
   button,
   download,
   draw,
@@ -67,6 +68,22 @@ describe("Resize Image", () => {
       expect(photo.buffer.includes(owner)).toBe(true)
       expect(result.buffer.includes(owner)).toBe(false)
       await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await add(page, await telling())
+      await expect(page.getByText("48 × 32 pixels")).toBeVisible()
+      await field(page, "Width").fill("24")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, await bright())
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
     })
   })
 

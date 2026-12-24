@@ -71,7 +71,8 @@ private photos, limit how many they can do, or give little control over what is 
   colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and every
   pixel stays. With **Size limit**, if packing isn't enough, it gets no more than that many pixels
   before its colors are reduced.
-- Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
+- Colors beyond the usual range of screens may be lost. The extra brightness that phones store for
+  HDR screens is always lost, and the page says so when a photo had it.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 - How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers

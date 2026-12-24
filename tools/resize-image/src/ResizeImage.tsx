@@ -79,6 +79,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
   const notices = [
     plans.some(({ before, after }) => after && isEnlarged(before, after)) && messages.enlarged,
     plans.some(({ before, after }) => after && isStretched(before, after)) && messages.stretched,
+    finished(state).some(({ result }) => result.dimmed) && messages.dimmed,
   ].filter((notice) => notice !== false)
 
   const detail = (file: File) => {

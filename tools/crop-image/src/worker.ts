@@ -1,7 +1,8 @@
+import { clean, isBrighter } from "@trustytoolkit/image/clean"
 import { encode } from "@trustytoolkit/image/encode"
 import { reasonOf } from "@trustytoolkit/image/failure"
 import { chromaOf } from "@trustytoolkit/image/jpeg"
-import { clean, isSideways } from "@trustytoolkit/image/metadata"
+import { isSideways } from "@trustytoolkit/image/metadata"
 import { open, reopen } from "@trustytoolkit/image/open"
 import type { Pixels } from "@trustytoolkit/image/pixels"
 import { serve } from "@trustytoolkit/utils/worker"
@@ -53,10 +54,15 @@ serve({
           ? undefined
           : await clean(bytes, kind.format)
         const chroma = kind.format === "jpeg" ? chromaOf(bytes) : 1
-        return await crop({ kind, width, height, bytes: bytes.length, chroma, original }, area, {
-          encode,
-          cut: (part) => cut(bitmap, part),
-        })
+        const cropped = await crop(
+          { kind, width, height, bytes: bytes.length, chroma, original },
+          area,
+          {
+            encode,
+            cut: (part) => cut(bitmap, part),
+          },
+        )
+        return { ...cropped, dimmed: isBrighter(bytes, kind.format) }
       } finally {
         bitmap.close()
       }

@@ -60,11 +60,34 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 
 - What stays, and why:
   - **Which way up it is**, for a photo that was taken with the device on its side. Without it, it
-    would lie on its side afterwards. It is the only thing left of the EXIF.
+    would lie on its side afterwards. Little else is left of the EXIF.
   - **The color profile**, without which colors would change. It is written anew with only the numbers
     for the colors. The name of a screen, its serial number, the date and the maker are taken out. The
     name of a common color space, such as Display P3, stays.
   - **The resolution for printing**, which some programs use to choose a size, in JPG and PNG.
+- A value that some browser reads to decide how the picture looks is kept in the smallest form that
+  keeps every browser's look. Browsers don't agree on values that are wrong or in the wrong place: one
+  goes by them, and another passes over them. This is what stays of each:
+
+  | Value                                                                                       | What stays                                                                                                  |
+  | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+  | Unused bits next to the see-through color of a gray PNG                                     | Whether any is set                                                                                          |
+  | A see-through color or list in a PNG that is too long                                       | That it is                                                                                                  |
+  | The brightness (gamma) of a PNG, and its basic colors next to that, a profile or a standard | The numbers. If the brightness is zero, the next one too                                                    |
+  | A standard for colors in a PNG that doesn't exist                                           | That it doesn't                                                                                             |
+  | The order of what a PNG says about its colors                                               | The order of its profile, standard, brightness and basic colors, and what is in front of the list of colors |
+  | The byte that fills up the name of the EXIF in a JPG                                        | Whether it is zero                                                                                          |
+  | More pixels to the inch in the EXIF of a JPG                                                | The size that it is shown at, if browsers go by it                                                          |
+  | Wrong values at the start of a color profile                                                | That the length, version, mark, use, white, or kind is wrong                                                |
+  | A part of a color profile that can't be read, has a wrong size, or is out of reach          | That it can't be read, and whether the size is too small or too big                                         |
+
+  What is said about colors behind the pixels of a PNG counts in no browser, so it goes. A WebP that
+  sets bits without a meaning next to its see-through parts is refused, as browsers show it in
+  different ways. So are a PNG that has a color profile or standard and says something about its colors
+  twice, and a photo whose color profile has more than 100 parts. Real ones have about 40 at most. The
+  specs have a table of such files, and an E2E test compares each in Chromium, Firefox and WebKit
+  before and after.
+
 - A cropped HEIC can still have the part outside the crop. As the pixels are copied, that part stays,
   and the page says so. HEIC to JPG drops it for good. The page can tell by any of the three places in
   which a HEIC says what shows. A few rows and columns that only fill up the last blocks don't count.
@@ -87,6 +110,14 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 - Something that a program put right behind the pixels of a WebP or HEIC, inside of their compressed
   data, isn't noticed. Neither is what is hidden in values that a picture needs, such as its colors. We
   know of no camera or phone that writes details in either place.
+- The traces of wrong values that stay for the sake of the look are small choices, such as a yes or no.
+  All of them together have room for fewer than 100 bits in a file, which is less than 13 bytes. Most of
+  that is in parts of a color profile that are broken. Somebody who breaks a file on purpose could mark
+  a photo that way. The brightness and basic colors of a PNG are up to ten numbers, 40 bytes in all, and
+  the size in the EXIF of a JPG is two.
+- Some broken files that a browser doesn't open can be seen in it once they are clean. In a PNG, that is
+  a code for its colors that can't be, which only Chromium minds. In a WebP, it is a header with bits
+  set that have to be zero.
 - Of a tiled HEIC, up to one row and column of tiles can be bigger than the picture. What is in there
   stays. In the photos that we could look at, the edge of the picture was repeated there.
 - The one cropped iPhone photo that we could look at no longer had the part outside the crop. Current
@@ -107,8 +138,6 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 - A file that is cut short or damaged is refused, even if some programs still show a part of it. A
   damaged photo can still go through if its pixels make up a whole picture. It looks the same before
   and after.
-- Few photos say only in the EXIF that they have more pixels to the inch than usual, such as
-  screenshots of some screens. Browsers show these at half their size, and twice as big afterwards.
 - PNGs with more than about 2 GB of unpacked pixels, and files with far more parts than any photo has,
   are refused, as they could keep the device busy for minutes.
 

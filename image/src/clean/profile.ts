@@ -1,4 +1,5 @@
 import { four, isSame, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
+import { Refusal } from "./split.ts"
 
 /** The parts of a color profile that turn numbers into colors, as browsers and most programs do. */
 const colorTags = new Set(
@@ -42,20 +43,41 @@ const common = new Set([
   "CMYK",
 ])
 
-type Tag = { name: string; data: Uint8Array }
+/** `far` is one that starts behind the profile, and `size` is given if it isn't the one of its data. */
+type Tag = { name: string; data: Uint8Array; far?: boolean; size?: number }
+
+/** The same with everything from its start to the end of the profile, and whether it goes beyond that. */
+type Found = Tag & { rest: Uint8Array; long: boolean }
+
+/** A size that goes beyond any profile. */
+const tooLong = 0x7fffff00
 
 /** Real profiles have about 40 at most. */
 const mostTags = 100
 
-const tagsOf = (profile: Uint8Array): Tag[] => {
+/** WebKit passes over a profile with more, and the others don't. */
+const hasTooMany = (profile: Uint8Array): boolean => {
+  const count = profile.length < 132 ? 0 : viewOf(profile).getUint32(128)
+  return count > mostTags && 132 + count * 12 <= profile.length
+}
+
+const tagsOf = (profile: Uint8Array): Found[] => {
   const view = viewOf(profile)
   if (view.getUint32(128) > mostTags) throw new RangeError("The color profile has too many parts.")
   return Array.from({ length: view.getUint32(128) }, (_, index) => {
     const at = 132 + index * 12
     const start = view.getUint32(at + 4)
     const end = start + view.getUint32(at + 8)
-    if (end > profile.length) throw new RangeError("The color profile is cut short.")
-    return { name: text(profile.subarray(at, at + 4)), data: profile.subarray(start, end) }
+    const name = text(profile.subarray(at, at + 4))
+    const rest = profile.subarray(start)
+    const long = end > profile.length
+    return {
+      name,
+      data: long ? rest : rest.subarray(0, end - start),
+      rest,
+      long,
+      far: start >= profile.length,
+    }
   })
 }
 
@@ -187,6 +209,27 @@ const writers: Record<string, (data: Uint8Array) => Uint8Array> = {
   "mBA ": chain,
 }
 
+const written = (data: Uint8Array): Uint8Array | undefined => {
+  try {
+    return writers[text(data.subarray(0, 4))]?.(data)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * One that can't be read makes some browsers pass over the whole profile, so it stays unreadable. If
+ * only its size is too small, Firefox reads it anyway, WebKit does from 8 bytes on, and Chromium minds
+ * less than 4 bytes in any part.
+ */
+const rewrite = ({ name, data, rest, long }: Found): Tag => {
+  if (long) return { name, data: written(rest) ?? new Uint8Array(8), size: tooLong }
+  const whole = written(data)
+  if (whole) return { name, data: whole }
+  const size = data.length < 4 ? 0 : data.length < 8 ? 4 : 8
+  return { name, data: written(rest) ?? new Uint8Array(8), size }
+}
+
 const isModern = (profile: Uint8Array): boolean => (profile[8] ?? 0) >= 4
 
 const localized = (value: string): Bytes => {
@@ -215,60 +258,90 @@ const versions = new Set([
   0x0200, 0x0210, 0x0220, 0x0230, 0x0240, 0x0400, 0x0410, 0x0420, 0x0430, 0x0440,
 ])
 
-/** What a profile can be for, and the kinds of numbers it can turn into which others. */
-const classes = new Set(["mntr", "scnr", "prtr", "spac"])
+/** What a profile can be for. WebKit also goes by one that has zeros there. */
+const classes = new Set(["mntr", "scnr", "prtr", "spac", "\0\0\0\0"])
+/** One that no browser knows. */
+const noClass = four(1)
+/** The kinds of numbers that it can turn into which others. */
 const spaces = new Set(["RGB ", "GRAY", "CMYK"])
 const targets = new Set(["XYZ ", "Lab "])
+
+/** Chromium also goes by a profile with another of these. */
+const known = (value: string | undefined, all: ReadonlySet<string>, none: Bytes): Bytes =>
+  value !== undefined && all.has(value) ? latin(value) : none
 
 /** The first 128 bytes, from the few that say how to read the rest. */
 const headerOf = (profile: Uint8Array): Bytes | undefined => {
   const view = viewOf(profile)
   const [kind, space, target] = [12, 16, 20].map((at) => text(profile.subarray(at, at + 4)))
-  if (!classes.has(kind ?? "") || !spaces.has(space ?? "") || !targets.has(target ?? "")) {
-    return undefined
-  }
+  if (!targets.has(target ?? "")) return undefined
   const version = view.getUint16(8)
+  const usual = isModern(profile) ? 0x0420 : 0x0210
+  // Browsers don't agree on which of these make a profile count for nothing. So each stays as wrong
+  // as it was, but not in its own way.
+  const unknown = version === 0x0500 ? version : (profile[8] ?? 0) > 4 ? 0x0900 : undefined
   const intent = view.getUint32(64)
+  const isWhite = [0xf6d6, 0x10000, 0xd32d].every(
+    (value, index) => Math.abs(view.getInt32(68 + index * 4) - value) < 0x028f,
+  )
   return join(
     new Uint8Array(8),
-    two(versions.has(version) ? version : isModern(profile) ? 0x0420 : 0x0210),
-    two(0),
-    profile.subarray(12, 24),
+    two(versions.has(version) ? version : (unknown ?? usual)),
+    two(view.getUint16(10) === 0 ? 0 : 1),
+    known(kind, classes, noClass),
+    known(space, spaces, four(0)),
+    profile.subarray(20, 24),
     // Every profile needs a date, so each gets the same.
     two(2000),
     two(1),
     two(1),
     new Uint8Array(6),
-    latin("acsp"),
+    text(profile.subarray(36, 40)) === "acsp" ? latin("acsp") : new Uint8Array(4),
     new Uint8Array(24),
-    four(intent <= 3 ? intent : 0),
+    // WebKit only minds one that takes more than two bytes, and only in a PNG.
+    four(intent <= 3 ? intent : intent < 0xffff ? 4 : 0xffff),
     // The white that all profiles refer to.
-    four(0xf6d6),
-    four(0x10000),
-    four(0xd32d),
+    ...(isWhite ? [four(0xf6d6), four(0x10000), four(0xd32d)] : [new Uint8Array(12)]),
     new Uint8Array(48),
   )
 }
 
-const assemble = (header: Uint8Array, tags: readonly Tag[]): Bytes => {
+/** How long a profile is, or claims to be if that is wrong: longer than it is, or too short. */
+const claimOf = (profile: Uint8Array): "right" | "long" | "short" => {
+  const claim = viewOf(profile).getUint32(0)
+  if (claim > profile.length) return "long"
+  const view = viewOf(profile)
+  const ends = Array.from({ length: view.getUint32(128) }, (_, index) => {
+    const at = 132 + index * 12
+    return view.getUint32(at + 4) + view.getUint32(at + 8)
+  })
+  const last = Math.max(132, ...ends.filter((end) => end <= profile.length))
+  return claim < last ? "short" : "right"
+}
+
+const assemble = (header: Uint8Array, tags: readonly Tag[], claim = "right"): Bytes => {
   const places: Uint8Array[] = []
   const bodies: Uint8Array[] = []
   // Colors often share a curve, which is written once.
-  const written = new Map<string, number>()
+  const starts = new Map<string, number>()
   let end = 132 + tags.length * 12
-  for (const { name, data } of tags) {
+  for (const { name, data, far = false, size = data.length } of tags) {
+    if (far) {
+      places.push(latin(name), four(tooLong), four(4))
+      continue
+    }
     const key = text(data)
-    const start = written.get(key) ?? end
+    const start = starts.get(key) ?? end
     if (start === end) {
       const body = join(data, new Uint8Array(-data.length & 3))
       bodies.push(body)
-      written.set(key, start)
+      starts.set(key, start)
       end += body.length
     }
-    places.push(latin(name), four(start), four(data.length))
+    places.push(latin(name), four(start), four(size))
   }
   const profile = join(header, four(tags.length), ...places, ...bodies)
-  profile.set(four(profile.length))
+  profile.set(four(claim === "right" ? profile.length : claim === "long" ? profile.length + 1 : 0))
   return profile
 }
 
@@ -285,25 +358,50 @@ export type Plain = {
  * its model and serial number. `undefined` if it is damaged, which browsers then ignore too.
  */
 export const plain = (profile: Uint8Array): Plain | undefined => {
+  if (hasTooMany(profile)) throw new Refusal("damaged")
   try {
-    if (text(profile.subarray(36, 40)) !== "acsp") return undefined
     const header = headerOf(profile)
     if (header === undefined) return undefined
     const tags = tagsOf(profile)
     const colors = [...colorTags].flatMap((name) => {
-      const data = tags.find((tag) => tag.name === name)?.data
-      const write = data && writers[text(data.subarray(0, 4))]
-      return write ? [{ name, data: write(data) }] : []
+      const tag = tags.find((one) => one.name === name)
+      return tag && tag.far !== true ? [rewrite(tag)] : []
     })
     if (colors.length === 0) return undefined
     const name = nameIn(tags.find((tag) => tag.name === "desc")?.data)
-    const known = name === "" || common.has(name)
-    const label = known && name !== "" ? name : text(profile.subarray(16, 20)).trim()
-    const result = assemble(header, [...labels(label, isModern(profile)), ...colors])
+    const isCommon = name === "" || common.has(name)
+    const space = text(profile.subarray(16, 20))
+    const isLong = tags.some((tag) => tag.long && !tag.far)
+    const isShort = tags.some((tag) => !tag.far && tag.data.length < 4)
+    const label =
+      isCommon && name !== "" && !isShort && !isLong
+        ? name
+        : spaces.has(space)
+          ? space.trim()
+          : "RGB"
+    // Where anything is out of reach, WebKit passes over that part, and the others over the profile.
+    const isFar = tags.some((tag) => tag.far)
+    const far = { name: "desc", data: new Uint8Array(), far: true }
+    const [title = far, ...others] = labels(label, isModern(profile))
+    const result = assemble(
+      header,
+      [
+        isFar
+          ? far
+          : isShort
+            ? { ...title, size: 0 }
+            : isLong
+              ? { ...title, size: tooLong }
+              : title,
+        ...others,
+        ...colors,
+      ],
+      claimOf(profile),
+    )
     const isDevice = tags.some((tag) => deviceTags.has(tag.name))
     return {
       profile: result,
-      device: known ? (isDevice ? "" : undefined) : name,
+      device: isCommon ? (isDevice ? "" : undefined) : name,
       changed: !isSame(profile, result),
     }
   } catch {

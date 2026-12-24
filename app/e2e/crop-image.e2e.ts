@@ -2,13 +2,17 @@ import type { Locator, Page } from "@playwright/test"
 
 import {
   add,
+  bright,
   button,
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
   fromPhone,
   look,
+  owner,
   place,
+  telling,
   turnedPng,
   turnedWebp,
   type Upload,
@@ -275,6 +279,34 @@ describe("Crop Image", () => {
       await field(page, "Width").fill("300")
       await expect(page.getByText("Enter a whole number")).toHaveCount(0)
       await expect(button(page, "Crop image")).toBeEnabled()
+    })
+  })
+
+  context("when all of an image is kept, and it says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", async ({ page }) => {
+      const photo = await telling()
+      await open(page, photo)
+      await field(page, "From the left").fill("0")
+      await field(page, "From the top").fill("0")
+      await field(page, "Width").fill("48")
+      await field(page, "Height").fill("32")
+      await button(page, "Crop image").click()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
+    })
+  })
+
+  context("when a photo had extra brightness for HDR screens", () => {
+    it("says that it can look less bright on them now", async ({ page }) => {
+      const notice = page.getByText("It can look less bright on those screens now.")
+      await open(page, await telling())
+      await crop(page)
+      await expect(notice).toHaveCount(0)
+      await open(page, await bright())
+      await crop(page)
+      await expect(notice).toBeVisible()
     })
   })
 

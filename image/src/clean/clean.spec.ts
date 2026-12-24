@@ -5,7 +5,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import { pngChunks, webpChunks } from "../inspect.ts"
 import { orientationIn, orientationOf } from "../metadata.ts"
 import { find, join, latin, type Bytes } from "./bytes.ts"
-import { clean } from "./clean.ts"
+import { clean, isBrighter } from "./clean.ts"
 import * as make from "./fixtures.ts"
 
 const { isIn, secret, segment, pngChunk, webpChunk } = make
@@ -105,5 +105,26 @@ describe("an image that can't be cleaned", () => {
       expect(await clean(make.plainJpeg.subarray(0, -2), "jpeg")).toBeUndefined()
       expect(await clean(make.webp(0, [], []).subarray(0, 40), "webp")).toBeUndefined()
     })
+  })
+})
+
+describe("whether a photo had extra brightness for HDR screens", () => {
+  const gain = (name: string) => inJpeg(segment(0xe1, "http://ns.adobe.com/xap/1.0/\0", name))
+
+  it("is told by the second picture behind it", async () => {
+    for (const name of ["hdrgm:Version", "HDRGainMap:HDRGainMapVersion"]) {
+      const photo = join(make.plainJpeg, gain(name))
+      expect(isBrighter(photo, "jpeg")).toBe(true)
+      // oxlint-disable-next-line no-await-in-loop
+      expect(isBrighter((await clean(photo, "jpeg")) ?? photo, "jpeg")).toBe(false)
+    }
+  })
+
+  it("isn't told by any other second picture, or by what is left of the notes on it", () => {
+    const small = segment(0xe1, "Exif\0\0", make.exif({ thumbnail: make.plainJpeg }))
+    const note = segment(0xe1, "http://ns.adobe.com/xap/1.0/\0", "hdrgm:Version")
+    expect(isBrighter(join(make.plainJpeg, make.plainJpeg), "jpeg")).toBe(false)
+    expect(isBrighter(inJpeg(small, note), "jpeg")).toBe(false)
+    expect(isBrighter(make.png([], [], "hdrgm:"), "png")).toBe(false)
   })
 })

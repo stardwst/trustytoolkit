@@ -221,8 +221,8 @@ const pngs: Case[] = [
     make.png([pngChunk("cLLI", secret.slice(0, 8))]),
   ],
   [
-    "the first of two chunks for the brightness",
-    make.png([pngChunk("gAMA", number), pngChunk("gAMA", four(45_455))]),
+    "the second of two chunks for the brightness",
+    make.png([pngChunk("gAMA", four(45_455)), pngChunk("gAMA", number)]),
   ],
   ["a resolution that nothing has", make.png([pngChunk("pHYs", number, number, "\x01")])],
   [
@@ -343,8 +343,6 @@ const profiles: Case[] = (
     ["marks that nothing goes by", 44, "Zq7H"],
     ["the maker and model of a device", 48, "Zq7HZq7H"],
     ["what the device is like", 56, "Zq7HZq7H"],
-    ["what to do with colors that don't fit", 64, "Zq7H"],
-    ["which white all colors refer to", 68, "Zq7HZq7HZq7H"],
     ["who wrote it, its number, and what is left empty", 80, "Zq7HZq7HZq7HZq7HZq7HZq7HZq7H"],
     ["the empty part of a color", tagAt("rXYZ") + 4, "Zq7H"],
     ["the empty part of a curve", tagAt("rTRC") + 4, "Zq7H"],
@@ -545,11 +543,8 @@ describe.each(all)("something hidden in a %s", (format, plain, cases) => {
 })
 
 describe("bits of a WebP that mean nothing, next to how its see-through parts are packed", () => {
-  it("are taken out", async () => {
-    const { bytes, removed } = await cleanPhoto(webpFile(about(16), oddTransparency, lossy))
-    expect(removed).toEqual([{ kind: "other" }])
-    expect(bytes).toEqual((await cleanPhoto(make.transparent)).bytes)
-    expect(bytes).toEqual(make.transparent)
+  it("are refused, as browsers don't agree on what such a photo looks like", async () => {
+    await expect(cleanPhoto(webpFile(about(16), oddTransparency, lossy))).rejects.toThrow("damaged")
   })
 })
 

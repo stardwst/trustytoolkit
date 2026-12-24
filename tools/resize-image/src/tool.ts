@@ -72,6 +72,8 @@ const tool = defineTool({
           "Couldn't be resized, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be resized. It may be too big for this device.",
       },
+      dimmed:
+        "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",
       doneSingle: "Your image is ready.",
       failed: "Some images couldn't be resized. Each of them says why.",

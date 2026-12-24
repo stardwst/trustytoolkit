@@ -1,5 +1,5 @@
-import { orientationOf, tiffIn, upright } from "../metadata.ts"
-import { join, latin, text, viewOf, type Bytes } from "./bytes.ts"
+import { orientationOf, tiffIn, upright, type Orientation } from "../metadata.ts"
+import { four, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
 
 /** One detail in EXIF data. Its list says what the number of its tag means. */
 export type Entry = {
@@ -12,6 +12,8 @@ export type Entry = {
 }
 
 const prefix = "Exif\0\0"
+/** Chromium and WebKit go by data that starts like this, and Firefox doesn't. */
+const oddPrefix = "Exif\0\u00ff"
 
 const isLittle = (tiff: Uint8Array): boolean => tiff[0] === 0x49
 
@@ -122,21 +124,81 @@ export const thumbnailIn = (data: Uint8Array): Uint8Array | undefined => {
   return tiffIn(data).subarray(start, start + size)
 }
 
+export type Size = { width: number; height: number }
+
 /**
- * EXIF data that says how the picture is turned, and nothing else. `undefined` if it is upright.
+ * The size that Chromium shows a JPG at, if its EXIF says that it has more pixels to the inch than
+ * the usual 72. It only goes by that if the size and the resolution say the same.
+ */
+const shownSize = (data: Uint8Array, { width, height }: Size): Size | undefined => {
+  const entries = readExif(data)
+  const numberOf = (list: Entry["list"], wanted: number): number =>
+    entries.find((entry) => entry.list === list && entry.tag === wanted)?.numbers[0] ?? 0
+  const shown = { width: numberOf("camera", 0xa002), height: numberOf("camera", 0xa003) }
+  const [across, down] = [numberOf("photo", 0x011a), numberOf("photo", 0x011b)]
+  const agrees =
+    numberOf("photo", 0x0128) === 2 &&
+    Math.round((width * 72) / across) === shown.width &&
+    Math.round((height * 72) / down) === shown.height
+  const isUsual = shown.width === width && shown.height === height
+  return agrees && !isUsual && shown.width > 0 && shown.height > 0 ? shown : undefined
+}
+
+type Field = { tag: number; type: 3 | 4 | 5; value: Uint8Array }
+
+/** One list of a TIFF file, with the values that are too long for it right behind. */
+const writeList = (fields: readonly Field[], start: number): Bytes => {
+  let end = start + 2 + fields.length * 12 + 4
+  const rows = fields.map(({ tag, type, value }) => {
+    const isLong = value.length > 4
+    const place = isLong ? four(end) : join(value, new Uint8Array(4 - value.length))
+    if (isLong) end += value.length
+    return join(two(tag), two(type), four(1), place)
+  })
+  const long = fields.filter(({ value }) => value.length > 4).map(({ value }) => value)
+  return join(two(fields.length), ...rows, four(0), ...long)
+}
+
+/** The way that a picture is shown, as far as its EXIF data has a say in it. */
+export type Look = { orientation: Orientation; shown: Size | undefined }
+
+/** `size` is that of a JPG's pixels. No browser goes by the resolution in the EXIF of the others. */
+export const lookIn = (data: Uint8Array, size?: Size): Look => ({
+  orientation: orientationOf(data),
+  shown: size && shownSize(data, size),
+})
+
+/**
+ * EXIF data that says how the picture is shown, and nothing else. `undefined` if that is as usual.
  * It starts the way the original did, as browsers differ in what they accept.
  */
-export const onlyTurned = (data: Uint8Array): Bytes | undefined => {
-  const orientation = orientationOf(data)
-  if (orientation === upright) return undefined
-  const tiff = new Uint8Array(26)
-  const view = viewOf(tiff)
-  view.setUint32(0, 0x4d4d002a)
-  view.setUint32(4, 8)
-  view.setUint16(8, 1)
-  view.setUint16(10, 0x0112)
-  view.setUint16(12, 3)
-  view.setUint32(14, 1)
-  view.setUint16(18, orientation)
-  return join(tiffIn(data) !== data ? latin(prefix) : new Uint8Array(), tiff)
+export const onlyLook = (data: Uint8Array, size?: Size): Bytes | undefined => {
+  const { orientation, shown } = lookIn(data, size)
+  if (orientation === upright && shown === undefined) return undefined
+  const turned: Field[] =
+    orientation === upright ? [] : [{ tag: 0x0112, type: 3, value: two(orientation) }]
+  const pixels: Field[] = shown
+    ? [
+        { tag: 0xa002, type: 4, value: four(shown.width) },
+        { tag: 0xa003, type: 4, value: four(shown.height) },
+      ]
+    : []
+  const dense = (inner: number): Field[] =>
+    size && shown
+      ? [
+          { tag: 0x011a, type: 5, value: join(four(size.width * 72), four(shown.width)) },
+          { tag: 0x011b, type: 5, value: join(four(size.height * 72), four(shown.height)) },
+          { tag: 0x0128, type: 3, value: two(2) },
+          { tag: 0x8769, type: 4, value: four(inner) },
+        ]
+      : []
+  const inner = 8 + writeList([...turned, ...dense(0)], 8).length
+  const tiff = join(
+    latin("MM\0*"),
+    four(8),
+    writeList([...turned, ...dense(inner)], 8),
+    ...(shown ? [writeList(pixels, inner)] : []),
+  )
+  const isNamed = tiffIn(data) !== data
+  return isNamed ? join(latin(data[5] === 0 ? prefix : oddPrefix), tiff) : tiff
 }

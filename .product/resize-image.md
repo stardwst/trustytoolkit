@@ -65,7 +65,8 @@ Many sites that offer it want the photo uploaded first.
 - A PNG with a list of at most 256 colors stays one where it can. It is saved with full color, and
   so in a larger file, if the list would lose too much or the new size has more than 16,777,216
   pixels.
-- Colors beyond the usual range of screens, and extra brightness for HDR screens, are lost.
+- Colors beyond the usual range of screens are lost. So is the extra brightness that phones store for
+  HDR screens, and the page says so when a photo had it.
 - The resolution for printing (DPI) isn't kept. It changes no pixel, but some forms ask for it.
 - A very large photo takes several seconds and may be too much for a phone with little memory. The
   page then says that it couldn't be resized.

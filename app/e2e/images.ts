@@ -126,6 +126,17 @@ export const telling = async (): Promise<Upload> => {
   }
 }
 
+/** A photo from a phone that stores extra brightness for HDR screens, as a second picture. */
+export const bright = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/plain.jpg", import.meta.url))
+  const note = Buffer.from(
+    'http://ns.adobe.com/xap/1.0/\0<x hdrgm:Version="1.0" hdrgm:GainMapMax="2"/>',
+  )
+  const head = Buffer.from([0xff, 0xe1, 0, note.length + 2])
+  const second = Buffer.concat([buffer.subarray(0, 2), head, note, buffer.subarray(2)])
+  return { name: "bright.jpg", mimeType: "image/jpeg", buffer: Buffer.concat([buffer, second]) }
+}
+
 /** A JPG with one wrong byte among its pixels, so that nobody can tell what belongs to them. */
 export const damaged = async (): Promise<Upload> => {
   const buffer = await readFile(new URL("../../image/fixtures/restarts.jpg", import.meta.url))

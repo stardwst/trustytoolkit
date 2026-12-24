@@ -1,5 +1,5 @@
 import { serve } from "@trustytoolkit/image/batch/serve"
-import { clean } from "@trustytoolkit/image/clean"
+import { clean, isBrighter } from "@trustytoolkit/image/clean"
 import { encode, repack } from "@trustytoolkit/image/encode"
 import { MakeError } from "@trustytoolkit/image/failure"
 import { isSideways } from "@trustytoolkit/image/metadata"
@@ -25,5 +25,5 @@ serve(async (file: File, goal: Goal): Promise<Compressed> => {
   })
   // The page says that metadata is gone, so a file that still has it isn't handed back.
   if (original === undefined && result.kept) throw new MakeError("metadata")
-  return result
+  return { ...result, dimmed: isBrighter(bytes, kind.format) }
 })

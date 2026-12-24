@@ -1,7 +1,7 @@
 import { webpChunks, type Chunk } from "@trustytoolkit/image/inspect"
 
 import { find, isSame, join, latin, viewOf } from "../bytes.ts"
-import { onlyTurned } from "../exif.ts"
+import { onlyLook } from "../exif.ts"
 import { plain } from "../profile.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
 
@@ -34,8 +34,6 @@ type Picture = {
   /** The compressed pixels, after how see-through they are, if that is kept apart. */
   chunks: Uint8Array[]
   used: Chunk[]
-  /** Whether something is set that has no meaning. */
-  odd: boolean
 }
 
 /** The size, which the compressed pixels start with. */
@@ -64,14 +62,16 @@ const pictureIn = (chunks: readonly Chunk[]): Picture => {
   const alpha = pixels.name === "VP8 " ? before.find(({ name }) => name === "ALPH") : undefined
   const size = sizeOf(pixels)
   if (size.width === 0 || size.height === 0) refuse()
-  // The first byte says how it is packed, in all but two of its bits.
-  const [about = 0] = alpha?.data ?? []
-  const packed = alpha && join(Uint8Array.of(about & 0x3f), alpha.data.subarray(1))
+  // The first byte says how it is packed, in all but two of its bits. If one of those is set, Chromium
+  // shows the picture without anything see-through, and the others not at all.
+  if ((alpha?.data[0] ?? 0) > 0x3f) refuse()
   return {
     ...size,
-    chunks: [...(packed ? [webpChunk("ALPH", packed)] : []), webpChunk(pixels.name, pixels.data)],
+    chunks: [
+      ...(alpha ? [webpChunk("ALPH", alpha.data)] : []),
+      webpChunk(pixels.name, pixels.data),
+    ],
     used: alpha ? [alpha, pixels] : [pixels],
-    odd: about > 0x3f,
   }
 }
 
@@ -95,7 +95,7 @@ const frame = (data: Uint8Array, canvas: Canvas) => {
     Uint8Array.of((data[15] ?? 0) & 3),
   )
   const others = chunks.filter((chunk) => !picture.used.includes(chunk)).map(describe)
-  const isReset = picture.odd || !isSame(about, data.subarray(0, 16))
+  const isReset = !isSame(about, data.subarray(0, 16))
   return {
     chunk: webpChunk("ANMF", join(about, ...picture.chunks)),
     removed: isReset ? [...others, { kind: "other" as const }] : others,
@@ -107,8 +107,7 @@ const readPixels = (chunks: readonly Chunk[], header: Chunk | undefined) => {
   const isMoving = header !== undefined && ((header.data[0] ?? 0) & flags.animation) !== 0
   if (!isMoving) {
     const picture = pictureIn(header ? chunks : chunks.filter(isPixels))
-    const removed: Piece[] = picture.odd ? [{ kind: "other" }] : []
-    return { ...picture, moving: false, removed }
+    return { ...picture, moving: false, removed: [] }
   }
   const start = chunks.find(({ name }) => name === "ANIM") ?? refuse()
   const [width, height] = [4, 7].map((at) => readLittle(header.data, at, 3) + 1)
@@ -146,10 +145,11 @@ export const splitWebp = (bytes: Uint8Array): Split => {
     if (!isRight) return refuse()
   }
 
-  // Without a header, nothing goes by the profile and EXIF data.
+  // Without a header, nothing goes by the profile and EXIF data. The profile also has to be marked.
   const exif = header && chunks.find(({ name }) => name === "EXIF")
-  const turned = exif && onlyTurned(exif.data)
-  const own = header && chunks.find(({ name }) => name === "ICCP")
+  const turned = exif && onlyLook(exif.data)
+  const isMarked = ((header?.data[0] ?? 0) & flags.profile) !== 0
+  const own = isMarked ? chunks.find(({ name }) => name === "ICCP") : undefined
   const colors = own && plain(own.data)
   const about = join(
     Uint8Array.of(
