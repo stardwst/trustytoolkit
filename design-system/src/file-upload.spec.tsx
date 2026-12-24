@@ -56,6 +56,20 @@ describe("FileUpload", () => {
       await pick(cat)
       expect(await screen.findByText("cat.png")).toBeTruthy()
     })
+
+    it("writes its size the way the tools do, in the page's language", async () => {
+      const { unmount } = render(<FileUpload messages={messages} />)
+      await pick(cat)
+      expect(await screen.findByText("4 bytes")).toBeTruthy()
+      unmount()
+      render(
+        <LocaleProvider locale="pl">
+          <FileUpload messages={messages} />
+        </LocaleProvider>,
+      )
+      await pick(cat)
+      expect(await screen.findByText("4 bajty")).toBeTruthy()
+    })
   })
 
   context("when one file is taken, and a person picks its namesake", () => {

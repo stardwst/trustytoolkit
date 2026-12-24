@@ -9,6 +9,7 @@
     "./canvas": "./src/canvas.ts",
     "./cn": "./src/cn.ts",
     "./i18n": "./src/i18n.ts",
+    "./size": "./src/size.ts",
     "./test": "./src/test.ts",
     "./tool": "./src/tool.ts",
     "./worker": "./src/worker.ts"

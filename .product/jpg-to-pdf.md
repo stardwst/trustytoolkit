@@ -66,6 +66,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - An animated image becomes a still one.
 - Images move one step at a time, which is slow in a long list.
 - There is no set limit on size, but a device with little memory may not manage very large images.
+- An image whose file says how to turn it in an unusual or damaged way can be turned in the PDF and not in
+  the small picture on the page, or the other way around, as the browser draws that one.
 
 ## Out of Scope
 

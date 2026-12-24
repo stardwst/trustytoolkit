@@ -6,11 +6,11 @@ import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
+import { fileSize } from "@trustytoolkit/utils/size"
 import { useEffect, useId, useReducer, useRef } from "react"
 
 import { createClient, type Client, type Result } from "./client.ts"
 import type { Strength } from "./compress.ts"
-import { formatSize } from "./size.ts"
 import { initial, isBusy, isClear, nameOf, reduce, savingOf } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
@@ -85,8 +85,8 @@ export const CompressPdf = ({ locale, messages }: Props) => {
         return messages.checking
       case "done":
         return format(messages.done, {
-          before: formatSize(file.size, locale),
-          after: formatSize(outcome.size, locale),
+          before: fileSize(file.size, locale),
+          after: fileSize(outcome.size, locale),
           saving: savingOf(file.size, outcome.size),
         })
       case "same":

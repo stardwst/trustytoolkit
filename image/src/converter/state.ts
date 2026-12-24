@@ -1,3 +1,4 @@
+import { distinct } from "../names.ts"
 import type { Conversion, Converted, Entry, Loss, Problem } from "./protocol.ts"
 
 export type Refused = { file: string; problem: Problem }
@@ -69,15 +70,6 @@ export const hasDetails = ({ results }: State): boolean =>
 /** `holiday.heic` without its ending. A name that is only an ending stays. */
 const stemOf = (name: string): string => name.replace(/(?<=.)\.[^.]*$/, "")
 
-const free = (stem: string, extension: string, taken: ReadonlySet<string>): string => {
-  const names = [`${stem}.${extension}`]
-  // Not every system tells upper from lower case in names.
-  while (taken.has(names.at(-1)?.toLowerCase() ?? "")) {
-    names.push(`${stem} (${names.length + 1}).${extension}`)
-  }
-  return names.at(-1) ?? stem
-}
-
 /** ZIP dates start in 1980. An earlier one would come out as a date far in the future. */
 const zipCanSay = (time: number): boolean => new Date(time).getFullYear() >= 1980
 
@@ -90,18 +82,23 @@ export const entriesOf = (
   extension: string,
   detailed: boolean,
 ): Map<File, Entry[]> => {
-  const taken = new Set<string>()
+  const outputsOf = (file: File) => results.get(file)?.outputs ?? []
+  const names = distinct(
+    files.flatMap((file) => {
+      const stem = stemOf(file.name)
+      const count = outputsOf(file).length
+      return outputsOf(file).map((_, index) =>
+        count > 1 ? `${stem}-${index + 1}.${extension}` : `${stem}.${extension}`,
+      )
+    }),
+  ).values()
   return new Map(
     files.map((file) => {
-      const { outputs } = results.get(file) ?? { outputs: [] }
-      const entries = outputs.map((output, index): Entry => {
-        const stem = stemOf(file.name)
-        const name = free(outputs.length > 1 ? `${stem}-${index + 1}` : stem, extension, taken)
-        taken.add(name.toLowerCase())
+      const entries = outputsOf(file).map((output): Entry => {
         const kept = detailed ? output.detailed : undefined
         // The file's date is often when the photo was taken, so it is one of the details.
         return {
-          name,
+          name: names.next().value ?? file.name,
           blob: kept ?? output.blob,
           modified: kept && zipCanSay(file.lastModified) ? file.lastModified : undefined,
         }

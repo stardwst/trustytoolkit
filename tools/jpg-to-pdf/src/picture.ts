@@ -1,5 +1,4 @@
-/** How the camera was held, as EXIF counts it. 1 is upright. */
-export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+import type { Orientation } from "@trustytoolkit/image/metadata"
 
 /** An image as a PDF can hold it: its own compressed data, and what is needed to read it. */
 export type Picture = {

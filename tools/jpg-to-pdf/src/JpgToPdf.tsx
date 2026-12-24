@@ -5,9 +5,9 @@ import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
+import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useReducer, useRef } from "react"
 
-import { createClient, Unloaded, type Client } from "./client.ts"
 import type { Settings } from "./layout.ts"
 import { PageSettings } from "./PageSettings.tsx"
 import {
@@ -20,6 +20,7 @@ import {
   type Outcome,
 } from "./state.ts"
 import type { Messages } from "./tool.ts"
+import type { Jobs } from "./worker.ts"
 
 type Props = { locale: string; messages: Messages }
 
@@ -29,15 +30,17 @@ const accepted = {
   "image/webp": [".webp"],
 }
 
+const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
+
 export const JpgToPdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const { files, thumbnails, refusals, stalled, settings, outcome } = state
   const active = files.length > 0
-  const client = useRef<Client>(null)
+  const client = useRef<Client<Jobs>>(null)
   const hint = useId()
 
-  const work = (): Client => {
-    client.current ??= createClient()
+  const work = (): Client<Jobs> => {
+    client.current ??= connect<Jobs>(start)
     return client.current
   }
 
@@ -48,7 +51,7 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
 
   const check = async (file: File) => {
     try {
-      const result = await work().check(file)
+      const result = await work().run("check", file)
       const found: Checked =
         "problem" in result ? result : { thumbnail: URL.createObjectURL(result.thumbnail) }
       dispatch({ type: "checked", file, check: found })
@@ -88,7 +91,7 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
     if (outcome.step === "converting") return
     dispatch({ type: "started" })
     const result = await work()
-      .convert(files, settings, (share) =>
+      .run("convert", { files, settings }, (share) =>
         dispatch({ type: "went", outcome: { step: "converting", share } }),
       )
       .then((blob): Outcome => ({ step: "done", url: URL.createObjectURL(blob) }))

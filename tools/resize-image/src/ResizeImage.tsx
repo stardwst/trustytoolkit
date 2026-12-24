@@ -12,8 +12,9 @@ import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/image/ba
 import { useBatch } from "@trustytoolkit/image/batch/useBatch"
 import { rename } from "@trustytoolkit/image/names"
 import type { Size } from "@trustytoolkit/image/pixels"
-import { dimensions, fileSize } from "@trustytoolkit/image/words"
+import { dimensions } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
+import { fileSize } from "@trustytoolkit/utils/size"
 import { useId, useMemo, useState } from "react"
 
 import {

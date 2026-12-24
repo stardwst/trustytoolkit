@@ -4,10 +4,51 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { concat, exif, jpeg, png, webp } from "./fixtures.ts"
 import { pngChunks, webpChunks } from "./inspect.ts"
-import { clean, isSideways, leveled, orientationIn } from "./metadata.ts"
+import { clean, isSideways, leveled, orientationIn, orientationOf } from "./metadata.ts"
 
 const read = (bytes: Uint8Array | undefined): string => String.fromCharCode(...(bytes ?? []))
 const place = "52.2297 N"
+
+describe("orientationOf", () => {
+  /** The same data with other bytes from `at` on. */
+  const changed = (at: number, ...bytes: number[]) => {
+    const data = exif(6)
+    data.set(bytes, at)
+    return data
+  }
+
+  it("reads the number in either byte order", () => {
+    const big = concat("MM", [0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 8, 0, 0])
+    expect(orientationOf(exif(6))).toBe(6)
+    expect(orientationOf(big)).toBe(8)
+  })
+
+  it("reads it behind the name that a JPG puts first, which some programs copy into a PNG", () => {
+    expect(orientationOf(concat("Exif\0\0", exif(6)))).toBe(6)
+  })
+
+  context("when the data is cut off", () => {
+    it("takes the picture for upright, even if the number itself is still there", () => {
+      const end = 22
+      expect(orientationOf(exif(6).subarray(0, end))).toBe(6)
+      for (let length = 0; length < end; length += 1) {
+        expect(orientationOf(exif(6).subarray(0, length)), `${length} bytes`).toBe(1)
+      }
+    })
+  })
+
+  context("when the data is damaged", () => {
+    it("takes the picture for upright, as every browser does", () => {
+      expect(orientationOf(changed(1, 0x4d)), "byte order").toBe(1)
+      expect(orientationOf(changed(0, 0x58, 0x58)), "no byte order").toBe(1)
+      expect(orientationOf(changed(2, 0)), "not a TIFF file").toBe(1)
+      expect(orientationOf(changed(4, 0xff, 0xff)), "nothing where it points").toBe(1)
+      expect(orientationOf(changed(12, 4)), "another kind of number").toBe(1)
+      expect(orientationOf(changed(14, 2)), "two numbers").toBe(1)
+      expect(orientationOf(changed(18, 9)), "no such orientation").toBe(1)
+    })
+  })
+})
 
 describe("clean", () => {
   context("when the image is a JPG", () => {
@@ -31,6 +72,17 @@ describe("clean", () => {
       expect(read(clean(jpeg({ orientation: 6 }), "jpeg"))).toContain(
         "Exif\0\0MM\0*\0\0\0\u0008\0\u0001\u0001\u0012\0\u0003\0\0\0\u0001\0\u0006",
       )
+    })
+
+    it("goes by the first of two notes about how it is turned, as browsers do", () => {
+      const start = concat([0xff, 0xd8], [0xff, 0xe0, 0, 11], "JFIF\0rest").length
+      const end = start + 4 + concat("Exif\0\0", exif(1)).length
+      const both = (first: number, second: number) => {
+        const [one, other] = [jpeg({ orientation: first }), jpeg({ orientation: second })]
+        return concat(one.subarray(0, end), other.subarray(start, end), one.subarray(end))
+      }
+      expect(clean(both(6, 1), "jpeg")).toEqual(clean(jpeg({ orientation: 6 }), "jpeg"))
+      expect(clean(both(1, 6), "jpeg")).toEqual(clean(jpeg(), "jpeg"))
     })
   })
 

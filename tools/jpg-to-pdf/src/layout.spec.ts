@@ -1,7 +1,7 @@
+import type { Orientation } from "@trustytoolkit/image/metadata"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { defaults, layOut, placement, type Settings } from "./layout.ts"
-import type { Orientation } from "./picture.ts"
 
 const photo = { width: 4000, height: 3000 }
 const paper = (changed: Partial<Settings> = {}): Settings => ({
