@@ -172,14 +172,21 @@ For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter
 
 - Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
 - Take the text from `useTyped`, in `@trustytoolkit/design-system/typed`. It has what people type before
-  React runs, and is empty for somebody who comes back to the page.
+  React runs, and is empty for somebody who comes back to the page. `useResultArea` and `useReturn` do that
+  for a text area with a result and for what else the page holds, such as a chosen file.
+- Chromium needs seconds for many lines in a text area: 0.2 s for 5,000, and four times that for twice as
+  many. Show only the beginning of a long result; `tools/json-formatter` is an example.
 - Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
   what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
   translate it. Add `literal` for a link or code, which a phone would correct otherwise.
+- For work in a worker, `latest` from `@trustytoolkit/utils/latest` skips to the newest text, and
+  `@trustytoolkit/design-system/timing` tells when a person has paused or the work takes long.
 - Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
   seconds on a very long line.
 - Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
   `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
+- Make what has to be random or secret in the browser, in an effect. What is made while the site is
+  built is the same for everyone; `tools/password-generator` is an example.
 
 ## Processing and checks
 
@@ -189,7 +196,9 @@ needs another address, such as a model to download, adds it to `connect-src` in
 
 Do long work in a Web Worker, which also keeps a heavy library out of the page: it loads when the
 worker starts. `@trustytoolkit/utils/worker` runs the jobs on both sides: `serve` in the worker, and
-`connect` on the page. `src/worker.ts` and `src/MergePdf.tsx` in `tools/merge-pdf` show how.
+`connect` on the page. `src/worker.ts` and `src/MergePdf.tsx` in `tools/merge-pdf` show how. To end a job that nobody waits for,
+give `run` a signal, and call `breathe` in the job now and then. Ending the worker would do it too, but the
+next one may ask the server for its file, which tells when somebody uses the tool.
 
 The E2E and Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool
 does, and open the page with `openTool`, which waits until the page reacts to people.
