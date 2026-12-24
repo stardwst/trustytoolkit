@@ -775,6 +775,26 @@ export const oddTurns: Odd[] = [
   png(colors, [pngChunk("eXIf", wayUp(...(after as number[])))]),
 ])
 
+const inPrint = (unit: number, x: number, y = x): Bytes =>
+  make.withSegments(segment(0xe0, "JFIF\0", bytes(1, 1, unit), two(x), two(y), two(0)))
+const inMeters = (x: number, y = x, unit = 1): Bytes =>
+  png(colors, [pngChunk("pHYs", four(x), four(y), bytes(unit))])
+
+/** Resolutions for printing, which no browser goes by, so they become a usual one. */
+export const oddPrints: Odd[] = [
+  ["301 pixels to an inch", inPrint(1, 301), inPrint(1, 300)],
+  ["118 pixels to a centimeter", inPrint(2, 118), inPrint(1, 300)],
+  ["the letters of a token as a resolution", inPrint(1, 0x5a71, 0x3748), inPrint(1, 1200)],
+  ["pixels that aren't square", inPrint(1, 72, 144), inPrint(0, 1)],
+  ["pixels that aren't square, without a unit", inPrint(0, 1, 2), inPrint(0, 1)],
+  ["a unit that doesn't exist", inPrint(9, 300), inPrint(0, 1)],
+  ["5,700 pixels to a meter", inMeters(5700), inMeters(5669)],
+  ["a million pixels to a meter", inMeters(1_000_000), inMeters(47_244)],
+  ["the letters of a token to a meter", inMeters(0x5a713748), png(colors)],
+  ["pixels in a PNG that aren't square", inMeters(2835, 5669), png(colors)],
+  ["pixels in a PNG that aren't square, without a unit", inMeters(1, 2, 0), png(colors)],
+]
+
 /** What browsers show in different ways, and no other file could show like that in each of them. */
 export const unclear: [what: string, bytes: Bytes][] = [
   ["a JPG with EXIF that is cut short, and more", withExif(inExif(cutShort), inExif(turned))],

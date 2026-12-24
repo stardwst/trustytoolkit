@@ -16,6 +16,7 @@ import {
 } from "../bytes.ts"
 import { onlyLook } from "../exif.ts"
 import { isBlank, plain, spaceOf, type Plain } from "../profile.ts"
+import { usualResolution, type Resolution } from "../resolution.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
 import { noteColors, type Block } from "./pngColors.ts"
 
@@ -194,17 +195,14 @@ const intent: Rule = ([value = 0]) => Uint8Array.of(Math.min(value, 4))
 /** Whether this is for a screen that is brighter than usual, which needs to know how bright. */
 const isBright = (code: Uint8Array | undefined): boolean => code?.[1] === 16 || code?.[1] === 18
 
-/** As many pixels to a meter as 25,400 to an inch, which is more than any scanner or printer has. */
-const mostPerMeter = 1_000_000
+const inch = 0.0254
 
-const resolutionOf = (data: Uint8Array | undefined): Uint8Array | undefined => {
+const resolutionOf = (data: Uint8Array | undefined): Resolution | undefined => {
   if (data === undefined) return undefined
   const view = viewOf(data)
-  const [across, down, unit] = [view.getUint32(0), view.getUint32(4), view.getUint8(8)]
   // Without a unit, all it can say is that pixels aren't square.
-  const says = unit === 1 || (unit === 0 && across !== down)
-  const isReal = [across, down].every((value) => value > 0 && value <= mostPerMeter)
-  return says && isReal ? data : undefined
+  if (view.getUint8(8) !== 1) return undefined
+  return usualResolution(view.getUint32(0) * inch, view.getUint32(4) * inch)
 }
 
 type Written = { name: string; content: Uint8Array }
@@ -552,8 +550,9 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const resolved = first("pHYs")
   if (resolved && resolution) {
     used.add(resolved)
-    isReset ||= !isSame(resolved.data, resolution)
-    front.push({ name: "pHYs", content: resolution })
+    isReset ||= !resolution.same
+    const value = four(Math.round(resolution.value / inch))
+    front.push({ name: "pHYs", content: join(value, value, Uint8Array.of(1)) })
   }
   // Chromium goes by the first that is long enough, or for a list by the first with no more than there
   // can be, and the others by the first that is right.

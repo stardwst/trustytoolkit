@@ -1,6 +1,7 @@
 import { find, isSame, join, latin, text, two, viewOf } from "../bytes.ts"
 import { isTurned, lookOf, writeLook } from "../exif.ts"
 import { plain, spaceOf, type Use } from "../profile.ts"
+import { usualResolution } from "../resolution.ts"
 import { Refusal, type Piece, type Split } from "../split.ts"
 import { createPicture, segment, type Picture, type Scan } from "./jpegPicture.ts"
 
@@ -150,20 +151,25 @@ const markers: Record<Mark, number> = {
 const isMark = ({ marker, data }: Segment, mark: Mark): boolean =>
   marker === markers[mark] && text(data.subarray(0, marks[mark].length)) === marks[mark]
 
-/** The resolution, if there is one. Without a unit, the numbers only say how wide a pixel is. */
-const jfifOf = (data: Uint8Array): { data: Uint8Array; resolution: boolean } => {
+/** The first note of a JPG, with a usual resolution if there is one. */
+const jfifOf = (data: Uint8Array): { data: Uint8Array; resolution: boolean; same: boolean } => {
   const [major = 1, minor = 1, unit = 0, ...numbers] = data.subarray(5, 12)
-  const [across, down] = [0, 2].map((at) => ((numbers[at] ?? 0) << 8) | (numbers[at + 1] ?? 0))
-  const isValid = unit <= 2 && Boolean(across) && Boolean(down)
-  const resolution = isValid && (unit > 0 || across !== down)
+  const [across = 0, down = 0] = [0, 2].map(
+    (at) => (((numbers[at] ?? 0) << 8) | (numbers[at + 1] ?? 0)) * (unit === 2 ? 2.54 : 1),
+  )
+  // Without a unit, it only says whether pixels are square.
+  const found = unit === 1 || unit === 2 ? usualResolution(across, down) : undefined
+  const about = found
+    ? join(Uint8Array.of(1), two(found.value), two(found.value))
+    : Uint8Array.of(0, 0, 1, 0, 1)
+  const start = join(latin(marks.jfif), Uint8Array.of(1, major === 1 && minor <= 2 ? minor : 1))
+  const result = join(start, about, two(0))
+  const isSquare = unit === 0 && across === down && across > 0
+  const before = join(data.subarray(0, 7), about, data.subarray(12))
   return {
-    data: join(
-      latin(marks.jfif),
-      Uint8Array.of(1, major === 1 && minor <= 2 ? minor : 1, resolution ? unit : 0),
-      resolution ? Uint8Array.from(numbers) : join(two(1), two(1)),
-      two(0),
-    ),
-    resolution,
+    data: result,
+    resolution: found !== undefined,
+    same: (found?.same || isSquare) && isSame(before, result),
   }
 }
 
@@ -331,7 +337,7 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
 
   const removed: Piece[] = notes.flatMap((part): Piece[] => {
     if (part === jfif && density) {
-      if (isSame(part.data, density.data)) return []
+      if (density.same) return []
       return [{ kind: part.data.length > 14 ? "thumbnail" : "other" }]
     }
     if (part === adobe && stored && isSame(part.data, stored)) return []

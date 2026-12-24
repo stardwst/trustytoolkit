@@ -64,7 +64,9 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   - **The color profile**, without which colors would change. It is written anew with only the numbers
     for the colors. The name of a screen, its serial number, the date and the maker are taken out. The
     name of a common color space, such as Display P3, stays.
-  - **The resolution for printing**, which some programs use to choose a size, in JPG and PNG.
+  - **The resolution for printing**, which some programs use to choose a size, in JPG and PNG. It becomes
+    the closest of 17 usual ones, from 72 to 1,200 pixels to the inch, as an odd number could point to
+    somebody. If pixels aren't square, there is none.
 - A value that some browser reads to decide how the picture looks is kept in the smallest form that
   keeps every browser's look. Browsers don't agree on values that are wrong or in the wrong place: one
   goes by them, and another passes over them. This is what stays of each:
@@ -124,11 +126,14 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 - Something that a program put right behind the pixels of a WebP or HEIC, inside of their compressed
   data, isn't noticed. Neither is what is hidden in values that a picture needs, such as its colors. We
   know of no camera or phone that writes details in either place.
-- The traces of wrong values that stay for the sake of the look are small choices, such as a yes or no.
-  All of them together have room for fewer than 100 bits in a file, which is less than 13 bytes. Most of
-  that is in parts of a color profile that are broken. Somebody who breaks a file on purpose could mark
-  a photo that way. The brightness and basic colors of a PNG, and how bright an HDR one gets, are up to ten numbers, 40 bytes in all, and
-  the size in the EXIF of a JPG is two.
+- The traces of wrong values that stay for the sake of the look, and the resolution, are small choices,
+  such as a yes or no. All of them together have room for fewer than 100 bits in a file, which is less
+  than 13 bytes. Most of that is in parts of a color profile that are broken. Somebody who breaks a file
+  on purpose could mark a photo that way.
+- Some numbers stay as they are, as browsers go by each of them: the brightness and basic colors of a
+  PNG, and how bright an HDR one gets, which are up to ten numbers or 40 bytes, the size that a JPG is
+  shown at by its EXIF, which is two, how often an animation plays, and how long each of its pictures
+  shows and where. The numbers in a color profile and the pixels are left as well.
 - A photo that browsers turned in different ways, because its EXIF is wrong or there twice, is still
   turned that way in each of them. Another program can take it either way.
 - Some broken files that a browser doesn't open can be seen in it once they are clean. In a PNG, that is

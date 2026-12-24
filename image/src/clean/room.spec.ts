@@ -101,6 +101,17 @@ type Room = [
 
 const rooms: Room[] = [
   [
+    "the resolution for printing",
+    Array.from({ length: 1400 }, (_, value) =>
+      make.withSegments(
+        segment(0xe0, "JFIF\0", Uint8Array.of(1, 1, 1), two(value), two(value), two(0)),
+      ),
+    ),
+    // The usual ones, and none.
+    18,
+    1,
+  ],
+  [
     "unused bits of a see-through gray",
     tokens.map((token) => png(gray(1), [pngChunk("tRNS", two((token << 1) & 0xffff))])),
     2,

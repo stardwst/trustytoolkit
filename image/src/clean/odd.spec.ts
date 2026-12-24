@@ -6,6 +6,7 @@ import {
   oddExifs,
   oddParts,
   oddPngs,
+  oddPrints,
   oddProfiles,
   oddTurns,
   oddWebps,
@@ -48,6 +49,7 @@ describe("a picture that browsers may not agree on", () => {
     ...oddCompany.map(
       ([what, before, alike]) => [`a PNG's color profile and ${what}`, before, alike] as const,
     ),
+    ...oddPrints.map(([what, before, alike]) => [what, before, alike] as const),
     ...oddParts.map(
       ([what, before, alike]) => [`a JPG's color profile ${what}`, before, alike] as const,
     ),
