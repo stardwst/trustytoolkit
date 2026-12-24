@@ -72,14 +72,23 @@ export const isPixels = (text: string): boolean => whole(text, widest) !== undef
 export const playsOf = ({ loop, plays }: Settings): number | undefined =>
   loop === "endless" ? 0 : whole(plays, mostPlays)
 
-const side = (length: number): number => Math.min(widest, Math.max(1, Math.round(length)))
+const side = (length: number): number => Math.max(1, Math.round(length))
+
+/** The size with one side that is given, where the other follows from a shape. */
+const following = (shape: Size, name: Side, length: number): Size =>
+  name === "width"
+    ? { width: length, height: side((length * shape.height) / shape.width) }
+    : { width: side((length * shape.width) / shape.height), height: length }
 
 const usualFor = ({ width, height }: Size): Size => {
   const share = Math.min(1, usual / Math.max(width, height))
   return { width: side(width * share), height: side(height * share) }
 }
 
-/** The size of the GIF, or `undefined` while the fields don't say. */
+/**
+ * The size of the GIF, or `undefined` while the fields don't say. A side that follows can be longer than
+ * a GIF may be, which `limitFor` finds.
+ */
 export const sizeOf = ({ sides, locked }: Settings, first: Size): Size | undefined => {
   const usually = usualFor(first)
   const typed = (name: Side) => (sides[name] === undefined ? undefined : whole(sides[name], widest))
@@ -88,19 +97,10 @@ export const sizeOf = ({ sides, locked }: Settings, first: Size): Size | undefin
     const height = sides.height === undefined ? usually.height : typed("height")
     return width === undefined || height === undefined ? undefined : { width, height }
   }
-  if (sides.width !== undefined) {
-    const width = typed("width")
-    return width === undefined
-      ? undefined
-      : { width, height: side((width * first.height) / first.width) }
-  }
-  if (sides.height !== undefined) {
-    const height = typed("height")
-    return height === undefined
-      ? undefined
-      : { width: side((height * first.width) / first.height), height }
-  }
-  return usually
+  const name = (["width", "height"] as const).find((each) => sides[each] !== undefined)
+  if (name === undefined) return usually
+  const length = typed(name)
+  return length === undefined ? undefined : following(first, name, length)
 }
 
 /** What a field shows: what was typed there, or else what follows from the rest. */
@@ -130,13 +130,24 @@ export const lock = (settings: Settings, locked: boolean, first: Size): Partial<
     : { width: shown(settings, "width", first), height: shown(settings, "height", first) },
 })
 
-/** The largest size of this shape that so many pictures can have, if the wanted one is too large. */
-export const limitFor = ({ width, height }: Size, count: number): Size | undefined => {
+const isAllowed = ({ width, height }: Size, count: number): boolean =>
+  Math.max(width, height) <= widest && width * height <= Math.min(largest, most / count)
+
+/**
+ * If the size is too large for so many pictures, the largest one of this shape that isn't. Either side of
+ * it can be typed, and the other one follows.
+ */
+export const limitFor = (size: Size, shape: Size, count: number): Size | undefined => {
+  if (isAllowed(size, count)) return undefined
   const area = Math.min(largest, most / count)
-  if (width * height <= area) return undefined
-  const share = Math.sqrt(area / (width * height))
-  return {
-    width: Math.max(1, Math.floor(width * share)),
-    height: Math.max(1, Math.floor(height * share)),
+  const start = Math.min(widest, Math.sqrt((area * shape.width) / shape.height))
+  let width = Math.max(1, Math.floor(start))
+  while (width > 1) {
+    const next = following(shape, "width", width)
+    if (isAllowed(next, count) && isAllowed(following(shape, "height", next.height), count)) {
+      return next
+    }
+    width -= 1
   }
+  return following(shape, "width", 1)
 }

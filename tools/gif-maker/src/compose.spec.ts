@@ -2,6 +2,7 @@ import { scale } from "@trustytoolkit/image/scale"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { compose, isEnlarged, isOtherShape, pixelOf, place } from "./compose.ts"
+import { initial, sizeOf } from "./settings.ts"
 
 const wide = { width: 400, height: 200 }
 const square = { width: 100, height: 100 }
@@ -48,6 +49,29 @@ describe("A picture's place in the GIF", () => {
         expect(Math.abs(to.height - from.height * share)).toBeLessThanOrEqual(rounding)
       }
     }
+  })
+
+  it("is all of the GIF for every picture that gives it its shape", () => {
+    const gaps: string[] = []
+    for (let long = 100; long <= 8000; long += 61) {
+      for (let short = Math.ceil(long / 4); short <= long; short += 43) {
+        for (const picture of [
+          { width: long, height: short },
+          { width: short, height: long },
+        ]) {
+          for (const side of [undefined, "333", "801"]) {
+            const gif = sizeOf({ ...initial, sides: side ? { width: side } : {} }, picture)!
+            const { from, to } = place(picture, gif, "fit")
+            const isFull = to.width === gif.width && to.height === gif.height
+            // What is cut off instead is less than a pixel of the GIF's short side.
+            const cut = Math.max(1 - from.width / picture.width, 1 - from.height / picture.height)
+            const pixel = 1 / Math.min(gif.width, gif.height, short)
+            if (!isFull || cut > pixel) gaps.push(`${picture.width} × ${picture.height}`)
+          }
+        }
+      }
+    }
+    expect(gaps).toEqual([])
   })
 
   it("tells whether the shapes differ, and whether the picture gets larger", () => {

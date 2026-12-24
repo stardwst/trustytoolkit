@@ -202,7 +202,7 @@ export const orderOf = (state: State): Order | { lack: Lack } | undefined => {
   if (size === undefined || plays === undefined || times.length < files.length) {
     return { lack: "fields" }
   }
-  const limit = limitFor(size, files.length)
+  const limit = limitFor(size, settings.locked ? first : size, files.length)
   if (limit !== undefined) return { lack: { limit } }
   const { fitting, background, color, mixed } = settings
   return {

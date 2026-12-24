@@ -83,13 +83,53 @@ describe("The limit", () => {
   const screen = { width: 1920, height: 1080 }
 
   it("lets 120 pictures of a full screen through", () => {
-    expect(limitFor(screen, 120)).toBeUndefined()
+    expect(limitFor(screen, screen, 120)).toBeUndefined()
   })
 
   it("names the largest size of the same shape for more, or for a huge one", () => {
-    expect(limitFor(screen, 480)).toEqual({ width: 962, height: 541 })
-    const huge = limitFor({ width: 4096, height: 4096 }, 2)
-    expect(huge).toEqual({ width: 2880, height: 2880 })
-    expect(limitFor(huge!, 2)).toBeUndefined()
+    expect(limitFor(screen, screen, 480)).toEqual({ width: 962, height: 541 })
+    const huge = { width: 4096, height: 4096 }
+    expect(limitFor(huge, huge, 2)).toEqual({ width: 2880, height: 2880 })
+  })
+
+  it("isn't more than a GIF can have on either side", () => {
+    const panorama = { width: 6000, height: 1000 }
+    const typed = sizeOf(settings({ sides: { height: "1000" } }), panorama)!
+    expect(typed).toEqual(panorama)
+    expect(limitFor(typed, panorama, 2)).toEqual({ width: 4094, height: 682 })
+  })
+
+  it("names a size that can be typed on either side", () => {
+    const shapes = [
+      [1920, 1080],
+      [4000, 3000],
+      [5472, 3648],
+      [1366, 768],
+      [1125, 2436],
+      [1179, 2556],
+      [1000, 667],
+      [500, 500],
+      [9000, 700],
+      [37, 1000],
+    ].flatMap(([width = 1, height = 1]) => [
+      { width, height },
+      { width: height, height: width },
+    ])
+    const refused = shapes.flatMap((shape) =>
+      [2, 3, 5, 10, 31, 50, 100, 121, 150, 200, 333, 500].flatMap((count) => {
+        const sizes = (["width", "height"] as const).map((name) =>
+          sizeOf(settings({ sides: { [name]: "4096" } }), shape)!,
+        )
+        return sizes.flatMap((size) => {
+          const limit = limitFor(size, shape, count)
+          if (limit === undefined) return []
+          return (["width", "height"] as const).filter((name) => {
+            const typed = sizeOf(settings({ sides: { [name]: String(limit[name]) } }), shape)!
+            return limitFor(typed, shape, count) !== undefined
+          })
+        })
+      }),
+    )
+    expect(refused).toEqual([])
   })
 })

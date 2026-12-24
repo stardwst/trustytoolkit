@@ -18,18 +18,32 @@ const centered = (whole: Size, { width, height }: Size): Area => ({
 const within = (length: number, most: number): number =>
   Math.min(most, Math.max(1, Math.round(length)))
 
-/** `fit` shows the whole picture, with space beside it. `fill` leaves no space, and cuts edges off. */
-export const place = (picture: Size, gif: Size, fitting: "fit" | "fill"): Placement => {
-  const [across, down] = [gif.width / picture.width, gif.height / picture.height]
-  if (fitting === "fit") {
-    const share = Math.min(across, down)
-    const size = {
-      width: within(picture.width * share, gif.width),
-      height: within(picture.height * share, gif.height),
-    }
-    return { from: centered(picture, picture), to: centered(gif, size) }
+/** How large the whole picture is in the GIF. */
+const fitted = (picture: Size, gif: Size): Size => {
+  const share = Math.min(gif.width / picture.width, gif.height / picture.height)
+  return {
+    width: within(picture.width * share, gif.width),
+    height: within(picture.height * share, gif.height),
   }
-  const share = Math.max(across, down)
+}
+
+/**
+ * Whether `fit` and `fill` make a difference. The sides of the GIF are whole pixels, so it hardly ever
+ * has a picture's shape exactly. If either side is right to a pixel, the shape is the same.
+ */
+export const isOtherShape = (picture: Size, gif: Size): boolean =>
+  Math.abs((picture.height * gif.width) / picture.width - gif.height) > 1.5 &&
+  Math.abs((picture.width * gif.height) / picture.height - gif.width) > 1.5
+
+/**
+ * `fit` shows the whole picture, with space beside it. `fill` leaves no space, and cuts edges off. A
+ * picture of the GIF's own shape always fills it.
+ */
+export const place = (picture: Size, gif: Size, fitting: "fit" | "fill"): Placement => {
+  if (fitting === "fit" && isOtherShape(picture, gif)) {
+    return { from: centered(picture, picture), to: centered(gif, fitted(picture, gif)) }
+  }
+  const share = Math.max(gif.width / picture.width, gif.height / picture.height)
   const size = {
     width: within(gif.width / share, picture.width),
     height: within(gif.height / share, picture.height),
@@ -37,14 +51,11 @@ export const place = (picture: Size, gif: Size, fitting: "fit" | "fill"): Placem
   return { from: centered(picture, size), to: centered(gif, gif) }
 }
 
-/** Whether `fit` and `fill` make a difference, beyond what rounding to whole pixels does. */
-export const isOtherShape = (picture: Size, gif: Size): boolean => {
-  const { to } = place(picture, gif, "fit")
-  return gif.width - to.width > 1 || gif.height - to.height > 1
-}
+/** So much larger is only what rounding does, and nobody sees it. */
+const hardly = 1.01
 
 export const isEnlarged = ({ from, to }: Placement): boolean =>
-  to.width > from.width || to.height > from.height
+  to.width > from.width * hardly || to.height > from.height * hardly
 
 const solid = 0xff000000
 /** From here on, a pixel is more solid than see-through. */
