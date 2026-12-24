@@ -26,7 +26,7 @@ const make = async (file: File, goal: Goal): Promise<Compressed> => {
   bitmap.close()
   const original = await clean(bytes, format)
   const damaged = original === undefined
-  const { own, loss } = await colorsIn(original ?? bytes, format)
+  const { own, loss } = await colorsIn(bytes, format, original)
   const sideways = isSideways(bytes, format)
   const image = {
     kind,

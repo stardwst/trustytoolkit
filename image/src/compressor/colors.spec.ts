@@ -2,6 +2,9 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import sharp from "sharp"
 import { vi } from "vitest"
 
+import { join } from "../clean/bytes.ts"
+import { clean } from "../clean/clean.ts"
+import * as make from "../clean/fixtures.ts"
 import { gamma, profileFor, screenProfile, srgb, srgbPrimaries } from "../color.ts"
 import { dress } from "../converter/jpeg.ts"
 import { profileChunk } from "../converter/png.ts"
@@ -141,6 +144,30 @@ context("when colors can't be kept", () => {
       .webp()
       .toBuffer()
     expect(await colorsIn(new Uint8Array(wide), "webp")).toEqual({ loss: "colors" })
+  })
+
+  it("leaves a picture to the browser that not every browser turns the same way", async () => {
+    const note = make.exif({ orientation: 6 })
+    const jpeg = await file("jpeg", p3)
+    const withNotes = (...notes: Uint8Array[]) =>
+      join(jpeg.subarray(0, 2), ...notes, jpeg.subarray(2))
+    const turned = make.segment(0xe1, "Exif\0\0", note)
+    expect((await colorsIn(withNotes(turned), "jpeg")).own?.pixels).toMatchObject({
+      width: size.height,
+      height: size.width,
+    })
+    // Firefox only goes by details that come before any others.
+    const other = make.segment(0xe1, "http://ns.adobe.com/xap/1.0/\0")
+    expect(await colorsIn(withNotes(other, turned), "jpeg")).toEqual({ loss: "colors" })
+
+    // A note with a wrong sum still turns the picture here, but cleaning takes it out.
+    const png = await file("png", p3)
+    const wrong = make.pngChunk("eXIf", note)
+    wrong[wrong.length - 1]! ^= 255
+    const bytes = join(png.subarray(0, 33), wrong, png.subarray(33))
+    const cleaned = await clean(bytes, "png")
+    expect(await colorsIn(bytes, "png", cleaned)).toEqual({ loss: "colors" })
+    expect((await colorsIn(png, "png", await clean(png, "png"))).own).toBeDefined()
   })
 
   it("leaves a file that is cut short to the browser", async () => {

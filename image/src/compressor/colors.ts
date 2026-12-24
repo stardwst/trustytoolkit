@@ -1,3 +1,4 @@
+import { lookOf } from "../clean/exif.ts"
 import { plain } from "../clean/profile.ts"
 import { decodeJpeg } from "../converter/decodeJpeg.ts"
 import { decodePng } from "../converter/decodePng.ts"
@@ -8,6 +9,8 @@ import { profileChunk } from "../converter/png.ts"
 import { colorsOf } from "../converter/pngColors.ts"
 import { Refusal } from "../converter/protocol.ts"
 import { pngChunks, webpChunks, type Format } from "../inspect.ts"
+import { jpegSegments } from "../jpeg.ts"
+import { orientationIn } from "../metadata.ts"
 import { readJpeg } from "../pdf/jpeg.ts"
 import type { Pixels } from "../pixels.ts"
 
@@ -54,17 +57,34 @@ const read = async (bytes: Bytes, format: Format): Promise<Picture | undefined> 
 }
 
 /**
+ * Whether all browsers turn a picture the same way. If its details are odd, they may not, and `cleaned`
+ * can lack a note that decides it here.
+ */
+const isSteady = (bytes: Bytes, cleaned: Bytes, format: Format): boolean => {
+  if (format !== "jpeg") return orientationIn(bytes, format) === orientationIn(cleaned, format)
+  const blocks = [...jpegSegments(bytes)].filter(({ marker }) => marker === 0xe1)
+  const { chromium, firefox, webkit } = lookOf(blocks.map(({ data }) => data)).turned
+  return chromium === firefox && chromium === webkit
+}
+
+/**
  * Reads a picture that states other colors than those of ordinary screens. A browser's canvas gives
  * only the latter, so that what lies beyond them would be lost, as with photos from most phones.
- * Where that can't be helped, the `loss` says so.
+ * Where that can't be helped, the `loss` says so. `cleaned` is the file without its metadata, if that
+ * could be taken out.
  */
-export const colorsIn = async (bytes: Bytes, format: Format): Promise<Colors> => {
-  const { profile, loss } = await stated(bytes, format).catch(() => ({
+export const colorsIn = async (
+  bytes: Bytes,
+  format: Format,
+  cleaned: Bytes = bytes,
+): Promise<Colors> => {
+  const { profile, loss } = await stated(cleaned, format).catch(() => ({
     profile: undefined,
     loss: undefined,
   }))
   if (profile === undefined || isUsual(Uint8Array.from(profile))) return { loss }
-  const picture = await read(bytes, format)
+  // Only the canvas knows how this browser shows it, and that is what a person has seen.
+  const picture = isSteady(bytes, cleaned, format) ? await read(cleaned, format) : undefined
   // The one of a screen can say whose it is.
   const own = picture?.profile && plain(picture.profile)?.profile
   if (picture === undefined || own === undefined) return { loss: "colors" }
