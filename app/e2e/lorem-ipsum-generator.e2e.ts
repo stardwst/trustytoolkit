@@ -34,6 +34,8 @@ describe("Lorem Ipsum Generator", () => {
       await count(page).fill("7")
       await expect(result(page)).toHaveValue("Lorem ipsum dolor sit amet, consectetur adipiscing.")
       await expect(page.locator("p", { hasText: "Words: 7. Characters: 51." })).toBeVisible()
+      await count(page).fill("٧")
+      await expect(page.locator("p", { hasText: "Words: 7. Characters: 51." })).toBeVisible()
       await page.getByText("Wrap paragraphs in <p>").click()
       await expect(result(page)).toHaveValue(
         "<p>Lorem ipsum dolor sit amet, consectetur adipiscing.</p>",

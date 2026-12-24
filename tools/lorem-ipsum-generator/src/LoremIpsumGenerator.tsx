@@ -6,6 +6,7 @@ import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
 import { useSettled } from "@trustytoolkit/design-system/timing"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { plainDigits } from "@trustytoolkit/utils/digits"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useMemo, useState } from "react"
 
@@ -16,7 +17,8 @@ type Props = { locale: string; messages: Messages }
 
 /** The number that was typed, if there can be so many. */
 const countIn = (typed: string, unit: Unit): number | undefined => {
-  const count = /^\s*\d+\s*$/.test(typed) ? Number(typed) : 0
+  const digits = plainDigits(typed).trim()
+  const count = /^\d+$/.test(digits) ? Number(digits) : 0
   return count >= 1 && count <= limits[unit] ? count : undefined
 }
 
