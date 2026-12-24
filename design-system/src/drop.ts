@@ -5,9 +5,12 @@ const holdsFiles = ({ dataTransfer }: DragEvent): boolean =>
 
 /**
  * Takes files that are dropped anywhere on the page. Without this, the browser would open the file in
- * place of the page, and what was typed there would be gone.
+ * place of the page, and what was typed there would be gone. `take` also gets what they were dropped on.
  */
-export const useDrop = (active: boolean, take: (files: File[]) => void): void => {
+export const useDrop = (
+  active: boolean,
+  take: (files: File[], target: EventTarget | null) => void,
+): void => {
   useEffect(() => {
     if (!active) return
     const control = new AbortController()
@@ -19,7 +22,7 @@ export const useDrop = (active: boolean, take: (files: File[]) => void): void =>
       if (!holdsFiles(event)) return
       event.preventDefault()
       event.stopPropagation()
-      take([...(event.dataTransfer?.files ?? [])])
+      take([...(event.dataTransfer?.files ?? [])], event.target)
     }
     addEventListener("dragover", allow, options)
     addEventListener("drop", drop, options)
