@@ -32,7 +32,7 @@ const textOf = (value: PDFObject | undefined): string | undefined =>
  * a page is found here and named as it should be. A position would lead to another page once pages
  * are gone.
  */
-const namePages = (doc: PDFDocument): void => {
+export const namePages = (doc: PDFDocument): void => {
   const { catalog, context } = doc
   const pages = doc.getPages()
   const fix = (value: PDFObject | undefined): void => {

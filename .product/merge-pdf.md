@@ -47,6 +47,8 @@ a watermark.
 - What was filled into a form looks as it did, in any language. Most forms become plain parts of
   their pages, which can't be edited anymore. A form that leaves it to the PDF reader to draw what
   was filled in stays a form. What lies over something else, such as a signature, stays on top.
+- An empty place for a digital signature can't be signed anymore either, unless its form stays a form.
+  What it looks like stays.
 
 ### Privacy
 

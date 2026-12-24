@@ -39,6 +39,7 @@ const tools: Case[] = [
   { tool: "resize-image", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "image-color-picker", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "crop-image", file: photo, ready: shown("60 × 40 pixels") },
+  { tool: "gif-maker", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "jpg-to-pdf", file: photo, ready: enabled("Create PDF") },
   { tool: "png-to-pdf", file: picture("a.png"), ready: enabled("Create PDF") },
   { tool: "webp-to-pdf", file: picture("a.webp"), ready: enabled("Create PDF") },
