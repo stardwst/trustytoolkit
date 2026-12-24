@@ -14,6 +14,7 @@
     "./names": "./src/names.ts",
     "./open": "./src/open.ts",
     "./pixels": "./src/pixels.ts",
+    "./preview": "./src/preview.ts",
     "./scale": "./src/scale.ts",
     "./words": "./src/words.ts",
     "./batch/Downloads": "./src/batch/Downloads.tsx",
