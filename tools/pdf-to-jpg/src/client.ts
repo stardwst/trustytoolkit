@@ -24,7 +24,7 @@ export type Client = {
 }
 
 /**
- * How many conversions a worker does. The fonts of each stay in its memory, which `fonts.ts` explains,
+ * After how many conversions a worker makes way for a new one. The fonts of each stay in its memory, which `fonts.ts` explains,
  * but a new worker for each would cost more: WebKit takes long to clear up after one.
  */
 const conversions = 10
@@ -95,7 +95,8 @@ export const createClient = (): Client => {
         throw new Failure(page === undefined ? undefined : { page })
       }
       converted += 1
-      if (converted === conversions) end()
+      // Ending the worker would also end what waits in it.
+      if (converted >= conversions && pending.size === 0) end()
       return response.result
     },
     stop: () => end(),

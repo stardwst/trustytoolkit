@@ -9,9 +9,13 @@ const result: Result = { pictures: [] }
 class FakeWorker extends EventTarget {
   ended = false
 
-  postMessage({ id }: Request) {
-    const data = { id, type: "converted", result }
-    queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data })))
+  postMessage({ id, job }: Request) {
+    const data =
+      job.type === "check"
+        ? { id, type: "checked", check: { pages: 1 } }
+        : { id, type: "converted", result }
+    // Each answer comes by itself, as from a real one.
+    setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })))
   }
 
   terminate() {
@@ -43,6 +47,21 @@ describe("the client", () => {
         expect(await client.convert(file, "normal", () => {})).toBe(result)
       }
       expect(workers.map(({ ended }) => ended)).toEqual([true, true, false])
+    })
+
+    it("first lets the worker do what still waits in it", async () => {
+      const { client, workers } = start()
+      const file = new File([], "offer.pdf")
+      const convert = () => client.convert(file, "normal", () => {})
+      for (let count = 0; count < 9; count += 1) {
+        // oxlint-disable-next-line no-await-in-loop
+        await convert()
+      }
+      const [tenth, check] = await Promise.all([convert(), client.check(file)])
+      expect([tenth, check]).toEqual([result, { pages: 1 }])
+      expect(workers.map(({ ended }) => ended)).toEqual([false])
+      await convert()
+      expect(workers.map(({ ended }) => ended)).toEqual([true])
     })
   })
 })

@@ -14,9 +14,12 @@ const short = 3
 
 /**
  * Reads which way up a picture is from its EXIF data, which is laid out as a TIFF file. Data that is
- * damaged or cut off counts as upright. Browsers see it that way too (Firefox forgives two missing
- * bytes), and one of them shows people the picture before it is used here. Only a PNG whose data has
- * the name in front that a JPG needs is turned here and not there: nothing is wrong with the rest.
+ * damaged or cut off counts as upright, as it does for browsers when they show a JPG. They only
+ * disagree about rare files: Firefox forgives two missing bytes, for one.
+ *
+ * Some data never gets that far in a browser, and is followed here because the file does say it. No
+ * browser turns a WebP, a JPG with the data after its pixels, or a PNG where it comes after the
+ * pixels, has a wrong checksum, or starts with the name that only a JPG needs. WebKit turns no PNG.
  */
 export const orientationOf = (exif: Uint8Array): Orientation => {
   const tiff = startsWith(exif, "Exif\0\0") ? exif.subarray(6) : exif
@@ -87,7 +90,7 @@ const isColor = (marker: number, data: Uint8Array): boolean =>
 
 const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   const parts: Uint8Array[] = []
-  let orientation: Orientation = upright
+  let orientation: Orientation | undefined
   let index = 2
   for (;;) {
     if (bytes[index] !== 0xff) throw new RangeError("The JPG is damaged.")
@@ -102,16 +105,18 @@ const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
     const end = index + 2 + (((bytes[index + 2] ?? 0) << 8) | (bytes[index + 3] ?? 0))
     if (end > bytes.length || end < index + 4) throw new RangeError("The JPG is cut short.")
     const data = bytes.subarray(index + 4, end)
-    if (marker === 0xe1 && startsWith(data, "Exif\0\0")) orientation = orientationOf(data)
+    // A second one doesn't count, as in every browser.
+    if (marker === 0xe1 && startsWith(data, "Exif\0\0")) orientation ??= orientationOf(data)
     const kept = !isNote(marker) || isColor(marker, data)
     const last = marker === 0xda ? scanEnd(bytes, end) : end
     if (kept) parts.push(bytes.subarray(index, last))
     index = last
   }
-  const exif = join([Uint8Array.of(0xff, 0xe1, 0, 34), latin("Exif\0\0"), turned(orientation)])
+  const note = turned(orientation ?? upright)
+  const exif = join([Uint8Array.of(0xff, 0xe1, 0, 34), latin("Exif\0\0"), note])
   return join([
     Uint8Array.of(0xff, 0xd8),
-    ...(orientation === upright ? [] : [exif]),
+    ...((orientation ?? upright) === upright ? [] : [exif]),
     ...parts,
     Uint8Array.of(0xff, 0xd9),
   ])
