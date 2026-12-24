@@ -65,6 +65,8 @@ save the text, or send it away to check its grammar.
   counted too low, which the page says, and rare characters can be off.
 - Rarer scripts without spaces, such as Javanese or Balinese, count as one word a line, as browsers have no
   dictionary for them.
+- The whole text has one direction, that of its first letter. If each line had its own, a letter typed into one line of a million
+  characters would take Chromium over three seconds.
 - The times are averages for English. People, languages and texts differ a lot.
 
 ## Out of Scope
