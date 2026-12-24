@@ -1,0 +1,124 @@
+# Remove Photo Metadata
+
+Takes the location and other hidden details out of JPG, PNG, WebP and HEIC photos, in the browser, at
+`/remove-photo-metadata`.
+
+## Problem
+
+A photo from a phone says where and when it was taken, and with which device. Most people learn that
+only after they have sent one to a buyer, a landlord or a forum. The sites that take it out want the
+photo uploaded first, place included, and many save the picture anew in lower quality.
+
+## Behavior
+
+### Adding Photos
+
+- People drop photos on **Choose photos** or pick several at once, and can add more or remove some.
+- A file that can't be used is named, with the reason, and the others stay. The reasons are that it
+  isn't a JPG, PNG, WebP or HEIC, is damaged or incomplete, is a moving HEIC, can't be read or may be
+  too big for the device. Its content decides what a file is, not its name.
+- A photo is also refused if the tool can't account for all of it, as it could keep something hidden
+  then. The page never calls such a file ready. It says that a tool that draws the picture anew, such
+  as Compress Image or HEIC to JPG, gives a clean file.
+- A file that takes long to read can be removed from the list, and the others go on right away.
+- If the tool itself can't be loaded, the page says so, keeps the list and offers to try again.
+
+### What Was Found
+
+- Each photo lists what it says besides its picture, before anything is changed: the location, date,
+  time zone, camera or phone, the device it was saved on, lens, serial number, the photo's ID, names,
+  captions, software, editing history, Content Credentials, camera settings, the camera maker's own
+  notes, and further pictures, videos or data. Details of a small or second picture inside of the
+  photo are listed too.
+- The camera maker's own notes are written in a secret way, so the page only says that they can hold a
+  serial number and the owner's name.
+- The location is shown as two numbers, as maps take them, because seeing one's own address makes the
+  point. There is no map, as that would tell its maker the place. If only a part of it is there, such
+  as the height, the page says that there is a location. Zeros are shown with the note that they
+  usually stand for none. A serial number and the text of captions aren't shown, only that they are
+  there.
+- What the page doesn't know by name counts as **Other technical details**, and goes too. The page says
+  **No hidden details found** only if nothing is taken out.
+
+### Removing
+
+- **Remove hidden details** works on all photos of the list. Each then says what was taken out and what
+  is left in the file.
+- The picture isn't saved anew: its compressed pixels are copied bit for bit, so nothing is lost.
+  Everything around them is written anew from the values that the picture needs, and nothing else is
+  taken over. So nothing depends on knowing where details can be. What is copied, and how far it is
+  checked, is in this table:
+
+  | Part of the new file                             | Where it comes from                                                                                                   |
+  | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+  | Everything around the pixels, in all formats     | Written anew. Only values that make sense are taken over, each once, and only if the picture needs them.              |
+  | Color profile                                    | Written anew from the numbers for the colors.                                                                         |
+  | Pixels of a JPG                                  | Copied up to their last code. All codes are read for that, and have to give as many pixels as there are.              |
+  | Pixels of a PNG                                  | Copied. They are unpacked, and have to give exactly as many rows as there are. One that has more is refused.          |
+  | Pixels of a WebP or HEIC                         | Copied. Their start is checked, and everything that isn't a part of the picture is left out. Their end isn't checked. |
+  | What a HEIC says about how its pixels are packed | Copied, as the pixels can't be read without it.                                                                       |
+
+- What stays, and why:
+  - **Which way up it is**, for a photo that was taken with the device on its side. Without it, it
+    would lie on its side afterwards. It is the only thing left of the EXIF.
+  - **The color profile**, without which colors would change. It is written anew with only the numbers
+    for the colors. The name of a screen, its serial number, the date and the maker are taken out. The
+    name of a common color space, such as Display P3, stays.
+  - **The resolution for printing**, which some programs use to choose a size, in JPG and PNG.
+- A cropped HEIC can still have the part outside the crop. As the pixels are copied, that part stays,
+  and the page says so. HEIC to JPG drops it for good. The page can tell by any of the three places in
+  which a HEIC says what shows. A few rows and columns that only fill up the last blocks don't count.
+- The new file is read again before it is handed over. If anything were left, it would fail instead.
+- An animated PNG or WebP still moves.
+- Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes `photo-clean.jpg`.
+- Adding or removing a photo keeps what is done for the others.
+- The page points out file names that seem to contain a date, as names stay.
+
+### Privacy
+
+- Photos, and what is found in them, never leave the device. They are gone from the page once it is
+  closed or reloaded. The page asks the server for the same files whatever the photo.
+- There is no account, no watermark, and no limit on how many photos or how often.
+
+## Limits
+
+- What can be seen in the picture stays: a street sign, a face, a printed date. So does a watermark
+  hidden in the pixels, and data that somebody hid among them on purpose.
+- Something that a program put right behind the pixels of a WebP or HEIC, inside of their compressed
+  data, isn't noticed. Neither is what is hidden in values that a picture needs, such as its colors. We
+  know of no camera or phone that writes details in either place.
+- Of a tiled HEIC, up to one row and column of tiles can be bigger than the picture. What is in there
+  stays. In the photos that we could look at, the edge of the picture was repeated there.
+- The one cropped iPhone photo that we could look at no longer had the part outside the crop. Current
+  iPhones are untested.
+- A HEIC repeats what its picture asks of a decoder. That part is written from the picture itself. It
+  works in libheif. How it does on Apple devices is untested.
+- The way a picture is packed differs a little from one maker to another, so an expert may still tell
+  what kind of device or program saved it.
+- The profile of a screen that was measured keeps its numbers, which are its own, although its name is
+  gone.
+- A second picture in the same file goes too. That includes the extra brightness for HDR screens, and
+  the page says so when it happens. The depth map of a portrait goes as well, so its blur can't be
+  changed later.
+- Some cameras note only in the EXIF that a photo is in Adobe RGB. Programs that go by that show it a
+  little duller afterwards. Browsers never did.
+- A WebP or PNG that only says how to turn it is shown on its side by some browsers. That is the same
+  before and after.
+- A file that is cut short or damaged is refused, even if some programs still show a part of it. A
+  damaged photo can still go through if its pixels make up a whole picture. It looks the same before
+  and after.
+- Few photos say only in the EXIF that they have more pixels to the inch than usual, such as
+  screenshots of some screens. Browsers show these at half their size, and twice as big afterwards.
+- Some browsers go by an EXIF block that starts in an unusual way, and others don't. The tool doesn't,
+  so such a photo can be on its side afterwards.
+- PNGs with more than about 2 GB of unpacked pixels, and files with far more parts than any photo has,
+  are refused, as they could keep the device busy for minutes.
+
+## Out of Scope
+
+- **Choosing what goes**, such as keeping the date. Taking out everything is easy to understand and to
+  check.
+- **Changing details**, such as the date or the place.
+- **AVIF, TIFF, GIF and raw photos.** AVIF is built like HEIC and could follow.
+- **Videos and PDFs.** They have such details too, but need tools of their own.
+- **Making photos smaller.** Compress Image does that, and also leaves the details out.
