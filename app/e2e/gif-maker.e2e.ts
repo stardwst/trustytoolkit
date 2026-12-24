@@ -73,27 +73,31 @@ describe("GIF Maker", () => {
       await expectAccessible()
     })
 
-    it("comes to rest on the last picture in this browser if it runs once", anyScreen, async ({ page }) => {
-      await open(page, plain("1.png", red), plain("2.png", blue), plain("3.png", green))
-      await choose(page, "Set number")
-      await field(page, "Times it runs").fill("1")
-      await field(page, "Seconds per picture").fill("0.1")
-      const { seen } = await create(page)
-      expect(seen.repeats).toBeUndefined()
-      const picture = page.getByRole("img", { name: "Your GIF" })
-      await expect(picture).toBeVisible()
-      const middle = async () => {
-        const shot = await picture.screenshot()
-        return page.evaluate(async (text) => {
-          const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
-          const bitmap = await createImageBitmap(new Blob([bytes]))
-          const brush = new OffscreenCanvas(1, 1).getContext("2d")!
-          brush.drawImage(bitmap, -Math.floor(bitmap.width / 2), -Math.floor(bitmap.height / 2))
-          return [...brush.getImageData(0, 0, 1, 1).data].map((value) => Math.round(value / 10))
-        }, shot.toString("base64"))
-      }
-      await expect.poll(middle).toEqual([0, 12, 7, 26])
-    })
+    it(
+      "comes to rest on the last picture in this browser if it runs once",
+      anyScreen,
+      async ({ page }) => {
+        await open(page, plain("1.png", red), plain("2.png", blue), plain("3.png", green))
+        await choose(page, "Set number")
+        await field(page, "Times it runs").fill("1")
+        await field(page, "Seconds per picture").fill("0.1")
+        const { seen } = await create(page)
+        expect(seen.repeats).toBeUndefined()
+        const picture = page.getByRole("img", { name: "Your GIF" })
+        await expect(picture).toBeVisible()
+        const middle = async () => {
+          const shot = await picture.screenshot()
+          return page.evaluate(async (text) => {
+            const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+            const bitmap = await createImageBitmap(new Blob([bytes]))
+            const brush = new OffscreenCanvas(1, 1).getContext("2d")!
+            brush.drawImage(bitmap, -Math.floor(bitmap.width / 2), -Math.floor(bitmap.height / 2))
+            return [...brush.getImageData(0, 0, 1, 1).data].map((value) => Math.round(value / 10))
+          }, shot.toString("base64"))
+        }
+        await expect.poll(middle).toEqual([0, 12, 7, 26])
+      },
+    )
   })
 
   context("when a person only has a keyboard", () => {
@@ -169,26 +173,30 @@ describe("GIF Maker", () => {
   })
 
   context("when a picture has another shape", () => {
-    it("shows it whole on a color, or fills the GIF, and never stretches it", anyScreen, async ({ page }) => {
-      await open(page, plain("1.png", red), plain("2.png", blue, 40, 40))
-      await expect(page.getByText("Pictures of another shape")).toBeVisible()
-      const whole = await create(page)
-      expect([5, 12, 30, 52].map((left) => colorAt(whole.seen, 1, left, 20))).toEqual([
-        white,
-        blue,
-        blue,
-        white,
-      ])
-      await choose(page, "Fill the GIF")
-      await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
-      await expect(page.getByText("Background", { exact: true })).toHaveCount(0)
-      await expect(page.getByText("so they get blurry")).toBeVisible()
-      const filled = await create(page)
-      expect([0, 59].map((left) => colorAt(filled.seen, 1, left, 20))).toEqual([
-        [...blue],
-        [...blue],
-      ])
-    })
+    it(
+      "shows it whole on a color, or fills the GIF, and never stretches it",
+      anyScreen,
+      async ({ page }) => {
+        await open(page, plain("1.png", red), plain("2.png", blue, 40, 40))
+        await expect(page.getByText("Pictures of another shape")).toBeVisible()
+        const whole = await create(page)
+        expect([5, 12, 30, 52].map((left) => colorAt(whole.seen, 1, left, 20))).toEqual([
+          white,
+          blue,
+          blue,
+          white,
+        ])
+        await choose(page, "Fill the GIF")
+        await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
+        await expect(page.getByText("Background", { exact: true })).toHaveCount(0)
+        await expect(page.getByText("so they get blurry")).toBeVisible()
+        const filled = await create(page)
+        expect([0, 59].map((left) => colorAt(filled.seen, 1, left, 20))).toEqual([
+          [...blue],
+          [...blue],
+        ])
+      },
+    )
   })
 
   context("when pictures are see-through", () => {
@@ -202,20 +210,22 @@ describe("GIF Maker", () => {
         },
       })
 
-    it("keeps nothing of the picture before, and says what happens to soft edges", anyScreen, async ({
-      page,
-    }) => {
-      await open(page, ball("1.png", 15), ball("2.png", 45))
-      await expect(page.getByText("A GIF has nothing half see-through")).toBeVisible()
-      await choose(page, "See-through")
-      const { seen } = await create(page)
-      expect([15, 24, 45].map((left) => colorAt(seen, 1, left, 20))).toEqual([
-        [...none],
-        [...none],
-        [...red],
-      ])
-      expect(colorAt(seen, 0, 24, 20)).toEqual([...none])
-    })
+    it(
+      "keeps nothing of the picture before, and says what happens to soft edges",
+      anyScreen,
+      async ({ page }) => {
+        await open(page, ball("1.png", 15), ball("2.png", 45))
+        await expect(page.getByText("A GIF has nothing half see-through")).toBeVisible()
+        await choose(page, "See-through")
+        const { seen } = await create(page)
+        expect([15, 24, 45].map((left) => colorAt(seen, 1, left, 20))).toEqual([
+          [...none],
+          [...none],
+          [...red],
+        ])
+        expect(colorAt(seen, 0, 24, 20)).toEqual([...none])
+      },
+    )
   })
 
   context("when a photo comes from a phone", () => {
@@ -336,31 +346,31 @@ describe("GIF Maker", () => {
   })
 
   context("when the screen has a color profile in Firefox", () => {
-    it("keeps the picture's own colors, or says that it can't", anyScreen, async ({
-      baseURL,
-      browserName,
-      playwright,
-    }, info) => {
-      it.skip(browserName !== "firefox", "Only Firefox fits pictures to the screen.")
-      const profile = info.outputPath("screen.icc")
-      await writeFile(profile, displayP3())
-      const browser = await playwright.firefox.launch({
-        firefoxUserPrefs: {
-          "gfx.color_management.mode": 2,
-          "gfx.color_management.display_profile": profile,
-        },
-      })
-      const page = await browser.newPage({ baseURL: baseURL ?? "" })
-      const tagged = (name: string, colors: Buffer | "sRGB") =>
-        pngOf(name, { width: 60, height: 40, at: () => red, colors })
-      await open(page, tagged("1.png", "sRGB"), tagged("2.png", "sRGB"))
-      const { seen } = await create(page)
-      expect(colorAt(seen, 1, 30, 20)).toEqual([...red])
-      await expect(page.getByText("fits the colors of some")).toHaveCount(0)
-      await add(page, tagged("3.png", displayP3()))
-      await expect(page.getByText("fits the colors of some of these pictures")).toBeVisible()
-      await browser.close()
-    })
+    it(
+      "keeps the picture's own colors, or says that it can't",
+      anyScreen,
+      async ({ baseURL, browserName, playwright }, info) => {
+        it.skip(browserName !== "firefox", "Only Firefox fits pictures to the screen.")
+        const profile = info.outputPath("screen.icc")
+        await writeFile(profile, displayP3())
+        const browser = await playwright.firefox.launch({
+          firefoxUserPrefs: {
+            "gfx.color_management.mode": 2,
+            "gfx.color_management.display_profile": profile,
+          },
+        })
+        const page = await browser.newPage({ baseURL: baseURL ?? "" })
+        const tagged = (name: string, colors: Buffer | "sRGB") =>
+          pngOf(name, { width: 60, height: 40, at: () => red, colors })
+        await open(page, tagged("1.png", "sRGB"), tagged("2.png", "sRGB"))
+        const { seen } = await create(page)
+        expect(colorAt(seen, 1, 30, 20)).toEqual([...red])
+        await expect(page.getByText("fits the colors of some")).toHaveCount(0)
+        await add(page, tagged("3.png", displayP3()))
+        await expect(page.getByText("fits the colors of some of these pictures")).toBeVisible()
+        await browser.close()
+      },
+    )
   })
 
   context("when there is little room", () => {

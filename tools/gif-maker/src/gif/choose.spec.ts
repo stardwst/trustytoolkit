@@ -51,9 +51,9 @@ describe("The colors for all pictures", () => {
     // Like photos of goods in a shop, where most of each picture is right anyway.
     const goods = [0x00c0ff, 0xff40a0, 0x30e060, 0xe0a020, 0x8080ff, 0x4020c0].map((color, seed) =>
       draw((x, y) => {
-        if (x > 24 || y > 24) return 0xffffff
+        if (x > 13 || y > 13) return 0xffffff
         const part = (shift: number, by: number) =>
-          Math.round((((color >> shift) & 255) * ((x * by + y * (seed + 1)) % 25)) / 24)
+          Math.round((((color >> shift) & 255) * ((x * by + y * (seed + 1)) % 14)) / 13)
         return part(0, 1) | (part(8, 3) << 8) | (part(16, 7) << 16)
       }),
     )
