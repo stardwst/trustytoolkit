@@ -69,6 +69,8 @@ describe("reading a PNG", () => {
         [1, 3, 5, 0],
         [1, 3, 5, 255],
       ])
+      // The closest of the 8-bit numbers, which isn't always the upper half.
+      expect(await pixelsOf(png(header(1, 1, 16, 0), data(0, 0, 200)))).toEqual([[1, 1, 1, 255]])
     })
   })
 
@@ -120,6 +122,20 @@ describe("reading a PNG", () => {
     })
   })
 
+  context("when its data comes in a great many parts", () => {
+    it("reads it all the same", async () => {
+      const [name, content] = data(0, 1, 2, 3)
+      const [first, rest] = [content.subarray(0, 4), content.subarray(4)]
+      const whole = png(header(1, 1, 8, 2), [name, first], [name, rest])
+      // Behind the first of the two: 8 bytes in front of all, 25 for the header, and 16 for itself.
+      const empty = Buffer.concat(
+        Array.from({ length: 200_000 }, () => partOf([name, Buffer.alloc(0)])),
+      )
+      const bytes = Buffer.concat([whole.subarray(0, 49), empty, whole.subarray(49)])
+      expect(await pixelsOf(new Uint8Array(bytes))).toEqual([[1, 2, 3, 255]])
+    })
+  })
+
   context("when it has more than pixels", () => {
     const row = data(0, 1, 2, 3, 4, 5, 6)
 
@@ -158,12 +174,51 @@ describe("reading a PNG", () => {
       const whole = png(header(2, 1, 8, 2), data(0, 1, 2, 3, 4, 5, 6))
       await refused(new TextEncoder().encode("not an image"), "format")
       await refused(whole.slice(0, 50), "damaged")
-      // Fewer pixels than the header says, and none at all.
+      // Fewer pixels than the header says, none at all, and one that isn't in the list of colors.
       await refused(png(header(2, 9, 8, 2), data(0, 1, 2, 3, 4, 5, 6)), "damaged")
       await refused(png(header(2, 1, 8, 2)), "damaged")
+      const list: Part = ["PLTE", Uint8Array.of(1, 2, 3)]
+      await refused(png(header(1, 1, 8, 3), list, data(0, 1)), "damaged")
       await refused(png(header(2, 1, 8, 3), data(0, 0, 0)), "damaged")
       await refused(png(header(2, 1, 5, 2), data(0, 0, 0)), "damaged")
       await refused(png(header(1, 1, 8, 0), ["acTL", new Uint8Array(8)], data(0, 0)), "animated")
+      // A part that a decoder has to know, and this one doesn't.
+      await refused(png(header(1, 1, 8, 0), ["CgBI", new Uint8Array(4)], data(0, 0)), "damaged")
+    })
+
+    it("refuses one that changed since it was written, wherever that is seen", async () => {
+      const clear: Part = ["tRNS", Uint8Array.of(0, 1, 0, 2, 0, 3)]
+      const whole = png(header(2, 1, 8, 2), clear, data(0, 1, 2, 3, 4, 5, 6))
+      const places = Array.from({ length: whole.length - 8 }, (_, at) => at + 8)
+      const outcomes = await Promise.all(
+        places.map((at) => {
+          const changed = whole.slice()
+          changed[at] = (changed[at] ?? 0) ^ 1
+          return decodePng(changed).then(
+            () => `read with byte ${at} changed`,
+            (error: { problem?: string }) => error.problem,
+          )
+        }),
+      )
+      expect(new Set(outcomes)).toEqual(new Set(["damaged"]))
+    })
+  })
+
+  context("when it would take more memory than there is", () => {
+    it("says so before taking any", async () => {
+      await expect(decodePng(png(header(60_000, 60_000, 8, 6), data(0)))).rejects.toMatchObject({
+        problem: "size",
+      })
+      // Small enough, but with far too little data to be true.
+      await expect(decodePng(png(header(9999, 9999, 8, 6), data(0)))).rejects.toMatchObject({
+        problem: "damaged",
+      })
+    })
+
+    it("stops at the last pixel, however much more is packed into it", async () => {
+      const bomb: Part = ["IDAT", deflateSync(new Uint8Array(200_000_000))]
+      const { picture } = await decodePng(png(header(1, 1, 8, 0), bomb))
+      expect([...picture.pixels]).toEqual([0, 0, 0, 255])
     })
   })
 })

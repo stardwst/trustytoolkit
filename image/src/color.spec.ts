@@ -1,7 +1,7 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { rgbOnly } from "../converter/picture.ts"
 import { profileFor } from "./color.ts"
+import { rgbOnly } from "./converter/picture.ts"
 
 /** The three numbers of a tag in an ICC profile. */
 const position = (profile: Uint8Array, name: string): number[] => {

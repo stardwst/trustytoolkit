@@ -7,7 +7,7 @@ const remainders = Uint32Array.from({ length: 256 }, (_, byte) => {
 })
 
 /** The checksum that ends each part of a PNG. */
-const checksum = (bytes: Uint8Array): number => {
+export const checksum = (bytes: Uint8Array): number => {
   let value = 0xffffffff
   for (const byte of bytes) value = (remainders[(value ^ byte) & 0xff] ?? 0) ^ (value >>> 8)
   return (value ^ 0xffffffff) >>> 0

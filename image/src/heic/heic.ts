@@ -2,10 +2,10 @@
 /* oxlint-disable no-underscore-dangle */
 import loadLibheif from "libheif-js/libheif-wasm/libheif.js"
 
+import { isHdrCurve, profileFor } from "../color.ts"
 /// <reference path="./libheif.d.ts" />
 import { rgbOnly, type Picture } from "../converter/picture.ts"
 import { Refusal } from "../converter/protocol.ts"
-import { isHdrCurve, profileFor } from "./color.ts"
 import { uprightDetails } from "./exif.ts"
 
 /** An address in the memory of WebAssembly. */

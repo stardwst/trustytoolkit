@@ -1,20 +1,22 @@
 /**
- * What a HEIC says about its colors in numbers ("nclx", from ITU-T H.273), as an ICC profile that
- * says the same, so that a JPG can carry it and its pixels stay as they are.
+ * What a picture says about its colors in numbers, as an ICC profile that says the same. A JPG can
+ * carry that, and the pixels stay as they are.
  */
 
 type Vector = [number, number, number]
 type Matrix = [Vector, Vector, Vector]
 /** Where a color is in the CIE 1931 diagram. */
-type Point = [x: number, y: number]
-type Primaries = [red: Point, green: Point, blue: Point, white: Point]
+export type Point = [x: number, y: number]
+export type Primaries = [red: Point, green: Point, blue: Point, white: Point]
 
 const d65: Point = [0.3127, 0.329]
 const illuminantC: Point = [0.31, 0.316]
 
+/** BT.709 has the same. */
+export const srgbPrimaries: Primaries = [[0.64, 0.33], [0.3, 0.6], [0.15, 0.06], d65]
+
 const primariesOf = new Map<number, Primaries>([
-  // BT.709, which is sRGB's.
-  [1, [[0.64, 0.33], [0.3, 0.6], [0.15, 0.06], d65]],
+  [1, srgbPrimaries],
   [4, [[0.67, 0.33], [0.21, 0.71], [0.14, 0.08], illuminantC]],
   [5, [[0.64, 0.33], [0.29, 0.6], [0.15, 0.06], d65]],
   [6, [[0.63, 0.34], [0.31, 0.595], [0.155, 0.07], d65]],
@@ -37,11 +39,14 @@ const primariesOf = new Map<number, Primaries>([
 ])
 
 /** An ICC curve from stored numbers to light: a type and its parameters. */
-type Curve = { type: 0 | 3; parameters: number[] }
+export type Curve = { type: 0 | 3; parameters: number[] }
 
-const gamma = (value: number): Curve => ({ type: 0, parameters: [value] })
+export const gamma = (value: number): Curve => ({ type: 0, parameters: [value] })
 
-const srgb: Curve = { type: 3, parameters: [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045] }
+export const srgb: Curve = {
+  type: 3,
+  parameters: [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045],
+}
 
 const curveOf = new Map<number, Curve>([
   // Video's curve, BT.709 and its kin, is shown like sRGB's for still pictures, as is one left open.
@@ -101,8 +106,14 @@ const bradford: Matrix = [
   [0.0389, -0.0685, 1.0296],
 ]
 
-/** An ICC profile that describes a screen by its three colors, its white and its curve. */
-const profile = ([red, green, blue, white]: Primaries, curve: Curve): Uint8Array<ArrayBuffer> => {
+/**
+ * An ICC profile that describes a screen by its three colors, its white and its curve, which can also
+ * be a finished part from another profile.
+ */
+export const screenProfile = (
+  [red, green, blue, white]: Primaries,
+  curve: Curve | Uint8Array,
+): Uint8Array<ArrayBuffer> => {
   const colors = [red, green, blue].map(xyz)
   const columns = [0, 1, 2].map((row) => colors.map((color) => color[row])) as Matrix
   // How much of each color it takes to make the white.
@@ -125,7 +136,10 @@ const profile = ([red, green, blue, white]: Primaries, curve: Curve): Uint8Array
     ...ascii(value).flatMap((letter) => [0, letter]),
   ]
   const position = (values: number[]) => [...ascii("XYZ "), ...long(0), ...fixed(...values)]
-  const tone = [...ascii("para"), ...long(0), 0, curve.type, 0, 0, ...fixed(...curve.parameters)]
+  const tone =
+    curve instanceof Uint8Array
+      ? [...curve]
+      : [...ascii("para"), ...long(0), 0, curve.type, 0, 0, ...fixed(...curve.parameters)]
   const tags: [string, number[]][] = [
     ["desc", text("Colors of the photo")],
     ["cprt", text("No copyright")],
@@ -162,9 +176,9 @@ const profile = ([red, green, blue, white]: Primaries, curve: Curve): Uint8Array
 }
 
 /**
- * What it takes for a JPG to show the colors that these numbers stand for: an ICC profile, or
- * nothing where they are sRGB's, which is what a JPG without a profile has. `unknown` means that
- * the colors can't be carried over.
+ * What it takes for a JPG to show the colors that these numbers from ITU-T H.273 stand for, which a
+ * HEIC has as "nclx" and a PNG as "cICP": an ICC profile, or nothing where they are sRGB's, which is
+ * what a JPG without a profile has. `unknown` means that the colors can't be carried over.
  */
 export const profileFor = (
   primaries: number,
@@ -178,5 +192,5 @@ export const profileFor = (
   const curve = curveOf.get(transfer)
   if (!colors || !curve) return "unknown"
   if (colors === primariesOf.get(1) && curve === srgb) return undefined
-  return profile(colors, curve)
+  return screenProfile(colors, curve)
 }
