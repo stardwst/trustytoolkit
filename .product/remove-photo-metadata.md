@@ -138,26 +138,27 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 - Something that a program put right behind the pixels of a WebP or HEIC, inside of their compressed
   data, isn't noticed. Neither is what is hidden in values that a picture needs, such as its colors. We
   know of no camera or phone that writes details in either place.
-- Two clean files with the same picture can still differ, which could tell one from the other. This is
-  all that can:
+- Two clean files with the same picture can still differ, which could tell one from the other. Apart
+  from what is right behind the pixels of a WebP or HEIC, this is all that can:
 
-  | Changes what some browser shows                                         | Room for                                                    |
-  | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
-  | The brightness (gamma) of a PNG                                         | 32 bits, and 32 more if the first is zero                   |
-  | The basic colors of a PNG next to a brightness                          | 8 numbers of 17 bits                                        |
-  | The standard for the colors of a PNG                                    | 10 bits                                                     |
-  | How bright an HDR PNG gets                                              | 32 bits                                                     |
-  | The size that a JPG is shown at by its EXIF                             | 2 numbers of up to 32 bits                                  |
-  | The see-through color of a PNG, if browsers don't agree on it           | 3 numbers of up to 16 bits. If they agree, it holds nothing |
-  | How see-through each color in a list is, if browsers don't agree on it  | 8 bits for each                                             |
-  | An animation: how often it plays, how long and where each picture shows | 32 bits, and up to 22 bytes for each picture                |
-  | The numbers for the colors in a color profile, and the pixels           | No limit. They are the picture                              |
+  | Changes what some browser shows                                                                          | Room for                                                    |
+  | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+  | The brightness (gamma) of a PNG                                                                          | 32 bits, and 32 more if the first is zero                   |
+  | The basic colors of a PNG next to a brightness                                                           | 8 numbers of 17 bits                                        |
+  | The standard for the colors of a PNG                                                                     | 10 bits                                                     |
+  | How bright an HDR PNG gets                                                                               | 32 bits                                                     |
+  | The size that a JPG is shown at by its EXIF                                                              | 2 numbers of up to 32 bits                                  |
+  | The see-through color of a PNG, if browsers don't agree on it                                            | 3 numbers of up to 16 bits. If they agree, it holds nothing |
+  | How see-through each color in a list is, if browsers don't agree on it                                   | 8 bits for each                                             |
+  | An animation: how often it plays, how long and where each picture shows                                  | 32 bits, and up to 22 bytes for each picture                |
+  | What a HEIC says about its picture: size, crop, shape of a pixel, colors, and how bright an HDR one gets | Up to 125 bytes for each picture in it                      |
+  | The numbers for the colors in a color profile, and the pixels                                            | No limit. They are the picture                              |
 
-  | Doesn't show in a photo that isn't broken                                       | Room for                                                      |
-  | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-  | The resolution, and all choices in the table above about values that are wrong  | 71 bits in all, most of it in broken parts of a color profile |
-  | How pixels are packed: how rows are saved, how tightly, and the order of a list | No limit. It stays as it came, or comes from that             |
-  | Colors under see-through parts of a WebP or HEIC                                | No limit. The page says that they can be there                |
+  | Doesn't show in a photo that isn't broken                                                                               | Room for                                                      |
+  | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+  | The resolution, and all choices in the table above about values that are wrong                                          | 71 bits in all, most of it in broken parts of a color profile |
+  | How pixels are packed: how rows are saved, how tightly, the order of a list, and the settings and tables to unpack them | No limit. It stays as it came, or comes from that             |
+  | Colors under see-through parts of a WebP or HEIC                                                                        | No limit. The page says that they can be there                |
 
   Somebody who makes a file on purpose could mark a photo in any of these ways. Cameras and phones
   don't, as far as we know.
