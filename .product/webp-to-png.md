@@ -46,6 +46,8 @@ everywhere, is still see-through where it was, and doesn't get worse.
 ## Limits
 
 - A PNG is usually much larger than its WebP. It can't bring back what the WebP had already lost.
+- Chromium can show some pixels of a WebP one level of 255 apart from a PNG with the very same colors. It
+  is how it reads a WebP. Nobody can see it, and the PNG has the right ones.
 - Animated WebPs aren't converted, as a PNG holds one still image. The page says so rather than give
   the first one without a word.
 - Hidden details, such as a date or location, aren't copied. The page says so when an image has them.
