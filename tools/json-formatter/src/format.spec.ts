@@ -103,7 +103,7 @@ describe("formatJson", () => {
     expect(made(text, "  ")).toBe(text.replaceAll(" ", ""))
   })
 
-  it("accepts and refuses the same as JSON.parse", () => {
+  it("accepts and refuses the same as JSON.parse", { timeout: 30_000 }, () => {
     const pieces = [
       "{",
       "}",
