@@ -21,6 +21,14 @@ describe("the interface font", () => {
       const loaded = await page.evaluate(() => document.fonts.check('650 16px "Google Sans"'))
       expect(loaded).toBe(true)
     })
+
+    it("asks for it in the head, as lines break anew when it comes late", async ({ page }) => {
+      const asked = fontsAsked(page)
+      await page.goto("/", { waitUntil: "networkidle" })
+      const early = page.locator('head link[rel="preload"][as="font"]')
+      await expect(early).toHaveCount(1)
+      expect(asked).toEqual([await early.getAttribute("href")])
+    })
   })
 
   context("when files have names in other scripts", () => {
