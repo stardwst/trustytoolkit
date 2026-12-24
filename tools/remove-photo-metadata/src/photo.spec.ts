@@ -1,11 +1,11 @@
 import { deflateSync } from "node:zlib"
 
+import { four, join, latin, text, two, type Bytes } from "@trustytoolkit/image/clean/bytes"
+import { plant, readAll } from "@trustytoolkit/image/clean/exiftool"
+import * as make from "@trustytoolkit/image/clean/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { four, join, latin, text, two, type Bytes } from "./bytes.ts"
-import { plant, readAll } from "./exiftool.ts"
 import type { FindingType } from "./findings.ts"
-import * as make from "./fixtures.ts"
 import { clean, inspect } from "./photo.ts"
 
 const { isIn, secret, segment, pngChunk, webpChunk } = make

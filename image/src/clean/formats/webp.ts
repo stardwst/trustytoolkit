@@ -1,8 +1,9 @@
 import { webpChunks, type Chunk } from "@trustytoolkit/image/inspect"
 
+import { webpChunk } from "../../chunk.ts"
 import { find, isSame, join, latin, viewOf } from "../bytes.ts"
-import { onlyTurned } from "../exif.ts"
-import { plain } from "../profile.ts"
+import { onlyLook } from "../exif.ts"
+import { plain, spaceOf } from "../profile.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
 
 /** The header's marks for what else the file has. */
@@ -19,9 +20,6 @@ const little = (value: number, size: number): Uint8Array =>
 const readLittle = (data: Uint8Array, start: number, size: number): number =>
   data.subarray(start, start + size).reduceRight((sum, byte) => sum * 256 + byte, 0)
 
-const webpChunk = (name: string, data: Uint8Array): Uint8Array =>
-  join(latin(name), little(data.length, 4), data, new Uint8Array(data.length % 2))
-
 const describe = ({ name, data }: Chunk): Piece => {
   if (name === "EXIF") return { kind: "exif", data }
   if (name === "XMP ") return { kind: "xmp", data }
@@ -34,8 +32,6 @@ type Picture = {
   /** The compressed pixels, after how see-through they are, if that is kept apart. */
   chunks: Uint8Array[]
   used: Chunk[]
-  /** Whether something is set that has no meaning. */
-  odd: boolean
 }
 
 /** The size, which the compressed pixels start with. */
@@ -64,16 +60,27 @@ const pictureIn = (chunks: readonly Chunk[]): Picture => {
   const alpha = pixels.name === "VP8 " ? before.find(({ name }) => name === "ALPH") : undefined
   const size = sizeOf(pixels)
   if (size.width === 0 || size.height === 0) refuse()
-  // The first byte says how it is packed, in all but two of its bits.
-  const [about = 0] = alpha?.data ?? []
-  const packed = alpha && join(Uint8Array.of(about & 0x3f), alpha.data.subarray(1))
+  // The first byte says how it is packed, in all but two of its bits. If one of those is set, Chromium
+  // shows the picture without anything see-through, and the others not at all.
+  if ((alpha?.data[0] ?? 0) > 0x3f) throw new Refusal("damaged", { unclear: true })
   return {
     ...size,
-    chunks: [...(packed ? [webpChunk("ALPH", packed)] : []), webpChunk(pixels.name, pixels.data)],
+    chunks: [
+      ...(alpha ? [webpChunk("ALPH", alpha.data)] : []),
+      webpChunk(pixels.name, pixels.data),
+    ],
     used: alpha ? [alpha, pixels] : [pixels],
-    odd: about > 0x3f,
   }
 }
+
+/** Whether it says anywhere that a part of it is see-through. */
+export const isVeiled = (bytes: Uint8Array): boolean =>
+  gather(webpChunks(bytes)).some(({ name, data }) => {
+    if (name === "VP8X") return ((data[0] ?? 0) & flags.alpha) !== 0
+    // The bit behind the width and height.
+    if (name === "VP8L") return ((data[4] ?? 0) & 0x10) !== 0
+    return name === "ALPH"
+  })
 
 type Canvas = { width: number; height: number }
 
@@ -95,7 +102,7 @@ const frame = (data: Uint8Array, canvas: Canvas) => {
     Uint8Array.of((data[15] ?? 0) & 3),
   )
   const others = chunks.filter((chunk) => !picture.used.includes(chunk)).map(describe)
-  const isReset = picture.odd || !isSame(about, data.subarray(0, 16))
+  const isReset = !isSame(about, data.subarray(0, 16))
   return {
     chunk: webpChunk("ANMF", join(about, ...picture.chunks)),
     removed: isReset ? [...others, { kind: "other" as const }] : others,
@@ -107,8 +114,7 @@ const readPixels = (chunks: readonly Chunk[], header: Chunk | undefined) => {
   const isMoving = header !== undefined && ((header.data[0] ?? 0) & flags.animation) !== 0
   if (!isMoving) {
     const picture = pictureIn(header ? chunks : chunks.filter(isPixels))
-    const removed: Piece[] = picture.odd ? [{ kind: "other" }] : []
-    return { ...picture, moving: false, removed }
+    return { ...picture, moving: false, removed: [] }
   }
   const start = chunks.find(({ name }) => name === "ANIM") ?? refuse()
   const [width, height] = [4, 7].map((at) => readLittle(header.data, at, 3) + 1)
@@ -146,11 +152,15 @@ export const splitWebp = (bytes: Uint8Array): Split => {
     if (!isRight) return refuse()
   }
 
-  // Without a header, nothing goes by the profile and EXIF data.
+  // Without a header, nothing goes by the profile and EXIF data. The profile also has to be marked.
   const exif = header && chunks.find(({ name }) => name === "EXIF")
-  const turned = exif && onlyTurned(exif.data)
-  const own = header && chunks.find(({ name }) => name === "ICCP")
-  const colors = own && plain(own.data)
+  const turned = exif && onlyLook(exif.data)
+  const isMarked = ((header?.data[0] ?? 0) & flags.profile) !== 0
+  const own = isMarked ? chunks.find(({ name }) => name === "ICCP") : undefined
+  // Chromium passes over one behind the pixels, and Firefox doesn't, so it stays there.
+  const pixelsAt = chunks.findIndex((chunk) => isPixels(chunk) || chunk.name === "ANMF")
+  const isLate = own !== undefined && chunks.indexOf(own) > pixelsAt
+  const colors = own && plain(own.data, spaceOf(own.data) === "RGB " ? "read" : "there")
   const about = join(
     Uint8Array.of(
       (moving ? flags.animation : 0) |
@@ -181,11 +191,13 @@ export const splitWebp = (bytes: Uint8Array): Split => {
   if (rest.some((byte) => byte !== 0)) {
     removed.push({ kind: find(rest, "ftyp") === -1 ? "leftover" : "video" })
   }
+  const profile = colors ? [webpChunk("ICCP", colors.profile)] : []
   const body = join(
     latin("WEBP"),
     ...(header ? [webpChunk("VP8X", about)] : []),
-    ...(colors ? [webpChunk("ICCP", colors.profile)] : []),
+    ...(isLate ? [] : profile),
     ...picture.chunks,
+    ...(isLate ? profile : []),
     ...(turned ? [webpChunk("EXIF", turned)] : []),
   )
   return {
@@ -196,6 +208,7 @@ export const splitWebp = (bytes: Uint8Array): Split => {
       colors: colors !== undefined,
       resolution: false,
       cropped: false,
+      veiled: isVeiled(bytes),
     },
   }
 }

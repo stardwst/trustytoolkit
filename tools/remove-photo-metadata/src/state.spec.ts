@@ -11,7 +11,7 @@ const result: Result = {
   format: "jpeg",
   blob: new Blob(["x"]),
   removed: [],
-  kept: { turned: false, colors: false, resolution: false, cropped: false },
+  kept: { turned: false, colors: false, resolution: false, cropped: false, veiled: false },
 }
 
 const after = (...actions: Action[]) => actions.reduce(reduce, initial)

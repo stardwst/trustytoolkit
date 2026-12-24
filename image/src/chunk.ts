@@ -23,3 +23,12 @@ export const pngChunk = (name: string, content: Uint8Array): Uint8Array<ArrayBuf
   view.setUint32(8 + content.length, checksum(bytes.subarray(4, 8 + content.length)))
   return bytes
 }
+
+/** A part of a WebP, with its name and length. One with an odd length is filled up to an even one. */
+export const webpChunk = (name: string, content: Uint8Array): Uint8Array<ArrayBuffer> => {
+  const bytes = new Uint8Array(8 + content.length + (content.length % 2))
+  bytes.set(new TextEncoder().encode(name))
+  new DataView(bytes.buffer).setUint32(4, content.length, true)
+  bytes.set(content, 8)
+  return bytes
+}

@@ -1,5 +1,6 @@
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
+import { isWhole } from "./clean/formats/png.ts"
 import { decode } from "./decode.ts"
 import { MakeError } from "./failure.ts"
 import { inspect, type Kind } from "./inspect.ts"
@@ -33,6 +34,8 @@ export const open = async (
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = inspect(bytes)
   if ("problem" in kind) return kind
+  // Each browser makes something else of it, and what one shows would be saved for all of them.
+  if (kind.format === "png" && !(await isWhole(bytes))) return { problem: "damaged" }
   const problem = canvasProblem(exact)
   if (problem !== undefined) return { problem }
   try {

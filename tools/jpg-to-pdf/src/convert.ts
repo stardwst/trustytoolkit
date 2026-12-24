@@ -1,3 +1,6 @@
+import { clean } from "@trustytoolkit/image/clean"
+import { isWhole as hasPixels } from "@trustytoolkit/image/clean/png"
+import { MakeError } from "@trustytoolkit/image/failure"
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { createWriter } from "./document.ts"
@@ -31,10 +34,29 @@ const isWhole = (bytes: Bytes, format: Format): boolean => {
   return format !== "png" || isWholePng(bytes)
 }
 
-/** What goes into the PDF as it is. `undefined` if the browser has to draw the image anew. */
-const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined> => {
-  if (format === "jpeg") return readJpeg(bytes)
-  return format === "png" ? readPng(bytes) : undefined
+/**
+ * What goes into the PDF as it is, without anything that is hidden in the file. If the browser has to
+ * draw the image anew, it is `undefined`, or `damaged` if that is the reason.
+ */
+export const readWhole = async ({
+  bytes,
+  format,
+}: Source): Promise<Picture | "damaged" | undefined> => {
+  if (format !== "jpeg" && format !== "png") return undefined
+  const take = format === "jpeg" ? readJpeg : readPng
+  const original = await take(bytes)
+  if (original === undefined) return undefined
+  const cleaned = await clean(bytes, format).catch((error: unknown) => {
+    // A PDF can only have one look, so it gets the one that this browser gives it.
+    if (error instanceof MakeError && error.reason === "metadata") return undefined
+    throw error
+  })
+  const picture = cleaned && (await take(cleaned))
+  if (!picture) return "damaged"
+  // Cleaning leaves out a note about how it is turned that browsers don't follow, unlike the list, and
+  // one about its colors that is too short for them.
+  const { orientation, inverted } = original
+  return { ...picture, orientation, inverted }
 }
 
 export const check = async (file: Blob): Promise<Check> => {
@@ -43,9 +65,10 @@ export const check = async (file: Blob): Promise<Check> => {
   if (format === undefined) return { problem: "format" }
   if (format === "heic") return { problem: "heic" }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
+  if (format === "png" && !(await hasPixels(bytes))) return { problem: "damaged" }
   const source = { file, bytes, format }
   const problem = canvasProblem()
-  if (problem !== undefined && (await readWhole(source)) === undefined) return { problem }
+  if (problem !== undefined && typeof (await readWhole(source)) !== "object") return { problem }
   try {
     if (problem === undefined) return { thumbnail: await shrink(source) }
     // There is no small picture, or only noise, so the list gets the image itself.
@@ -56,29 +79,38 @@ export const check = async (file: Blob): Promise<Check> => {
   }
 }
 
-const pictureOf = async (file: Blob): Promise<Picture> => {
+type Taken = { picture: Picture; renewed: boolean }
+
+const pictureOf = async (file: Blob): Promise<Taken> => {
   const bytes = await read(file)
   const format = formatOf(bytes)
   if (format === undefined || format === "heic") throw new Error("The file has changed.")
   const source = { file, bytes, format }
   const lossy = format === "jpeg" || (format === "webp" && !keepsPixels(bytes))
-  return (await readWhole(source)) ?? redraw(source, { lossy })
+  const whole = await readWhole(source)
+  if (typeof whole === "object") return { picture: whole, renewed: false }
+  return { picture: await redraw(source, { lossy }), renewed: whole === "damaged" }
 }
+
+/** `renewed` are the names of the files that are damaged, so that their pictures were saved anew. */
+export type Converted = { pdf: Blob; renewed: string[] }
 
 /** Puts each image on a page of its own, in order. `report` gets the share done, from 0 to 1. */
 export const convert = async (
-  files: Blob[],
+  files: File[],
   settings: Settings,
   report: (share: number) => void,
-): Promise<Blob> => {
+): Promise<Converted> => {
   const writer = createWriter()
+  const damaged: string[] = []
   for (const [index, file] of files.entries()) {
     // One at a time, on purpose: only one image is in memory.
     // oxlint-disable-next-line no-await-in-loop
-    const picture = await pictureOf(file)
+    const { picture, renewed } = await pictureOf(file)
+    if (renewed) damaged.push(file.name)
     const layout = layOut(uprightSize(picture), settings)
     writer.add({ picture, page: layout.page, matrix: placement(picture.orientation, layout) })
     report((index + 1) / files.length)
   }
-  return writer.finish()
+  return { pdf: await writer.finish(), renewed: damaged }
 }

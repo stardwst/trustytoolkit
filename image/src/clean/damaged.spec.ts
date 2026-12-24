@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { join, text } from "./bytes.ts"
-import { plainJpeg, progressive, restarts } from "./fixtures.ts"
-import { clean } from "./photo.ts"
+import { join, latin, text } from "./bytes.ts"
+import { isIn, plainJpeg, progressive, rare, restarts, secret, twelve } from "./fixtures.ts"
+import { cleanPhoto } from "./photo.ts"
 
 /** Where the compressed pixels of a JPG with one round of them start. */
 const pixelsOf = (bytes: Uint8Array): number => {
@@ -21,7 +21,7 @@ describe("a JPG with one damaged byte among its pixels", () => {
   ])(
     "%s keeps all that a browser would show, or is refused",
     async (_, photo) => {
-      const whole = (await clean(photo)).bytes
+      const whole = (await cleanPhoto(photo)).bytes
       const start = pixelsOf(whole)
       let refused = 0
       for (let at = start; at < whole.length - 2; at += 1) {
@@ -30,15 +30,15 @@ describe("a JPG with one damaged byte among its pixels", () => {
         // A browser finds the end of the picture here, so the rest isn't part of it.
         if (damaged[at + 1] === 0xd9) continue
         // oxlint-disable-next-line no-await-in-loop
-        const result = await clean(damaged).catch((error: Error) => error)
+        const result = await cleanPhoto(damaged).catch((error: Error) => error)
         if (result instanceof Error) {
           expect(result.message).toContain("damaged")
           refused += 1
-        } else if (result.found.length === 0) {
+        } else if (result.removed.length === 0) {
           expect(filled(result.bytes) === filled(damaged), `byte ${at}`).toBe(true)
         } else {
           // The codes come to an end sooner now, as they do for a browser. The page says so.
-          expect(result.found).toEqual([{ type: "other", values: [] }])
+          expect(result.removed).toEqual([{ kind: "other" }])
         }
       }
       expect(refused).toBeGreaterThan((whole.length - start) / 2)
@@ -54,7 +54,27 @@ describe("a JPG with one damaged byte among its pixels", () => {
     const without = join(restarts.subarray(0, mark), restarts.subarray(mark + 2))
     const wrong = join(restarts)
     wrong[mark + 1] = 0xd5
-    await expect(clean(without)).rejects.toThrow("damaged")
-    await expect(clean(wrong)).rejects.toThrow("damaged")
+    await expect(cleanPhoto(without)).rejects.toThrow("damaged")
+    await expect(cleanPhoto(wrong)).rejects.toThrow("damaged")
+  })
+})
+
+describe("a rare kind of JPG", () => {
+  it.each(Object.entries(rare))("with %s stays as it is", async (_, photo) => {
+    const { bytes, removed } = await cleanPhoto(photo)
+    expect(removed).toEqual([])
+    expect(bytes).toEqual(photo)
+  })
+
+  it.each(Object.entries(rare))("with %s loses what follows its last pixel", async (_, photo) => {
+    const longer = join(photo.subarray(0, -2), latin(secret), photo.subarray(-2))
+    const { bytes, removed } = await cleanPhoto(longer)
+    expect(removed).toEqual([{ kind: "other" }])
+    expect(isIn(bytes, secret)).toBe(false)
+    expect(bytes).toEqual(photo)
+  })
+
+  it("is refused if browsers don't show it either", async () => {
+    await expect(cleanPhoto(twelve)).rejects.toThrow("damaged")
   })
 })

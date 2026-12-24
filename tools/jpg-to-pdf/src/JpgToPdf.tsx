@@ -2,7 +2,7 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
-import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
@@ -94,7 +94,11 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
       .run("convert", { files, settings }, (share) =>
         dispatch({ type: "went", outcome: { step: "converting", share } }),
       )
-      .then((blob): Outcome => ({ step: "done", url: URL.createObjectURL(blob) }))
+      .then(({ pdf, renewed }): Outcome => ({
+        step: "done",
+        url: URL.createObjectURL(pdf),
+        renewed,
+      }))
       .catch((error: unknown): Outcome => ({ step: "failed", unloaded: error instanceof Unloaded }))
     dispatch({ type: "went", outcome: result })
   }
@@ -134,6 +138,13 @@ export const JpgToPdf = ({ locale, messages }: Props) => {
         {active && (
           <>
             <PageSettings messages={messages} settings={settings} onChange={set} />
+            <Notices
+              messages={
+                outcome.step === "done"
+                  ? outcome.renewed.map((file) => format(messages.renewed, { file }))
+                  : []
+              }
+            />
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

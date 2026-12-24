@@ -400,6 +400,12 @@ importers:
       astro:
         specifier: 'catalog:'
         version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      exiftool-vendored.pl:
+        specifier: ^13.69.0
+        version: 13.69.0
+      libheif-js:
+        specifier: 'catalog:'
+        version: 1.23.7
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1113,12 +1119,6 @@ importers:
       astro:
         specifier: 'catalog:'
         version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-      exiftool-vendored.pl:
-        specifier: ^13.69.0
-        version: 13.69.0
-      libheif-js:
-        specifier: 'catalog:'
-        version: 1.23.7
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
