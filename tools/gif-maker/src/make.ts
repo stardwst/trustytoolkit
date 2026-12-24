@@ -1,3 +1,5 @@
+import { breathe } from "@trustytoolkit/utils/worker"
+
 import { animate, type Animation, type Picture } from "./gif/animate.ts"
 import { choose, survey } from "./gif/choose.ts"
 import type { Counts } from "./gif/quantize.ts"
@@ -8,14 +10,23 @@ export type Read = (index: number) => Promise<Picture>
 
 type Report = (share: number) => void
 
-/** Goes through some of the pictures one after another, so that only one is in memory. */
+/**
+ * Goes through some of the pictures one after another, so that only one is in memory. It ends between two
+ * of them once nobody needs the result any more.
+ */
 const each = async (
   indices: Iterable<number>,
   read: Read,
+  signal: AbortSignal,
   use: (picture: Picture, index: number) => void,
 ): Promise<void> => {
-  // oxlint-disable-next-line no-await-in-loop
-  for (const index of indices) use(await read(index), index)
+  for (const index of indices) {
+    /* oxlint-disable no-await-in-loop */
+    await breathe()
+    signal.throwIfAborted()
+    use(await read(index), index)
+    /* oxlint-enable no-await-in-loop */
+  }
 }
 
 /** Looking at the colors of all pictures takes about this much of the time. */
@@ -28,15 +39,16 @@ export const make = async (
   { size, times, plays, mixed }: Omit<Order, "files">,
   read: Read,
   report: Report,
+  signal: AbortSignal,
 ): Promise<Made> => {
   const count = times.length
   const surveys: Counts[] = []
-  await each(times.keys(), read, (picture, index) => {
+  await each(times.keys(), read, signal, (picture, index) => {
     surveys.push(survey(picture))
     report((first * (index + 1)) / count)
   })
   const animation = animate({ ...size, colors: choose(surveys), mixed })
-  await each(times.keys(), read, (picture, index) => {
+  await each(times.keys(), read, signal, (picture, index) => {
     animation.add(picture, times[index]!)
     report(first + ((1 - first) * (index + 1)) / count)
   })
@@ -66,14 +78,15 @@ export const guess = async (
   { size }: Pick<Order, "size">,
   count: number,
   read: Read,
+  signal: AbortSignal,
 ): Promise<Guess> => {
   const tried = sample(count)
   const surveys: Counts[] = []
-  await each(tried, read, (picture) => surveys.push(survey(picture)))
+  await each(tried, read, signal, (picture) => surveys.push(survey(picture)))
   const colors = choose(surveys)
   const plain = animate({ ...size, colors, mixed: false })
   const mixed = animate({ ...size, colors, mixed: true })
-  await each(tried, read, (picture) => {
+  await each(tried, read, signal, (picture) => {
     plain.add(picture, 0)
     mixed.add(picture, 0)
   })

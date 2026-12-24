@@ -68,16 +68,16 @@ serve({
       bitmap.close()
     }
   },
-  guess: async ({ files, ...look }) => {
+  guess: async ({ files, ...look }, _, signal) => {
     try {
-      return await guess(look, files.length, reader(files, look))
+      return await guess(look, files.length, reader(files, look), signal)
     } catch (error) {
       return { failed: reasonOf(error) }
     }
   },
-  make: async ({ files, ...order }, report) => {
+  make: async ({ files, ...order }, report, signal) => {
     try {
-      return await make(order, reader(files, order), report)
+      return await make(order, reader(files, order), report, signal)
     } catch (error) {
       return { failed: reasonOf(error) }
     }

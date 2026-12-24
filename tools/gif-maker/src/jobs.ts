@@ -40,6 +40,14 @@ export type Made = { gif: Blob; still: Blob }
 
 export type Jobs = {
   look: (file: File) => Promise<Looked | { problem: Refused }>
-  guess: (order: Look & { files: File[] }) => Promise<Guess | { failed: Failure }>
-  make: (order: Order, report: (share: number) => void) => Promise<Made | { failed: Failure }>
+  guess: (
+    order: Look & { files: File[] },
+    report: (share: number) => void,
+    signal: AbortSignal,
+  ) => Promise<Guess | { failed: Failure }>
+  make: (
+    order: Order,
+    report: (share: number) => void,
+    signal: AbortSignal,
+  ) => Promise<Made | { failed: Failure }>
 }

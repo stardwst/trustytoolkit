@@ -59,6 +59,8 @@ export const GifMaker = ({ locale, messages }: Props) => {
   const lack = plan && "lack" in plan ? plan.lack : undefined
   const effects = effectsOf(state)
   const client = useRef<Client<Jobs>>(null)
+  /** Ends the making of the GIF. */
+  const making = useRef<AbortController>(null)
   const status = useId()
   const createButton = useRef<HTMLButtonElement>(null)
   const stopButton = useRef<HTMLButtonElement>(null)
@@ -90,7 +92,7 @@ export const GifMaker = ({ locale, messages }: Props) => {
 
   /** For everything that makes the GIF outdated, or the one that is being made. */
   const change = (action: Action) => {
-    if (working) work().stop()
+    making.current?.abort()
     dispatch(action)
   }
 
@@ -130,15 +132,18 @@ export const GifMaker = ({ locale, messages }: Props) => {
   const make = async () => {
     if (order === undefined || working) return
     dispatch({ type: "started" })
+    const control = new AbortController()
+    making.current = control
+    const report = (share: number) =>
+      dispatch({ type: "went", outcome: { step: "working", share } })
     const went = await work()
-      .run("make", order, (share) =>
-        dispatch({ type: "went", outcome: { step: "working", share } }),
-      )
+      .run("make", order, report, control.signal)
       .then(outcomeOf)
       .catch((error: unknown): Outcome => ({
         step: "failed",
         reason: error instanceof Unloaded ? "load" : "device",
       }))
+    if (control.signal.aborted) return
     // What ran out of memory can't be used again, so the next try gets a new worker.
     if (went.step === "failed") work().stop()
     dispatch({ type: "went", outcome: went })

@@ -29,23 +29,23 @@ export const useGuess = (
   const [known, setKnown] = useState<Known>()
   const key = order && keyOf(order)
 
-  const find = useEffectEvent(async (wanted: string, isCurrent: () => boolean) => {
+  const find = useEffectEvent(async (wanted: string, signal: AbortSignal) => {
     if (order === undefined || known?.key === wanted) return
     const { files, size, fitting, background } = order
     const answer = await work()
-      .run("guess", { files, size, fitting, background })
+      .run("guess", { files, size, fitting, background }, undefined, signal)
       // It is only a guess. If something is wrong, making the GIF will say so.
       .catch(() => undefined)
-    if (!isCurrent()) return
+    if (signal.aborted) return
     setKnown({ key: wanted, guess: answer && "plain" in answer ? answer : undefined })
   })
 
   useEffect(() => {
     if (key === undefined || paused) return
-    let current = true
-    const timer = setTimeout(() => void find(key, () => current), rest)
+    const control = new AbortController()
+    const timer = setTimeout(() => void find(key, control.signal), rest)
     return () => {
-      current = false
+      control.abort()
       clearTimeout(timer)
     }
   }, [key, paused])
