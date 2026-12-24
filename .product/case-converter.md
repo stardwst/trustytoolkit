@@ -14,7 +14,7 @@ People type or paste a text, choose a case, and the result follows at once. **Co
 
 ### The Cases
 
-- **UPPERCASE** and **lowercase** change every letter, but for links and names of files.
+- **UPPERCASE** and **lowercase** change every letter, also in links and addresses, as people who pick them expect that.
 - **Sentence case** puts a capital at the start of each sentence and line. A sentence ends with `.`, `!`, `?` or `…` and a
   space, but not after a short form, a single letter or a title, as in `e.g.`, `U.S.`, `J. Smith` or `Dr.` The English `I`
   stays a capital.
@@ -37,10 +37,9 @@ In sentence, title and capitalized case:
 - Roman numerals in capitals stay, and `part ii` becomes `Part II` in titles. `VI`, `XI` and `XX` typed with Caps Lock become `Vi`,
   `Xi` and `Xx`, as they are words and names too.
 
-Links, e-mail addresses, handles, paths, and names of sites and files stay as typed in every case but the three for code, as a capital
-can break them. Without `https://` or `www.`, that is a name with a dot inside and a slash after it, or one with small
-letters behind its last dot and at least two characters before it: `example.de/Weg`, `node.js`, `README.md`. There is no list of
-endings.
+In those and in alternating case, links, e-mail addresses, handles, paths, and names of sites and files stay as typed, as a capital
+can break them. Without `https://` or `www.`, that is a name with a dot inside and a slash after it, or one with small letters
+behind its last dot and at least two characters before it: `example.de/Weg`, `node.js`, `README.md`. There is no list of endings.
 
 ### Languages
 
@@ -58,7 +57,7 @@ The text never leaves the device, what the page asks the server for is the same 
 ## Limits
 
 - Sentence case can't tell names. `Anna lives in Paris` keeps only the first capital. The page says so.
-- A sentence without a space after its period looks like the name of a file: in `the end.start again`, `end.start` stays as it is.
+- A sentence without a space after its period looks like the name of a file: in `the end.start again`, `end.start` stays as it is where addresses do.
   The page names what it left alone for that reason, and what to do.
 - Georgian stays as it is in capitals. Unicode has them, but people hardly write them and many fonts lack them. The page
   says so.

@@ -133,29 +133,39 @@ describe("convert", () => {
     })
   })
 
-  it.each(cases.slice(0, 6))("leaves links, addresses and names of files alone in %s", (to) => {
-    for (const text of [
-      "https://Example.com/A?b=C",
-      "www.Example.com/Menu",
-      "Me@example.com",
-      "@Handle",
-      "example.de",
-      "example.de/Weg/zuM",
-      "node.js",
-      "App.spec.tsx",
-      "../Docs/readMe",
-    ])
-      expect(made(to, `(${text}).`)).toBe(`(${text}).`)
-  })
+  it.each(["sentence", "title", "each", "alternating"] as const)(
+    "leaves links, addresses and names of files alone in %s",
+    (to) => {
+      for (const text of [
+        "https://Example.com/A?b=C",
+        "www.Example.com/Menu",
+        "Me@example.com",
+        "@Handle",
+        "example.de",
+        "example.de/Weg/zuM",
+        "node.js",
+        "App.spec.tsx",
+        "../Docs/readMe",
+      ])
+        expect(made(to, `(${text}).`)).toBe(`(${text}).`)
+    },
+  )
 
   it.each(["p.ex. ça", "κ.λπ. ναι", "e.g. this", "st.john's", "10.5km", "wait...what"])(
     "doesn't take %j for an address",
-    (text) => expect(made("upper", text)).toBe(text.toLocaleUpperCase("el")),
+    (text) => expect(guessedIn({ text, to: "title", language: "other" })).toEqual([]),
   )
+
+  it("changes every letter of them in capitals and in small letters", () => {
+    const text = "See https://Example.com/A, Me@b.de and Node.js"
+    expect(made("upper", text)).toBe("SEE HTTPS://EXAMPLE.COM/A, ME@B.DE AND NODE.JS")
+    expect(made("lower", text)).toBe("see https://example.com/a, me@b.de and node.js")
+  })
 
   it("tells the names that it guessed, as a missing space looks the same", () => {
     const text = "the end.start of node.js, node.js at https://a.de/b, me@b.de and ~/a.txt"
-    expect(guessedIn({ text, to: "upper", language: "other" })).toEqual(["end.start", "node.js"])
+    expect(guessedIn({ text, to: "title", language: "other" })).toEqual(["end.start", "node.js"])
+    expect(guessedIn({ text, to: "upper", language: "other" })).toEqual([])
     expect(guessedIn({ text, to: "snake", language: "other" })).toEqual([])
   })
 

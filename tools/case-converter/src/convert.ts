@@ -76,7 +76,7 @@ const addressesIn = (line: string): Piece[] =>
  */
 export const guessedIn = ({ text, to }: Input): string[] => {
   const found = new Set<string>()
-  if (isForCode(to)) return []
+  if (to === "upper" || to === "lower" || isForCode(to)) return []
   for (const { 0: match } of text.matchAll(address)) {
     const own = withoutSigns(match)
     if (own.length < 60 && !/:\/\/|@|www\.|^[^\p{L}\p{N}]*(?:~|\.\.?|\p{L}:)[/\\]/u.test(own))
@@ -246,8 +246,8 @@ const partsOf = (line: string): string[] =>
     .map((part) => lower(part, "other"))
 
 const byLine: Record<Case, (line: string, language: Language) => string> = {
-  upper: (line, language) => around(line, (text) => upper(text, language)),
-  lower: (line, language) => around(line, (text) => lower(text, language)),
+  upper,
+  lower,
   sentence,
   title,
   each,
