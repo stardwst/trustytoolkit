@@ -8,7 +8,7 @@ import { pixelsOf } from "@trustytoolkit/image/pixels"
 import { scale } from "@trustytoolkit/image/scale"
 
 import { compress, type Compressed, type Goal } from "./compress.ts"
-import { isPackable } from "./packable.ts"
+import { isAgreed, isPackable } from "./packable.ts"
 
 serve(async (file: File, goal: Goal): Promise<Compressed> => {
   const source = await reopen(file)
@@ -22,6 +22,7 @@ serve(async (file: File, goal: Goal): Promise<Compressed> => {
     original: original ?? bytes,
     sideways: isSideways(bytes, kind.format),
     damaged: original === undefined,
+    unclear: kind.format === "png" && original !== undefined && !isAgreed(original),
   }
   const result = await compress(input, goal, {
     encode,

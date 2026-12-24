@@ -36,6 +36,19 @@ describe("compress", () => {
     expect(sizes).toEqual([8500, 7500, 5500])
   })
 
+  context("when browsers don't agree on what is see-through in a PNG", () => {
+    it("only packs it, and loses colors only for a limit", async () => {
+      const unclear = { ...image(graphic, 20_000), unclear: true }
+      for (const strength of ["light", "balanced", "strong"] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await compress(unclear, { strength }, tools(0.9))
+        expect(result).toMatchObject({ kept: true, blob: { size: 18_000 } })
+      }
+      const { kept } = await compress(unclear, { limit: 6000 }, tools(0.9))
+      expect(kept).toBe(false)
+    })
+  })
+
   context("when a lower quality makes a tiny file larger", () => {
     it("never lets a stronger setting give a larger file", async () => {
       const contrary: Tools = {

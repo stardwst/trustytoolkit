@@ -58,6 +58,8 @@ private photos, limit how many they can do, or give little control over what is 
   fails, and the page says why.
 - A few PNGs say something about their colors or what is see-through that browsers don't agree on.
   Packing them more tightly would change the picture in one of them, so they aren't packed.
+  If it is about what is see-through, they don't lose colors either at any of the three strengths, as
+  that would fix for everybody what this browser shows. Only a size limit that they don't fit does that.
 
 ### Privacy
 

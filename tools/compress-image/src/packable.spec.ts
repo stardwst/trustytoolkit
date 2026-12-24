@@ -2,7 +2,7 @@ import { join, two } from "@trustytoolkit/image/clean/bytes"
 import * as make from "@trustytoolkit/image/clean/fixtures"
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { isPackable } from "./packable.ts"
+import { isAgreed, isPackable } from "./packable.ts"
 
 const { pngChunk } = make
 
@@ -15,6 +15,24 @@ const png = (depth: number, type: number, ...chunks: Uint8Array[]): Uint8Array =
   )
 const seeThrough = (...values: number[]) => pngChunk("tRNS", ...values.map(two))
 const list = pngChunk("PLTE", new Uint8Array(12))
+
+describe("what is see-through in a PNG", () => {
+  it("is the same in every browser if it is right, or has 16 bits", () => {
+    expect(isAgreed(png(8, 6))).toBe(true)
+    expect(isAgreed(png(1, 0, seeThrough(1)))).toBe(true)
+    expect(isAgreed(png(8, 2, seeThrough(8, 0x0110, 128)))).toBe(true)
+    expect(isAgreed(png(16, 0, seeThrough(0x2550)))).toBe(true)
+    expect(isAgreed(png(2, 3, list, pngChunk("tRNS", new Uint8Array(4))))).toBe(true)
+  })
+
+  it("isn't if a gray has unused bits, or if there is too much or two", () => {
+    expect(isAgreed(png(1, 0, seeThrough(0xff)))).toBe(false)
+    expect(isAgreed(png(4, 0, seeThrough(0x3725)))).toBe(false)
+    expect(isAgreed(png(8, 2, seeThrough(8, 16, 128, 0)))).toBe(false)
+    expect(isAgreed(png(2, 3, list, pngChunk("tRNS", new Uint8Array(5))))).toBe(false)
+    expect(isAgreed(png(8, 2, seeThrough(8, 16, 128), seeThrough(8, 16, 128)))).toBe(false)
+  })
+})
 
 describe("a PNG that says something about its colors", () => {
   it("can be packed if that is as usual", () => {

@@ -22,6 +22,7 @@ import { rebuild } from "./rebuild.ts"
  * - JPG and PNG, EXIF that is wrong or there twice: the way up in each browser.
  * - JPG, more pixels to the inch in the EXIF: the size that it is shown at.
  * - JPG, a color profile in parts that are miscounted: which browsers find it.
+ * - JPG and PNG, the resolution for printing, which no browser reads: the closest of the usual ones.
  * - WebP, a color profile: whether it is in front of the pixels.
  * - Color profile, its length, version, mark, use, white and kind: whether each is wrong.
  * - Color profile, the parts that some browser reads. Of others, only that one can't be read.

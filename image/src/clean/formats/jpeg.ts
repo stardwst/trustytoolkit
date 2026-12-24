@@ -155,10 +155,11 @@ const isMark = ({ marker, data }: Segment, mark: Mark): boolean =>
 const jfifOf = (data: Uint8Array): { data: Uint8Array; resolution: boolean; same: boolean } => {
   const [major = 1, minor = 1, unit = 0, ...numbers] = data.subarray(5, 12)
   const [across = 0, down = 0] = [0, 2].map(
-    (at) => (((numbers[at] ?? 0) << 8) | (numbers[at + 1] ?? 0)) * (unit === 2 ? 2.54 : 1),
+    (at) => ((numbers[at] ?? 0) << 8) | (numbers[at + 1] ?? 0),
   )
   // Without a unit, it only says whether pixels are square.
-  const found = unit === 1 || unit === 2 ? usualResolution(across, down) : undefined
+  const found =
+    unit === 1 || unit === 2 ? usualResolution(across, down, unit === 2 ? 2.54 : 1) : undefined
   const about = found
     ? join(Uint8Array.of(1), two(found.value), two(found.value))
     : Uint8Array.of(0, 0, 1, 0, 1)

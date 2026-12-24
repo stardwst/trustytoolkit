@@ -20,10 +20,18 @@ const closest = (value: number): number =>
  * The usual resolution that is closest to this one. Browsers don't read it, and programs only take a
  * size for printing from it, so an unusual number says more about a file than about its picture.
  * `undefined` if it says nothing, or if pixels aren't square.
+ *
+ * @param inch How long an inch is in the unit that the pixels are counted by.
  */
-export const usualResolution = (across: number, down: number): Resolution | undefined => {
-  if (![across, down].every((value) => value > 0 && value <= most)) return undefined
-  const value = closest(across)
-  if (closest(down) !== value) return undefined
-  return { value, same: [across, down].every((one) => Math.abs(one / value - 1) < 0.02) }
+export const usualResolution = (
+  across: number,
+  down: number,
+  inch: number,
+): Resolution | undefined => {
+  const both = [across, down]
+  if (!both.every((value) => value > 0 && value * inch <= most)) return undefined
+  const value = closest(across * inch)
+  if (closest(down * inch) !== value) return undefined
+  // A file has whole numbers, which can be rounded up or down.
+  return { value, same: both.every((one) => Math.abs(one - value / inch) < 1) }
 }

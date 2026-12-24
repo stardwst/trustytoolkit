@@ -21,3 +21,24 @@ export const isPackable = (bytes: Uint8Array): boolean => {
   const isUsual = data.every((byte, index) => byte < (index % 2 === 0 ? 1 : 2 ** depth))
   return depth < 16 && isUsual && data.length === (type === 0 ? 2 : 6)
 }
+
+/**
+ * Whether every browser sees the same parts of a PNG as see-through. If not, losing colors would write
+ * down what this one shows, and the picture would look different in the others.
+ */
+export const isAgreed = (bytes: Uint8Array): boolean => {
+  const chunks = [...pngChunks(bytes)]
+  const [depth = 0, type = 0] = chunks[0]?.data.subarray(8, 10) ?? []
+  const [seeThrough, ...others] = chunks.filter(({ name }) => name === "tRNS")
+  if (seeThrough === undefined) return true
+  if (others.length > 0) return false
+  const { data } = seeThrough
+  if (type === 3) {
+    const colors = chunks.find(({ name }) => name === "PLTE")?.data.length ?? 0
+    return data.length <= colors / 3
+  }
+  // Chromium minds unused bits of a gray, and the others pass over them.
+  const isExact =
+    type !== 0 || depth >= 8 || data.every((byte, index) => byte < (index === 0 ? 1 : 2 ** depth))
+  return isExact && data.length === (type === 0 ? 2 : 6)
+}

@@ -195,6 +195,7 @@ const intent: Rule = ([value = 0]) => Uint8Array.of(Math.min(value, 4))
 /** Whether this is for a screen that is brighter than usual, which needs to know how bright. */
 const isBright = (code: Uint8Array | undefined): boolean => code?.[1] === 16 || code?.[1] === 18
 
+/** In meters. */
 const inch = 0.0254
 
 const resolutionOf = (data: Uint8Array | undefined): Resolution | undefined => {
@@ -202,7 +203,7 @@ const resolutionOf = (data: Uint8Array | undefined): Resolution | undefined => {
   const view = viewOf(data)
   // Without a unit, all it can say is that pixels aren't square.
   if (view.getUint8(8) !== 1) return undefined
-  return usualResolution(view.getUint32(0) * inch, view.getUint32(4) * inch)
+  return usualResolution(view.getUint32(0), view.getUint32(4), inch)
 }
 
 type Written = { name: string; content: Uint8Array }

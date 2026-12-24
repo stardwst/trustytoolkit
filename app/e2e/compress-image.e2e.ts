@@ -269,6 +269,18 @@ describe("Compress Image", () => {
       }
       expect(packed).toBeGreaterThan(0)
     })
+
+    it("doesn't settle it for the others when it loses colors", async ({ page }) => {
+      const found = oddPngs.find(([what]) => what === "a see-through ff in gray with 1 bits")
+      const buffer = Buffer.from(found?.[1] ?? [])
+      await add(page, { name: "a.png", mimeType: "image/png", buffer })
+      await page.getByText("Strong", { exact: true }).click()
+      await button(page, "Compress images").click()
+      const result = await download(page)
+      const at = result.buffer.indexOf("tRNS")
+      expect(result.buffer.readUInt8(25)).toBe(0)
+      expect([...result.buffer.subarray(at + 4, at + 6)].some((byte) => byte > 1)).toBe(true)
+    })
   })
 
   context("when a codec can't be fetched", () => {

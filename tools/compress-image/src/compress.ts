@@ -35,6 +35,8 @@ export type Image = {
   sideways?: boolean
   /** Whether metadata couldn't be taken out, so that the original can't be handed back. */
   damaged?: boolean
+  /** Whether other browsers see other parts of a PNG as see-through, so that it can't lose colors. */
+  unclear?: boolean
 }
 
 /** Below this the loss in quality isn't worth it: the new file has to be 5% smaller at least. */
@@ -89,7 +91,9 @@ const squeezePng = async (image: Image, strength: Strength, tools: Tools): Promi
   const lists = { light: [], balanced: [colors.balanced], strong: [colors.balanced, colors.strong] }
   const reduced = smallest(
     await Promise.all(
-      lists[strength].map((list) => encode(pixels, { format: "png", colors: list })),
+      (image.unclear && !anew ? [] : lists[strength]).map((list) =>
+        encode(pixels, { format: "png", colors: list }),
+      ),
     ),
   )
   return reduced && reduced.length < exact.length * worthwhile
