@@ -94,11 +94,15 @@ describe("Merge PDF", () => {
       await expect(button(page, "Merge PDFs")).toBeDisabled()
       await expect(page.getByText("Add at least two files")).toBeVisible()
       await add(page, await pdf("b.pdf", 102))
+      // Playwright picks by script. React draws that later than what a person picks, and until then
+      // the next file would take the place of this one.
+      await expect(button(page, "Remove b.pdf")).toBeVisible()
       await add(page, await pdf("c.pdf", 103))
       await button(page, "Move c.pdf up").click()
       await button(page, "Move c.pdf up").press("Enter")
       await button(page, "Remove b.pdf").click()
       await add(page, await pdf("d.pdf", 104))
+      await expect(button(page, "Remove d.pdf")).toBeVisible()
       await expectAccessible()
 
       await button(page, "Merge PDFs").click()

@@ -20,6 +20,7 @@ import {
   turnedWebp,
   type Upload,
 } from "./images.ts"
+import { settled } from "./pointer.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
@@ -40,18 +41,6 @@ const open = async (page: Page, file: Upload) => {
   await expect(page.getByRole("img", { name: `The image ${file.name}` })).toBeVisible()
   await expect(frame(page)).toBeVisible()
 }
-
-/** Resolves once the page shows what the last move of a pointer did. It does so in a task of its own. */
-const settled = (page: Page) =>
-  page.evaluate(async () => {
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    const { port1, port2 } = new MessageChannel()
-    await new Promise((resolve) => {
-      port1.addEventListener("message", resolve)
-      port1.start()
-      port2.postMessage(undefined)
-    })
-  })
 
 /** Drags as far as asked, but not out of the window. */
 const drag = async (page: Page, handle: Locator, x: number, y: number) => {
