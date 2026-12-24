@@ -3,7 +3,7 @@ import { deep, glyph, wide, type Point } from "./glyphs.ts"
 
 export type Bar = { x: number; y: number; width: number; height: number }
 
-/** A barcode with its light edges, in modules. Bars lie on whole ones. Strokes are the text under it. */
+/** A barcode with its light edges, in modules. Bars lie on whole ones, or on halves in an ITF-14. Strokes are the text under it. */
 export type Drawing = {
   width: number
   height: number
@@ -65,8 +65,11 @@ const isLong = (type: Type, at: number, length: number): boolean => {
   return at < side || at >= length - side || Math.abs(at - (length - 1) / 2) <= 2
 }
 
-const runs = (modules: string): { at: number; length: number }[] =>
-  Array.from(modules.matchAll(/1+/g), ({ 0: run, index }) => ({ at: index, length: run.length }))
+const runs = (modules: string, signs: number): { at: number; length: number }[] =>
+  Array.from(modules.matchAll(/1+/g), ({ 0: run, index }) => ({
+    at: index / signs,
+    length: run.length / signs,
+  }))
 
 const write = (text: string, x: number, y: number, share = 1): Point[][] =>
   Array.from(text).flatMap((letter, index) => {
@@ -87,13 +90,14 @@ const framed = ({ width, height }: Pick<Bar, "width" | "height">): Bar[] => [
 
 export const layOut = ({ type, text, modules }: Barcode, labelled: boolean): Drawing => {
   const [left, right] = kinds[type].quiet
-  const { length } = modules
+  const { signs } = kinds[type]
+  const length = modules.length / signs
   const border = type === "itf14" ? frame : 0
   const start = left + border
   const width = start + length + right + border
   const top = edge + border
   const high = Math.max(heights[type], Math.ceil(length * 0.15))
-  const bars = runs(modules).map(({ at, length: run }) => ({
+  const bars = runs(modules, signs).map(({ at, length: run }) => ({
     x: start + at,
     y: top,
     width: run,

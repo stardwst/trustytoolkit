@@ -1,5 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
 import { useSettled } from "@trustytoolkit/design-system/timing"
@@ -7,7 +8,7 @@ import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { directionOf } from "@trustytoolkit/utils/direction"
-import { format } from "@trustytoolkit/utils/i18n"
+import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { useDeferredValue, useMemo, useState } from "react"
 
@@ -168,6 +169,14 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           </Button>
         </Actions>
         <Status>{problem && messages[problem]}</Status>
+        <p className="text-center text-muted">
+          <LinkedText
+            message={messages.barcode}
+            values={{}}
+            href={localePath(locale, "barcode-generator")}
+            newTab={messages.newTab}
+          />
+        </p>
       </Workspace>
     </LocaleProvider>
   )

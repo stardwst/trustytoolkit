@@ -25,12 +25,26 @@ const drawingOf = (type: Type, labelled = true, text = samples[type]) => {
 
 describe("a drawing", () => {
   it("has the light edges that scanners need, with nothing in them but digits", () => {
-    for (const type of types.filter((each) => each !== "itf14")) {
+    // What the standards ask for, and not what the code says it has.
+    for (const [type, left, right] of [
+      ["code128", 10, 10],
+      ["ean13", 11, 7],
+      ["upca", 9, 9],
+      ["ean8", 7, 7],
+      ["code39", 10, 10],
+    ] as const) {
       const { bars, width } = drawingOf(type)
-      const [left, right] = kinds[type].quiet
       expect(Math.min(...bars.map(({ x }) => x))).toBe(left)
       expect(Math.max(...bars.map((bar) => bar.x + bar.width))).toBe(width - right)
     }
+  })
+
+  it("has a frame around an ITF-14, as far from the bars as the light edges reach", () => {
+    const { bars, width } = drawingOf("itf14")
+    const [first, ...rest] = bars.filter(({ height }) => height === 65)
+    expect(first?.x).toBe(5 + 10)
+    expect(rest.at(-1)).toMatchObject({ x: width - 5 - 10 - 1, width: 1 })
+    expect(bars.filter((bar) => bar.width === width)).toHaveLength(2)
   })
 
   it("keeps the text under the bars, inside the picture and off them", () => {
@@ -87,9 +101,44 @@ describe("a PNG", () => {
   })
 })
 
+describe("an ITF-14", () => {
+  it("has whole pixels in each size, though its wide bars are 2.5 modules", () => {
+    for (const scale of [2, 4, 8]) {
+      const { data, width } = draw(drawingOf("itf14"), scale)
+      const row = Array.from(data.subarray(width * scale * 30, width * (scale * 30 + 1)), (shade) =>
+        shade === 0 ? "1" : "0",
+      ).join("")
+      const runs = row.match(/1+|0+/g)?.map((run) => run.length)
+      expect(row).toHaveLength(150.5 * scale)
+      // Without the frame and the light edges.
+      expect(new Set(runs?.slice(2, -2))).toEqual(new Set([scale, scale * 2.5]))
+    }
+  })
+})
+
 describe("an SVG", () => {
-  it("is as wide as it should be printed", () => {
-    expect(toSvg(drawingOf("ean13"), 0.33)).toContain('width="37.29mm"')
+  it("is as large as it should be printed", () => {
+    // Millimeters: the whole width, and the least height of the bars. GS1 has 22.85 for shops, 18.23 for an
+    // EAN-8 and 31.75 for boxes, and Code 128 and Code 39 should have at least 15% of their width.
+    for (const [type, across, high] of [
+      ["code128", 50.82, 15],
+      ["ean13", 37.29, 22.85],
+      ["upca", 37.29, 22.85],
+      ["ean8", 26.73, 18.23],
+      ["code39", 43.23, 15],
+      ["itf14", 74.5, 31.75],
+    ] as const) {
+      const drawing = drawingOf(type)
+      const svg = toSvg(drawing, kinds[type].module.usual)
+      expect(Number(/ width="([\d.]+)mm"/.exec(svg)?.[1]), type).toBeCloseTo(across, 1)
+      expect(Number(/viewBox="0 0 ([\d.]+)/.exec(svg)?.[1]), type).toBe(drawing.width)
+      const least = Math.min(
+        ...drawing.bars.filter((bar) => bar.x > 5 && bar.width < 5).map((bar) => bar.height),
+      )
+      const tall = (least * across) / drawing.width
+      expect(tall, type).toBeGreaterThanOrEqual(high)
+      expect(tall, type).toBeLessThan(high + 2)
+    }
   })
 
   context("without the text", () => {

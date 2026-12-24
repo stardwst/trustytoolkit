@@ -56,6 +56,41 @@ describe("a barcode", () => {
   })
 })
 
+describe("the bars", () => {
+  it("are those that other generators draw", () => {
+    // Widths of the bars and gaps in turn, on which JsBarcode and BWIPP agree. Those of an ITF-14 are in
+    // halves of a module. Both agree on which are wide, and 5 halves is what GS1 aims for.
+    const known: [Type, string, string][] = [
+      ["ean13", "4006381333931", "11132111123111414113121122211111141114111411311214112221111"],
+      ["ean13", "9780201379624", "11113123121112321221123222111111141113123112111421221132111"],
+      ["upca", "036000291452", "11132111411111432113211321111111212231122221113212312122111"],
+      ["ean8", "96385074", "1113112111414111213111111231321113121132111"],
+      [
+        "code39",
+        "-. $/+%",
+        "13113131111311113131331111311113311131111313131111131311131113111313111113131311131131311",
+      ],
+      [
+        "code128",
+        "Wikipedia",
+        "2112143113211421122412111421121112421122141412211421121211244212112331112",
+      ],
+      ["code128", "AB12345678", "2112141113231311231131411122321311233311212411123121132331112"],
+      [
+        "itf14",
+        "15400141288763",
+        "22225522252252222255255225225252252522522255255222255252222255252555522222522",
+      ],
+    ]
+    for (const [type, text, widths] of known) {
+      const drawn = made(text, type)
+        .modules.match(/1+|0+/g)
+        ?.map((run) => run.length)
+      expect(drawn?.join(""), `${type} ${text}`).toBe(widths)
+    }
+  })
+})
+
 describe("Code 128", () => {
   it("writes digits in pairs where that is shorter", () => {
     // Start, 6 values and the checksum, where letters alone would take 11.
@@ -83,12 +118,28 @@ describe("the check digit", () => {
 
 describe("a text that can't be a barcode", () => {
   it("is refused, with what is wrong", () => {
-    expect(encode("Żółw", "code128")).toEqual({ problem: "letters", letters: "Ż ó ł" })
-    expect(encode("59O1", "ean13")).toEqual({ problem: "letters", letters: "O" })
-    expect(encode("A_B", "code39")).toEqual({ problem: "letters", letters: "_" })
+    expect(encode("Żółw", "code128")).toEqual({ problem: "letters", letters: ["Ż", "ó", "ł"] })
+    expect(encode("59O1", "ean13")).toEqual({ problem: "letters", letters: ["O"] })
+    expect(encode("A_B", "code39")).toEqual({ problem: "letters", letters: ["_"] })
     expect(encode("a".repeat(81), "code128")).toEqual({ problem: "long", used: 81, most: 80 })
     expect(encode("12345678901234", "ean13")).toEqual({ problem: "long", used: 14, most: 13 })
     expect(encode("5901", "ean13")).toEqual({ problem: "short", used: 4, least: 12 })
+  })
+
+  it("is told from a table's cells, and from a book's number with the small one beside it", () => {
+    expect(encode("A1\tA2", "code128")).toEqual({ problem: "tab" })
+    expect(encode("978020137962451299", "ean13")).toEqual({ problem: "extra", digits: 5 })
+    expect(encode("977123456700304", "ean13")).toEqual({ problem: "extra", digits: 2 })
+    expect(encode("03600029145212", "upca")).toEqual({ problem: "extra", digits: 2 })
+    expect(encode("15400141288763", "upca")).toEqual({ problem: "long", used: 14, most: 12 })
+    expect(encode("978020137962351299", "ean13")).toEqual({ problem: "long", used: 18, most: 13 })
+  })
+
+  it("loses what nobody can see", () => {
+    expect(made("\u202D5901234123457\u202C", "ean13").text).toBe("5901234123457")
+    expect(made("590\u20111234\u2013123457", "ean13").text).toBe("5901234123457")
+    expect(made("Box\u00A07\u200B", "code128").text).toBe("Box 7")
+    expect(made("５９０1234123457", "ean13").text).toBe("5901234123457")
   })
 
   it("gets capitals for Code 39, which has no small letters", () => {

@@ -1,15 +1,27 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Checkbox } from "@trustytoolkit/design-system/checkbox"
-import { Field, Input } from "@trustytoolkit/design-system/field"
+import { confidential, Field, Input, literal } from "@trustytoolkit/design-system/field"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useSettled } from "@trustytoolkit/design-system/timing"
+import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
-import { format } from "@trustytoolkit/utils/i18n"
+import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 
-import { addedDigit, betterType, hasEdges, isLong, printWidth } from "./advice.ts"
+import {
+  addedDigit,
+  betterType,
+  hasEdges,
+  isGs1,
+  isLong,
+  isUnfinished,
+  printWidth,
+} from "./advice.ts"
+import { bare, visible } from "./checks.ts"
 import { encode, kinds, types, type Barcode, type Problem, type Type } from "./encode.ts"
 import { layOut, type Drawing } from "./layout.ts"
 import { toPng } from "./png.ts"
@@ -29,24 +41,26 @@ const sizeNames = Object.keys(sizes) as Size[]
 /** The same for everyone, as a name made from the text would tell what is in the code. */
 const name = "barcode"
 
+/** Some copied signs can't be seen, and then only their number tells which they are. */
+const shown = (letter: string): string =>
+  /\p{Cc}/u.test(letter)
+    ? `U+${letter.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`
+    : letter
+
 type Result = { code?: Barcode; drawing?: Drawing; problem?: Problem }
 
 const make = (typed: string, type: Type, labelled: boolean): Result => {
-  if (typed.trim() === "") return {}
+  if (visible(typed).trim() === "") return {}
   const code = encode(typed, type)
   return "problem" in code ? { problem: code } : { code, drawing: layOut(code, labelled) }
 }
 
 export const BarcodeGenerator = ({ locale, messages }: Props) => {
-  const input = useRef<HTMLInputElement>(null)
-  const [typed, setTyped] = useState("")
+  const { area, text: typed, setText: setTyped } = useTyped<HTMLInputElement>()
   const [type, setType] = useState<Type>("code128")
   const [labelled, setLabelled] = useState(true)
   const [size, setSize] = useState<Size>("medium")
   const [failure, setFailure] = useState<"unsupported" | "failed">()
-
-  // What was typed before React took over.
-  useEffect(() => setTyped(input.current?.value ?? ""), [])
 
   const { code, drawing, problem } = useMemo(
     () => make(typed, type, labelled),
@@ -63,8 +77,12 @@ export const BarcodeGenerator = ({ locale, messages }: Props) => {
       case "letters":
         return format(messages.errors.letters, {
           name: messages.names[type],
-          letters: problem.letters,
+          letters: problem.letters.map(shown).join(" "),
         })
+      case "tab":
+        return format(messages.errors.tab, { name: messages.names[type] })
+      case "extra":
+        return format(messages.errors.extra, { digits: number(problem.digits) })
       case "long":
         return format(messages.errors[isNumber ? "digits" : "long"], {
           used: number(problem.used),
@@ -85,26 +103,39 @@ export const BarcodeGenerator = ({ locale, messages }: Props) => {
 
   const about = (made: Drawing) => {
     const width = printWidth(made, type)
-    return format(messages.about, {
+    const least = format(messages.about, {
       metric: length(width, "centimeter"),
       imperial: length(Math.ceil((width / 2.54) * 10) / 10, "inch"),
     })
+    return type === "itf14" ? `${least} ${messages.board}` : least
   }
 
-  const notices = () => {
-    const added = code && addedDigit(typed, code)
+  const otherType = () => {
     const better = betterType(typed, type)
+    if (better === undefined) return false
+    if (type === "itf14" && better === "ean13") return messages.boxed
+    const values = { name: messages.names[better], count: number(bare(typed).length) }
+    if (isUnfinished(typed, type)) return format(messages.unfinished, values)
+    return format(better === "itf14" ? messages.box : messages.better, values)
+  }
+
+  const findNotices = () => {
+    const added = code && addedDigit(typed, code)
     return [
       added !== undefined && format(messages.added, { digit: added }),
-      better !== undefined &&
-        format(better === "itf14" ? messages.box : messages.better, {
-          name: messages.names[better],
-        }),
-      type === "code39" && code !== undefined && code.text !== typed && messages.capitals,
+      otherType(),
+      isGs1(typed, type) && messages.gs1,
+      type === "code39" && code !== undefined && /[a-z]/.test(typed) && messages.capitals,
       hasEdges(typed, type) && code !== undefined && messages.edges,
       drawing !== undefined && isLong(drawing, type) && messages.wide,
-    ].filter((notice) => notice !== false)
+    ].filter((notice): notice is string => typeof notice === "string")
   }
+
+  // While a person types, notices would come and go, and a screen reader would read out each.
+  const notices = findNotices()
+  const settled = useSettled(notices.join("\n")).split("\n")
+  const summary = drawing && about(drawing)
+  const spoken = useSettled(summary ?? "")
 
   const sizeLabel = (value: Size) =>
     drawing === undefined
@@ -153,23 +184,23 @@ export const BarcodeGenerator = ({ locale, messages }: Props) => {
           invalid={wrong !== undefined}
         >
           <Input
-            ref={input}
+            {...confidential}
+            {...literal}
+            ref={area}
             dir="ltr"
             inputMode={isNumber ? "numeric" : "text"}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
             onChange={({ target }) => setTyped(target.value)}
           />
         </Field>
         <Preview
           drawing={drawing}
-          label={format(messages.code, { text: code?.text ?? "" })}
+          label={format(messages.code, { name: messages.names[type], text: code?.text ?? "" })}
           empty={empty()}
+          cramped={messages.preview}
         />
-        <Status>{drawing && about(drawing)}</Status>
-        <Notices messages={notices()} />
+        {summary && <p className="text-center text-muted">{summary}</p>}
+        <output className="sr-only">{spoken}</output>
+        <Notices messages={notices.filter((notice) => settled.includes(notice))} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Select
@@ -199,6 +230,14 @@ export const BarcodeGenerator = ({ locale, messages }: Props) => {
           </Button>
         </Actions>
         <Status>{failure && messages[failure]}</Status>
+        <p className="text-center text-muted">
+          <LinkedText
+            message={messages.qr}
+            values={{}}
+            href={localePath(locale, "qr-code-generator")}
+            newTab={messages.newTab}
+          />
+        </p>
       </Workspace>
     </LocaleProvider>
   )
