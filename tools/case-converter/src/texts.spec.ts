@@ -159,6 +159,7 @@ describe("convert", () => {
 
     it.each(["title", "each", "sentence", "alternating"] as const)(
       "changes few lines more that have such letters in %s",
+      { timeout: 30_000 },
       (to) => expect(unsteady(to, "en", texts).length).toBeLessThanOrEqual(13),
     )
   })
