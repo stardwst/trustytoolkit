@@ -154,6 +154,19 @@ Use `choose` for the main action, `prompt` for its drop hint and `add` for the s
 below the list. Pass the current files, the localized summary and any validation problems from
 the tool. The component has no knowledge of file formats or what processing will follow.
 
+For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter` is an example:
+
+- Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
+- Take the text from `useTyped`, in `@trustytoolkit/design-system/typed`. It has what people type before
+  React runs, and is empty for somebody who comes back to the page.
+- Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
+  what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
+  translate it. Add `literal` for a link or code, which a phone would correct otherwise.
+- Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
+  seconds on a very long line.
+- Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
+  `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
+
 ## Processing and checks
 
 A page can only send data to this site, so that people's files stay in their browser. A tool that
