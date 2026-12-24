@@ -315,11 +315,24 @@ describe("Crop Image", () => {
     it("says that it was saved anew", async ({ page, expectAccessible }) => {
       const notice = page.getByText("The file was damaged, so the picture was saved anew")
       const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
-      await open(page, photo)
-      await crop(page)
+      const keepAll = async (file: Upload) => {
+        await open(page, file)
+        for (const [name, value] of [
+          ["From the left", "0"],
+          ["From the top", "0"],
+          ["Width", "320"],
+          ["Height", "200"],
+        ] as const) {
+          // oxlint-disable-next-line no-await-in-loop
+          await field(page, name).fill(value)
+        }
+        await field(page, "Height").press("Enter")
+        expect(await numbers(page)).toEqual([320, 200, 0, 0])
+        await crop(page)
+      }
+      await keepAll(photo)
       await expect(notice).toHaveCount(0)
-      await open(page, broken(photo))
-      await crop(page)
+      await keepAll(broken(photo))
       await expect(notice).toBeVisible()
       await expectAccessible()
     })

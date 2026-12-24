@@ -14,7 +14,7 @@ import { rebuild } from "./rebuild.ts"
  * - PNG, unused bits of a see-through gray: whether any is set.
  * - PNG, a see-through color or list that is too long: that it is, and the next one that isn't.
  * - PNG, gAMA: the number. cHRM: the numbers next to gAMA alone, and next to a profile zeros if they
- *   can't be. mDCV and cLLI: one number for the brightest spot, as cLLI.
+ *   can't be, or differ from an sRGB in between. mDCV and cLLI: one number for the brightest spot, as cLLI.
  * - PNG, colors in the list that no pixel has: how many there are.
  * - PNG, an iCCP: whether its name has 80 letters, its sum is wrong, or no browser goes by it.
  * - PNG, an sRGB that doesn't exist: that it doesn't.

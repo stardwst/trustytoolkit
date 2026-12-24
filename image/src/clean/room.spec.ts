@@ -123,8 +123,8 @@ const rooms: Room[] = [
   [
     "the order of what is said about colors",
     orders([inPng, standard, bright, mixed]).map((chunks) => before(...chunks)),
-    // Basic colors go, as no browser reads them there.
-    6,
+    // Basic colors only stay, as zeros, behind a profile that a standard follows.
+    10,
     1,
   ],
   [
@@ -262,7 +262,7 @@ const rooms: Room[] = [
         ),
       ),
     ),
-    26,
+    27,
     1,
     // Two that are read, and one that is only checked.
     3,

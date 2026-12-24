@@ -260,8 +260,10 @@ const written = (name: string, data: Uint8Array): Uint8Array | undefined => {
 /** Whether a table is for as many numbers as it should be. */
 const isFitting = (name: string, data: Uint8Array, space: string): boolean => {
   const [inputs, outputs] = data.subarray(8, 10)
-  if (name.startsWith("A2B")) return inputs === (channels[space] ?? 3) && outputs === 3
-  return inputs === 3 && (outputs === 3 || outputs === 4)
+  const own = channels[space] ?? 3
+  if (name.startsWith("A2B")) return inputs === own && outputs === 3
+  // Chromium has no use for one that ends in a single number.
+  return inputs === 3 && outputs === own && own > 1
 }
 
 /** Browsers read each table that ends in three numbers, whatever it starts with. */
@@ -490,11 +492,13 @@ const hasTwice = (tags: readonly Found[]): boolean => {
 }
 
 /** Whether browsers find nothing wrong with the start of a profile, but no colors in it. */
-export const isBlank = (profile: Uint8Array): boolean => {
+export const isBlank = (profile: Uint8Array, space: string): boolean => {
   try {
-    const own = colorTags[spaceOf(profile) === "GRAY" ? "gray" : "other"]
+    const own = colorTags[space === "GRAY" ? "gray" : "other"]
     return (
-      headerOf(profile) !== undefined && !tagsOf(profile).some(({ name }) => own.includes(name))
+      spaceOf(profile) === space &&
+      headerOf(profile) !== undefined &&
+      !tagsOf(profile).some(({ name }) => own.includes(name))
     )
   } catch {
     return false
@@ -560,9 +564,19 @@ export const plain = (profile: Uint8Array, use: Use = "read"): Plain | undefined
     const isTwice = hasTwice(tags)
     const far = { name: "desc", data: new Uint8Array(), far: true }
     const [title = far, ...others] = labels(label, isModern(profile))
-    const claim = claimOf(profile, new Map(colors.map((tag) => [tag.name, tag.data.length])))
+    const claim = claimOf(
+      profile,
+      new Map([
+        // Firefox also minds one of these that it can't reach.
+        ...checkedTags.map((tag) => [tag, 0] as const),
+        ...colors.map((tag) => [tag.name, tag.data.length] as const),
+      ]),
+    )
     // One that is wrong in two ways can count in some browsers for one, and not for the other.
-    if (claim === "nearly" && (isFar || isShort || isLong)) throw new Refusal("damaged")
+    const isBroken = isTwice || colors.some((tag) => tag.sound !== true)
+    const isCut = claim === "nearly" || claim === "short"
+    if (isCut && (isFar || isShort || isLong || isBroken)) throw new Refusal("damaged")
+    if (isShort && (isFar || isLong)) throw new Refusal("damaged")
     const first = isFar
       ? far
       : isShort

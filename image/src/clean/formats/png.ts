@@ -157,6 +157,15 @@ const canBe = (data: Uint8Array): boolean => {
   )
 }
 
+/** The white and the basic colors of the standard for screens. */
+const usual = [31_270, 32_900, 64_000, 33_000, 30_000, 60_000, 15_000, 6000]
+
+/** Whether these are the colors of that standard, or as close to them as WebKit wants them. */
+const areUsual = (data: Uint8Array): boolean =>
+  pointsOf(data)
+    .flat()
+    .every((value, index) => Math.abs(value - (usual[index] ?? 0)) <= 100)
+
 /** Colors as four numbers, which stand for a standard each. */
 const standard: Rule = ([first = 0, curve = 0, matrix, range = 0]) =>
   first <= 22 && curve <= 18 && matrix === 0 && range <= 1
@@ -229,7 +238,8 @@ const profileOf = async (
   // Browsers don't read one for another kind of numbers. But some then mind less what else there is.
   const isOther = space === "CMYK" || (space === "GRAY" && !isGray)
   const result = plain(profile, isOther ? "there" : "read")
-  if (result === undefined) return isBlank(profile) ? "blank" : undefined
+  if (result === undefined)
+    return isBlank(profile, type === 0 || type === 4 ? "GRAY" : "RGB ") ? "blank" : undefined
   const isLong = end === longestName
   const packed = await deflate(result.profile)
   return {
@@ -490,10 +500,24 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const curve = by("gAMA", same)
   const standing = by("sRGB", intent)
   const mixture = first("cHRM")?.data
-  // Basic colors only count without a standard, and next to a profile or a brightness.
+  // Basic colors only count next to a profile, or to a brightness without a standard.
   const isStandard = standing !== undefined && standing[0] !== 4
+  const isAfter = (name: string, other: string): boolean => {
+    const places = [name, other].map((each) => start.findIndex((chunk) => chunk.name === each))
+    return Math.min(...places) >= 0 && (places[0] ?? 0) > (places[1] ?? 0)
+  }
   const basics = () => {
-    if (mixture === undefined || isStandard) return undefined
+    if (mixture === undefined) return undefined
+    if (isStandard) {
+      // If they can't be, WebKit goes by a brightness in front of them, and not by the standard.
+      const isBetween = curve && isAfter("cHRM", "gAMA") && isAfter("sRGB", "cHRM")
+      if (isBetween && !canBe(mixture)) return new Uint8Array(32)
+      // WebKit goes by the standard if that comes first. Behind a profile, it compares it with the
+      // colors that follow, and passes over the profile if they are others.
+      if (!profile || !isAfter("sRGB", "iCCP")) return undefined
+      const isOther = isAfter("cHRM", "sRGB") && !areUsual(mixture)
+      return isOther || !canBe(mixture) ? new Uint8Array(32) : undefined
+    }
     if (profile?.sure) return canBe(mixture) ? undefined : new Uint8Array(32)
     return curve || profile ? primaries(mixture, header, 0) : undefined
   }

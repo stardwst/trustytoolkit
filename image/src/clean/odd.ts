@@ -366,6 +366,25 @@ export const oddCompany: Odd[] = [
     png(colors, [inPng, intent(1), mixture(...wide)]),
   ],
   [
+    "a standard and colors of a token behind it",
+    png(colors, [inPng, intent(1), pngChunk("cHRM", latin(token.repeat(2)))]),
+    png(colors, [inPng, intent(1), mixture(0, 0, 0, 0, 0, 0, 0, 0)]),
+  ],
+  [
+    "a standard and its own colors behind it, nearly",
+    png(colors, [
+      inPng,
+      intent(1),
+      mixture(...white, 64_090, 33_000, 30_000, 60_000, 15_000, 6000),
+    ]),
+    png(colors, [inPng, intent(1)]),
+  ],
+  [
+    "a brightness, colors that can't be and a standard in front of it",
+    png(colors, [brightness(100_000), pngChunk("cHRM", latin(token.repeat(2))), intent(1), inPng]),
+    png(colors, [brightness(100_000), mixture(0, 0, 0, 0, 0, 0, 0, 0), intent(1), inPng]),
+  ],
+  [
     "a brightness in front of it",
     png(colors, [brightness(100_000), inPng]),
     png(colors, [brightness(100_000), inPng]),

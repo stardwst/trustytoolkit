@@ -69,27 +69,27 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   keeps every browser's look. Browsers don't agree on values that are wrong or in the wrong place: one
   goes by them, and another passes over them. This is what stays of each:
 
-  | Value                                                                              | What stays                                                                                                   |
-  | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-  | Unused bits next to the see-through color of a gray PNG                            | Whether any is set                                                                                           |
-  | A see-through color or list in a PNG that is too long                              | That it is, and the next one that isn't                                                                      |
-  | The brightness (gamma) of a PNG                                                    | The number. If it is zero, the next one too                                                                  |
-  | The basic colors of a PNG                                                          | The numbers next to a brightness alone. Next to a profile, only that they can't be, if so. Otherwise nothing |
-  | How bright an HDR PNG gets, and the screen that it was made on                     | One number for the brightest spot                                                                            |
-  | Colors in the list of a PNG that no pixel has                                      | That there are so many, in black                                                                             |
-  | The name of a PNG's color profile, and the sum behind it                           | That the name has 80 letters, or that the sum is wrong, as some browsers mind that                           |
-  | A color profile in a PNG that no browser goes by                                   | That there is one, if it changes how WebKit takes the brightness                                             |
-  | A color profile for another kind of numbers than the picture has                   | That there is one, if some browser minds, with the colors of a common screen                                 |
-  | A standard for colors in a PNG that doesn't exist                                  | That it doesn't                                                                                              |
-  | The order of what a PNG says about its colors                                      | The order of its profile, standard, brightness and basic colors, and what is in front of the list of colors  |
-  | EXIF in a JPG or PNG that is wrong, there twice, or behind other data              | Which way up each browser shows the photo                                                                    |
-  | More pixels to the inch in the EXIF of a JPG                                       | The size that it is shown at, if browsers go by it                                                           |
-  | A color profile in a JPG that is there twice, or in parts that are miscounted      | Which browsers find it                                                                                       |
-  | A color profile in a WebP                                                          | Whether it is in front of the pixels                                                                         |
-  | Wrong values at the start of a color profile                                       | That the length, version, mark, use, white, or kind is wrong                                                 |
-  | A part of a color profile that can't be read, has a wrong size, or is out of reach | That it can't be read, and whether the size is too small or too big                                          |
-  | A part of a color profile that is there twice                                      | That one is                                                                                                  |
-  | A table of a color profile for more or fewer numbers than a color has              | For how many it is, if browsers don't read it                                                                |
+  | Value                                                                              | What stays                                                                                                                                  |
+  | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Unused bits next to the see-through color of a gray PNG                            | Whether any is set                                                                                                                          |
+  | A see-through color or list in a PNG that is too long                              | That it is, and the next one that isn't                                                                                                     |
+  | The brightness (gamma) of a PNG                                                    | The number. If it is zero, the next one too                                                                                                 |
+  | The basic colors of a PNG                                                          | The numbers next to a brightness alone. Next to a profile, only that they can't be, or differ from a standard in between. Otherwise nothing |
+  | How bright an HDR PNG gets, and the screen that it was made on                     | One number for the brightest spot                                                                                                           |
+  | Colors in the list of a PNG that no pixel has                                      | That there are so many, in black                                                                                                            |
+  | The name of a PNG's color profile, and the sum behind it                           | That the name has 80 letters, or that the sum is wrong, as some browsers mind that                                                          |
+  | A color profile in a PNG that no browser goes by                                   | That there is one, if it changes how WebKit takes the brightness                                                                            |
+  | A color profile for another kind of numbers than the picture has                   | That there is one, if some browser minds, with the colors of a common screen                                                                |
+  | A standard for colors in a PNG that doesn't exist                                  | That it doesn't                                                                                                                             |
+  | The order of what a PNG says about its colors                                      | The order of its profile, standard, brightness and basic colors, and what is in front of the list of colors                                 |
+  | EXIF in a JPG or PNG that is wrong, there twice, or behind other data              | Which way up each browser shows the photo                                                                                                   |
+  | More pixels to the inch in the EXIF of a JPG                                       | The size that it is shown at, if browsers go by it                                                                                          |
+  | A color profile in a JPG that is there twice, or in parts that are miscounted      | Which browsers find it                                                                                                                      |
+  | A color profile in a WebP                                                          | Whether it is in front of the pixels                                                                                                        |
+  | Wrong values at the start of a color profile                                       | That the length, version, mark, use, white, or kind is wrong                                                                                |
+  | A part of a color profile that can't be read, has a wrong size, or is out of reach | That it can't be read, and whether the size is too small or too big                                                                         |
+  | A part of a color profile that is there twice                                      | That one is                                                                                                                                 |
+  | A table of a color profile for more or fewer numbers than a color has              | For how many it is, if browsers don't read it                                                                                               |
 
   What is said about colors behind the pixels of a PNG counts in no browser, so it goes. A WebP that
   sets bits without a meaning next to its see-through parts is refused, as browsers show it in

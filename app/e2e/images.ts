@@ -144,11 +144,20 @@ export const damaged = async (): Promise<Upload> => {
   return { name: "damaged.jpg", mimeType: "image/jpeg", buffer }
 }
 
-/** The same JPG with a mark behind its pixels that has no place there. Browsers still show it. */
+/** The same JPG without the last few bytes of its pixels. Browsers still show it. */
 export const broken = ({ buffer, ...file }: Upload): Upload => ({
   ...file,
-  buffer: Buffer.concat([buffer.subarray(0, -2), Buffer.from([0xff, 1]), buffer.subarray(-2)]),
+  buffer: Buffer.concat([buffer.subarray(0, -6), buffer.subarray(-2)]),
 })
+
+/** The same see-through WebP with bits set that have no meaning, so that it can't be cleaned. */
+export const oddWebp = ({ buffer, ...file }: Upload): Upload => {
+  const odd = Buffer.from(buffer)
+  const at = odd.indexOf("ALPH") + 8
+  if (at < 8) throw new Error("The WebP has nothing see-through.")
+  odd.writeUInt8(odd.readUInt8(at) | 0xc0, at)
+  return { ...file, buffer: odd }
+}
 
 export const add = (page: Page, ...files: Upload[]) =>
   page.locator('input[type="file"]').setInputFiles(files)

@@ -57,7 +57,8 @@ describe("A photo without its hidden details", () => {
         rows.map(async ([what, before]) => {
           const { bytes } = await cleanPhoto(before)
           const [then, now] = await Promise.all([before, bytes].map((one) => seen(page, type, one)))
-          return { what, isSame: then === now }
+          // One that this browser couldn't open may open now, such as a PNG without its last sum.
+          return { what, isSame: then === "" || then === now }
         }),
       )
       const changed = looks.filter(({ isSame }) => !isSame).map(({ what }) => what)
