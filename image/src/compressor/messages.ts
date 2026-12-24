@@ -33,7 +33,12 @@ export type CompressorMessages = ToolMessages & {
   same: string
   under: string
   shrunk: string
-  turned: string
+  /** For formats that some browsers show sideways, which a JPG isn't. */
+  turned?: string
+  /** Said below the size of a file that is smaller and still has every pixel. */
+  exact?: string
+  /** Said where a PNG has too many pixels to get fewer colors. */
+  crowded?: string
   over: string
   failures: Record<Failure, string>
   done: string

@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import type { Compressed } from "./compress.ts"
+import type { Compressed, Strength } from "./compress.ts"
 import { report } from "./report.ts"
 
 const words = {
@@ -63,6 +63,26 @@ describe("report", () => {
     it("says how close it got", () => {
       const [line] = say(made(1500, { fits: false }), 1000)
       expect(line).toBe("Couldn't get under the limit. This is the smallest: 1.5 kB")
+    })
+  })
+
+  context("when a PNG still has every pixel", () => {
+    const png = { ...words, exact: "Every pixel is kept", crowded: "Too large for fewer colors" }
+    const sayPng = (result: Partial<Compressed>, strength: Strength, size = 1_000_000) =>
+      report(before, made(size, { format: "png", kept: true, ...result }), { strength }, png, "en")
+
+    it("says so, where the file got smaller", () => {
+      const small = { width: 400, height: 300 }
+      expect(sayPng(small, "light")).toContain("Every pixel is kept")
+      expect(sayPng({ ...small, kept: false }, "light")).not.toContain("Every pixel is kept")
+      expect(sayPng(small, "light", before.size)).toEqual([words.same])
+    })
+
+    it("says why, where it is too large to get fewer colors", () => {
+      const large = { width: 5000, height: 4000 }
+      expect(sayPng(large, "strong")).toContain("Too large for fewer colors")
+      expect(sayPng(large, "strong", before.size)).toEqual([words.same, png.crowded])
+      expect(sayPng(large, "light")).not.toContain("Too large for fewer colors")
     })
   })
 })

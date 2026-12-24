@@ -1,5 +1,5 @@
 import { serve } from "../batch/serve.ts"
-import { encode, repack } from "../encode.ts"
+import { encode, load, repack, type Codec } from "../encode.ts"
 import { MakeError } from "../failure.ts"
 import type { Format } from "../inspect.ts"
 import { clean, isSideways } from "../metadata.ts"
@@ -8,9 +8,19 @@ import { pixelsOf } from "../pixels.ts"
 import { scale } from "../scale.ts"
 import { compress, type Compressed, type Goal } from "./compress.ts"
 
+/** What each format may need. A PNG with fewer colors is packed like any other. */
+const codecsOf: Record<Format, Codec[]> = {
+  jpeg: ["jpeg"],
+  webp: ["webp"],
+  png: ["png", "palette"],
+}
+
 /** Runs in a tool's worker, for images in these formats. */
-export const serveCompressor = (formats: readonly Format[]): void =>
+export const serveCompressor = (formats: readonly Format[]): void => {
+  const codecs = formats.flatMap((format) => codecsOf[format])
+  load(codecs)
   serve(async (file: File, goal: Goal): Promise<Compressed> => {
+    load(codecs)
     const source = await reopen(file)
     const { bytes, kind, bitmap } = source
     const pixels = pixelsOf(bitmap)
@@ -26,3 +36,4 @@ export const serveCompressor = (formats: readonly Format[]): void =>
     if (original === undefined && result.kept) throw new MakeError("metadata")
     return result
   }, formats)
+}

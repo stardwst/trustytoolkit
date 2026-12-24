@@ -25,7 +25,7 @@ export type Recipe =
   | { format: "png"; colors?: { count: number; quality: number; least: number } }
 
 /** A codec that Emscripten built. Its package's types lean on others that it doesn't bring. */
-type Codec<Options> = {
+type Encoder<Options> = {
   encode: (
     data: Uint8ClampedArray<ArrayBuffer>,
     width: number,
@@ -34,24 +34,38 @@ type Codec<Options> = {
   ) => Bytes | null
 }
 
-/** Loads a codec when the first picture needs it. */
-const once = <Loaded>(load: () => Promise<Loaded>): (() => Promise<Loaded>) => {
+/** Loads a codec when it is first asked for, and again after that has failed. */
+const once = <Loaded>(start: () => Promise<Loaded>): (() => Promise<Loaded>) => {
   let loaded: Promise<Loaded> | undefined
   return () =>
-    (loaded ??= load().catch((error: unknown) => {
+    (loaded ??= start().catch((error: unknown) => {
+      loaded = undefined
       // Running out of memory is no fault of the connection.
       throw error instanceof RangeError ? error : new MakeError("load")
     }))
 }
 
-const jpeg = once<Codec<typeof jpegDefaults>>(() =>
+const jpeg = once<Encoder<typeof jpegDefaults>>(() =>
   createJpeg({ noInitialRun: true, locateFile: () => jpegUrl }),
 )
-const webp = once<Codec<typeof webpDefaults>>(() =>
+const webp = once<Encoder<typeof webpDefaults>>(() =>
   createWebp({ noInitialRun: true, locateFile: () => webpUrl }),
 )
 const png = once(() => startPng(pngUrl))
 const palette = once(() => startPalette({ module_or_path: paletteUrl }))
+
+const codecs = { jpeg, webp, png, palette }
+
+/** `png` writes PNGs, and `palette` picks the colors of one that gets fewer. */
+export type Codec = keyof typeof codecs
+
+/**
+ * Starts loading what a tool may need, in this order. Call it when the worker starts and before each
+ * picture, so that what the page asks the server for says nothing about the files. One that doesn't
+ * come is reported by the picture that needs it, and asked for again by the next call.
+ */
+export const load = (names: readonly Codec[]): void =>
+  names.forEach((name) => void codecs[name]().catch(() => {}))
 
 /** Level 3 and up takes three times as long and saves nothing more on photos or screenshots. */
 const level = 2
