@@ -1,0 +1,26 @@
+{
+  "name": "@trustytoolkit/barcode-generator",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
+    "@trustytoolkit/utils": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zxing-wasm": "catalog:"
+  }
+}

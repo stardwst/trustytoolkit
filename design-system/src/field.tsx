@@ -36,7 +36,9 @@ export const confidential = {
 /** For text that has to stay as it is typed, such as a link or code. */
 export const literal = { autoCapitalize: "none", autoCorrect: "off" } as const
 
-export const Input = ({ className, ...props }: Ark.InputProps) => (
+type InputProps = Ark.InputProps & RefAttributes<HTMLInputElement>
+
+export const Input = ({ className, ...props }: InputProps) => (
   <Ark.Input className={cn(control, "min-h-11", className)} {...props} />
 )
 
