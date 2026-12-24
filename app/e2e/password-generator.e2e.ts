@@ -6,6 +6,15 @@ import { tracesOf } from "./typing.ts"
 
 const password = (page: Page) => page.getByRole("group", { name: "Your password" }).locator("p")
 const passphrase = (page: Page) => page.getByRole("group", { name: "Your passphrase" }).locator("p")
+
+/** React makes the first password, so it is ready for people when there is one. */
+const waitForPassword = (page: Page) => expect(password(page)).toHaveText(/^\S{20}$/)
+
+const open = async (page: Page) => {
+  await openTool(page, "/password-generator")
+  await waitForPassword(page)
+}
+
 /** Switches a checkbox where people click, as its own input is hidden. */
 const toggle = (page: Page, label: string) => page.getByText(label).click()
 
@@ -52,7 +61,7 @@ const secretsOn = (page: Page) =>
 
 describe("Password Generator", () => {
   it("has a strong password ready, and makes others", async ({ page, expectAccessible }) => {
-    await openTool(page, "/password-generator")
+    await open(page)
     await expect(password(page)).toHaveText(/^\S{20}$/)
     await expect(page.getByText("Strong: 124 bits.")).toBeVisible()
     await expectAccessible()
@@ -66,14 +75,14 @@ describe("Password Generator", () => {
   it("isn't in the page that the server sends", async ({ page, request }) => {
     const html = await (await request.get("/password-generator")).text()
     expect(html).toContain("Your password")
-    await openTool(page, "/password-generator")
+    await open(page)
     const [shown] = /<p[^>]*translate="no"[^>]*>[^<]*<\/p>/.exec(html) ?? []
     expect(shown).toMatch(/><\/p>$/)
   })
 
   context("when a person changes the settings", () => {
     it("follows them", async ({ page }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       await page.getByRole("textbox", { name: "Length" }).fill("64")
       await toggle(page, "Uppercase letters")
       await toggle(page, "Symbols, such as")
@@ -85,7 +94,7 @@ describe("Password Generator", () => {
 
   context("when no password is possible", () => {
     it("says why, and makes none", async ({ page, expectAccessible }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       const length = page.getByRole("textbox", { name: "Length" })
       await length.fill("3")
       await expect(page.getByText("Type a whole number from 4 to 128.")).toBeVisible()
@@ -104,7 +113,7 @@ describe("Password Generator", () => {
 
   context("when a person wants a passphrase", () => {
     it("makes one from words", async ({ page, expectAccessible }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       await choosePassphrase(page)
       await expect(page.getByText("Strong: 77 bits.")).toBeVisible()
       await expectAccessible()
@@ -127,7 +136,7 @@ describe("Password Generator", () => {
         await waited
         await route.continue()
       })
-      await openTool(page, "/password-generator")
+      await open(page)
       await page.getByText("Passphrase", { exact: true }).click()
       await expect(page.getByText("The list of words is still loading.")).toBeVisible()
       goOn()
@@ -139,7 +148,7 @@ describe("Password Generator", () => {
   context("when the words don't load", () => {
     it("says so, and still makes passwords", async ({ page }) => {
       await page.route(/eff_large_wordlist/, (route) => route.abort())
-      await openTool(page, "/password-generator")
+      await open(page)
       await expect(password(page)).toHaveText(/^\S{20}$/)
       await page.getByText("Passphrase", { exact: true }).click()
       await expect(page.getByText("The list of words didn't load.")).toBeVisible()
@@ -150,7 +159,7 @@ describe("Password Generator", () => {
   context("when a person copies it", () => {
     it("puts it on the clipboard, and not before", async ({ page }) => {
       await watchClipboard(page, true)
-      await openTool(page, "/password-generator")
+      await open(page)
       await button(page, "New password").click()
       await expect(password(page)).toHaveText(/^\S{20}$/)
       expect(await copiedOn(page)).toEqual([])
@@ -166,7 +175,7 @@ describe("Password Generator", () => {
   context("when a person asks for another one before it is copied", () => {
     it("doesn't say that the new one is copied", async ({ page }) => {
       await watchClipboard(page, true, 500)
-      await openTool(page, "/password-generator")
+      await open(page)
       const old = await password(page).innerText()
       await button(page, "Copy").click()
       await button(page, "New password").click()
@@ -179,7 +188,7 @@ describe("Password Generator", () => {
   context("when the browser doesn't allow copying", () => {
     it("selects it for the person", async ({ page }) => {
       await watchClipboard(page, false)
-      await openTool(page, "/password-generator")
+      await open(page)
       await button(page, "Copy").click()
       await expect(page.getByText("The browser didn't allow copying.")).toBeVisible()
       const selected = await page.evaluate(() => getSelection()?.toString().trim())
@@ -189,7 +198,7 @@ describe("Password Generator", () => {
 
   context("when a person leaves the page", () => {
     it("forgets the password at once, and the settings", async ({ page }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       await choosePassphrase(page)
       const text = await page.evaluate(() => {
         dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
@@ -199,7 +208,7 @@ describe("Password Generator", () => {
     })
 
     it("has another one when they come back", async ({ page }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       const first = await password(page).innerText()
       await choosePassphrase(page)
       await page.goto("/licenses")
@@ -212,7 +221,7 @@ describe("Password Generator", () => {
 
   context("when the page is reloaded", () => {
     it("shows what the browser has chosen", async ({ page }) => {
-      await openTool(page, "/password-generator")
+      await open(page)
       await choosePassphrase(page)
       await page.reload()
       await expect(password(page).or(passphrase(page))).toHaveText(/\S{15}/)
@@ -264,6 +273,7 @@ describe("Password Generator", () => {
         await watchSecrets(page)
         const shown: string[] = []
         const traces = await tracesOf(page, "/password-generator", async () => {
+          await waitForPassword(page)
           await use(page)
           shown.push(...(await secretsOn(page)))
           expect(shown).toContain(await password(page).or(passphrase(page)).innerText())
