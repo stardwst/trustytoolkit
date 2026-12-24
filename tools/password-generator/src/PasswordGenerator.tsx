@@ -32,7 +32,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
   const [words, setWords] = useState<string[]>()
   const [missing, setMissing] = useState(false)
   const [secret, setSecret] = useState<Secret>()
-  const [copy, setCopy] = useState<"copied" | "blocked">()
+  const [copy, setCopy] = useState<{ of: Secret; how: "copied" | "blocked" }>()
 
   // For everyone, and as the page opens. Later, the request would tell who wants a passphrase.
   useEffect(() => {
@@ -45,17 +45,20 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     if (secret === undefined) setSecret(make(settings, words, pick))
   }, [secret, settings, words])
 
-  const renew = () => {
-    setSecret(undefined)
-    setCopy(undefined)
-  }
+  // A copy can take a moment, and only counts for the password that is still on the page.
+  const copied = copy !== undefined && copy.of === secret ? copy.how : undefined
+
+  useEffect(() => {
+    if (copied === "blocked") select(shown.current)
+  }, [copied])
+
+  const renew = () => setSecret(undefined)
 
   // A browser can keep the whole page for when somebody comes back to it.
   useEffect(() => {
     const forget = ({ persisted }: PageTransitionEvent) => {
       if (!persisted) return
       setSecret(undefined)
-      setCopy(undefined)
     }
     addEventListener("pageshow", forget)
     return () => removeEventListener("pageshow", forget)
@@ -73,10 +76,9 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     if (secret === undefined) return
     try {
       await navigator.clipboard.writeText(secret.text)
-      setCopy("copied")
+      setCopy({ of: secret, how: "copied" })
     } catch {
-      select(shown.current)
-      setCopy("blocked")
+      setCopy({ of: secret, how: "blocked" })
     }
   }
 
@@ -142,7 +144,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
             {messages.renew[settings.mode]}
           </Button>
         </Actions>
-        <Status>{copy && messages[copy]}</Status>
+        <Status>{copied && messages[copied]}</Status>
         {passphrase ? (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
