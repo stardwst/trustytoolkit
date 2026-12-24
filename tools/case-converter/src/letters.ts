@@ -8,9 +8,31 @@ export type Language = (typeof languages)[number]
 
 const localeOf = (language: Language): string => (language === "other" ? "en" : language)
 
-/** All in capitals, Greek loses its accents. The browser does that for the language Greek only. */
+const greek = /[\p{Script=Greek}\u0300-\u036F]*\p{Script=Greek}[\p{Script=Greek}\u0300-\u036F]*/gu
+
+/**
+ * All in capitals, Greek loses its accents. Chromium and WebKit do that for the language Greek, and
+ * Firefox doesn't.
+ */
+const upperGreek = (word: string): string => {
+  const parts = word.normalize("NFD")
+  // The word for "or" keeps its accent, which tells it from the article.
+  if (parts === "\u03B7\u0301" || parts === "\u0397\u0301") return "\u0389"
+  return (
+    parts
+      // Without its accent, the first vowel would seem to be one sound with the second.
+      .replace(
+        /([αεηιουωΑΕΗΙΟΥΩ][\u0304\u0306\u0308\u0313\u0314]*[\u0300\u0301\u0342]\u0345?[ιυΙΥ])(?!\u0308)/gu,
+        "$1\u0308",
+      )
+      .replace(/[\u0300\u0301\u0304\u0306\u0313\u0314\u0342]/g, "")
+      .toUpperCase()
+      .normalize("NFC")
+  )
+}
+
 export const upper = (text: string, language: Language): string =>
-  text.toLocaleUpperCase(language === "other" ? "el" : language)
+  text.replace(greek, upperGreek).toLocaleUpperCase(localeOf(language))
 
 export const lower = (text: string, language: Language): string =>
   text.toLocaleLowerCase(localeOf(language))
