@@ -15,6 +15,7 @@
     "./button": "./src/button.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./choice": "./src/choice.tsx",
+    "./drop": "./src/drop.ts",
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
     "./fonts": "./src/fonts.ts",
