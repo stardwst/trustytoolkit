@@ -1,0 +1,13 @@
+---
+import type { Locale } from "@trustytoolkit/utils/i18n"
+
+import { HeicToPng } from "./HeicToPng.tsx"
+import tool from "./tool.ts"
+
+type Props = { locale: Locale }
+
+const { locale } = Astro.props
+const messages = tool.messages[locale] ?? tool.messages.en
+---
+
+<HeicToPng client:load {locale} {messages} />
