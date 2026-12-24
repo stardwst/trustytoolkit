@@ -1,6 +1,5 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Field, Input } from "@trustytoolkit/design-system/field"
-import { Actions } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useRef, useState, type SyntheticEvent } from "react"
 
@@ -73,14 +72,14 @@ export const MoveControls = ({ count, isReady, steps, messages, ...props }: Prop
           </Button>
         </form>
       </div>
-      <Actions>
+      <div className="flex flex-wrap gap-4">
         <Button ref={reverse} variant="outline" onClick={onReverse} disabled={count < 2}>
           {messages.reverse}
         </Button>
         <Button variant="outline" onClick={undo} disabled={steps === 0}>
           {messages.undo}
         </Button>
-      </Actions>
+      </div>
     </div>
   )
 }
