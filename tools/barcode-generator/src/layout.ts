@@ -23,12 +23,15 @@ const longer = 5
 /** An ITF-14 has a frame, so that a scanner that is held askew can't take a part for the whole. */
 const frame = 5
 
-/** At least 23 mm for shops and 32 mm for boxes, at the usual size. A long code needs higher bars. */
+/**
+ * At the usual size, 22.85 mm for shops, 18.23 mm for an EAN-8 and 31.75 mm for boxes, or a little more.
+ * A long code needs higher bars.
+ */
 const heights: Record<Type, number> = {
   code128: 50,
-  ean13: 69,
-  upca: 69,
-  ean8: 55,
+  ean13: 70,
+  upca: 70,
+  ean8: 56,
   code39: 50,
   itf14: 65,
 }
