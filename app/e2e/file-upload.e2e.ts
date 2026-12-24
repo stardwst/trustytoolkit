@@ -2,14 +2,12 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { describe, expect, it, onceInWebKit, openTool } from "./test.ts"
+import { anyScreen, describe, expect, it, openTool } from "./test.ts"
 
 const chosen = (page: Page) =>
   page.locator('input[type="file"]').evaluate((input) => (input as HTMLInputElement).files?.length)
 
-describe("The file field of a tool", () => {
-  it.skip(onceInWebKit, "What a browser brings back doesn't depend on the screen.")
-
+describe("The file field of a tool", anyScreen, () => {
   it("has forgotten the file for somebody who reloads or comes back", async ({ page }) => {
     await openTool(page, "/rotate-pdf")
     const doc = await PDFDocument.create()

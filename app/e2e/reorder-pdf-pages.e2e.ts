@@ -4,7 +4,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** Each page has a width of its own: 201 for the first, 202 for the second, and so on. */
 const report = async (count: number) => {
@@ -190,9 +190,7 @@ describe("Reorder PDF Pages", () => {
     })
   })
 
-  context("when only a keyboard is used", () => {
-    it.skip(onceInWebKit, "Keys do the same on every screen.")
-
+  context("when only a keyboard is used", anyScreen, () => {
     it("moves pages, and keeps focus on the one that was moved", async ({ page }) => {
       await add(page, 5)
       await box(page, 1).focus()
@@ -216,9 +214,7 @@ describe("Reorder PDF Pages", () => {
     })
   })
 
-  context("when several pages are moved with a key", () => {
-    it.skip(onceInWebKit, "Keys do the same on every screen.")
-
+  context("when several pages are moved with a key", anyScreen, () => {
     it("goes by the first of them, and says so when there is no room", async ({ page }) => {
       await add(page, 6)
       await page.getByRole("textbox", { name: "Pages to move" }).fill("2, 6")
@@ -289,9 +285,7 @@ describe("Reorder PDF Pages", () => {
     })
   })
 
-  context("when the order is turned around", () => {
-    it.skip(onceInWebKit, "The saved file doesn't depend on the screen.")
-
+  context("when the order is turned around", anyScreen, () => {
     it("saves the document back to front, and ends with the next move", async ({ page }) => {
       await add(page, 3)
       await button(page, "Reverse order").click()
@@ -301,9 +295,7 @@ describe("Reorder PDF Pages", () => {
     })
   })
 
-  context("when a PDF has only one page", () => {
-    it.skip(onceInWebKit, "It says the same on every screen.")
-
+  context("when a PDF has only one page", anyScreen, () => {
     it("says that there is nothing to move", async ({ page }) => {
       await add(page, 1)
       await expect(page.getByText("so there is nothing to move.")).toBeVisible()

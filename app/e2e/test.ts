@@ -1,19 +1,7 @@
 import { readFileSync } from "node:fs"
 
 import { AxeBuilder } from "@axe-core/playwright"
-import {
-  test as base,
-  expect,
-  type Page,
-  type PlaywrightTestArgs,
-  type PlaywrightTestOptions,
-  type PlaywrightWorkerOptions,
-} from "@playwright/test"
-
-type Projects = Pick<
-  PlaywrightTestArgs & PlaywrightTestOptions & PlaywrightWorkerOptions,
-  "isMobile" | "browserName"
->
+import { test as base, expect, type Page } from "@playwright/test"
 
 type Fixtures = {
   /** Fails unless the page as it is now passes axe's WCAG 2.2 AA and best practice rules. */
@@ -36,6 +24,12 @@ export const it = base.extend<Fixtures>({
   },
 })
 
+/**
+ * For a test whose subject is a file, a request or a missing part of the browser, and not how the
+ * page looks or is touched. The iPhone's project leaves it out: Safari's has the same engine.
+ */
+export const anyScreen = { tag: "@any-screen" }
+
 export const describe = it.describe
 export const context = it.describe
 
@@ -44,13 +38,6 @@ export const openTool = async (page: Page, path: string): Promise<void> => {
   await page.goto(path)
   await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
 }
-
-/**
- * For `it.skip`: tests that a phone's screen makes no difference to, such as what is in a saved file.
- * WebKit is the slowest to test, and its two projects run the same browser.
- */
-export const onceInWebKit = ({ browserName, isMobile }: Projects): boolean =>
-  browserName === "webkit" && isMobile
 
 const locations = (sitemap: string): string[] => {
   const xml = readFileSync(new URL(`../dist${sitemap}`, import.meta.url), "utf8")

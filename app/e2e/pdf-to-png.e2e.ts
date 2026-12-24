@@ -5,7 +5,7 @@ import type { Download, Page } from "@playwright/test"
 
 import { button } from "./images.ts"
 import { countColored } from "./pictures.ts"
-import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /**
  * A page of one by one inch in four quarters. Above, solid red and half see-through blue. Below, green
@@ -98,9 +98,7 @@ describe("PDF to PNG", () => {
     })
   })
 
-  context("when a transparent background is picked", () => {
-    it.skip(onceInWebKit, "The images don't depend on the screen.")
-
+  context("when a transparent background is picked", anyScreen, () => {
     it("leaves out what the page doesn't draw", async ({ page, expectAccessible }) => {
       await add(page, 2)
       await page.getByText("Transparent", { exact: true }).click()
@@ -122,9 +120,7 @@ describe("PDF to PNG", () => {
     })
   })
 
-  context("when the background changes afterwards", () => {
-    it.skip(onceInWebKit, "What is taken away doesn't depend on the screen.")
-
+  context("when the background changes afterwards", anyScreen, () => {
     it("takes the outdated images away", async ({ page }) => {
       await add(page)
       await button(page, "Convert to PNG").click()
@@ -135,9 +131,7 @@ describe("PDF to PNG", () => {
     })
   })
 
-  context("when somebody looks at the images closely", () => {
-    it.skip(onceInWebKit, "The images don't depend on the screen.")
-
+  context("when somebody looks at the images closely", anyScreen, () => {
     it("has no color at the edges of black letters", async ({ page }) => {
       const doc = await PDFDocument.create()
       const font = await doc.embedFont(StandardFonts.TimesRoman)
