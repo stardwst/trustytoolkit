@@ -14,7 +14,7 @@ describe("LinkedText", () => {
     const link = screen.getByRole("link", { name: "JPG to PDF (opens in a new tab)" })
     expect(link.getAttribute("href")).toBe("/jpg-to-pdf")
     expect(link.getAttribute("target")).toBe("_blank")
-    expect(container.textContent).toMatch(/^cat\.jpg is a JPG\. JPG to PDF .* takes it\.$/)
+    expect(container.textContent).toBe("cat.jpg is a JPG. JPG to PDF\u00a0↗ takes it.")
   })
 
   context("when a file's name looks like a link", () => {

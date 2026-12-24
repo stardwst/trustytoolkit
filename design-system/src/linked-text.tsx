@@ -24,10 +24,12 @@ export const LinkedText = ({ message, values, href, newTab }: Props) => {
         href={href}
         target="_blank"
         rel="noopener"
+        aria-label={`${format(link, values)} (${newTab})`}
         className="font-semibold text-accent underline hover:no-underline"
       >
         {format(link, values)}
-        <span aria-hidden="true">{" ↗"}</span> <span className="sr-only">({newTab})</span>
+        {/* The space before it doesn't break, so that the arrow stays with the last word. */}
+        {"\u00a0↗"}
       </a>
       {format(after, values)}
     </>
