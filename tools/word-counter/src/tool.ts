@@ -15,6 +15,7 @@ const tool = defineTool({
       text: "Your text",
       placeholder: "Type or paste your text here",
       clear: "Clear text",
+      long: "This text is too long to change here, so you only see its beginning. All of it is counted. Clear it to use another one.",
       words: "Words",
       characters: "Characters",
       solid: "{count} without spaces",

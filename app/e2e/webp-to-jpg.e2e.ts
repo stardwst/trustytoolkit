@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** 64 by 48 pixels. The left is see-through, the middle partly, and the right solid. */
 const sample = await readFile(new URL("../../image/fixtures/transparent.webp", import.meta.url))
@@ -74,7 +74,7 @@ describe("WebP to JPG", () => {
   })
 
   context("when the browser hides what is on a canvas", () => {
-    it("still gives them the image's colors, and not noise", async ({ page }) => {
+    it("still gives them the image's colors, and not noise", anyScreen, async ({ page }) => {
       await add(page, webp("logo.webp"))
       await expect(page.getByText("Your JPG is ready.")).toBeVisible()
       const usual = await download(page, () =>
@@ -95,7 +95,7 @@ describe("WebP to JPG", () => {
   })
 
   context("when a person downloads images with old file dates as a ZIP", () => {
-    it("doesn't date them by their files", async ({ page }, info) => {
+    it("doesn't date them by their files", anyScreen, async ({ page }, info) => {
       const paths = await datedCopies(info, sample, new Date(2019, 4, 4), ["a.webp", "b.webp"])
       await page.locator('input[type="file"]').setInputFiles(paths)
       await expect(page.getByText("2 JPGs are ready.")).toBeVisible()
@@ -127,7 +127,7 @@ describe("WebP to JPG", () => {
     })
   })
 
-  it("sends nothing anywhere", async ({ page }) => {
+  it("sends nothing anywhere", anyScreen, async ({ page }) => {
     const sent: string[] = []
     page.on("request", (request) => {
       if (request.method() !== "GET") sent.push(request.url())

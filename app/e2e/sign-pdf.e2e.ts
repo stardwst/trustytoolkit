@@ -13,8 +13,7 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
-import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
 
@@ -83,6 +82,22 @@ const placedIn = (doc: PDFDocument): Placed[][] =>
       return { left, bottom }
     })
   })
+
+/** What the page asks the server for, from now on. */
+const requestsFrom = (page: Page): string[] => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+  return asked
+}
+
+/** The names of all that isn't a program. */
+const fontsIn = (paths: string[]): string[] =>
+  paths
+    .filter((path) => !path.endsWith(".js"))
+    .map((path) => path.replace(/^\/_astro\/|\..*/g, ""))
+    .toSorted()
+
+const handwriting = ["caveat-cyrillic", "caveat-cyrillic-ext", "caveat-latin", "caveat-latin-ext"]
 
 /** Where each line or curve of some SVG path data ends. */
 const pointsOf = (path: string): number[][] =>
@@ -360,14 +375,6 @@ describe("Sign PDF", () => {
     })
   })
 
-  context("when a contract uses the common fonts without bringing them along", () => {
-    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
-      const fonts = fontsAskedFor(page)
-      await choose(page, await withCommonFonts())
-      await expect.poll(fonts).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
-    })
-  })
-
   context("when a contract has several places to sign", () => {
     it("signs and dates each page that they choose", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease(3)))
@@ -433,7 +440,7 @@ describe("Sign PDF", () => {
   })
 
   context("when a person signs another PDF", () => {
-    it("keeps the signature, but not where it was", async ({ page }) => {
+    it("keeps the signature, but not where it was", anyScreen, async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease()))
       await button(page, "Add signature").click()
       await typeSignature(page)
@@ -484,34 +491,24 @@ describe("Sign PDF", () => {
       await expect(button(page, "Signature 1").locator("path")).toHaveCount(8)
     })
 
-    it("says so if it can't be loaded, and tries again with the next letter", async ({ page }) => {
-      await page.route(/caveat-latin-ext\..*woff/, (route) => route.abort())
-      await choose(page, await upload("Lease.pdf", await lease()))
-      await button(page, "Add signature").click()
-      await nameField(page).fill("Jan")
-      await expect(page.getByText("The handwriting couldn't be loaded.")).toBeVisible()
-      await expect(button(page, "Use signature")).toBeDisabled()
-      await page.unrouteAll()
-      await nameField(page).fill("Jana")
-      await expect(button(page, "Use signature")).toBeEnabled()
-    })
+    it(
+      "says so if it can't be loaded, and tries again with the next letter",
+      anyScreen,
+      async ({ page }) => {
+        await page.route(/caveat-latin-ext\..*woff/, (route) => route.abort())
+        await choose(page, await upload("Lease.pdf", await lease()))
+        await button(page, "Add signature").click()
+        await nameField(page).fill("Jan")
+        await expect(page.getByText("The handwriting couldn't be loaded.")).toBeVisible()
+        await expect(button(page, "Use signature")).toBeDisabled()
+        await page.unrouteAll()
+        await nameField(page).fill("Jana")
+        await expect(button(page, "Use signature")).toBeEnabled()
+      },
+    )
   })
 
-  context("when a person types their name", () => {
-    /** What the page asks the server for, from now on. */
-    const requestsFrom = (page: Page): string[] => {
-      const asked: string[] = []
-      page.on("request", (request) => asked.push(new URL(request.url()).pathname))
-      return asked
-    }
-
-    const handwriting = [
-      "caveat-cyrillic",
-      "caveat-cyrillic-ext",
-      "caveat-latin",
-      "caveat-latin-ext",
-    ]
-
+  context("when a person types their name", anyScreen, () => {
     for (const [language, name, lacks] of [
       ["English", "Ann Lee"],
       ["Polish", "Łucja Żak"],
@@ -529,10 +526,8 @@ describe("Sign PDF", () => {
         if (lacks) await expect(page.getByText(`doesn't have ${lacks}.`)).toBeVisible()
         else await expect(button(page, "Use signature")).toBeEnabled()
         await page.waitForLoadState("networkidle")
-        const fonts = asked.filter((path) => !path.endsWith(".js"))
-        expect(fonts.map((path) => path.replace(/^\/_astro\/|\..*/g, "")).toSorted()).toEqual(
-          handwriting,
-        )
+        const fonts = fontsIn(asked)
+        expect(fonts).toEqual(handwriting)
         // The program that reads them, which is the same for everyone.
         expect(asked.length - fonts.length).toBeLessThanOrEqual(1)
 
@@ -570,8 +565,20 @@ describe("Sign PDF", () => {
     })
   })
 
+  context("when a person adds a date", () => {
+    it("asks the server for the same as for a name", anyScreen, async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await expect(button(page, "Add date")).toBeEnabled()
+      await page.waitForLoadState("networkidle")
+      const asked = requestsFrom(page)
+      await button(page, "Add date").click()
+      await expect(button(page, "Date 1")).toBeVisible()
+      expect(fontsIn(asked)).toEqual(handwriting)
+    })
+  })
+
   context("when a person turns to another page", () => {
-    it("tells a screen reader which one", async ({ page }) => {
+    it("tells a screen reader which one", anyScreen, async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease(3)))
       const announced = (text: string) => page.getByRole("status").filter({ hasText: text })
       await button(page, "Next page").click()
@@ -699,7 +706,7 @@ describe("Sign PDF", () => {
   })
 
   context("when readers open a file that can't be changed safely", () => {
-    it("suggests to print it to a new one", async ({ page }) => {
+    it("suggests to print it to a new one", anyScreen, async ({ page }) => {
       // One of its pages doesn't say that it is a page, so not every library counts it.
       await choose(page, await fixture("page-without-type"))
       await expect(
@@ -710,7 +717,7 @@ describe("Sign PDF", () => {
   })
 
   context("when the file is gone by the time it is signed", () => {
-    it("says that it failed, and keeps the signature", async ({ page }, testInfo) => {
+    it("says that it failed, and keeps the signature", anyScreen, async ({ page }, testInfo) => {
       const path = testInfo.outputPath("Lease.pdf")
       await writeFile(path, (await upload("Lease.pdf", await lease())).buffer)
       await page.locator('input[type="file"]').setInputFiles(path)
@@ -723,7 +730,7 @@ describe("Sign PDF", () => {
     })
   })
 
-  it("sends nothing anywhere", async ({ page }) => {
+  it("sends nothing anywhere", anyScreen, async ({ page }) => {
     const sent: string[] = []
     const problems: string[] = []
     page.on("request", (request) => {

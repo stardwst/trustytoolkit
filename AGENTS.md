@@ -6,6 +6,7 @@ Before changing this repository, read:
 - [CONTRIBUTING.md](CONTRIBUTING.md) for issues and pull requests.
 - [dev-docs/tools.md](dev-docs/tools.md) before adding or changing a tool.
 - [dev-docs/translations.md](dev-docs/translations.md) before adding a language or changing the font.
+- [dev-docs/pdfs.md](dev-docs/pdfs.md) before changing how a tool draws PDFs.
 - [.product/](.product/) for what each tool does: `.product/merge-pdf.md` describes `tools/merge-pdf`.
 
 # Product Requirements

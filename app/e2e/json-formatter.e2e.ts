@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
-import { secrets, tracesOf } from "./typing.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
+import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your JSON" })
 const result = (page: Page) => page.getByRole("textbox", { name: "Result" })
@@ -24,14 +24,6 @@ const download = async (page: Page) => {
   ])
   return { name: file.suggestedFilename(), content: await readFile(await file.path(), "utf8") }
 }
-
-/** Firefox gives no text to a paste event that a script makes, so this one brings its own. */
-const paste = (page: Page, text: string) =>
-  area(page).evaluate((element, pasted) => {
-    const event = new Event("paste", { bubbles: true, cancelable: true })
-    const clipboardData = { getData: () => pasted }
-    element.dispatchEvent(Object.assign(event, { clipboardData }))
-  }, text)
 
 const rows = (count: number) =>
   JSON.stringify(Array.from({ length: count }, (_, id) => ({ id, name: `Person ${id}`, on: true })))
@@ -101,7 +93,7 @@ describe("JSON Formatter", () => {
       await expect(result(page)).toHaveValue("")
     })
 
-    it("turns down one that isn't UTF-8", async ({ page }) => {
+    it("turns down one that isn't UTF-8", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await choose(page, "old.json", Buffer.from([0x22, 0xe9, 0x22]))
       await expect(page.getByText("This file isn't text in UTF-8")).toBeVisible()
@@ -111,7 +103,7 @@ describe("JSON Formatter", () => {
     })
   })
 
-  context("when it is large", () => {
+  context("when it is large", anyScreen, () => {
     it("shows the beginning, and saves all of it", async ({ page }) => {
       const text = rows(100_000)
       await openTool(page, "/json-formatter")
@@ -125,7 +117,7 @@ describe("JSON Formatter", () => {
 
     it("lists a long pasted text like a file", async ({ page }) => {
       await openTool(page, "/json-formatter")
-      await paste(page, rows(30_000))
+      await paste(area(page), rows(30_000))
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(page.getByText("Only the beginning is shown here.")).toBeVisible({
         timeout: 20_000,
@@ -136,7 +128,7 @@ describe("JSON Formatter", () => {
     it("lists one with many lines too, with the text that was there", async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill("[0,")
-      await paste(page, `${"1,\n".repeat(10_000)}2]`)
+      await paste(area(page), `${"1,\n".repeat(10_000)}2]`)
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(valid(page)).toBeVisible()
       await page.getByText("Minify", { exact: true }).click()
@@ -161,7 +153,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when a text has half a character", () => {
-    it("saves it as an escape", async ({ page }) => {
+    it("saves it as an escape", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       // Typed in the page, as half a character can't be sent there.
       await area(page).evaluate((element: HTMLTextAreaElement) => {
@@ -192,7 +184,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text and the result", async ({ page }) => {
+    it("has forgotten the text and the result", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill('{"token":"hunter2"}')
       await expect(valid(page)).toBeVisible()
@@ -220,7 +212,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when the page is reloaded", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill("[1]")
       await expect(result(page)).not.toHaveValue("")
@@ -230,7 +222,7 @@ describe("JSON Formatter", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const texts = [...secrets.map((text) => JSON.stringify({ [text]: text })), "{broken", ""]
     const all = await Promise.all(
       texts.map(async (text, index) => {

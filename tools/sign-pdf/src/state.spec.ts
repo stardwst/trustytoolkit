@@ -21,6 +21,7 @@ const art: Art = { paths: [], box }
 const viewer: Viewer = {
   pages: 3,
   sheet: () => Promise.reject(new Error("Not needed here.")),
+  known: () => undefined,
   draw: () => Promise.resolve(),
   close: () => {},
 }

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Download, Page } from "@playwright/test"
 
 import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const fixtures = new URL("../../image/fixtures/heic/", import.meta.url)
 
@@ -84,21 +84,25 @@ describe("HEIC to JPG", () => {
       expect(jpeg.includes("iPhone 8 Plus")).toBe(false)
     })
 
-    it("keeps the details if they want them, and doesn't turn it twice", async ({ page }) => {
-      await add(page, heic("IMG_0001.HEIC", arrow))
-      await converted(page)
-      const keep = page.getByRole("checkbox", { name: "Keep the date, location and camera" })
-      await expect(keep).not.toBeChecked()
-      await keep.focus()
-      await page.keyboard.press("Space")
-      await expect(keep).toBeChecked()
+    it(
+      "keeps the details if they want them, and doesn't turn it twice",
+      anyScreen,
+      async ({ page }) => {
+        await add(page, heic("IMG_0001.HEIC", arrow))
+        await converted(page)
+        const keep = page.getByRole("checkbox", { name: "Keep the date, location and camera" })
+        await expect(keep).not.toBeChecked()
+        await keep.focus()
+        await page.keyboard.press("Space")
+        await expect(keep).toBeChecked()
 
-      const file = await saved(page, () => link(page, "Download JPG").click())
-      const jpeg = await readFile(await file.path())
-      expect(jpeg.includes("iPhone 8 Plus")).toBe(true)
-      expect(jpeg.includes("2018:07:31 14:52:07")).toBe(true)
-      expect(await shown(page, jpeg)).toMatchObject({ width: 3024, height: 4032 })
-    })
+        const file = await saved(page, () => link(page, "Download JPG").click())
+        const jpeg = await readFile(await file.path())
+        expect(jpeg.includes("iPhone 8 Plus")).toBe(true)
+        expect(jpeg.includes("2018:07:31 14:52:07")).toBe(true)
+        expect(await shown(page, jpeg)).toMatchObject({ width: 3024, height: 4032 })
+      },
+    )
   })
 
   context("when a person adds several files", () => {
@@ -122,7 +126,7 @@ describe("HEIC to JPG", () => {
   })
 
   context("when a photo states its colors as numbers", () => {
-    it("gives them a JPG that shows those colors", async ({ page }) => {
+    it("gives them a JPG that shows those colors", anyScreen, async ({ page }) => {
       await add(page, heic("red.heic", displayP3))
       await converted(page)
       const [red = 0, green = 255, blue = 0] = await colorOf(
@@ -160,7 +164,7 @@ describe("HEIC to JPG", () => {
   })
 
   context("when a person downloads photos with old file dates as a ZIP", () => {
-    it("dates them by their files only with the details", async ({ page }, info) => {
+    it("dates them by their files only with the details", anyScreen, async ({ page }, info) => {
       const taken = new Date(2019, 4, 4, 13, 14, 16)
       // The second is before the first date that a ZIP can say.
       const paths = [
@@ -186,7 +190,7 @@ describe("HEIC to JPG", () => {
   })
 
   context("when the browser hides what is on a canvas", () => {
-    it("still gives them the picture, and not noise", async ({ page }) => {
+    it("still gives them the picture, and not noise", anyScreen, async ({ page }) => {
       await hideCanvas(page)
       await openTool(page, "/heic-to-jpg")
       await add(page, heic("IMG_0001.HEIC", arrow))
@@ -201,7 +205,7 @@ describe("HEIC to JPG", () => {
   })
 
   context("while a photo is converted", () => {
-    it("tells screen readers which one", async ({ page }) => {
+    it("tells screen readers which one", anyScreen, async ({ page }) => {
       const decoder = Promise.withResolvers<void>()
       // A worker's requests are only seen on the context.
       await page.context().route("**/*.wasm", async (route) => {
@@ -248,24 +252,26 @@ describe("HEIC to JPG", () => {
     })
   })
 
-  it("loads the decoder from this site, only once it is needed, and sends nothing", async ({
-    page,
-  }) => {
-    const requests: { method: string; url: URL }[] = []
-    page.on("request", (request) => {
-      const url = new URL(request.url())
-      if (url.protocol.startsWith("http")) requests.push({ method: request.method(), url })
-    })
-    await page.reload()
-    await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
-    const decoders = () => requests.filter(({ url }) => url.pathname.endsWith(".wasm"))
-    expect(decoders()).toEqual([])
-    await add(page, heic("dogs.heic", several))
-    await expect(page.getByText("3 JPGs are ready.")).toBeVisible()
-    expect(decoders()).toHaveLength(1)
-    expect(new Set(requests.map(({ method }) => method))).toEqual(new Set(["GET"]))
-    expect(new Set(requests.map(({ url }) => url.host))).toEqual(
-      new Set([new URL(page.url()).host]),
-    )
-  })
+  it(
+    "loads the decoder from this site, only once it is needed, and sends nothing",
+    anyScreen,
+    async ({ page }) => {
+      const requests: { method: string; url: URL }[] = []
+      page.on("request", (request) => {
+        const url = new URL(request.url())
+        if (url.protocol.startsWith("http")) requests.push({ method: request.method(), url })
+      })
+      await page.reload()
+      await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
+      const decoders = () => requests.filter(({ url }) => url.pathname.endsWith(".wasm"))
+      expect(decoders()).toEqual([])
+      await add(page, heic("dogs.heic", several))
+      await expect(page.getByText("3 JPGs are ready.")).toBeVisible()
+      expect(decoders()).toHaveLength(1)
+      expect(new Set(requests.map(({ method }) => method))).toEqual(new Set(["GET"]))
+      expect(new Set(requests.map(({ url }) => url.host))).toEqual(
+        new Set([new URL(page.url()).host]),
+      )
+    },
+  )
 })

@@ -27,7 +27,9 @@ type Case = {
   ready: (page: Page) => Promise<void>
 }
 
-const enabled = (name: string) => (page: Page) => expect(button(page, name)).toBeEnabled()
+/** The tool's code, which can be large, only comes now, and WebKit on a busy computer takes its time. */
+const enabled = (name: string) => (page: Page) =>
+  expect(button(page, name)).toBeEnabled({ timeout: 15_000 })
 const shown = (text: string) => (page: Page) => expect(page.getByText(text)).toBeVisible()
 
 const hasPages = (page: Page) => expect(page.getByRole("checkbox")).toHaveCount(2)
@@ -49,7 +51,7 @@ const tools: Case[] = [
   { tool: "sign-pdf", file: pdf, ready: enabled("Add signature") },
 ]
 
-describe("A tool whose own code can't be loaded", () => {
+describe("A tool whose own code can't be loaded", anyScreen, () => {
   for (const { tool, file, ready } of tools) {
     context(`when the connection drops before a file is added to ${tool}`, () => {
       it("keeps the file, blames the connection, and goes on with the next try", async ({

@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
-import { secrets, tracesOf } from "./typing.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
+import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your text" })
 
@@ -35,14 +35,14 @@ describe("Word Counter", () => {
       await expectAccessible()
     })
 
-    it("tells a screen reader once they pause", async ({ page }) => {
+    it("tells a screen reader once they pause", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       await area(page).pressSequentially("Hello there")
       await expect(page.getByText("Words: 2. Characters: 11.")).toBeAttached()
     })
   })
 
-  context("when the text is in a script without spaces", () => {
+  context("when the text is in a script without spaces", anyScreen, () => {
     for (const [language, text, least, most, characters] of [
       ["Chinese", "我喜欢看书。今天天气很好。", 6, 8, "13"],
       ["Japanese", "私は学生です。東京に住んでいます。", 8, 12, "17"],
@@ -61,7 +61,7 @@ describe("Word Counter", () => {
   })
 
   context("when the text has emoji, accents and Hindi", () => {
-    it("counts what people see as one character", async ({ page }) => {
+    it("counts what people see as one character", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       await area(page).fill("👨‍👩‍👧‍👦🇵🇱e\u0301नमस्ते")
       await expect(figure(page, "Characters")).toHaveText("6")
@@ -79,8 +79,21 @@ describe("Word Counter", () => {
     })
   })
 
+  context("when a text has very many lines", () => {
+    it("shows the beginning, and counts all", anyScreen, async ({ page }) => {
+      await openTool(page, "/word-counter")
+      await paste(area(page), "one two\n".repeat(20_000))
+      await expect(figure(page, "Words")).toHaveText("40,000")
+      await expect(page.getByText("This text is too long to change here")).toBeVisible()
+      expect((await area(page).inputValue()).split("\n")).toHaveLength(5000)
+      await button(page, "Clear text").click()
+      await area(page).fill("one")
+      await expect(figure(page, "Words")).toHaveText("1")
+    })
+  })
+
   context("when a person pastes a book", () => {
-    it("counts it and stays quick for the next letter", async ({ page }) => {
+    it("counts it and stays quick for the next letter", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       const line = "The quick brown fox jumps over the lazy dog. ".repeat(10).trim()
       await area(page).fill(Array.from({ length: 1500 }, () => line).join("\n"))
@@ -105,7 +118,7 @@ describe("Word Counter", () => {
   })
 
   context("when lines end in the middle of sentences", () => {
-    it("says what that does to the numbers", async ({ page }) => {
+    it("says what that does to the numbers", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       const line = "and so it went on for quite a while without an end"
       await area(page).fill([line, line, line, line].join("\n"))
@@ -130,7 +143,7 @@ describe("Word Counter", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       await area(page).fill("Hello")
       await expect(figure(page, "Words")).toHaveText("1")
@@ -143,7 +156,7 @@ describe("Word Counter", () => {
   })
 
   context("when the page is reloaded", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/word-counter")
       await area(page).fill("Some words")
       await page.reload()
@@ -151,7 +164,7 @@ describe("Word Counter", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       ["", ...secrets].map(async (text) => {
         const page = await browser.newPage()

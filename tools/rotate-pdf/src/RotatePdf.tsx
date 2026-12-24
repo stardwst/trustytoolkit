@@ -76,7 +76,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
         ]}
       />
       <PagePicker
-        file={file}
+        pictures={pdf.pictures}
         ranges={ranges}
         messages={messages.pages}
         labelOf={labelOf}

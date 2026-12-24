@@ -59,7 +59,7 @@ describe("Compress Image", () => {
   })
 
   context("when a WebP only says how to turn it", () => {
-    it("hands it over upright, also where the original would do", async ({ page }) => {
+    it("hands it over upright, also where the original would do", anyScreen, async ({ page }) => {
       const size = { width: 320, height: 200, quality: 0.1 }
       const flat = await draw(page, "side.webp", size)
       await add(page, turnedWebp(flat))
@@ -77,7 +77,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG only says how to turn it", () => {
-    it("hands it over upright", async ({ page }) => {
+    it("hands it over upright", anyScreen, async ({ page }) => {
       await add(page, turnedPng(await draw(page, "side.png", { width: 320, height: 200 })))
       await button(page, "Compress images").click()
       const picture = await look(page, await download(page))
@@ -88,7 +88,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG only says how to turn it, and can't get smaller", () => {
-    it("is upright nevertheless, and the page says what was done", async ({ page }) => {
+    it("is upright nevertheless, and the page says what was done", anyScreen, async ({ page }) => {
       const flat = await draw(page, "side.png", { width: 40, height: 20, look: "logo" })
       await add(page, turnedPng(flat))
       for (const strength of ["Light", "Size limit"]) {
@@ -106,7 +106,7 @@ describe("Compress Image", () => {
   })
 
   context("when a person compresses several images", () => {
-    it("gives each on its own and all in one ZIP", async ({ page }) => {
+    it("gives each on its own and all in one ZIP", anyScreen, async ({ page }) => {
       const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
       await add(
         page,
@@ -129,7 +129,7 @@ describe("Compress Image", () => {
   })
 
   context("when a PNG has transparent parts", () => {
-    it("keeps them, at any strength", async ({ page }) => {
+    it("keeps them, at any strength", anyScreen, async ({ page }) => {
       const logo = await draw(page, "logo.png", { width: 400, height: 300, look: "logo" })
       await add(page, logo)
       for (const strength of ["Light", "Strong"]) {
@@ -173,7 +173,7 @@ describe("Compress Image", () => {
   })
 
   context("when a setting changes after the work is done", () => {
-    it("takes the outdated result away", async ({ page }) => {
+    it("takes the outdated result away", anyScreen, async ({ page }) => {
       await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
       await button(page, "Compress images").click()
       const link = page.getByRole("link", { name: "Download" })
@@ -200,7 +200,7 @@ describe("Compress Image", () => {
     })
   })
 
-  context("when a codec can't be fetched", () => {
+  context("when a codec can't be fetched", anyScreen, () => {
     it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
       // The page asks for all of them with the first image.
       await browser.route("**/*.wasm", (route) => route.abort())
@@ -257,7 +257,7 @@ describe("Compress Image", () => {
 })
 
 // Without the content security policy, which would stop the request before the check could see it.
-describe("the check that nothing is sent", () => {
+describe("the check that nothing is sent", anyScreen, () => {
   it.use({ bypassCSP: true })
 
   it("fails on a request to another origin, from the page or a worker", async ({ page }) => {
