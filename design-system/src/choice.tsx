@@ -51,9 +51,10 @@ export const Choice = ({ label, items, className, ...props }: ChoiceProps) => {
       <Ark.Label className="font-medium">{label}</Ark.Label>
       <div
         className={cn(
-          "grid gap-2",
-          // Explanations need the width of a phone. Short labels fit next to each other.
-          explained ? "sm:auto-cols-fr sm:grid-flow-col" : "auto-cols-fr grid-flow-col",
+          "gap-2",
+          // Explanations need the width of a phone. Short labels fit next to each other, but not with
+          // large text.
+          explained ? "grid sm:auto-cols-fr sm:grid-flow-col" : "flex flex-wrap",
         )}
       >
         {items.map(({ value, label: name, hint, disabled }) => (
@@ -61,11 +62,11 @@ export const Choice = ({ label, items, className, ...props }: ChoiceProps) => {
             key={value}
             value={value}
             disabled={disabled}
-            className="flex min-h-11 cursor-pointer items-start gap-2 border border-line bg-surface px-3 py-2.5 hover:border-accent data-disabled:cursor-not-allowed data-disabled:border-dashed data-disabled:text-muted data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent data-[state=checked]:border-accent data-[state=checked]:ring-1 data-[state=checked]:ring-accent"
+            className="flex min-h-11 min-w-min flex-1 basis-0 cursor-pointer items-start gap-2 border border-line bg-surface px-3 py-2.5 hover:border-accent data-disabled:cursor-not-allowed data-disabled:border-dashed data-disabled:text-muted data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent data-[state=checked]:border-accent data-[state=checked]:ring-1 data-[state=checked]:ring-accent"
           >
             <Ark.ItemControl className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border bg-surface before:size-2.5 before:rounded-full data-disabled:border-dashed data-[state=checked]:before:bg-accent forced-colors:data-[state=checked]:before:bg-[Highlight]" />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <Ark.ItemText className="font-medium">{name}</Ark.ItemText>
+              <Ark.ItemText className="font-medium wrap-break-word">{name}</Ark.ItemText>
               {hint && (
                 <span id={`${id}-${value}`} className="text-sm text-muted">
                   {hint}
