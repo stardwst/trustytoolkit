@@ -200,8 +200,9 @@ describe("Compress Image", () => {
 
   context("when a codec can't be fetched", () => {
     it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
-      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
+      // The page asks for all of them with the first image.
       await browser.route("**/*.wasm", (route) => route.abort())
+      await add(page, await draw(page, "a.jpg", { width: 300, height: 200 }))
       await button(page, "Compress images").click()
       await expect(page.getByText("part of the page didn't load")).toBeVisible()
       await browser.unroute("**/*.wasm")
