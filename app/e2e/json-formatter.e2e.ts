@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your JSON" })
@@ -93,7 +93,7 @@ describe("JSON Formatter", () => {
       await expect(result(page)).toHaveValue("")
     })
 
-    it("turns down one that isn't UTF-8", async ({ page }) => {
+    it("turns down one that isn't UTF-8", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await choose(page, "old.json", Buffer.from([0x22, 0xe9, 0x22]))
       await expect(page.getByText("This file isn't text in UTF-8")).toBeVisible()
@@ -103,7 +103,7 @@ describe("JSON Formatter", () => {
     })
   })
 
-  context("when it is large", () => {
+  context("when it is large", anyScreen, () => {
     it("shows the beginning, and saves all of it", async ({ page }) => {
       const text = rows(100_000)
       await openTool(page, "/json-formatter")
@@ -153,7 +153,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when a text has half a character", () => {
-    it("saves it as an escape", async ({ page }) => {
+    it("saves it as an escape", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       // Typed in the page, as half a character can't be sent there.
       await area(page).evaluate((element: HTMLTextAreaElement) => {
@@ -184,7 +184,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text and the result", async ({ page }) => {
+    it("has forgotten the text and the result", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill('{"token":"hunter2"}')
       await expect(valid(page)).toBeVisible()
@@ -212,7 +212,7 @@ describe("JSON Formatter", () => {
   })
 
   context("when the page is reloaded", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill("[1]")
       await expect(result(page)).not.toHaveValue("")
@@ -222,7 +222,7 @@ describe("JSON Formatter", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const texts = [...secrets.map((text) => JSON.stringify({ [text]: text })), "{broken", ""]
     const all = await Promise.all(
       texts.map(async (text, index) => {

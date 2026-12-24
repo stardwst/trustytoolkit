@@ -14,7 +14,7 @@ import {
   turnedWebp,
   type Upload,
 } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const fixture = async (name: string, mimeType = "image/jpeg"): Promise<Upload> => ({
   name,
@@ -117,7 +117,7 @@ describe("Remove Photo Metadata", () => {
       expect(await look(page, result)).toMatchObject({ width: 32, height: 48 })
     })
 
-    it("finds nothing in the new file", async ({ page }) => {
+    it("finds nothing in the new file", anyScreen, async ({ page }) => {
       await add(page, phone)
       await cleanAll(page)
       const result = await download(page)
@@ -130,7 +130,7 @@ describe("Remove Photo Metadata", () => {
     })
   })
 
-  context("when a photo has to be turned", () => {
+  context("when a photo has to be turned", anyScreen, () => {
     it("looks the same in this browser as before, whichever way it was held", async ({ page }) => {
       const photos = [1, 2, 3, 4, 5, 6, 7, 8].map(held)
       await expectSame(page, photos)
@@ -152,7 +152,7 @@ describe("Remove Photo Metadata", () => {
   })
 
   context("when the color profile names somebody's screen", () => {
-    it("takes the name out and keeps the colors", async ({ page }) => {
+    it("takes the name out and keeps the colors", anyScreen, async ({ page }) => {
       await add(page, screen)
       await expect(
         page.getByText("Screen or program named in the color profile: Ann's screen"),
@@ -192,7 +192,7 @@ describe("Remove Photo Metadata", () => {
   })
 
   context("when a photo is added after the others are done", () => {
-    it("takes the outdated download away", async ({ page }) => {
+    it("takes the outdated download away", anyScreen, async ({ page }) => {
       await add(page, phone)
       await cleanAll(page)
       await add(page, screen)
@@ -204,7 +204,7 @@ describe("Remove Photo Metadata", () => {
   })
 
   context("when a file's name has a date in it", () => {
-    it("says that the name stays", async ({ page }) => {
+    it("says that the name stays", anyScreen, async ({ page }) => {
       await add(page, { ...phone, name: "IMG_20240503_140509.jpg" })
       await expect(page.getByText("Some file names seem to contain a date.")).toBeVisible()
     })
@@ -230,7 +230,7 @@ describe("Remove Photo Metadata", () => {
     })
   })
 
-  context("when the tool's own code can't be fetched", () => {
+  context("when the tool's own code can't be fetched", anyScreen, () => {
     it("blames the connection, keeps the list, and works once it is back", async ({
       page,
       context: browser,
@@ -256,7 +256,7 @@ describe("Remove Photo Metadata", () => {
     })
   })
 
-  context("whatever kind of photo it is, and whatever is found in it", () => {
+  context("whatever kind of photo it is, and whatever is found in it", anyScreen, () => {
     it("asks the server for the same, so that it learns nothing about the photo", async ({
       page,
     }) => {

@@ -35,6 +35,12 @@ stable examples and mock as little as possible. When a test needs an HTTP API, u
 MSW; exercise real functions and boundaries instead of mocking `fetch` or internal
 calls. If a build changes what people receive, test the built site too.
 
+WebKit is the slowest browser on GitHub. Pass `anyScreen` from `./test.ts` to an E2E test about a file, a
+request or a missing part of the browser, and it runs in WebKit once and not twice. A test about how the
+page looks or is touched needs both screens. To check the name of a download that has a space, read the
+link's `download` attribute: WebKit on GitHub's Linux saves the space as an underscore, and
+`suggestedFilename()` returns that.
+
 Keep an npm script to one short command. Anything longer is a `.mts` file in
 `devscripts/`, which Node.js runs as it is.
 

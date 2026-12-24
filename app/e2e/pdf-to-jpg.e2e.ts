@@ -13,7 +13,7 @@ import {
 import type { Download, Page } from "@playwright/test"
 
 import { countColored, hideCanvas, smallPrint } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
 type Protection = Parameters<PDFDocument["encrypt"]>[0]
@@ -247,7 +247,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when a PDF has one page", () => {
-    it("gives one image, and sends nothing anywhere", async ({ page }) => {
+    it("gives one image, and sends nothing anywhere", anyScreen, async ({ page }) => {
       const sent: string[] = []
       page.on("request", (request) => {
         const { origin } = new URL(page.url())
@@ -262,7 +262,7 @@ describe("PDF to JPG", () => {
       expect(await look(page, file)).toMatchObject({ width: 1240, height: 1754 })
     })
 
-    it("has no color at the edges of black letters", async ({ page }) => {
+    it("has no color at the edges of black letters", anyScreen, async ({ page }) => {
       await add(page, await smallPrint())
       await button(page, "Convert to JPG").click()
       const saved = await readFile(await (await download(page, "Download")).path())
@@ -274,7 +274,7 @@ describe("PDF to JPG", () => {
 
   context("when a PDF has been converted, and somebody leaves the page", () => {
     // Taking a font out of a worker can crash the tab in WebKit once the worker ends.
-    it("still has the fonts of the PDF, so that the tab survives", async ({ page }) => {
+    it("still has the fonts of the PDF, so that the tab survives", anyScreen, async ({ page }) => {
       await add(page, await pdf("scan.pdf", [a4]))
       await button(page, "Convert to JPG").click()
       await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
@@ -292,7 +292,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when two PDFs call different fonts the same", () => {
-    it("draws each with its own, although the first one's stays", async ({ page }) => {
+    it("draws each with its own, although the first one's stays", anyScreen, async ({ page }) => {
       const files = [await lettered("a.pdf", "Regular"), await lettered("b.pdf", "BoldItalic")]
       const convert = async (file?: Upload) => {
         if (file) await add(page, file)
@@ -313,7 +313,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when a person picks another quality or file", () => {
-    it("takes the outdated images away", async ({ page }) => {
+    it("takes the outdated images away", anyScreen, async ({ page }) => {
       await add(page, await pdf("scan.pdf", [a4]))
       await button(page, "Convert to JPG").click()
       await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
@@ -333,7 +333,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when a page is very large", () => {
-    it("says that its image has fewer dots per inch", async ({ page }) => {
+    it("says that its image has fewer dots per inch", anyScreen, async ({ page }) => {
       await add(page, await pdf("poster.pdf", [[7200, 5000]]))
       await button(page, "Convert to JPG").click()
       await expect(page.getByText("Very large pages have fewer dots per inch")).toBeVisible()
@@ -343,7 +343,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when a PDF has colors in a profile", () => {
-    it("shows them as a browser shows the photo", async ({ page }) => {
+    it("shows them as a browser shows the photo", anyScreen, async ({ page }) => {
       const { file, colors } = await wide(page)
       await add(page, file)
       await button(page, "Convert to JPG").click()
@@ -379,36 +379,37 @@ describe("PDF to JPG", () => {
       await expect(button(page, "Try again")).toHaveCount(0)
     })
 
-    it("says so if only the part that reads files is missing", async ({
-      page,
-      context: browser,
-    }) => {
-      // The browser doesn't let a test block what a worker's own worker loads, so this one is told
-      // to load something that isn't there.
-      let broken = 0
-      await browser.route("**/_astro/worker-*.js", async (route) => {
-        const response = await route.fetch()
-        const body = await response.text()
-        const changed = body.replace(/parser\.worker-[\w-]+\.js/, "parser.worker-gone.js")
-        if (changed !== body) broken += 1
-        // Or WebKit would still have the broken one at the next try.
-        const headers = { ...response.headers(), "cache-control": "no-store" }
-        await route.fulfill({ response, headers, body: changed })
-      })
-      await add(page, await pdf("scan.pdf", [a4]))
-      await expect(page.getByText("The tool couldn't be loaded.")).toBeVisible()
-      await expect(button(page, "Remove scan.pdf")).toBeVisible()
-      expect(broken).toBe(1)
+    it(
+      "says so if only the part that reads files is missing",
+      anyScreen,
+      async ({ page, context: browser }) => {
+        // The browser doesn't let a test block what a worker's own worker loads, so this one is told
+        // to load something that isn't there.
+        let broken = 0
+        await browser.route("**/_astro/worker-*.js", async (route) => {
+          const response = await route.fetch()
+          const body = await response.text()
+          const changed = body.replace(/parser\.worker-[\w-]+\.js/, "parser.worker-gone.js")
+          if (changed !== body) broken += 1
+          // Or WebKit would still have the broken one at the next try.
+          const headers = { ...response.headers(), "cache-control": "no-store" }
+          await route.fulfill({ response, headers, body: changed })
+        })
+        await add(page, await pdf("scan.pdf", [a4]))
+        await expect(page.getByText("The tool couldn't be loaded.")).toBeVisible()
+        await expect(button(page, "Remove scan.pdf")).toBeVisible()
+        expect(broken).toBe(1)
 
-      await browser.unroute("**/_astro/worker-*.js")
-      await button(page, "Try again").click()
-      await button(page, "Convert to JPG").click()
-      expect(await look(page, await download(page, "Download"))).toMatchObject({ hasText: true })
-    })
+        await browser.unroute("**/_astro/worker-*.js")
+        await button(page, "Try again").click()
+        await button(page, "Convert to JPG").click()
+        expect(await look(page, await download(page, "Download"))).toMatchObject({ hasText: true })
+      },
+    )
   })
 
   context("when the same file is picked again", () => {
-    it("replaces it, and takes its images away", async ({ page }) => {
+    it("replaces it, and takes its images away", anyScreen, async ({ page }) => {
       const file = await pdf("scan.pdf", [a4])
       await add(page, file)
       await button(page, "Convert to JPG").click()
@@ -422,7 +423,7 @@ describe("PDF to JPG", () => {
   })
 
   context("when a page can't be drawn", () => {
-    it("says which one", async ({ page }) => {
+    it("says which one", anyScreen, async ({ page }) => {
       // The second page points to something that isn't in the file.
       const pages = "<< /Type /Pages /Count 2 /Kids [3 0 R 9 0 R] >>"
       await add(page, written("holed.pdf", [catalog, pages, page1]))
