@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { add, button, draw, type Upload } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
 
 const pdf = async (): Promise<Upload> => {
   const doc = await PDFDocument.create()
@@ -41,6 +41,8 @@ const tools: Case[] = [
 ]
 
 describe("A tool whose own code can't be loaded", () => {
+  it.skip(onceInWebKit, "What happens without a connection doesn't depend on the screen.")
+
   for (const { tool, file, ready } of tools) {
     context(`when the connection drops before a file is added to ${tool}`, () => {
       it("keeps the file, blames the connection, and goes on with the next try", async ({

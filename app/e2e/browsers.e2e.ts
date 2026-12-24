@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 
 import { draw, type Upload } from "./images.ts"
 import { refuseWebAssembly, takeAway } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
 
 const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n") }
 const heic = {
@@ -70,6 +70,8 @@ const drawing: Case[] = [
 ]
 
 describe("A tool in a browser that can't do its work", () => {
+  it.skip(onceInWebKit, "What a browser lacks doesn't depend on the screen.")
+
   for (const [part, cases] of Object.entries(tools)) {
     context(`when the browser has no ${part}`, () => {
       for (const { tool, file, start } of cases) {

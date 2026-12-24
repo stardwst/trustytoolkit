@@ -1,7 +1,19 @@
 import { readFileSync } from "node:fs"
 
 import { AxeBuilder } from "@axe-core/playwright"
-import { test as base, expect, type Page } from "@playwright/test"
+import {
+  test as base,
+  expect,
+  type Page,
+  type PlaywrightTestArgs,
+  type PlaywrightTestOptions,
+  type PlaywrightWorkerOptions,
+} from "@playwright/test"
+
+type Projects = Pick<
+  PlaywrightTestArgs & PlaywrightTestOptions & PlaywrightWorkerOptions,
+  "isMobile" | "browserName"
+>
 
 type Fixtures = {
   /** Fails unless the page as it is now passes axe's WCAG 2.2 AA and best practice rules. */
@@ -32,6 +44,13 @@ export const openTool = async (page: Page, path: string): Promise<void> => {
   await page.goto(path)
   await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
 }
+
+/**
+ * For `it.skip`: tests that a phone's screen makes no difference to, such as what is in a saved file.
+ * WebKit is the slowest to test, and its two projects run the same browser.
+ */
+export const onceInWebKit = ({ browserName, isMobile }: Projects): boolean =>
+  browserName === "webkit" && isMobile
 
 const locations = (sitemap: string): string[] => {
   const xml = readFileSync(new URL(`../dist${sitemap}`, import.meta.url), "utf8")
