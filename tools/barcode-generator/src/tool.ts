@@ -6,7 +6,7 @@ const tool = defineTool({
     en: {
       title: "Barcode Generator",
       description:
-        "Make EAN, UPC, Code 128, Code 39 and ITF-14 barcodes that scan, as a PNG or SVG file.",
+        "Make EAN, UPC, ITF-14, Code 128 and Code 39 barcodes that scan, as a PNG or SVG file.",
       privacy: {
         label: "What you type stays on this device.",
         explanation:
