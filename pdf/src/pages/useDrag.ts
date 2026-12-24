@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react"
 
-import { gapAt, type Point } from "./gap.ts"
+import { gapAt, type Box, type Point } from "./gap.ts"
 
 /** Moving less than this is a click by an unsteady hand. */
 const threshold = 6
@@ -25,8 +25,8 @@ export const handle = { "data-handle": "" }
 
 export type Drag = {
   page: number
-  /** How many pages are in front of where it would go. */
-  gap: number
+  /** How many pages are in front of where it would go. Outside of the list, it goes nowhere. */
+  gap: number | undefined
   /** The page's picture, if it has been drawn. */
   picture: string | undefined
 }
@@ -37,15 +37,36 @@ type Options = {
   /** Follows the pointer. */
   ghost: RefObject<HTMLElement | null>
   onDrop: (page: number, gap: number) => void
+  /** The page was let go outside of the list. */
+  onReturn: () => void
 }
 
+/** The part of the list that is on the screen. */
+const viewOf = (scroller: HTMLElement): Box => {
+  const { left, right, top, bottom } = scroller.getBoundingClientRect()
+  const { clientHeight } = document.documentElement
+  return { left, right, top: Math.max(0, top), bottom: Math.min(bottom, clientHeight) }
+}
+
+const isIn = ({ left, right, top, bottom }: Box, { x, y }: Point): boolean =>
+  x >= left && x <= right && y >= top && y <= bottom
+
 /** How far to scroll after some milliseconds, as the pointer is near an edge or beyond it. */
-const scrollBy = (scroller: HTMLElement, { y }: Point, time: number): number => {
-  const { top, bottom } = scroller.getBoundingClientRect()
+const distanceFor = ({ top, bottom }: Box, { y }: Point, time: number): number => {
   const before = Math.max(0, top + edge - y)
   const after = Math.max(0, y - bottom + edge)
   const share = (Math.min(after, edge) - Math.min(before, edge)) / edge
   return Math.round(share * fastest * Math.min(time, longest))
+}
+
+/** Scrolls the page until the list's edge is on the screen, and then the list. */
+const scroll = (scroller: HTMLElement, distance: number): void => {
+  if (distance === 0) return
+  const { top, bottom } = scroller.getBoundingClientRect()
+  const hidden = distance < 0 ? -top : bottom - document.documentElement.clientHeight
+  const before = scrollY
+  if (hidden > 0) window.scrollBy({ top: distance, behavior: "instant" })
+  if (scrollY === before) scroller.scrollBy({ top: distance, behavior: "instant" })
 }
 
 const stop = (event: MouseEvent) => {
@@ -60,12 +81,12 @@ const swallowClick = () => {
 }
 
 /** Lets people drag a page of a list to another place, with a mouse, a pen or a finger. */
-export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
+export const useDrag = ({ list, scroller, ghost, onDrop, onReturn }: Options) => {
   const [drag, setDrag] = useState<Drag>()
   const listening = useRef<AbortController>(null)
-  const drop = useRef(onDrop)
+  const latest = useRef({ onDrop, onReturn })
   useEffect(() => {
-    drop.current = onDrop
+    latest.current = { onDrop, onReturn }
   })
   useEffect(() => () => listening.current?.abort(), [])
 
@@ -79,7 +100,7 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
       const from: Point = { x: event.clientX, y: event.clientY }
       let point = from
       let step: "waiting" | "dragging" | "given up" = "waiting"
-      let gap = 0
+      let gap: number | undefined
       let frame = 0
       let last = performance.now()
       listening.current?.abort()
@@ -92,7 +113,9 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
       })
 
       const findGap = () => {
-        if (list.current === null) return
+        if (list.current === null || scroller.current === null) return
+        gap = undefined
+        if (!isIn(viewOf(scroller.current), point)) return
         const boxes = [...list.current.children].map((child) => child.getBoundingClientRect())
         gap = gapAt(boxes, point, getComputedStyle(list.current).direction === "rtl")
       }
@@ -100,11 +123,11 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
       const look = () => {
         if (scroller.current === null) return
         const now = performance.now()
-        scroller.current.scrollTop += scrollBy(scroller.current, point, now - last)
+        scroll(scroller.current, distanceFor(viewOf(scroller.current), point, now - last))
         last = now
         findGap()
         const picture = tile.querySelector("img")?.src
-        setDrag((before) => (before?.gap === gap ? before : { page, gap, picture }))
+        setDrag((before) => (before && before.gap === gap ? before : { page, gap, picture }))
         if (ghost.current) ghost.current.style.translate = `${point.x}px ${point.y}px`
         frame = requestAnimationFrame(look)
       }
@@ -136,7 +159,8 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
         if (step !== "dragging") return
         // The pointer may have moved since the last frame.
         findGap()
-        drop.current(page, gap)
+        if (gap === undefined) latest.current.onReturn()
+        else latest.current.onDrop(page, gap)
       })
       on("pointercancel", () => controller.abort())
       addEventListener(

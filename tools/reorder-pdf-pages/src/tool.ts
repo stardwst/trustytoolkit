@@ -36,6 +36,13 @@ const tool = defineTool({
         done: {
           one: "Page {page} is now number {place} of {count}.",
           several: "{pages} pages are now numbers {from} to {to} of {count}.",
+          /** There is no room to go on. */
+          still: {
+            one: "Page {page} stays number {place} of {count}.",
+            several: "{pages} pages stay numbers {from} to {to} of {count}.",
+          },
+          /** Shown to everybody, as nothing else tells what happened. */
+          returned: "Nothing was moved, as you let go outside of the pages.",
           reversed: "The order is reversed.",
           undone: "The last step is undone.",
         },

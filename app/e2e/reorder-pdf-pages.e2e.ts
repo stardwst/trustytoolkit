@@ -4,7 +4,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
 
 /** Each page has a width of its own: 201 for the first, 202 for the second, and so on. */
 const report = async (count: number) => {
@@ -119,6 +119,40 @@ describe("Reorder PDF Pages", () => {
     })
   })
 
+  context("when the list doesn't fit on the screen", () => {
+    it("scrolls to all of it from the window's edge", async ({ page }) => {
+      await page.setViewportSize({ width: 500, height: 300 })
+      await add(page, 24)
+      await grab(page, 1)
+      await page.mouse.move(100, 296, { steps: 5 })
+      // The last page can be seen, and dropped behind.
+      const isSeen = () =>
+        tile(page, 24).evaluate((node) => {
+          const { top, height } = node.getBoundingClientRect()
+          return top + height / 2 < innerHeight
+        })
+      await expect.poll(isSeen, { timeout: 15_000 }).toBe(true)
+      await page.mouse.up()
+      await expect.poll(async () => (await shown(page)).indexOf(1)).toBeGreaterThan(15)
+    })
+  })
+
+  context("when a page is let go outside of the list", () => {
+    it("goes back, and the page says so", async ({ page }) => {
+      await add(page, 3)
+      await grab(page, 3)
+      const { front } = await placeOf(page, 1)
+      await page.mouse.move(front.x, front.y, { steps: 5 })
+      const list = page.getByRole("list", { name: "Pages of the PDF" }).locator("..")
+      const area = (await list.boundingBox())!
+      await page.mouse.move(front.x, area.y - 20, { steps: 5 })
+      await page.mouse.up()
+      await expect(page.getByText("Nothing was moved, as you let go outside")).toBeVisible()
+      await expectOrder(page, [1, 2, 3])
+      await expect(button(page, "Undo")).toBeDisabled()
+    })
+  })
+
   context("when a page is dragged with a finger", () => {
     const touch = (page: Page, name: string, at: { x: number; y: number }, by: string) =>
       page.evaluate(
@@ -155,6 +189,8 @@ describe("Reorder PDF Pages", () => {
   })
 
   context("when only a keyboard is used", () => {
+    it.skip(onceInWebKit, "Keys do the same on every screen.")
+
     it("moves pages, and keeps focus on the one that was moved", async ({ page }) => {
       await add(page, 5)
       await box(page, 1).focus()
@@ -175,6 +211,35 @@ describe("Reorder PDF Pages", () => {
       await expectOrder(page, [4, 5, 2, 3, 1])
       await expect(box(page, 4)).toBeFocused()
       await expect(status(page, "2 pages are now numbers 1 to 2 of 5.")).toBeAttached()
+    })
+  })
+
+  context("when several pages are moved with a key", () => {
+    it.skip(onceInWebKit, "Keys do the same on every screen.")
+
+    it("goes by the first of them, and says so when there is no room", async ({ page }) => {
+      await add(page, 6)
+      await page.getByRole("textbox", { name: "Pages to move" }).fill("2, 6")
+      await box(page, 6).focus()
+      await page.keyboard.press("Shift+ArrowRight")
+      await expectOrder(page, [1, 3, 2, 6, 4, 5])
+      await page.keyboard.press("Shift+ArrowLeft")
+      await expectOrder(page, [1, 2, 6, 3, 4, 5])
+      await page.keyboard.press("Shift+End")
+      await expectOrder(page, [1, 3, 4, 5, 2, 6])
+      await expect(box(page, 6)).toBeFocused()
+      await expect(status(page, "2 pages are now numbers 5 to 6 of 6.")).toBeAttached()
+      for (const key of ["End", "ArrowRight", "ArrowDown"]) {
+        // oxlint-disable-next-line no-await-in-loop
+        await page.keyboard.press("Shift+Home")
+        // oxlint-disable-next-line no-await-in-loop
+        await page.keyboard.press("Shift+End")
+        // oxlint-disable-next-line no-await-in-loop
+        await page.keyboard.press(`Shift+${key}`)
+        // oxlint-disable-next-line no-await-in-loop
+        await expect(status(page, "2 pages stay numbers 5 to 6 of 6.")).toBeAttached()
+      }
+      await expectOrder(page, [1, 3, 4, 5, 2, 6])
     })
   })
 
@@ -223,6 +288,8 @@ describe("Reorder PDF Pages", () => {
   })
 
   context("when the order is turned around", () => {
+    it.skip(onceInWebKit, "The saved file doesn't depend on the screen.")
+
     it("saves the document back to front, and ends with the next move", async ({ page }) => {
       await add(page, 3)
       await button(page, "Reverse order").click()
@@ -233,6 +300,8 @@ describe("Reorder PDF Pages", () => {
   })
 
   context("when a PDF has only one page", () => {
+    it.skip(onceInWebKit, "It says the same on every screen.")
+
     it("says that there is nothing to move", async ({ page }) => {
       await add(page, 1)
       await expect(page.getByText("so there is nothing to move.")).toBeVisible()

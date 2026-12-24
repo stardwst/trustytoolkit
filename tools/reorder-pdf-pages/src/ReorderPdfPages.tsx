@@ -32,7 +32,7 @@ type EditorProps = { file: File; about: About; pdf: Pdf<Jobs>; messages: Message
 const Editor = ({ file, about, pdf, messages }: EditorProps) => {
   const count = about.pages
   const [history, setHistory] = useState(() => startOf(count))
-  const [said, setSaid] = useState({ text: "", count: 0 })
+  const [said, setSaid] = useState({ text: "", count: 0, isShown: false })
   // Which pages are chosen only matters for the next move, so it leaves a finished PDF alone.
   const ranges = useRanges(count, () => {})
   const { order, past } = history
@@ -40,8 +40,11 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
   const isNew = !isSame(order, originalOrder(count))
   const places = useMemo(() => new Map(order.map((page, index) => [page, index + 1])), [order])
 
+  const tell = (text: string, isShown = false) =>
+    setSaid((last) => ({ text, count: last.count + 1, isShown }))
+
   const change = (next: History, text: string) => {
-    setSaid((last) => ({ text, count: last.count + 1 }))
+    tell(text)
     if (next === history) return
     setHistory(next)
     pdf.change()
@@ -50,9 +53,10 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
   const say = (next: Order, pages: ReadonlySet<number>): string => {
     const from = placeOf(next, pages)
     const [page = 0] = pages
+    const texts = isSame(next, order) ? move.done.still : move.done
     return pages.size === 1
-      ? format(move.done.one, { page, place: from, count })
-      : format(move.done.several, { pages: pages.size, from, to: from + pages.size - 1, count })
+      ? format(texts.one, { page, place: from, count })
+      : format(texts.several, { pages: pages.size, from, to: from + pages.size - 1, count })
   }
 
   const put = (next: Order, pages: ReadonlySet<number>) =>
@@ -96,6 +100,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
           order,
           onDrop: (page, gap) => put(dropAt(order, along(page), gap), along(page)),
           onStep: (page, by) => put(moveBy(order, along(page), by), along(page)),
+          onReturn: () => tell(move.done.returned, true),
         }}
       >
         <MoveControls
@@ -110,7 +115,9 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
         />
       </PagePicker>
       {/* What is said may stay the same. A new element is read out all the same. */}
-      <output className="sr-only">{said.text && <span key={said.count}>{said.text}</span>}</output>
+      <output className={said.isShown ? "text-center" : "sr-only"}>
+        {said.text && <span key={said.count}>{said.text}</span>}
+      </output>
       <Result
         outcome={pdf.outcome}
         messages={messages}

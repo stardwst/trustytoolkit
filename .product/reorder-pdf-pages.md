@@ -24,16 +24,17 @@ often cost money. Free tools online ask people to upload the document, which is 
   the page's number in the original, which goes with it when it moves. Previews appear as people get
   to them. There are none in a browser that hides what a page draws.
 - With a mouse or a pen, people drag a page to its new place. A line shows where it will go, and the
-  pages scroll when it is held near an edge. With a finger, they drag it by its handle, so that
-  touching anywhere else still scrolls. Escape puts a page back that is being dragged.
+  pages scroll when it is held near an edge of the list or of the window. With a finger, they drag it by
+  its handle, so that touching anywhere else still scrolls. Escape puts a page back that is being
+  dragged. So does letting go outside of the pages, and then the page says that nothing was moved.
 - Without dragging, people choose a page and use the buttons: **Move earlier** and **Move later** by one
   place, or they type its new place and press **Move there**.
 - With a keyboard, the arrow keys lead from page to page and Space chooses one. Shift with an arrow key
   moves the page in that direction, and with Home or End to the start or the end. Focus stays on the
-  page that was moved.
+  page that was moved. Where there is no room to go on, screen readers say that it stays.
 - Several pages can be chosen, also by typing numbers and ranges, such as `1-3, 7`. They move
   together, end up next to each other, and keep their order among themselves. Moving one of them with
-  a mouse, a finger or a key takes all of them along.
+  a mouse, a finger or a key takes all of them along. A key moves them by the place of the first one.
 - **Reverse order** turns the whole document around, for a scan that came out back to front.
 - **Undo** takes back the last step, and can be used until the original order is reached.
 - Screen readers say each page's number and its place now, and announce where pages went.
@@ -51,6 +52,8 @@ often cost money. Free tools online ask people to upload the document, which is 
 
 - Only the order changes. Pages keep their size, rotation and quality, and forms, notes, layers and
   attached files stay as they were. No watermark is added.
+- Data that a print shop's program added for a print run, which says what belongs to which customer, is
+  taken out. It follows the order of the pages, and would be wrong.
 - Links and bookmarks lead to the same pages as before, wherever those are now.
 - If the document has page numbers of its own that readers show, such as iv, each page keeps its
   number.
@@ -68,7 +71,11 @@ often cost money. Free tools online ask people to upload the document, which is 
 - A document that opens at a certain page still opens at that page, wherever it is now.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
   PDF is signed. What a signature looks like stays on its page, but its details, such as the
-  signer's certificate, aren't in the new PDF.
+  signer's certificate, aren't in the new PDF. A form made with Adobe's designer can also have the
+  signer's name in its own data, and there it stays.
+- Links and scripts that name a page by its number in JavaScript lead to whichever page has that number
+  now.
+- WebKit, as in Safari, is slow with thousands of pages: with 2,000, each step takes about 0.4 seconds.
 - Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the
   new PDF. The page says this when the PDF has them.
 - There is no set limit on file size, but a device with little memory may not manage very large files.

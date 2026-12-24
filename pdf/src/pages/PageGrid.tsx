@@ -16,6 +16,7 @@ import {
 
 import { assets } from "../reader/assets.ts"
 import { Missing } from "../reader/library.ts"
+import { placesFor } from "./keys.ts"
 import type { Previews } from "./previews.ts"
 import { rangesOf, type Range } from "./ranges.ts"
 import { handle, useDrag } from "./useDrag.ts"
@@ -205,8 +206,13 @@ export type Arrange = {
   order: readonly number[]
   /** A page was dropped with `gap` pages in front of it, itself among them if it was there. */
   onDrop: (page: number, gap: number) => void
-  /** A page has to go some places further, or back if that is less than 0. */
+  /**
+   * A page has to go some places further, or back if that is less than 0. It may be told to go on where
+   * there is no room.
+   */
   onStep: (page: number, places: number) => void
+  /** A page was let go outside of the others, and stays where it was. */
+  onReturn: () => void
 }
 
 type Props = Pick<TileProps, "previews" | "onUnloaded"> & {
@@ -227,25 +233,6 @@ const columnsOf = (list: HTMLElement | null): number => {
   const tiles = [...(list?.children ?? [])].filter((tile) => tile instanceof HTMLElement)
   const second = tiles.findIndex((tile) => tile.offsetTop !== tiles[0]?.offsetTop)
   return second === -1 ? tiles.length : second
-}
-
-/** The place that a key leads to, if it is one that moves. At the edges, focus stays. */
-const target = (
-  key: string,
-  place: number,
-  { count, columns }: { count: number; columns: number },
-): number | undefined => {
-  const targets: Record<string, number> = {
-    ArrowLeft: place - 1,
-    ArrowRight: place + 1,
-    ArrowUp: place - columns,
-    ArrowDown: place + columns,
-    Home: 1,
-    End: count,
-  }
-  const next = targets[key]
-  if (next === undefined) return undefined
-  return next < 1 || next > count ? place : next
 }
 
 const focusOn = (list: HTMLElement | null, page: number): void =>
@@ -278,9 +265,9 @@ export const PageGrid = ({
   )
 
   // The tiles get the same functions every time, so that a click doesn't redraw a thousand of them.
-  const latest = useRef({ onChoose, arrange, order })
+  const latest = useRef({ onChoose, arrange, order, chosen })
   useEffect(() => {
-    latest.current = { onChoose, arrange, order }
+    latest.current = { onChoose, arrange, order, chosen }
   })
   const choose = useCallback((page: number, isChosen: boolean, isRange: boolean) => {
     const pages = latest.current.order
@@ -299,22 +286,25 @@ export const PageGrid = ({
 
   const move = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    const { order: pages, arrange: moving } = latest.current
+    const { order: pages, arrange: moving, chosen: marked } = latest.current
     const page = Number(event.currentTarget.dataset.page)
-    const place = pages.indexOf(page) + 1
-    const next = target(event.key, place, {
+    const isMove = moving !== undefined && event.shiftKey
+    // Chosen pages move together, so that where the first of them is counts for all.
+    const from =
+      isMove && marked.has(page) ? pages.findIndex((one) => marked.has(one)) : pages.indexOf(page)
+    const places = placesFor(event.key, from + 1, {
       count: pages.length,
       columns: columnsOf(list.current),
+      isRightToLeft: list.current !== null && getComputedStyle(list.current).direction === "rtl",
     })
-    if (next === undefined) return
+    if (places === undefined) return
     event.preventDefault()
-    if (moving === undefined || !event.shiftKey) {
-      focusOn(list.current, pages[next - 1] ?? page)
+    if (!isMove) {
+      focusOn(list.current, pages[from + places] ?? page)
       return
     }
-    if (next === place) return
     moved.current = page
-    moving.onStep(page, next - place)
+    moving.onStep(page, places)
   }, [])
 
   const ghost = useRef<HTMLDivElement>(null)
@@ -326,6 +316,7 @@ export const PageGrid = ({
       moved.current = page
       arrange?.onDrop(page, gap)
     },
+    onReturn: () => arrange?.onReturn(),
   })
   const held = drag && chosen.has(drag.page) ? chosen : new Set(drag && [drag.page])
 
@@ -376,7 +367,7 @@ export const PageGrid = ({
             <img src={drag.picture} alt="" className="max-h-full max-w-full border border-accent" />
           )}
           {held.size > 1 && (
-            <span className="absolute top-0 right-0 bg-accent px-2 text-sm font-semibold text-surface tabular-nums">
+            <span className="absolute top-0 right-0 bg-accent px-2 text-sm font-semibold text-surface tabular-nums forced-colors:text-[CanvasText]">
               {held.size}
             </span>
           )}
