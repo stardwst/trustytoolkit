@@ -49,26 +49,39 @@ const cut = (text: string, by: Intl.Segmenter): string[] =>
 const isGap = (text: string, at: number): boolean =>
   !/[\uDC00-\uDFFF]/.test(text[at] ?? "") && !/^\p{M}/u.test(text.slice(at, at + 2))
 
-const isWholeAt = (first: string, second: string, at: number): boolean =>
-  isGap(first, at) && isGap(second, at)
-
 /** Splits off what two lines have in common at both ends. */
 const middleOf = (first: string, second: string) => {
   const most = Math.min(first.length, second.length)
   let start = 0
-  while (start < most && first[start] === second[start]) start += 1
-  while (start > 0 && !isWholeAt(first, second, start)) start -= 1
+  while (start < most && first.charCodeAt(start) === second.charCodeAt(start)) start += 1
+  while (start > 0 && !(isGap(first, start) && isGap(second, start))) start -= 1
   let end = 0
-  while (end < most - start && first.at(-1 - end) === second.at(-1 - end)) end += 1
-  while (end > 0 && !(isGap(first, first.length - end) && isGap(second, second.length - end))) {
+  let [before, after] = [first.length, second.length]
+  while (end < most - start && first.charCodeAt(before - 1) === second.charCodeAt(after - 1)) {
+    end += 1
+    before -= 1
+    after -= 1
+  }
+  while (end > 0 && !(isGap(first, before) && isGap(second, after))) {
     end -= 1
+    before += 1
+    after += 1
   }
   return {
     head: first.slice(0, start),
-    first: first.slice(start, first.length - end),
-    second: second.slice(start, second.length - end),
-    tail: first.slice(first.length - end),
+    first: first.slice(start, before),
+    second: second.slice(start, after),
+    tail: first.slice(before),
   }
+}
+
+/** Whether two lines are hard to tell apart. Only what differs matters, and only if it is short. */
+const looksSame = (first: string, second: string): boolean => {
+  const middle = middleOf(first, second)
+  return (
+    Math.max(middle.first.length, middle.second.length) <= longest &&
+    lookOf(middle.first) === lookOf(middle.second)
+  )
 }
 
 const same = (text: string): Piece => ({ first: text, second: text, isSame: true })
@@ -221,11 +234,11 @@ const mostHints = 3
 
 const hintsOf = (first: string, second: string, pieces: readonly Piece[]): Hint[] => {
   const hints = pieces
-    .filter((piece) => !piece.isSame && lookOf(piece.first) === lookOf(piece.second))
+    .filter((piece) => !piece.isSame && looksSame(piece.first, piece.second))
     .map((piece) => hintOf(piece.first, piece.second))
-  if (hints.length === 0 && first !== second && lookOf(first) === lookOf(second)) {
+  if (hints.length === 0 && first !== second && looksSame(first, second)) {
     const middle = middleOf(first, second)
-    hints.push(hintOf(middle.first.slice(0, longest), middle.second.slice(0, longest)))
+    hints.push(hintOf(middle.first, middle.second))
   }
   return [...new Map(hints.map((hint) => [JSON.stringify(hint), hint])).values()]
 }
@@ -233,13 +246,13 @@ const hintsOf = (first: string, second: string, pieces: readonly Piece[]): Hint[
 const edited = (before: string, after: string, { first, second }: Row): Drawn => {
   const [one, other] = [contentOf(before), contentOf(after)]
   const pieces = piecesOf(one, other)
-  const isAlike = lookOf(one) === lookOf(other)
+  const isAlike = looksSame(one, other)
   const side = (name: "first" | "second") =>
     partsOf(
       pieces.map((piece) => ({
         text: piece[name],
         isSame: piece.isSame,
-        isAlike: isAlike || lookOf(piece.first) === lookOf(piece.second),
+        isAlike: isAlike || looksSame(piece.first, piece.second),
       })),
     )
   const isEndShown = endOf(before) !== endOf(after)

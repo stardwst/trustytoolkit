@@ -84,13 +84,13 @@ const namesOf = (characters: readonly string[]): Named[] => {
 /** Names the characters that differ. */
 export const hintOf = (first: string, second: string): Hint => {
   const [before, after] = [[...first], [...second]]
-  while (before.length > 0 && after.length > 0 && before[0] === after[0]) {
-    before.shift()
-    after.shift()
+  const shorter = Math.min(before.length, after.length)
+  let start = 0
+  while (start < shorter && before[start] === after[start]) start += 1
+  let end = 0
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) end += 1
+  return {
+    first: namesOf(before.slice(start, before.length - end)),
+    second: namesOf(after.slice(start, after.length - end)),
   }
-  while (before.length > 0 && before.at(-1) === after.at(-1)) {
-    before.pop()
-    after.pop()
-  }
-  return { first: namesOf(before), second: namesOf(after) }
 }

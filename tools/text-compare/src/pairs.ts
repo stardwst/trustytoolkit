@@ -92,9 +92,13 @@ const nearPairs = (first: readonly string[], second: readonly string[]): Pair[] 
 /** Without numbers and signs, as in a list where every line got another number. */
 const wordingOf = (line: string): string => line.toLowerCase().replace(/[^\p{L}\p{M}]+/gu, " ")
 
+/** Longer lines are only paired by how they start and end, as reading all of them would take long. */
+const longest = 20_000
+
 const looseKeys = [
-  (line: string) => lookOf(contentOf(line)),
+  (line: string) => (line.length > longest ? undefined : lookOf(contentOf(line))),
   (line: string) => {
+    if (line.length > longest) return undefined
     const wording = wordingOf(line)
     return wording.trim().length < 4 ? undefined : wording
   },
@@ -139,7 +143,7 @@ export const pairsIn = function* (
         found.push([from + index, place])
         place += 1
       })
-      pairs.push(...found)
+      for (const pair of found) pairs.push(pair)
       rest.push(...between(block, found))
     }
     blocks = rest

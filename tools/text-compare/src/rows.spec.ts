@@ -51,6 +51,12 @@ describe("layOut", () => {
     expect(lay(text(0), `new\n${text(1)}`).counts).toMatchObject({ added: 1, edited: 3000 })
   })
 
+  it("takes a change of every line in a long text", () => {
+    const text = (end: string) =>
+      Array.from({ length: 150_000 }, (_, index) => `line ${index}${end}\n`).join("")
+    expect(lay(text(""), text(" ")).counts).toMatchObject({ edited: 150_000 })
+  })
+
   it("keeps lines that differ only in what is ignored, and counts them", () => {
     const { split, counts } = lay("A\n\nb\n", "a\nb\n", { case: true, blank: true })
     expect(counts).toEqual({ removed: 0, added: 0, edited: 0, alike: 2 })
