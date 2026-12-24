@@ -16,6 +16,16 @@ const largest = 40
 export const limitOf = (level: Level): number =>
   Math.floor((blocksOf(largest, level).data * 8 - header) / 8)
 
+/** The digits that the largest code holds. There is no more room for anything else. */
+const most = 7089
+
+/** Close to what a text would take, without the work of finding its shortest form. */
+const estimate = (text: string): number => {
+  if (/^\d*$/.test(text)) return Math.ceil((text.length * 10) / 3 / 8)
+  if (/^[\dA-Z $%*+./:-]*$/.test(text)) return Math.ceil((text.length * 5.5) / 8)
+  return new TextEncoder().encode(text).length
+}
+
 /** Writes bits one after another, and fills up the rest the way the standard says. */
 const pack = (bits: readonly Bits[], length: number): Uint8Array => {
   const bytes = new Uint8Array(length)
@@ -34,6 +44,8 @@ const pack = (bits: readonly Bits[], length: number): Uint8Array => {
 
 /** The smallest code that holds exactly this text, or how far it is from fitting. */
 export const encode = (text: string, level: Level): { code: Code } | { tooLong: Room } => {
+  // A pasted book would keep the page busy for seconds.
+  if (text.length > most) return { tooLong: { used: estimate(text), limit: limitOf(level) } }
   let used = 0
   for (const [index, { from, to }] of ranges.entries()) {
     const range = index as Range
