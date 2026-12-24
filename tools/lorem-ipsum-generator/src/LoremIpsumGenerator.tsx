@@ -43,7 +43,7 @@ export const LoremIpsumGenerator = ({ locale, messages }: Props) => {
       ? ""
       : format(messages.size, {
           words: number(plain.split(/\s+/).length),
-          characters: number(text.length),
+          characters: number(plain.length),
         })
   const summary = useSettled(size)
 
@@ -93,7 +93,7 @@ export const LoremIpsumGenerator = ({ locale, messages }: Props) => {
           />
         </Field>
         <p className="text-center text-muted">
-          {size} {messages.same}
+          {size} {html && count !== undefined && messages.tags} {messages.same}
         </p>
         <output className="sr-only">{summary}</output>
         <Actions>

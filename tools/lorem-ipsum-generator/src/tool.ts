@@ -27,6 +27,7 @@ const tool = defineTool({
       html: "Wrap paragraphs in <p>",
       result: "Placeholder text",
       size: "Words: {words}. Characters: {characters}.",
+      tags: "The tags come on top.",
       same: "The same choices always give the same text.",
       copy: "Copy",
       copied: "Copied.",

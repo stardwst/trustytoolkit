@@ -40,6 +40,7 @@ describe("Lorem Ipsum Generator", () => {
       await expect(result(page)).toHaveValue(
         "<p>Lorem ipsum dolor sit amet, consectetur adipiscing.</p>",
       )
+      await expect(page.getByText("Characters: 51. The tags come on top.")).toBeVisible()
       await page.getByText("Start with").click()
       await expect(result(page)).not.toHaveValue(/Lorem ipsum dolor/)
       await expect(result(page)).toHaveValue(/^<p>[A-Z]/)

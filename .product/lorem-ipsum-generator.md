@@ -23,7 +23,7 @@ the length that the real one will have.
   when somebody makes the text again, a screenshot test stays the same, and two people get the same. There is no chance in it.
 - **Words** and **sentences** are exact. The last sentence is cut where the words run out.
 - **Bytes** are exact too, in one paragraph. The last word is cut where needed. The text has only plain letters, so a byte is
-  a character. Tags come on top.
+  a character. The page counts characters the same way, and says that tags come on top.
 
 ### Privacy
 
