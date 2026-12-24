@@ -115,6 +115,8 @@ describe("JPG to PNG", () => {
   })
 
   it("asks the server for the same, whatever is added", async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
     const during = (file: Upload, outcome: string) =>
       requestsDuring(browser, "/jpg-to-png", async (tab) => {
         await add(tab, file)

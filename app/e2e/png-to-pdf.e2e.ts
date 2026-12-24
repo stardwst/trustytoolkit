@@ -12,15 +12,23 @@ const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0])
 const heic = Buffer.from("\0\0\0\x18ftypheic\0\0\0\0")
 const webp = Buffer.from("RIFF\x04\0\0\0WEBP", "latin1")
 
-/** A PNG that calls itself animated, with a part that says so before its pixels. */
-const animated = ({ buffer, ...file }: Upload): Upload => {
-  const content = Buffer.concat([Buffer.from("acTL"), Buffer.from([0, 0, 0, 1, 0, 0, 0, 0])])
+const part = (name: string, ...content: number[]): Buffer => {
+  const body = Buffer.concat([Buffer.from(name), Buffer.from(content)])
   const [length, checksum] = [Buffer.alloc(4), Buffer.alloc(4)]
-  length.writeUInt32BE(content.length - 4)
-  checksum.writeUInt32BE(crc32(content))
+  length.writeUInt32BE(content.length)
+  checksum.writeUInt32BE(crc32(body))
+  return Buffer.concat([length, body, checksum])
+}
+
+/** An animated PNG with one frame, which is the image itself. */
+const animated = ({ buffer, ...file }: Upload): Upload => {
   // The first part, about the size and the colors, always ends here.
   const [head, rest] = [buffer.subarray(0, 33), buffer.subarray(33)]
-  return { ...file, buffer: Buffer.concat([head, length, content, checksum, rest]) }
+  const size = buffer.subarray(16, 24)
+  const count = part("acTL", 0, 0, 0, 1, 0, 0, 0, 0)
+  // Its number, size and place, how long it shows, and that it takes the place of what was there.
+  const frame = part("fcTL", 0, 0, 0, 0, ...size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0)
+  return { ...file, buffer: Buffer.concat([head, count, frame, rest]) }
 }
 
 const made = async (page: Page, name = "images.pdf"): Promise<PDFDocument> => {
@@ -143,6 +151,8 @@ describe("PNG to PDF", () => {
   })
 
   it("asks the server for the same, whatever is added", async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
     const during = (file: Upload, outcome?: string) =>
       requestsDuring(browser, "/png-to-pdf", async (tab) => {
         await add(tab, file)

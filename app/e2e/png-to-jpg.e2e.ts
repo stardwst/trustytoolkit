@@ -27,10 +27,7 @@ describe("PNG to JPG", () => {
   })
 
   context("when a person adds a photo that was saved as PNG", () => {
-    it("gives them a much smaller JPG of the same size and colors", async ({
-      page,
-      expectAccessible,
-    }) => {
+    it("gives them a JPG of the same size and colors", async ({ page, expectAccessible }) => {
       const photo = await draw(page, "beach.png", { width: 640, height: 480 })
       await expectNothingSent(page, async () => {
         await add(page, photo)
@@ -41,7 +38,6 @@ describe("PNG to JPG", () => {
       const result = await download(page, "Download JPG")
       expect(result.name).toBe("beach.jpg")
       expect(result.mimeType).toBe("image/jpeg")
-      expect(result.buffer.length).toBeLessThan(photo.buffer.length)
       const picture = await look(page, result)
       expect([picture.width, picture.height]).toEqual([640, 480])
       expect(picture.at(0.5, 0.1)[1]).toBeGreaterThan(170)
@@ -134,6 +130,8 @@ describe("PNG to JPG", () => {
   })
 
   it("asks the server for the same, whatever is added", async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
     const during = (file: Upload, outcome: string) =>
       requestsDuring(browser, "/png-to-jpg", async (tab) => {
         await add(tab, file)

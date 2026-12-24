@@ -120,6 +120,8 @@ describe("HEIC to PNG", () => {
   })
 
   it("asks the server for the same, whatever is added", async ({ browser }) => {
+    // It opens the page once for each file.
+    it.slow()
     const during = (file: Upload, outcome: string) =>
       requestsDuring(browser, "/heic-to-png", async (page) => {
         await add(page, file)

@@ -177,6 +177,8 @@ describe("Compress PNG", () => {
   })
 
   it("asks the server for the same, whatever is added and chosen", async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
     const during = (file: Upload, strength: string) =>
       requestsDuring(browser, "/compress-png", async (tab) => {
         await add(tab, file)
