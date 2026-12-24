@@ -137,6 +137,9 @@ const requestsForPdf = (browser: Browser, tool: Tool, file: Upload) =>
     await expectDrawn(page, tool, file.name)
   })
 
+// The snapshots of a trace stop Firefox for up to a second each while pdf.js draws.
+it.use({ trace: { mode: "retain-on-failure", snapshots: false } })
+
 describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
     context(`on ${tool.path}`, () => {
