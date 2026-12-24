@@ -46,6 +46,8 @@ const tool = defineTool({
         "There is a space or a line break inside the link, and the code holds that too. If all of this is one link, remove it.",
       dense:
         "So much text makes many small squares, which some cameras can't read. Shorten it, or show the code large.",
+      barcode: "For the number of a product or a box, use the <link>Barcode Generator</link>.",
+      newTab: "opens in a new tab",
       png: "Download PNG",
       svg: "Download SVG",
       unsupported:
