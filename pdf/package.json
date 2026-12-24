@@ -13,6 +13,7 @@
     "./pick": "./src/document/pick.ts",
     "./signature": "./src/document/signature.ts",
     "./write": "./src/document/write.ts",
+    "./pages/LoadAgain": "./src/pages/LoadAgain.tsx",
     "./pages/PagePicker": "./src/pages/PagePicker.tsx",
     "./pages/PdfUpload": "./src/pages/PdfUpload.tsx",
     "./pages/Result": "./src/pages/Result.tsx",
@@ -20,7 +21,11 @@
     "./pages/ranges": "./src/pages/ranges.ts",
     "./pages/session": "./src/pages/session.ts",
     "./pages/usePdf": "./src/pages/usePdf.ts",
-    "./pages/useRanges": "./src/pages/useRanges.ts"
+    "./pages/useRanges": "./src/pages/useRanges.ts",
+    "./reader/assets": "./src/reader/assets.ts",
+    "./reader/lending": "./src/reader/lending.ts",
+    "./reader/open": "./src/reader/open.ts",
+    "./reader/library": "./src/reader/library.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",
