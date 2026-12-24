@@ -18,6 +18,7 @@ import { Refusal } from "./split.ts"
  * - PNG, gAMA: the number. cHRM: the numbers next to gAMA alone, and next to a profile zeros if they
  *   can't be, or differ from an sRGB in between. mDCV and cLLI: one number for the brightest spot, as cLLI.
  * - PNG, colors in the list that no pixel has: how many there are.
+ * - PNG, colors under see-through parts: nothing, unless browsers don't agree on what is see-through.
  * - PNG, an iCCP: whether its name has 80 letters, its sum is wrong, or no browser goes by it.
  * - PNG, an sRGB that doesn't exist: that it doesn't.
  * - PNG, the order of iCCP, sRGB, gAMA and cHRM, and what is in front of PLTE.

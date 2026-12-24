@@ -3,6 +3,8 @@ import { crc32 } from "node:zlib"
 
 import type { Locator, Page } from "@playwright/test"
 
+import { transparent } from "../../image/src/clean/fixtures.ts"
+import { oddHidden, unclear } from "../../image/src/clean/odd.ts"
 import { expect } from "./test.ts"
 
 export type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -142,6 +144,47 @@ export const damaged = async (): Promise<Upload> => {
   const buffer = await readFile(new URL("../../image/fixtures/restarts.jpg", import.meta.url))
   buffer[buffer.length - 300] = 0xff
   return { name: "damaged.jpg", mimeType: "image/jpeg", buffer }
+}
+
+const oddOne = (
+  rows: readonly (readonly [what: string, file: Uint8Array, ...rest: unknown[]])[],
+  name: string,
+) => {
+  const found = rows.find(([what]) => what === name)
+  if (found === undefined) throw new Error(`There is no ${name}.`)
+  return Buffer.from(found[1])
+}
+
+/** A PNG with letters for the colors of the pixels that nobody can see. */
+export const erased = (): Upload => ({
+  name: "erased.png",
+  mimeType: "image/png",
+  buffer: oddOne(oddHidden, "letters under see-through parts of colors with 8 bits"),
+})
+
+/** Two PNGs with a wrong sum, or none, behind their pixels. Browsers show different parts of them. */
+export const unsound = (): Upload[] =>
+  [
+    ["missing.png", "a PNG without a sum behind its packed pixels"],
+    ["wrong.png", "a PNG with a wrong sum behind its packed pixels"],
+  ].map(([name = "", what = ""]) => ({
+    name,
+    mimeType: "image/png",
+    buffer: oddOne(unclear, what),
+  }))
+
+/** A WebP that is partly see-through. */
+export const seeThroughWebp = (): Upload => ({
+  name: "logo.webp",
+  mimeType: "image/webp",
+  buffer: Buffer.from(transparent),
+})
+
+/** The link under the notice that colors can still be under the see-through parts of a WebP. */
+export const expectVeilNotice = async (page: Page) => {
+  await expect(page.getByText("Colors can still be under them")).toBeVisible()
+  const link = page.getByRole("link", { name: "WebP to PNG (opens in a new tab)" })
+  await expect(link).toHaveAttribute("href", "/webp-to-png")
 }
 
 /** The same JPG without the last few bytes of its pixels. Browsers still show it. */

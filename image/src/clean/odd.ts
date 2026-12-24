@@ -354,6 +354,13 @@ export const oddHidden: Odd[] = [
       listedSeeThrough(255, 0, 99, 255),
     ]),
   ],
+  [
+    "the same color in its list twice",
+    png(listed, [pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 255, 255, 0, 0, 200, 200, 200))]),
+    png({ ...listed, data: rows(width / 4, () => 0b00010011) }, [
+      pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 255, 0, 0, 0, 200, 200, 200)),
+    ]),
+  ],
   ...([8, 16] as const).flatMap((depth) =>
     ([0, 2] as const).map((type): Odd => {
       const clear = depth === 8 ? 0x5a : 0x5a5a

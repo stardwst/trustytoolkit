@@ -453,8 +453,8 @@ const uncover = async (
     const changed = await clearHidden(pictures, type === 4 ? 2 : 4)
     return changed && { pictures: changed, colors }
   }
-  if (clear === undefined) return undefined
   if (type !== listed) {
+    if (clear === undefined) return undefined
     const key = numberOf(clear, depth)
     const moved = await moveClear(pictures, key)
     if (moved.clear === key) return undefined
@@ -466,19 +466,29 @@ const uncover = async (
       }),
     }
   }
-  // Which of several a pixel has is hidden too, so they become one.
-  const hidden = [...seen].filter((color) => clear[color] === 0)
-  const kept = Math.min(...hidden)
-  const others = new Set(hidden.filter((color) => color !== kept))
-  const isHidden = (at: number) => hidden.includes(Math.floor(at / 3))
-  if (others.size === 0 && !colors?.some((value, at) => value > 0 && isHidden(at))) return undefined
+  // Which of several see-through colors a pixel has shows nowhere, and neither does which of several
+  // that are the same. So they become the first of them.
+  const isClear = (color: number) => clear?.[color] === 0
+  const firsts = new Map<string, number>()
+  const places = new Map<number, number>()
+  for (const color of [...seen].toSorted((left, right) => left - right)) {
+    const look = isClear(color)
+      ? "clear"
+      : [...(colors?.subarray(color * 3, color * 3 + 3) ?? []), clear?.[color] ?? 255].join(" ")
+    const first = firsts.get(look) ?? color
+    firsts.set(look, first)
+    if (first !== color) places.set(color, first)
+  }
+  const isGone = (color: number) => isClear(color) || places.has(color)
+  const colorsLeft = colors?.map((value, at) => (isGone(Math.floor(at / 3)) ? 0 : value))
+  if (places.size === 0 && (!colors || !colorsLeft || isSame(colors, colorsLeft))) return undefined
   return {
     pictures:
-      others.size > 0
-        ? await moveColors(pictures, depth, (color) => (others.has(color) ? kept : color))
+      places.size > 0
+        ? await moveColors(pictures, depth, (color) => places.get(color) ?? color)
         : pictures,
-    colors: colors?.map((value, at) => (isHidden(at) ? 0 : value)),
-    clear: clear.map((value, color) => (others.has(color) ? 255 : value)),
+    colors: colorsLeft,
+    ...(clear && { clear: clear.map((value, color) => (places.has(color) ? 255 : value)) }),
   }
 }
 
@@ -570,7 +580,6 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const list = by("PLTE", palette)
   if (header.type === listed && list === undefined) return refuse()
   const count = (list?.length ?? 0) / 3
-  await checkRows(moving.shown)
   // A color that no pixel has could be anything, such as a hidden text.
   const seen =
     header.type === listed ? await colorsIn(moving.shown, header.depth, count) : new Set<number>()
@@ -677,6 +686,8 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     isRight(clear.chunk) &&
     (header.type === listed || listing === undefined || isBehind(clear.chunk)) &&
     (header.type !== 0 || firstClear * 256 + lastClear < 2 ** header.depth)
+  // All others are read for what is hidden in them.
+  if (header.type < listed && !isAgreed) await checkRows(moving.shown)
   const ended = await clearEnds(moving.shown)
   isReset ||= ended !== undefined
   // The colors as they were, but for those that no pixel has.
@@ -684,14 +695,18 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   if (listing && colorsLeft) isReset ||= !isSame(listing.data, colorsLeft)
   for (const { chunk, content } of clearing) isReset ||= !isSame(chunk.data, content)
   const drawn = { pictures: ended ?? moving.shown, colors: colorsLeft }
-  const bare = await uncover(header, drawn, seen, isAgreed ? clear.content : undefined)
+  const bare =
+    isAgreed || clearing.length === 0
+      ? await uncover(header, drawn, seen, clear?.content)
+      : undefined
   const { pictures, colors } = bare ?? drawn
   if (bare && clear) {
     if (bare.clear) clear.content = bare.clear
     // No pixel has that color.
     else if (isAgreed) clearing.pop()
   }
-  if (bare && (bare.clear !== undefined || !isAgreed)) removed.push({ kind: "hidden" })
+  if (bare && (bare.clear !== undefined || header.type > listed)) removed.push({ kind: "hidden" })
+  else if (bare && !isAgreed) isReset = true
   for (const { chunk, content } of clearing) {
     used.add(chunk)
     ;(isBehind(chunk) ? behind : front).push({ name: chunk.name, content })

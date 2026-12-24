@@ -8,9 +8,12 @@ import {
   damaged,
   download,
   draw,
+  erased,
   expectNothingSent,
+  expectVeilNotice,
   look,
   namesIn,
+  seeThroughWebp,
   turnedPng,
   turnedWebp,
   type Upload,
@@ -195,6 +198,27 @@ describe("Remove Photo Metadata", () => {
       await expect(page.getByRole("link", { name: "Download all as ZIP" })).toHaveCount(0)
       await cleanAll(page)
       await expect(page.getByRole("link", { name: "Download all as ZIP" })).toBeVisible()
+    })
+  })
+
+  context("when colors are hidden under see-through parts", () => {
+    it("takes them out of a PNG, which looks the same", async ({ page, expectAccessible }) => {
+      const before = erased()
+      await add(page, before)
+      await expect(page.getByText("Colors hidden under see-through parts: yes")).toBeVisible()
+      await cleanAll(page)
+      const after = await download(page)
+      expect(await pixels(page, after)).toEqual(await pixels(page, before))
+      expect(after.buffer.equals(before.buffer)).toBe(false)
+      await expect(page.getByText("Colors can still be under them")).toHaveCount(0)
+      await expectAccessible()
+    })
+
+    it("says that they can still be in a WebP", async ({ page, expectAccessible }) => {
+      await add(page, seeThroughWebp())
+      await cleanAll(page)
+      await expectVeilNotice(page)
+      await expectAccessible()
     })
   })
 

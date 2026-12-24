@@ -9,10 +9,12 @@ import {
   draw,
   expectNothingSent,
   expectSamePicture,
+  expectVeilNotice,
   fromPhone,
   look,
   owner,
   place,
+  seeThroughWebp,
   telling,
   turnedPng,
   turnedWebp,
@@ -334,6 +336,28 @@ describe("Crop Image", () => {
       await expect(notice).toHaveCount(0)
       await keepAll(broken(photo))
       await expect(notice).toBeVisible()
+      await expectAccessible()
+    })
+  })
+
+  context("when all of a WebP with see-through parts is kept", () => {
+    it("says that colors can still be under them", async ({ page, expectAccessible }) => {
+      const logo = seeThroughWebp()
+      const { width, height } = await look(page, logo)
+      await open(page, logo)
+      for (const [name, value] of [
+        ["From the left", 0],
+        ["From the top", 0],
+        ["Width", width],
+        ["Height", height],
+      ] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        await field(page, name).fill(String(value))
+      }
+      await field(page, "Height").press("Enter")
+      expect(await numbers(page)).toEqual([width, height, 0, 0])
+      await crop(page)
+      await expectVeilNotice(page)
       await expectAccessible()
     })
   })

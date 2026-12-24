@@ -36,6 +36,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
 - In the ZIP, a PNG is dated when the ZIP is made, so it doesn't say when the image was saved.
 - Every pixel is exactly as in the WebP, with its transparency, also where it is only partly
   see-through. A color profile is kept.
+- Colors under parts that are fully see-through are left out, as they can be what somebody erased.
 
 ### Privacy
 

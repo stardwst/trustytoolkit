@@ -2,6 +2,7 @@ import { rm, writeFile } from "node:fs/promises"
 
 import type { Page } from "@playwright/test"
 
+import { oddHidden } from "../../image/src/clean/odd.ts"
 import {
   add,
   bright,
@@ -11,11 +12,13 @@ import {
   draw,
   expectNothingSent,
   expectSamePicture,
+  expectVeilNotice,
   fromPhone,
   look,
   namesIn,
   owner,
   place,
+  seeThroughWebp,
   telling,
   turnedPng,
   turnedWebp,
@@ -27,6 +30,37 @@ const field = (page: Page, name: string) => page.getByRole("textbox", { name, ex
 describe("Resize Image", () => {
   it.beforeEach(async ({ page }) => {
     await openTool(page, "/resize-image")
+  })
+
+  context("when a WebP with see-through parts keeps its size", () => {
+    it("says that colors can still be under them", async ({ page }) => {
+      const logo = seeThroughWebp()
+      const { width } = await look(page, logo)
+      await add(page, logo)
+      await field(page, "Width").fill(String(width))
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expectVeilNotice(page)
+    })
+  })
+
+  context("when an image has more colors than usual", () => {
+    it("says that they are gone, unless it keeps its size", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("An image had more colors than usual.")
+      const found = oddHidden.find(
+        ([what]) => what === "letters under see-through parts of colors with 16 bits",
+      )
+      const buffer = Buffer.from(found?.[1] ?? [])
+      await add(page, { name: "deep.png", mimeType: "image/png", buffer })
+      await field(page, "Width").fill("32")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await field(page, "Width").fill("16")
+      await button(page, "Resize images").click()
+      await expect(notice).toBeVisible()
+      await expectAccessible()
+    })
   })
 
   context("when a person sets one side", () => {

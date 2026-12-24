@@ -49,14 +49,14 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   taken over. So nothing depends on knowing where details can be. What is copied, and how far it is
   checked, is in this table:
 
-  | Part of the new file                             | Where it comes from                                                                                                   |
-  | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-  | Everything around the pixels, in all formats     | Written anew. Only values that make sense are taken over, each once, and only if the picture needs them.              |
-  | Color profile                                    | Written anew from the numbers for the colors that some browser reads.                                                 |
-  | Pixels of a JPG                                  | Copied up to their last code. All codes are read for that, and have to give as many pixels as there are.              |
-  | Pixels of a PNG                                  | Copied. They are unpacked, and have to give as many rows as there are. What is behind them is left out.               |
-  | Pixels of a WebP or HEIC                         | Copied. Their start is checked, and everything that isn't a part of the picture is left out. Their end isn't checked. |
-  | What a HEIC says about how its pixels are packed | Copied, as the pixels can't be read without it.                                                                       |
+  | Part of the new file                             | Where it comes from                                                                                                                                             |
+  | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Everything around the pixels, in all formats     | Written anew. Only values that make sense are taken over, each once, and only if the picture needs them.                                                        |
+  | Color profile                                    | Written anew from the numbers for the colors that some browser reads.                                                                                           |
+  | Pixels of a JPG                                  | Copied up to their last code. All codes are read for that, and have to give as many pixels as there are.                                                        |
+  | Pixels of a PNG                                  | Copied, unless something is hidden in them. They are unpacked, and have to give as many rows as there are, with the right sum. What is behind them is left out. |
+  | Pixels of a WebP or HEIC                         | Copied. Their start is checked, and everything that isn't a part of the picture is left out. Their end isn't checked.                                           |
+  | What a HEIC says about how its pixels are packed | Copied, as the pixels can't be read without it.                                                                                                                 |
 
 - What stays, and why:
   - **Which way up it is**, for a photo that was taken with the device on its side. Without it, it
@@ -67,6 +67,18 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   - **The resolution for printing**, which some programs use to choose a size, in JPG and PNG. It becomes
     the closest of 17 usual ones, from 72 to 1,200 pixels to the inch, as an odd number could point to
     somebody. If pixels aren't square, there is none.
+- **Colors under see-through parts** of a PNG are taken out, as nobody sees them there. Programs that
+  erase a background often leave the old picture under it, where anybody can bring it back. The page
+  says so. All pixels that can be seen stay the same. Only a PNG that has such colors is written anew,
+  a few rows at a time. If it is too big for the device, that is said, and nothing is handed back.
+  - Where all of a pixel is see-through, its color becomes zero. If a list of colors has several that
+    are see-through, or one twice, pixels get the first of them.
+  - A PNG can also name one color that is see-through. It becomes the first that no other pixel has.
+  - If browsers don't agree on what is see-through, all colors stay, as one of them shows them.
+- They aren't taken out of a **WebP or HEIC**. The page says that they can still be there if the file has
+  see-through parts, and links to WebP to PNG or HEIC to JPG, which do that. A WebP would have to be
+  written anew. That is possible without a loss, but every visitor would load 200 KB more for it, and a
+  file that was compressed with a loss would get about three times as large.
 - A value that some browser reads to decide how the picture looks is kept in the smallest form that
   keeps every browser's look. Browsers don't agree on values that are wrong or in the wrong place: one
   goes by them, and another passes over them. This is what stays of each:
@@ -97,7 +109,7 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   refused, as browsers show them in different ways, and no clean file could look the same in each: a
   WebP that sets bits without a meaning next to its see-through parts, a PNG that has a color
   profile or standard and says something about its colors twice, one with a brightness next to basic
-  colors that can't be or are there twice, one with a wrong checksum behind its pixels, one whose
+  colors that can't be or are there twice, one with a wrong checksum behind its pixels or none, one whose
   list of colors ends within a color, and a JPG with EXIF that ends within the way up and more EXIF
   behind it. So is a photo whose color profile says that it ends within a part that is read, has a
   table that is cut short, is wrong in two ways that browsers take differently, or has more than 100
@@ -126,14 +138,33 @@ photo uploaded first, place included, and many save the picture anew in lower qu
 - Something that a program put right behind the pixels of a WebP or HEIC, inside of their compressed
   data, isn't noticed. Neither is what is hidden in values that a picture needs, such as its colors. We
   know of no camera or phone that writes details in either place.
-- The traces of wrong values that stay for the sake of the look, and the resolution, are small choices,
-  such as a yes or no. All of them together have room for fewer than 100 bits in a file, which is less
-  than 13 bytes. Most of that is in parts of a color profile that are broken. Somebody who breaks a file
-  on purpose could mark a photo that way.
-- Some numbers stay as they are, as browsers go by each of them: the brightness and basic colors of a
-  PNG, and how bright an HDR one gets, which are up to ten numbers or 40 bytes, the size that a JPG is
-  shown at by its EXIF, which is two, how often an animation plays, and how long each of its pictures
-  shows and where. The numbers in a color profile and the pixels are left as well.
+- Two clean files with the same picture can still differ, which could tell one from the other. This is
+  all that can:
+
+  | Changes what some browser shows                                         | Room for                                                    |
+  | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
+  | The brightness (gamma) of a PNG                                         | 32 bits, and 32 more if the first is zero                   |
+  | The basic colors of a PNG next to a brightness                          | 8 numbers of 17 bits                                        |
+  | The standard for the colors of a PNG                                    | 10 bits                                                     |
+  | How bright an HDR PNG gets                                              | 32 bits                                                     |
+  | The size that a JPG is shown at by its EXIF                             | 2 numbers of up to 32 bits                                  |
+  | The see-through color of a PNG, if browsers don't agree on it           | 3 numbers of up to 16 bits. If they agree, it holds nothing |
+  | How see-through each color in a list is, if browsers don't agree on it  | 8 bits for each                                             |
+  | An animation: how often it plays, how long and where each picture shows | 32 bits, and up to 22 bytes for each picture                |
+  | The numbers for the colors in a color profile, and the pixels           | No limit. They are the picture                              |
+
+  | Doesn't show in a photo that isn't broken                                       | Room for                                                      |
+  | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+  | The resolution, and all choices in the table above about values that are wrong  | 71 bits in all, most of it in broken parts of a color profile |
+  | How pixels are packed: how rows are saved, how tightly, and the order of a list | No limit. It stays as it came, or comes from that             |
+  | Colors under see-through parts of a WebP or HEIC                                | No limit. The page says that they can be there                |
+
+  Somebody who makes a file on purpose could mark a photo in any of these ways. Cameras and phones
+  don't, as far as we know.
+
+- A JPG whose EXIF says that it has more pixels to the inch than 72 is shown smaller by Chromium, and in
+  part by Firefox. The size stays only if it does that: the resolution has to be in inches, has to fit
+  the size that is noted in pixels, and that size has to differ from the one of the picture.
 - A photo that browsers turned in different ways, because its EXIF is wrong or there twice, is still
   turned that way in each of them. Another program can take it either way.
 - Some broken files that a browser doesn't open can be seen in it once they are clean. In a PNG, that is

@@ -55,6 +55,7 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - A JPG or PNG with something in it that can't be accounted for is drawn anew, so that nothing hidden
   gets into the PDF. A JPG then loses a little quality, and the page names the file and says that it is
   damaged. Data that a program left behind the pixels of a PNG is only left out.
+- A PNG whose pixels are damaged is refused, as browsers show different parts of it.
 
 ### Privacy
 

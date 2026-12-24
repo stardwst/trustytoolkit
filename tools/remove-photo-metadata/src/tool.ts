@@ -30,7 +30,7 @@ const tool = defineTool({
         format: "{file} isn't a JPG, PNG, WebP or HEIC photo.",
         animated: "{file} is a moving HEIC, which can't be cleaned here.",
         damaged:
-          "{file} is damaged, or built in a way that leaves parts of it unexplained, so it could keep hidden details. To get a clean photo from it, try a tool that draws the picture anew, such as Compress Image or HEIC to JPG.",
+          "{file} is damaged, or built in a way that leaves parts of it unexplained, so it could keep hidden details. A tool that draws the picture anew, such as Compress Image or HEIC to JPG, may still take it.",
         unread: "{file} can't be read. Try to add it again.",
         device: "{file} can't be opened. It may be too big for this device.",
       },

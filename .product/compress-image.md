@@ -51,10 +51,12 @@ private photos, limit how many they can do, or give little control over what is 
   video or second picture that a phone put in the same file. Colors stay, but not the name or serial
   number of the screen that they were made for.
 - Data that a program left behind the pixels of a PNG is left out, and nothing else changes.
-- A damaged file that still opens may be one whose notes can't be taken out, so it isn't handed back as
-  it is. A PNG is written anew without loss, but with 8 bits for each color and without its color
-  profile, and the page says that the file was damaged if it gets no smaller. For a JPG or WebP, any
-  smaller file is taken, if need be with a stronger setting than the one chosen. If there is none, it
+- Colors under see-through parts are taken out of a PNG, as they can be what somebody erased. They can
+  still be in a WebP that is handed back as it came. The page says so and links to WebP to PNG.
+- A PNG that is damaged is refused, as browsers show different parts of it. The same goes for a JPG or
+  WebP if they show it in different ways.
+- Any other damaged JPG or WebP that still opens may be one whose notes can't be taken out, so it isn't
+  handed back as it is. Any smaller file is taken, if need be with a stronger setting than the one chosen. If there is none, it
   fails, and the page says why.
 - A few PNGs say something about their colors or what is see-through that browsers don't agree on.
   Packing them more tightly would change the picture in one of them, so they aren't packed.

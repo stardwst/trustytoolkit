@@ -58,10 +58,9 @@ export const clearHidden = async (
   /** Goes on to the next pixel from there that hides a color, or to the end. */
   const next = (row: Uint8Array, from: number): number => {
     for (let at = from; at < row.length; at += size) {
-      let [color, alpha] = [0, 0]
-      for (let index = 0; index < own; index += 1) color |= row[at + index] ?? 0
-      for (let index = own; index < size; index += 1) alpha |= row[at + index] ?? 0
-      if (alpha === 0 && color !== 0) return at
+      // Most pixels aren't see-through, so that is looked at first.
+      if (row[at + own] !== 0 || row[at + size - 1] !== 0) continue
+      for (let index = 0; index < own; index += 1) if (row[at + index] !== 0) return at
     }
     return row.length
   }

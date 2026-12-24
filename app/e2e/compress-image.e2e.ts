@@ -13,7 +13,9 @@ import {
   namesIn,
   owner,
   place,
+  expectVeilNotice,
   rough,
+  seeThroughWebp,
   telling,
   turnedPng,
   turnedWebp,
@@ -222,6 +224,17 @@ describe("Compress Image", () => {
       await button(page, "Compress images").click()
       await expect(page.getByText("can't be taken out safely. It isn't handed back.")).toBeVisible()
       await expect(page.getByText("too big for this device")).toHaveCount(0)
+      await expectAccessible()
+    })
+  })
+
+  context("when a WebP with see-through parts stays as it is", () => {
+    it("says that colors can still be under them", async ({ page, expectAccessible }) => {
+      await add(page, seeThroughWebp())
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Already under the limit")).toBeVisible()
+      await expectVeilNotice(page)
       await expectAccessible()
     })
   })

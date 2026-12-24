@@ -87,10 +87,12 @@ const createReader = (layout: Layout, use: (row: Row) => boolean): Reader => {
   return (piece) => {
     let at = 0
     while (at < piece.length && block) {
-      const part = piece.subarray(at, at + line.length - filled)
-      line.set(part, filled)
-      filled += part.length
-      at += part.length
+      const count = Math.min(piece.length - at, line.length - filled)
+      // Of a row that nobody wants, only the first byte is looked at.
+      if (isWanted) line.set(piece.subarray(at, at + count), filled)
+      else if (filled === 0) line[0] = piece[at] ?? 0
+      filled += count
+      at += count
       if (filled < line.length) break
       filled = 0
       const filter = line[0] ?? 0

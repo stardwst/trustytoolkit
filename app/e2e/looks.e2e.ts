@@ -13,7 +13,8 @@ import {
   type Odd,
 } from "../../image/src/clean/odd.ts"
 import { cleanPhoto } from "../../image/src/clean/photo.ts"
-import { describe, expect, it } from "./test.ts"
+import { add, unsound } from "./images.ts"
+import { describe, expect, it, openTool } from "./test.ts"
 
 /** The size and every pixel of a picture as this browser shows it, or nothing if it doesn't. */
 const seen = (page: Page, type: string, bytes: Uint8Array): Promise<string> =>
@@ -62,12 +63,33 @@ describe("A photo without its hidden details", () => {
         rows.map(async ([what, before]) => {
           const { bytes } = await cleanPhoto(before)
           const [then, now] = await Promise.all([before, bytes].map((one) => seen(page, type, one)))
-          // One that this browser couldn't open may open now, such as a PNG without its last sum.
+          // One that this browser couldn't open may open now.
           return { what, isSame: then === "" || then === now }
         }),
       )
       const changed = looks.filter(({ isSame }) => !isSame).map(({ what }) => what)
       expect(changed).toEqual([])
+    })
+  }
+})
+
+describe("A PNG with a wrong sum behind its pixels, or none", () => {
+  for (const slug of [
+    "compress-image",
+    "crop-image",
+    "image-color-picker",
+    "jpg-to-pdf",
+    "remove-photo-metadata",
+    "resize-image",
+  ]) {
+    it(`is refused in every browser: ${slug}`, async ({ page }) => {
+      for (const file of unsound()) {
+        /* oxlint-disable no-await-in-loop */
+        await openTool(page, `/${slug}`)
+        await add(page, file)
+        await expect(page.getByText(`${file.name} is damaged`)).toBeVisible()
+        /* oxlint-enable no-await-in-loop */
+      }
     })
   }
 })

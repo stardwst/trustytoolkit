@@ -55,7 +55,11 @@ uploaded first or make it hard to hit an exact size.
   colors of a JPG never get coarser than they were. The page says which quality it was, and if the file
   is larger after all.
 - If all of the image is in the frame, it isn't compressed again, and keeps all its colors. Only a
-  damaged file is saved anew then, with the usual colors, and the page says so.
+  damaged JPG or WebP is saved anew then, with the usual colors, and the page says so.
+- Colors under see-through parts are taken out of a PNG, as they can be what somebody erased. They can
+  still be in a WebP that is handed back as it came. The page says so and links to WebP to PNG.
+- A PNG that is damaged is refused, as browsers show different parts of it. The same goes for a JPG or
+  WebP if they show it in different ways.
 - An image may have more than the usual colors: a wider range, as photos from an iPhone, or 16 bits for
   each. The page then says that a part of it is saved with the usual ones.
 - Transparency stays, and a photo taken with the phone on its side is upright, in every browser.
