@@ -2,6 +2,9 @@ import { afterEach, context, describe, expect, it, vi } from "@trustytoolkit/uti
 
 import { createClient, type Client } from "./client.ts"
 import type { Lending, Request, Response, Result } from "./protocol.ts"
+import type { Settings } from "./settings.ts"
+
+const settings: Settings = { quality: "normal", background: "white" }
 
 const result: Result = { pictures: [] }
 
@@ -38,7 +41,7 @@ const start = () => {
   vi.stubGlobal("Worker", make)
   const onWaiting = vi.fn<(isWaiting: boolean) => void>()
   const library = { start: vi.fn<() => void>(), read: async () => new Uint8Array() }
-  return { client: createClient(onWaiting, library), workers, library }
+  return { client: createClient("jpg", onWaiting, library), workers, library }
 }
 
 afterEach(() => {
@@ -54,7 +57,7 @@ describe("the client", () => {
       for (let count = 0; count < 25; count += 1) {
         // One after another, like the person.
         // oxlint-disable-next-line no-await-in-loop
-        expect(await client.convert(file, "normal", () => {})).toBe(result)
+        expect(await client.convert(file, settings, () => {})).toBe(result)
       }
       expect(workers.map(({ ended }) => ended)).toEqual([true, true, false])
     })
@@ -62,7 +65,7 @@ describe("the client", () => {
     it("first lets the worker do what still waits in it", async () => {
       const { client, workers } = start()
       const file = new File([], "offer.pdf")
-      const convert = () => client.convert(file, "normal", () => {})
+      const convert = () => client.convert(file, settings, () => {})
       for (let count = 0; count < 9; count += 1) {
         // oxlint-disable-next-line no-await-in-loop
         await convert()
@@ -77,7 +80,7 @@ describe("the client", () => {
 
   context("when something that a page needs isn't there", () => {
     const file = new File([], "offer.pdf")
-    const convert = (client: Client) => client.convert(file, "normal", () => {})
+    const convert = (client: Client) => client.convert(file, settings, () => {})
 
     it("keeps the worker, and asks for nothing", async () => {
       const { client, workers, library } = start()
@@ -94,7 +97,7 @@ describe("the client", () => {
     it("names it, and keeps the worker", async () => {
       const { client, workers } = start()
       problems.push((id) => ({ id, type: "failed", page: 2 }))
-      const converting = client.convert(new File([], "offer.pdf"), "normal", () => {})
+      const converting = client.convert(new File([], "offer.pdf"), settings, () => {})
       await expect(converting).rejects.toMatchObject({ reason: { page: 2 } })
       expect(workers.map(({ ended }) => ended)).toEqual([false])
     })
@@ -105,7 +108,7 @@ describe("the client", () => {
       for (let count = 0; count < 10; count += 1) {
         problems.push((id) => ({ id, type: "failed", page: 2 }))
         // oxlint-disable-next-line no-await-in-loop
-        await client.convert(file, "normal", () => {}).catch(() => {})
+        await client.convert(file, settings, () => {}).catch(() => {})
       }
       expect(workers.map(({ ended }) => ended)).toEqual([true])
     })

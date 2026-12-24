@@ -1,9 +1,12 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import type { Settings } from "./settings.ts"
 import { initial, isChecking, reduce, type Action, type State } from "./state.ts"
 
 const a = new File(["a"], "a.pdf")
 const b = new File(["b"], "b.pdf")
+
+const large: Settings = { quality: "high", background: "transparent" }
 
 const after = (...actions: Action[]): State => actions.reduce(reduce, initial)
 const picked = (file?: File): Action => ({ type: "picked", file })
@@ -54,18 +57,18 @@ describe("a file", () => {
 })
 
 describe("the images", () => {
-  context("when the file or the quality changes afterwards", () => {
-    it("are taken away, and the picked quality stays", () => {
-      const high = after(...started, done, { type: "set", quality: "high" })
-      expect(high).toMatchObject({ outcome: { step: "idle" }, quality: "high", pages: 3 })
-      expect(reduce(high, picked(b))).toMatchObject({ file: b, quality: "high", pages: undefined })
+  context("when the file or a setting changes afterwards", () => {
+    it("are taken away, and the picked settings stay", () => {
+      const high = after(...started, done, { type: "set", settings: large })
+      expect(high).toMatchObject({ outcome: { step: "idle" }, settings: large, pages: 3 })
+      expect(reduce(high, picked(b))).toMatchObject({ file: b, settings: large, pages: undefined })
       expect(after(...started, done, picked()).outcome).toEqual({ step: "idle" })
     })
   })
 
   context("when something changes in the meantime", () => {
     it("don't come from the conversion that has ended", () => {
-      expect(after(...started, { type: "set", quality: "high" }, done).outcome.step).toBe("idle")
+      expect(after(...started, { type: "set", settings: large }, done).outcome.step).toBe("idle")
       expect(after(...started, picked(b), done).outcome.step).toBe("idle")
     })
   })

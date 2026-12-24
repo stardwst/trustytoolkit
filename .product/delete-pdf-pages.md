@@ -72,6 +72,7 @@ together with the very pages that they want to keep private.
   PDF is signed. What a signature looks like stays on its page, but its details, such as the
   signer's certificate, aren't in the new PDF.
 - A field that waits for a digital signature stays, also if another one in the document is signed.
+- A form field that is on no page isn't in the new PDF, as nothing shows what was filled into it.
 - Some programs write a form field twice, in the form and on its page. If nothing tells which two
   belong together, the field stays on its page as a picture, but can't be filled in anymore.
 - Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the

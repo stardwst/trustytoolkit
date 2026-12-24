@@ -1,6 +1,7 @@
-import type { Borrowed } from "@trustytoolkit/pdf/reader/lending"
-import { Unknown } from "@trustytoolkit/pdf/reader/library"
 import colorEngine from "pdfjs-dist/wasm/qcms_bg.wasm?url&inline"
+
+import type { Borrowed } from "../reader/lending.ts"
+import { Unknown } from "../reader/library.ts"
 
 /**
  * Where pdf.js is told to ask for what it needs. Nothing is there: `serve` answers instead. It has no
