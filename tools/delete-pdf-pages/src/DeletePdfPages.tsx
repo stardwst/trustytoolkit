@@ -39,6 +39,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
       <Notices
         messages={[
           ...(about.signed ? [messages.signature] : []),
+          ...(about.rights ? [messages.rights] : []),
           ...(about.attachments ? [messages.attachments] : []),
         ]}
       />

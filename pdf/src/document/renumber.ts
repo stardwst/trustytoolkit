@@ -12,6 +12,7 @@ import {
 } from "@cantoo/pdf-lib"
 
 import { refsIn } from "./edit.ts"
+import { latestIn } from "./references.ts"
 
 const name = PDFName.of
 
@@ -27,27 +28,38 @@ const collect = (object: PDFObject, refs: Set<PDFRef>): void => {
   if (object instanceof PDFRef) refs.add(object)
   else if (object instanceof PDFDict) object.values().forEach((value) => collect(value, refs))
   else if (object instanceof PDFArray) object.asArray().forEach((value) => collect(value, refs))
-  else if (object instanceof PDFStream) collect(object.dict, refs)
-  else if (object instanceof PDFInvalidObject) refsIn(object).forEach((ref) => refs.add(ref))
+  else if (object instanceof PDFStream) {
+    // A stream's length is written in it, so an object that only says that is of no use.
+    object.dict.entries().forEach(([key, value]) => {
+      if (key !== name("Length")) collect(value, refs)
+    })
+  } else if (object instanceof PDFInvalidObject) refsIn(object).forEach((ref) => refs.add(ref))
 }
 
 /**
- * The objects to write. A number that was freed and used again has a higher generation then.
- * pdf-lib keeps what had the number before as well, which stays only if something still leads to it.
+ * The objects to write: those that something leads to from where a document starts. A file may have
+ * others, such as what it says is deleted, and what a signature that was taken out said.
  */
-const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
-  const objects = context.enumerateIndirectObjects()
-  const latest = new Map<number, number>()
+export const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
   const wanted = new Set<PDFRef>()
-  objects.forEach(([{ objectNumber, generationNumber }, object]) => {
-    latest.set(objectNumber, Math.max(latest.get(objectNumber) ?? 0, generationNumber))
-    collect(object, wanted)
-  })
-  return objects.filter(
-    ([ref, object]) =>
-      (ref.generationNumber === latest.get(ref.objectNumber) || wanted.has(ref)) &&
-      !isIndex(object),
-  )
+  const { Root, Info, ID } = context.trailerInfo
+  ;[Root, Info, ID].forEach((start) => start && collect(start, wanted))
+  let latest: ReadonlyMap<number, PDFRef> | undefined
+  // What is added on the way is looked at as well.
+  for (const ref of wanted) {
+    const object = context.lookup(ref)
+    if (object !== undefined) {
+      collect(object, wanted)
+      continue
+    }
+    // What can't be read may say the wrong generation. Readers take the object with the number.
+    latest ??= latestIn(context)
+    const meant = latest.get(ref.objectNumber)
+    if (meant !== undefined) wanted.add(meant)
+  }
+  return context
+    .enumerateIndirectObjects()
+    .filter(([ref, object]) => wanted.has(ref) && !isIndex(object))
 }
 
 export type Numbered = {
@@ -66,7 +78,8 @@ export type Numbered = {
 export const renumber = (context: PDFContext): Numbered => {
   const live = liveOf(context)
   // What is written so wrongly that pdf-lib keeps it as it is can't be changed, so what it leads to
-  // keeps its number: the object that it names, or the one that has that number.
+  // keeps its number: the object that it names, or else the one that has the number, as it may say the
+  // wrong generation.
   const fixed = new Set(
     live.flatMap(([, object]) => (object instanceof PDFInvalidObject ? refsIn(object) : [])),
   )
