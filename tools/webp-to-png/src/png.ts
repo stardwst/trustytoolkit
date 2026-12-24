@@ -1,6 +1,7 @@
 import { pngChunk } from "@trustytoolkit/image/chunk"
 import { plain } from "@trustytoolkit/image/clean/profile"
 import { rowsOf, type Picture } from "@trustytoolkit/image/converter/picture"
+import type { Loss, Output } from "@trustytoolkit/image/converter/protocol"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -108,7 +109,7 @@ const filterRow = (
 }
 
 /** Writes a picture as a PNG with the very same pixels, transparency and color profile. */
-export const encodePng = async (picture: Picture): Promise<Blob> => {
+export const encodePng = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
   const { width, height } = picture
   // The one of a screen can say whose it is.
   const profile = picture.profile && plain(picture.profile)?.profile
@@ -143,5 +144,8 @@ export const encodePng = async (picture: Picture): Promise<Blob> => {
   })
   await collect(stream, (bytes) => parts.push(pngChunk("IDAT", bytes)))
   parts.push(pngChunk("IEND", new Uint8Array()))
-  return new Blob(parts, { type: "image/png" })
+  return {
+    output: { blob: new Blob(parts, { type: "image/png" }) },
+    losses: picture.profile && !profile ? ["colors"] : [],
+  }
 }

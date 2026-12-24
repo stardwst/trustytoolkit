@@ -175,6 +175,7 @@ export const encodeJpeg = async (picture: Picture): Promise<{ output: Output; lo
   const losses: Loss[] = []
   if (transparent) losses.push("transparency")
   if (details && !kept) losses.push("unkept")
+  if (picture.profile && !profile) losses.push("colors")
   return {
     output: {
       blob: dress(jpeg, { profile }),

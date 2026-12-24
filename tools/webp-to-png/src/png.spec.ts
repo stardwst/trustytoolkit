@@ -90,7 +90,7 @@ describe("writing a PNG", () => {
   context("when the picture is partly see-through", () => {
     it("keeps every pixel exactly, colors under see-through ones too", async () => {
       const source = picture((at) => at % 256)
-      const png = await read(await encodePng(source))
+      const png = await read((await encodePng(source)).output.blob)
       expect(png).toMatchObject({ width: 37, height: 150, size: 4 })
       expect(png.names).toEqual(["IHDR", "IDAT", "IEND"])
       expect(png.rows).toEqual(expected(source, 4))
@@ -100,7 +100,7 @@ describe("writing a PNG", () => {
   context("when the picture is solid", () => {
     it("leaves transparency out, and keeps every pixel", async () => {
       const source = picture(() => 255, 12)
-      const png = await read(await encodePng(source))
+      const png = await read((await encodePng(source)).output.blob)
       expect(png.size).toBe(3)
       expect(png.rows).toEqual(expected(source, 3))
     })
@@ -109,13 +109,22 @@ describe("writing a PNG", () => {
   context("when the picture has a color profile", () => {
     it("keeps its colors, before the pixels, and not whose screen they are for", async () => {
       const profile = screenProfile()
-      const png = await read(await encodePng({ ...picture(() => 255), profile }))
+      const { output, losses } = await encodePng({ ...picture(() => 255), profile })
+      const png = await read(output.blob)
+      expect(losses).toEqual([])
       expect(png.names).toEqual(["IHDR", "iCCP", "IDAT", "IEND"])
       expect(png.profile?.toString("latin1", 0, 13)).toBe("ICC profile\0\0")
       const kept = new Uint8Array(inflateSync(png.profile?.subarray(13) ?? ""))
       expect(isIn(profile, secret)).toBe(true)
       expect(isIn(kept, secret)).toBe(false)
       expect(kept).toEqual(plain(profile)?.profile)
+    })
+
+    it("says so if it can't be read, and leaves it out", async () => {
+      const profile = new Uint8Array(200)
+      const { output, losses } = await encodePng({ ...picture(() => 255), profile })
+      expect(losses).toEqual(["colors"])
+      expect((await read(output.blob)).profile).toBeUndefined()
     })
   })
 })

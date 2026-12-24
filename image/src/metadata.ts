@@ -14,34 +14,37 @@ const orientationTag = 0x0112
 const short = 3
 
 /**
- * Reads which way up a picture is from its EXIF data, which is laid out as a TIFF file. Data that is
- * damaged or cut off counts as upright, as it does for browsers when they show a JPG. They only
- * disagree about rare files: Firefox forgives two missing bytes, for one.
+ * Which way up a picture is, if its EXIF data says it. That is laid out as a TIFF file. Data that is
+ * damaged or cut off says nothing, as it does to browsers when they show a JPG. They only disagree
+ * about rare files: Firefox forgives two missing bytes, for one.
  *
  * Some data never gets that far in a browser, and is followed here because the file does say it. No
  * browser turns a WebP, a JPG with the data after its pixels, or a PNG where it comes after the
  * pixels, has a wrong checksum, or starts with the name that only a JPG needs. WebKit turns no PNG.
  */
-export const orientationOf = (exif: Uint8Array): Orientation => {
+export const statedOrientation = (exif: Uint8Array): Orientation | undefined => {
   const tiff = startsWith(exif, "Exif\0\0") ? exif.subarray(6) : exif
   const little = startsWith(tiff, "II*\0")
-  if (tiff.length < 8 || (!little && !startsWith(tiff, "MM\0*"))) return upright
+  if (tiff.length < 8 || (!little && !startsWith(tiff, "MM\0*"))) return undefined
   const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
   const list = view.getUint32(4, little)
-  if (list + 2 > tiff.length) return upright
+  if (list + 2 > tiff.length) return undefined
   const count = view.getUint16(list, little)
   for (let index = 0; index < count; index += 1) {
     const entry = list + 2 + index * 12
-    if (entry + 12 > tiff.length) return upright
+    if (entry + 12 > tiff.length) return undefined
     if (view.getUint16(entry, little) === orientationTag) {
       const single =
         view.getUint16(entry + 2, little) === short && view.getUint32(entry + 4, little) === 1
       const value = view.getUint16(entry + 8, little)
-      return single && isOrientation(value) ? value : upright
+      return single && isOrientation(value) ? value : undefined
     }
   }
-  return upright
+  return undefined
 }
+
+/** Which way up a picture is by its EXIF data. It is upright if that doesn't say. */
+export const orientationOf = (exif: Uint8Array): Orientation => statedOrientation(exif) ?? upright
 
 /** Where a format other than JPG notes how the picture is turned. */
 const notes = {

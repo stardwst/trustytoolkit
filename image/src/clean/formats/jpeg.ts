@@ -1,3 +1,4 @@
+import { statedOrientation } from "../../metadata.ts"
 import { find, isSame, join, latin, text, two } from "../bytes.ts"
 import { onlyTurned } from "../exif.ts"
 import { plain } from "../profile.ts"
@@ -238,10 +239,13 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
   const { heads, notes, picture, loose, rest } = read(bytes)
   const { parts, count, changed } = picture.finish()
 
-  // Decoders go by the last one of these two, and by the first EXIF.
+  // Decoders go by the last one of these two.
   const jfif = heads.findLast((part) => isMark(part, "jfif") && part.data.length >= 14)
   const adobe = heads.findLast((part) => isMark(part, "adobe") && part.data.length >= 12)
-  const exif = heads.find((part) => isMark(part, "exif"))
+  // Of several, the first that says how the picture is turned counts, as an empty one may be before it.
+  const exif = heads.find(
+    (part) => isMark(part, "exif") && statedOrientation(part.data) !== undefined,
+  )
   const density = jfif && jfifOf(jfif.data)
   // Without a color there is nothing to say about how it was stored.
   const stored = adobe && count > 1 ? adobeOf(adobe.data, count) : undefined

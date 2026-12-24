@@ -64,6 +64,18 @@ describe("the way a photo is turned", () => {
     20_000,
   )
 
+  context("when the first EXIF block doesn't say it", () => {
+    it("is what the next one says, as in most browsers", async () => {
+      const next = segment(0xe1, exifMark, make.exif({ orientation: 6 }))
+      const only = await cleanPhoto(make.withSegments(next))
+      for (const first of ["", "MM\0*\0\0\0\u0008\0\0\0\0\0\0"]) {
+        const photo = make.withSegments(segment(0xe1, exifMark, first), next)
+        // oxlint-disable-next-line no-await-in-loop
+        expect((await cleanPhoto(photo)).bytes).toEqual(only.bytes)
+      }
+    })
+  })
+
   context("when two EXIF blocks disagree", () => {
     it("is what the first one says, as in browsers", async () => {
       const blocks = [6, 3].map((orientation) =>

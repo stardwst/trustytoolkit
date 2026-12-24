@@ -167,6 +167,14 @@ describe("making a JPG", () => {
     })
   })
 
+  context("when the color profile can't be read", () => {
+    it("says that the colors may look different", async () => {
+      const picture = { ...plainly([1, 2, 3, 255]), profile: new Uint8Array(200) }
+      const { losses } = await encodeJpeg(picture)
+      expect(losses).toEqual(["colors"])
+    })
+  })
+
   context("when the details are longer than a JPG can hold", () => {
     it("says that they can't be kept, and offers none", async () => {
       const picture = { ...plainly([1, 2, 3, 255]), details: new Uint8Array(65_528) }

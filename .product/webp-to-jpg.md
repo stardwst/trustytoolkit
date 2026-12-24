@@ -50,6 +50,7 @@ they don't know.
   the first one without a word.
 - Hidden details, such as a date or location, aren't copied. The page says so when an image has them.
   A color profile is kept without the name or serial number of the screen that it was made for.
+  The page says so if one is damaged, as the image may then look different.
 - An image that only its hidden details turn upright stays as browsers show it.
 - Some browsers hide what a page draws, to stop fingerprinting, such as Firefox set to resist it.
   There the JPGs are made another way, which takes longer and more memory.
