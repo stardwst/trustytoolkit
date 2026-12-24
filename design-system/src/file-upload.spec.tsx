@@ -75,7 +75,8 @@ describe("FileUpload", () => {
         await vi.waitFor(() => expect(accept.mock.lastCall?.[0].files).toEqual([namesake]))
         expect(accept.mock.lastCall?.[0].files[0]).toBe(namesake)
       }
-      expect(screen.queryByText("cat.png can't be used")).toBeNull()
+      // It is turned away for a moment, until the list is drawn anew.
+      await vi.waitFor(() => expect(screen.queryByText("cat.png can't be used")).toBeNull())
     })
   })
 
