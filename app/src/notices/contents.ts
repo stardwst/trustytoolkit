@@ -99,7 +99,7 @@ export const contents: Record<string, Contents> = {
     reviewed: "1.6.0",
     copyright: ["Copyright 2023 jamsinclair", "Copyright 2020 Google Inc."],
     source: github("jamsinclair/jSquash"),
-    files: ["codec/enc/mozjpeg_enc.wasm"],
+    files: ["codec/dec/mozjpeg_dec.wasm", "codec/enc/mozjpeg_enc.wasm"],
     works: [
       {
         name: "MozJPEG, with libjpeg-turbo",
