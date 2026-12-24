@@ -34,7 +34,7 @@ const make = (
   pictures: Picture[],
   { times = [], plays = 0, mixed = false, shared = true }: Options = {},
 ): Uint8Array => {
-  const colors = shared ? choose(pictures.map(survey)) : undefined
+  const colors = shared ? choose(pictures.map(survey)).colors : undefined
   const animation = animate({ width, height, colors, mixed })
   pictures.forEach((picture, index) => animation.add(picture, times[index] ?? 50))
   return joined(animation.done(plays))
@@ -119,6 +119,39 @@ describe("A GIF", () => {
           const holes = [...pictures[index]!].map((pixel) => (pixel === 0 ? 0 : 255))
           expect(Array.from(holes, (_, at) => pixels[at * 4 + 3])).toEqual(holes)
         })
+      }
+    })
+  })
+
+  context("when what stays the same has to be drawn again around a hole", () => {
+    const still = noise(21)
+    const next = random(22)
+    // The middle changes, and a hole moves through it.
+    const pictures = [6, 14, 22, 30].map((left) =>
+      still.map((pixel, at) => {
+        const [x, y] = [at % width, Math.floor(at / width)]
+        if (Math.hypot(x - left, y - 15) < 4) return 0
+        return Math.hypot(x - 20, y - 15) < 9
+          ? (Math.floor(next() * 0xffffff) | solid) >>> 0
+          : pixel
+      }),
+    )
+
+    it("keeps every such pixel in its color, with dots and without", () => {
+      for (const mixed of [false, true]) {
+        const frames = decode(make(pictures, { mixed })).frames.map(
+          ({ pixels }) => new Uint32Array(pixels.buffer),
+        )
+        const flickering = pictures
+          .slice(1)
+          .map(
+            (picture, index) =>
+              picture.filter(
+                (pixel, at) =>
+                  pixel === pictures[index]![at] && frames[index]![at] !== frames[index + 1]![at],
+              ).length,
+          )
+        expect(flickering).toEqual([0, 0, 0])
       }
     })
   })

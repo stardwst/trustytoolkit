@@ -3,6 +3,7 @@ import type { Size } from "@trustytoolkit/image/pixels"
 import type { Bytes } from "./bytes.ts"
 import { count } from "./count.ts"
 import { diffuse, plain, type Task } from "./dither.ts"
+import { toLab } from "./lab.ts"
 import { quantize } from "./quantize.ts"
 import { frame, head, mostColors, nothing, tail, type Area, type Frame } from "./write.ts"
 
@@ -22,6 +23,8 @@ export type Options = Size & {
 export type Animation = {
   /** Adds a picture, and says how many bytes there are so far. `time` is in hundredths of a second. */
   add: (picture: Picture, time: number) => number
+  /** How far what the last picture shows is from what it should, on average, in Oklab. */
+  error: () => number
   /** Ends the GIF. `plays` says how often it runs, and is 0 if it never stops. */
   done: (plays: number) => Bytes[]
 }
@@ -54,6 +57,18 @@ const union = (one: Area, other: Area): Area => {
   return { left, top, width: right - left, height: bottom - top }
 }
 
+const difference = (one: Uint32Array, other: Uint32Array): number => {
+  const [here, there] = [new Float32Array(3), new Float32Array(3)]
+  let sum = 0
+  for (let at = 0; at < one.length; at += 1) {
+    if (one[at] === other[at]) continue
+    toLab(one[at]! & 0xffffff, here, 0)
+    toLab(other[at]! & 0xffffff, there, 0)
+    sum += Math.hypot(here[0]! - there[0]!, here[1]! - there[1]!, here[2]! - there[2]!)
+  }
+  return sum / one.length
+}
+
 /** The same pixels on a larger area, where nothing is drawn beside them. */
 const widened = (indices: Uint8Array, from: Area, to: Area): Uint8Array => {
   const wide = new Uint8Array(to.width * to.height).fill(nothing)
@@ -78,6 +93,10 @@ const cut = <List extends Uint8Array | Uint32Array>(
   return to
 }
 
+/** Where in the list a pixel's color is, counted from 1. */
+const placesOf = (colors: readonly number[]): Map<number, number> =>
+  new Map(colors.map((color, index) => [(color | solid) >>> 0, index + 1]))
+
 /**
  * Draws what stays once more, in the color that it already has, if there is one for it. That often packs
  * better than holes do. There is no such list if nothing can be drawn again.
@@ -87,7 +106,7 @@ const redraw = (
   before: Uint32Array,
   colors: readonly number[],
 ): Uint8Array | undefined => {
-  const places = new Map(colors.map((color, index) => [(color | solid) >>> 0, index + 1]))
+  const places = placesOf(colors)
   let redrawn: Uint8Array | undefined
   for (let at = 0; at < indices.length; at += 1) {
     if (indices[at] !== nothing || before[at] === 0) continue
@@ -97,6 +116,12 @@ const redraw = (
     redrawn[at] = index
   }
   return redrawn
+}
+
+/** The colors that pixels had before, as places in the list. What isn't in there is `nothing`. */
+const again = (pixels: Uint32Array, colors: readonly number[]): Uint8Array => {
+  const places = placesOf(colors)
+  return Uint8Array.from(pixels, (pixel) => places.get(pixel) ?? nothing)
 }
 
 export const animate = ({ width, height, colors, mixed }: Options): Animation => {
@@ -123,22 +148,31 @@ export const animate = ({ width, height, colors, mixed }: Options): Animation =>
     waiting = undefined
   }
 
-  /** Lets the last picture go away if this one has to be see-through where something is. */
-  const uncover = (picture: Picture) => {
+  /**
+   * Lets the last picture go away if this one has to be see-through where something is. Gives the pixels
+   * that went away with it although they stay the same, in the color that they had.
+   */
+  const uncover = (picture: Picture): Uint32Array | undefined => {
     for (let at = 0; at < picture.length; at += 1) {
       marks[at] = picture[at] === 0 && shown[at] !== 0 ? 1 : 0
     }
     const gone = around(marks, size)
-    if (gone === undefined || waiting === undefined) return
+    if (gone === undefined || waiting === undefined) return undefined
     const { picture: last, ways } = waiting
     const all = union(last, gone)
     waiting = {
       picture: { ...last, ...all, cleared: true },
       ways: ways.map((indices) => widened(indices, last, all)),
     }
+    const lost = new Uint32Array(picture.length)
     for (let row = all.top; row < all.top + all.height; row += 1) {
-      shown.fill(0, row * width + all.left, row * width + all.left + all.width)
+      const start = row * width + all.left
+      for (let at = start; at < start + all.width; at += 1) {
+        if (picture[at] === wanted[at]) lost[at] = shown[at]!
+        shown[at] = 0
+      }
     }
+    return lost
   }
 
   /** Marks what has to be drawn. The rest is right already, or stands for the same color as before. */
@@ -158,7 +192,7 @@ export const animate = ({ width, height, colors, mixed }: Options): Animation =>
 
   return {
     add: (picture, time) => {
-      uncover(picture)
+      const lost = uncover(picture)
       compare(picture)
       store()
       // Even a picture that changes nothing has to be there for its time.
@@ -171,7 +205,10 @@ export const animate = ({ width, height, colors, mixed }: Options): Animation =>
         drawn: cut(marks, size, area, new Uint8Array(length)),
       }
       const own = colorsOf(task)
+      const kept = lost && again(cut(lost, size, area, new Uint32Array(length)), own)
+      kept?.forEach((index, at) => index !== nothing && (task.drawn[at] = 0))
       const indices = (mixed ? diffuse : plain)(task, own)
+      kept?.forEach((index, at) => index !== nothing && (indices[at] = index))
       const before = cut(shown, size, area, new Uint32Array(length))
       const redrawn = redraw(indices, before, own)
       for (let at = 0; at < length; at += 1) {
@@ -194,6 +231,7 @@ export const animate = ({ width, height, colors, mixed }: Options): Animation =>
       }
       return written
     },
+    error: () => difference(shown, wanted),
     done: (plays) => {
       store()
       return [head(size, colors ?? [], plays), ...parts, tail]

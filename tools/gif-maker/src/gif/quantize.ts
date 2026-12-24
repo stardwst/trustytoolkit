@@ -170,20 +170,16 @@ export const quantize = (picture: Counts, most: number, rounds = refinements): n
   return [...new Set(colors)]
 }
 
-/** How far the colors of a picture are, on average, from those that would stand for them. */
-export const errorOf = (picture: Counts, colors: readonly number[]): number => {
+/** How far each color of a picture is from the closest of those that would stand for them. */
+export const distances = (picture: Counts, colors: readonly number[]): Float32Array => {
   const { places, weights } = cloudOf(picture)
   const list = listOf(colors)
   const find = finder(list)
-  let [sum, total] = [0, 0]
-  for (let at = 0; at < weights.length; at += 1) {
+  return Float32Array.from(weights, (_, at) => {
     const [l, a, b] = [places[at * 3]!, places[at * 3 + 1]!, places[at * 3 + 2]!]
     const best = find(l, a, b) * 3
-    const weight = weights[at]!
-    sum += Math.hypot(list[best]! - l, list[best + 1]! - a, list[best + 2]! - b) * weight
-    total += weight
-  }
-  return total === 0 ? 0 : sum / total
+    return Math.hypot(list[best]! - l, list[best + 1]! - a, list[best + 2]! - b)
+  })
 }
 
 const listOf = (colors: readonly number[]): Float32Array => {
