@@ -9,6 +9,8 @@ const listIn = (dict: PDFDict | undefined, key: string): PDFArray | undefined =>
   return found instanceof PDFArray ? found : undefined
 }
 
+const textOf = (dict: PDFDict, key: string): string => String(dict.lookup(name(key)))
+
 /** A list of fields, and the field that they are parts of, by its reference if it has one. */
 type Level = { list: PDFArray; holder?: PDFRef | PDFDict }
 
@@ -40,7 +42,6 @@ export const separateFields = (doc: PDFDocument): void => {
   const levels = levelsOf(doc)
   if (!levels.some(({ list }) => list.asArray().some(isInPlace))) return
 
-  const textOf = (dict: PDFDict, key: string) => String(dict.lookup(name(key)))
   /** What pages show, by its place on a page. */
   const shown = new Map<string, { ref: PDFRef; dict: PDFDict }[]>()
   for (const { node } of doc.getPages()) {
