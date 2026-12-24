@@ -72,6 +72,8 @@ private photos, limit how many they can do, or give little control over what is 
 - Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
+- How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers
+  disagree, and the result is then the way this one shows it.
 
 ## Out of Scope
 

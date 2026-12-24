@@ -73,6 +73,17 @@ describe("clean", () => {
         "Exif\0\0MM\0*\0\0\0\u0008\0\u0001\u0001\u0012\0\u0003\0\0\0\u0001\0\u0006",
       )
     })
+
+    it("goes by the first of two notes about how it is turned, as browsers do", () => {
+      const start = concat([0xff, 0xd8], [0xff, 0xe0, 0, 11], "JFIF\0rest").length
+      const end = start + 4 + concat("Exif\0\0", exif(1)).length
+      const both = (first: number, second: number) => {
+        const [one, other] = [jpeg({ orientation: first }), jpeg({ orientation: second })]
+        return concat(one.subarray(0, end), other.subarray(start, end), one.subarray(end))
+      }
+      expect(clean(both(6, 1), "jpeg")).toEqual(clean(jpeg({ orientation: 6 }), "jpeg"))
+      expect(clean(both(1, 6), "jpeg")).toEqual(clean(jpeg(), "jpeg"))
+    })
   })
 
   context("when the image is a PNG", () => {
