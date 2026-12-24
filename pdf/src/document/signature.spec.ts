@@ -3,13 +3,14 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNumber,
   PDFString,
   type PDFPage,
   type PDFRef,
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { contentOf, load, pdf, sign } from "./fixtures.ts"
+import { contentOf, hex, load, pdf, sign } from "./fixtures.ts"
 import { hasUsageRights, isSigned, isUnsigned, unsign } from "./signature.ts"
 import { write } from "./write.ts"
 
@@ -194,11 +195,16 @@ describe("taking a signature out", () => {
       formWith(doc, field)
       doc.catalog.getAcroForm()?.dict.set(name("CO"), doc.context.obj([field]))
       doc.catalog.set(name("StructTreeRoot"), of({ K: { Type: "OBJR", Obj: field } }))
-      doc.catalog.set(name("Other"), signature)
     },
     "in a field that doesn't say what it is": (doc, { page, look, signature, of }) => {
       const field = doc.context.register(withEntries(look, of({ V: signature })))
       show(page, field)
+      formWith(doc, field)
+    },
+    "in a group with a part that has a wrong value": (doc, { page, look, signature, of }) => {
+      const part = withEntries(look, of({ V: [1], Kids: [1] }))
+      const field = doc.context.register(of({ FT: "Sig", V: signature, Kids: [part] }))
+      show(page, part)
       formWith(doc, field)
     },
     "in no field, but in what its author allows": (doc, { signature, of }) => {
@@ -264,6 +270,88 @@ describe("taking a signature out", () => {
       expect(left).toContain("(typed)")
       expect(left).not.toContain("(Ann)")
       expect(doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray).size()).toBe(1)
+    })
+  })
+
+  context("when what should lead to a signature leads to something else", () => {
+    type Target = (doc: PDFDocument, field: PDFRef) => PDFRef | undefined
+    const targets: Record<string, Target> = {
+      "a page": (doc) => doc.getPage(1).ref,
+      "a page that has what a signature has": (doc) => {
+        const { node, ref } = doc.getPage(1)
+        node.set(name("ByteRange"), doc.context.obj([0, 1, 2, 3]))
+        return ref
+      },
+      "the document": (doc) => doc.context.trailerInfo.Root as PDFRef,
+      "the field itself": (_, field) => field,
+      "what a page draws": (doc) => {
+        const contents = doc.getPage(1).node.get(name("Contents"))
+        return contents instanceof PDFArray ? (contents.get(0) as PDFRef) : (contents as PDFRef)
+      },
+      "the document's details": (doc) => doc.context.trailerInfo.Info as PDFRef,
+    }
+    const places: Record<string, (doc: PDFDocument, field: PDFRef, to: PDFRef) => void> = {
+      "a field": (doc, field, to) => doc.context.lookup(field, PDFDict).set(name("V"), to),
+      permissions: (doc, _, to) =>
+        doc.catalog.set(name("Perms"), doc.context.obj({ DocMDP: to, UR3: to })),
+    }
+    const cases = Object.keys(places).flatMap((place) =>
+      Object.keys(targets).map((target) => [target, place] as const),
+    )
+
+    it.each(cases)("keeps %s, which %s leads to", async (target, place) => {
+      const doc = await pdf(2, async (made, [page]) => {
+        if (page === undefined) return
+        made.setTitle("Report")
+        // What a page draws is an object only from then on.
+        await made.flush()
+        sign(made, page, "Ann")
+        const field = page.node.Annots()?.get(0) as PDFRef
+        const to = targets[target]?.(made, field)
+        if (to !== undefined) places[place]?.(made, field, to)
+      })
+      unsign(doc)
+      const saved = await load(await write(doc.context))
+      expect(saved.getPageCount()).toBe(2)
+      expect(saved.getTitle()).toBe("Report")
+      expect(contentOf(saved)).toContain(hex("Page 2"))
+      expect(saved.catalog.has(name("Perms"))).toBe(false)
+      const look = saved.getPage(0).node.Annots()?.lookup(0, PDFDict)
+      expect(look?.has(name("AP"))).toBe(true)
+    })
+  })
+
+  context("when what a signature allows leads to the document", () => {
+    it("takes the signature out, and keeps the document", async () => {
+      const doc = await signed()
+      const field = doc.getPage(0).node.Annots()?.lookup(0, PDFDict)
+      const signature = field?.get(name("V")) as PDFRef
+      const { Root } = doc.context.trailerInfo
+      const reference = { Type: "SigRef", TransformMethod: "FieldMDP", Data: Root }
+      doc.context
+        .lookup(signature, PDFDict)
+        .set(name("Reference"), doc.context.obj([reference as never]))
+      // A certification is led to twice.
+      doc.catalog.set(name("Perms"), doc.context.obj({ DocMDP: signature }))
+      unsign(doc)
+      const saved = await load(await write(doc.context))
+      expect(saved.getPageCount()).toBe(1)
+      expect(contentOf(saved)).not.toMatch(/\(Ann\)|SigRef|\/Perms/)
+    })
+  })
+
+  context("when a signature isn't shown everywhere", () => {
+    const flags = { hidden: 2, printed: 4, "not shown on a screen": 32 | 4, "not printed": 0 }
+
+    it.each(Object.entries(flags))("keeps one %s so", async (_, flag) => {
+      const doc = await signed()
+      const field = doc.getPage(0).node.Annots()?.lookup(0, PDFDict)
+      field?.set(name("F"), PDFNumber.of(flag))
+      unsign(doc)
+      const stamp = doc.getPage(0).node.Annots()?.lookup(0, PDFDict)
+      expect(stamp?.get(name("Subtype"))).toBe(name("Stamp"))
+      const seen = 2 | 4 | 32
+      expect((stamp?.lookup(name("F"), PDFNumber).asNumber() ?? 0) & seen).toBe(flag)
     })
   })
 

@@ -4,15 +4,16 @@ import { appearanceOf, dictionariesIn, formOf } from "./form.ts"
 
 const name = PDFName.of
 
-/** An annotation's flags: it is printed, and people can't change or move it by accident. */
-const fixed = 4 | 64 | 128
+/** An annotation's flags: people can't change or move it by accident. */
+const fixed = 64 | 128
 
 /** A field, with what it says itself or has from the field that it is a part of. */
 type Field = {
   dict: PDFDict
   above: Field | undefined
   type: unknown
-  value: unknown
+  /** What it is signed with. A field of another type has other values, which don't matter here. */
+  value: PDFDict | undefined
   title: unknown
 }
 
@@ -49,7 +50,8 @@ const fieldsOf = (doc: PDFDocument): Field[] => {
       if (next === undefined || found.has(next.dict)) continue
       const { dict } = next
       const type = dict.lookup(name("FT")) ?? next.above?.type
-      const value = dict.lookup(name("V")) ?? next.above?.value
+      const own = dict.lookup(name("V"))
+      const value = own instanceof PDFDict ? own : next.above?.value
       const title = dict.lookup(name("T")) ?? next.above?.title
       const field = { dict, above: next.above, type, value, title }
       found.set(dict, field)
@@ -74,7 +76,7 @@ const isSignature = ({ type }: Field): boolean => type === name("Sig")
 
 /** An empty field waits for a signature. One whose type is damaged is known by what a signature has. */
 const isFilled = (field: Field): boolean =>
-  field.value instanceof PDFDict &&
+  field.value !== undefined &&
   (isSignature(field) || (!(field.type instanceof PDFName) && field.value.has(name("ByteRange"))))
 
 /** What a field has in common with its copy, if it is written in place. */
@@ -135,6 +137,7 @@ const strip = (field: PDFDict): void => {
   }
 }
 
+/** It is shown and printed as before, or not. */
 const toStamp = (widget: PDFDict): void => {
   const flags = widget.lookup(name("F"))
   widget.set(name("Subtype"), name("Stamp"))
@@ -144,15 +147,13 @@ const toStamp = (widget: PDFDict): void => {
 /**
  * Takes signatures out of a document that is about to change. They would no longer be valid, and
  * readers would warn about them. What they look like stays, as a picture on the page.
+ *
+ * Only what leads to a signature is taken out, as in a damaged file that may lead to anything, such
+ * as a page. What nothing leads to anymore isn't written.
  */
 export const unsign = (doc: PDFDocument): void => {
   const fields = fieldsOf(doc)
   const filled = fields.filter(isFilled)
-  const permissions = permissionsOf(doc)?.values() ?? []
-  // Who signed is in here, and something else may lead there too.
-  ;[...filled.map(({ value }) => value), ...permissions.map((ref) => doc.context.lookup(ref))]
-    .filter((signature) => signature instanceof PDFDict)
-    .forEach((signature) => signature.keys().forEach((key) => signature.delete(key)))
   // What a signature allowed people to change, what Adobe Reader was allowed to do, and what proves
   // that a signature was valid.
   doc.catalog.delete(name("Perms"))
@@ -173,7 +174,7 @@ export const unsign = (doc: PDFDocument): void => {
   for (const field of fields.toReversed()) {
     const { dict, above, type } = field
     shorten(dict, "Kids")
-    const isEmpty = (listIn(dict, "Kids")?.size() ?? 0) === 0
+    const isEmpty = dictionariesIn(listIn(dict, "Kids")).length === 0
     const isLeftOver = lessened.has(field) && (type === undefined || isSignature(field))
     if (isEmpty && (signed.has(field) || isLeftOver)) {
       gone.add(dict)

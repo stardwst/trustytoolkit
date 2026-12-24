@@ -56,10 +56,12 @@ const copy = async (
   if (isSigned(doc)) losses.push("signature")
   if (hasAttachments(doc)) losses.push("attachments")
 
+  // Before the fields become a part of their pages, as a signature may be shown and not printed.
+  unsign(doc)
   const flat = canFlatten(doc)
   // Trying has changed the document, so a form that has to stay one is read again.
   const source = flat ? doc : await open(bytes, left)
-  unsign(source)
+  if (!flat) unsign(source)
   unlink(source)
   const pages = await target.copyPages(source, source.getPageIndices())
   if (!flat) keepForm(source, target, pages)
