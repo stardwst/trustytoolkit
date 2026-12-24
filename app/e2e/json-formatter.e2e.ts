@@ -25,6 +25,14 @@ const download = async (page: Page) => {
   return { name: file.suggestedFilename(), content: await readFile(await file.path(), "utf8") }
 }
 
+/** Firefox gives no text to a paste event that a script makes, so this one brings its own. */
+const paste = (page: Page, text: string) =>
+  area(page).evaluate((element, pasted) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true })
+    const clipboardData = { getData: () => pasted }
+    element.dispatchEvent(Object.assign(event, { clipboardData }))
+  }, text)
+
 const rows = (count: number) =>
   JSON.stringify(Array.from({ length: count }, (_, id) => ({ id, name: `Person ${id}`, on: true })))
 
@@ -97,6 +105,8 @@ describe("JSON Formatter", () => {
       await openTool(page, "/json-formatter")
       await choose(page, "old.json", Buffer.from([0x22, 0xe9, 0x22]))
       await expect(page.getByText("This file isn't text in UTF-8")).toBeVisible()
+      await choose(page, "wide.json", Buffer.from("[1]", "utf16le"))
+      await expect(page.getByText("This file looks like UTF-16")).toBeVisible()
       await expect(button(page, "Copy")).toBeDisabled()
     })
   })
@@ -115,16 +125,83 @@ describe("JSON Formatter", () => {
 
     it("lists a long pasted text like a file", async ({ page }) => {
       await openTool(page, "/json-formatter")
-      await area(page).evaluate((element, text) => {
-        // Firefox gives no text to an event that a script makes, so this one brings its own.
-        const event = new Event("paste", { bubbles: true, cancelable: true })
-        element.dispatchEvent(Object.assign(event, { clipboardData: { getData: () => text } }))
-      }, rows(30_000))
+      await paste(page, rows(30_000))
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(page.getByText("Only the beginning is shown here.")).toBeVisible({
         timeout: 20_000,
       })
       await expect(area(page)).toBeHidden()
+    })
+
+    it("lists one with many lines too, with the text that was there", async ({ page }) => {
+      await openTool(page, "/json-formatter")
+      await area(page).fill("[0,")
+      await paste(page, `${"1,\n".repeat(10_000)}2]`)
+      await expect(page.getByText("Pasted text.json")).toBeVisible()
+      await expect(valid(page)).toBeVisible()
+      await page.getByText("Minify", { exact: true }).click()
+      await expect(result(page)).toHaveValue(`[0,${"1,".repeat(10_000)}2]`)
+      await button(page, "Remove Pasted text.json").click()
+      await expect(area(page)).toHaveValue("[0,")
+    })
+  })
+
+  context("when a name is in an object twice", () => {
+    it("shows the first, and calls it valid", async ({ page, expectAccessible }) => {
+      await openTool(page, "/json-formatter")
+      await area(page).fill('{\n  "port": 1,\n  "port": 2\n}')
+      await expect(valid(page)).toBeVisible()
+      await expect(
+        page.getByText("Line 3, column 3: This name is in the same object already.").first(),
+      ).toBeVisible()
+      await expect(page.locator("mark")).toHaveText('"port"')
+      await expect(result(page)).toHaveValue('{\n  "port": 1,\n  "port": 2\n}')
+      await expectAccessible()
+    })
+  })
+
+  context("when a text has half a character", () => {
+    it("saves it as an escape", async ({ page }) => {
+      await openTool(page, "/json-formatter")
+      // Typed in the page, as half a character can't be sent there.
+      await area(page).evaluate((element: HTMLTextAreaElement) => {
+        element.value = `["${String.fromCharCode(0xd800)}"]`
+        element.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      await expect(result(page)).toHaveValue('[\n  "\\ud800"\n]')
+      expect((await download(page)).content).toBe('[\n  "\\ud800"\n]')
+    })
+  })
+
+  context("when a person drops a file on their text", () => {
+    it("takes it, and keeps the text", async ({ page }) => {
+      await openTool(page, "/json-formatter")
+      await area(page).fill("[1]")
+      await area(page).evaluate((element) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File(["[2]"], "two.json"))
+        element.dispatchEvent(
+          new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }),
+        )
+      })
+      await expect(result(page)).toHaveValue("[\n  2\n]")
+      await button(page, "Remove two.json").click()
+      await expect(area(page)).toHaveValue("[1]")
+    })
+  })
+
+  context("when a person goes to another page and back", () => {
+    it("has forgotten the text and the result", async ({ page }) => {
+      await openTool(page, "/json-formatter")
+      await area(page).fill('{"token":"hunter2"}')
+      await expect(valid(page)).toBeVisible()
+      await page.goto("/licenses")
+      await page.goBack()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("JSON Formatter")
+      await page.locator("astro-island:not([ssr])").first().waitFor({ state: "attached" })
+      await expect(area(page)).toHaveValue("")
+      await expect(result(page)).toHaveValue("")
+      await expect(valid(page)).toHaveCount(0)
     })
   })
 
