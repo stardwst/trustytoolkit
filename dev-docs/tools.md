@@ -170,7 +170,8 @@ needs another address, such as a model to download, adds it to `connect-src` in
 `app/public/_headers`. `pnpm dev` doesn't apply the policy; `pnpm preview` and the E2E tests do.
 
 Do long work in a Web Worker, which also keeps a heavy library out of the page: it loads when the
-worker starts. `src/client.ts` and `src/worker.ts` in `tools/merge-pdf` show how.
+worker starts. `@trustytoolkit/utils/worker` runs the jobs on both sides: `serve` in the worker, and
+`connect` on the page. `src/worker.ts` and `src/MergePdf.tsx` in `tools/merge-pdf` show how.
 
 The E2E and Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool
 does, and open the page with `openTool`, which waits until the page reacts to people.
