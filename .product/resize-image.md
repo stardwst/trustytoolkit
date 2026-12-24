@@ -19,6 +19,10 @@ Many sites that offer it want the photo uploaded first.
   the list, or that the browser blocks pages from reading images or is too old to work on them.
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.
+- What is in a file decides what it is, not its name. A JPG, PNG or WebP is taken whatever its
+  ending. For any other picture, a PDF or text, the page says what it is and what its ending should
+  be. It links to HEIC to JPG for a HEIC photo, and to PDF to JPG for a PDF. Links open a new tab,
+  so that the list stays.
 
 ### Setting the Size
 
@@ -37,6 +41,7 @@ Many sites that offer it want the photo uploaded first.
 - An image stays in its format. Edges stay smooth and details sharp, without a dark or light outline
   around them, the same way in every browser.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes `photo-1200x900.jpg`.
+  Two that would have the same name are told apart by a number.
 - The page shows progress and stays responsive. Changing the size ends the work and takes old results
   away. Adding or removing images also ends it, but finished ones stay.
 - If an image fails, the page says which one and why: the file can no longer be read or has changed,
@@ -62,6 +67,8 @@ Many sites that offer it want the photo uploaded first.
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
+- With the first file that is added, the page loads all that it needs. What it asks the server for
+  is the same whatever that file is, and whether it can be used.
 - There is no account, no watermark, and no limit on how many images or how often.
 
 ## Limits

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises"
+
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
@@ -10,7 +12,13 @@ const pdf = async (): Promise<Upload> => {
   doc.addPage([300, 400])
   return { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) }
 }
-const photo = (page: Page) => draw(page, "a.jpg", { width: 60, height: 40 })
+const picture = (name: string) => (page: Page) => draw(page, name, { width: 60, height: 40 })
+const photo = picture("a.jpg")
+const heic = async (): Promise<Upload> => ({
+  name: "a.heic",
+  mimeType: "image/heic",
+  buffer: await readFile(new URL("../../image/fixtures/heic/several.heic", import.meta.url)),
+})
 
 type Case = {
   tool: string
@@ -33,6 +41,10 @@ const tools: Case[] = [
   { tool: "crop-image", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "gif-maker", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "jpg-to-pdf", file: photo, ready: enabled("Create PDF") },
+  { tool: "png-to-pdf", file: picture("a.png"), ready: enabled("Create PDF") },
+  { tool: "webp-to-pdf", file: picture("a.webp"), ready: enabled("Create PDF") },
+  { tool: "compress-jpg", file: photo, ready: enabled("Compress JPGs") },
+  { tool: "compress-png", file: picture("a.png"), ready: enabled("Compress PNGs") },
   { tool: "split-pdf", file: pdf, ready: shown("0 of 2 chosen") },
   { tool: "rotate-pdf", file: pdf, ready: hasPages },
   { tool: "delete-pdf-pages", file: pdf, ready: hasPages },
@@ -62,6 +74,42 @@ describe("A tool whose own code can't be loaded", anyScreen, () => {
         await ready(page)
         await expect(button(page, "Try again")).toHaveCount(0)
       })
+    })
+  }
+})
+
+type Converter = { tool: string; file: (page: Page) => Promise<Upload>; done: string }
+
+const converters: Converter[] = [
+  { tool: "png-to-jpg", file: picture("a.png"), done: "Your JPG is ready." },
+  { tool: "jpg-to-png", file: photo, done: "Your PNG is ready." },
+  { tool: "heic-to-png", file: heic, done: "3 PNGs are ready." },
+]
+
+describe("A converter that can't be loaded", () => {
+  for (const { tool, file, done } of converters) {
+    context(`when the connection drops before a file is added to ${tool}`, () => {
+      it(
+        "blames the connection, and converts the file once it is back",
+        anyScreen,
+        async ({ page, context: browser, expectAccessible }) => {
+          await openTool(page, `/${tool}`)
+          const upload = await file(page)
+          await browser.setOffline(true)
+          await add(page, upload)
+          const problem = page.getByText(
+            `${upload.name} couldn't be converted. Check your connection`,
+          )
+          await expect(problem).toBeVisible()
+          await expect(page.getByText("lacks something the page needs")).toHaveCount(0)
+          await expectAccessible()
+
+          await browser.setOffline(false)
+          await add(page, upload)
+          await expect(page.getByText(done)).toBeVisible()
+          await expect(problem).toHaveCount(0)
+        },
+      )
     })
   }
 })

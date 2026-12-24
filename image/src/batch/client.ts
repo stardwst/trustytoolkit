@@ -8,13 +8,18 @@ type Pending<Result> = {
 }
 
 export type Client<Goal, Result> = {
+  /**
+   * Starts the worker, which loads all that any file may need. Call it for every file before anything
+   * is known about it, as a missing request would tell the server that the file was refused.
+   */
+  open: () => void
   check: (file: File) => Promise<Check>
   make: (file: File, goal: Goal) => Promise<Result>
   /** Ends whatever is still going on. Its promises are rejected. */
   stop: () => void
 }
 
-/** Runs jobs in a tool's Web Worker, which `start` creates when the first one comes. */
+/** Runs jobs in a tool's Web Worker, which `start` creates when it is needed. */
 export const createClient = <Goal, Result extends Made>(
   start: () => Worker,
 ): Client<Goal, Result> => {
@@ -63,6 +68,9 @@ export const createClient = <Goal, Result extends Made>(
     })
 
   return {
+    open: () => {
+      worker ??= launch()
+    },
     check: async (file) => {
       const response = await run({ type: "check", file })
       if (response.type !== "checked") throw new Error("The file couldn't be checked.")

@@ -22,7 +22,9 @@ import {
   telling,
   turnedPng,
   turnedWebp,
+  type Upload,
 } from "./images.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
@@ -242,5 +244,27 @@ describe("Resize Image", () => {
       expect((await download(page, "Download b-100x67.jpg")).name).toBe("b-100x67.jpg")
       await expect(button(page, "Remove a.jpg")).toBeVisible()
     })
+  })
+
+  it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
+    // It opens the page once for each file.
+    it.slow()
+    const resized = (file: Upload) => async (tab: Page) => {
+      await add(tab, file)
+      await field(tab, "Width").fill("30")
+      await button(tab, "Resize images").click()
+      await expect(tab.getByText("Your image is ready.")).toBeVisible()
+    }
+    const size = { width: 60, height: 40 }
+    const photo = await draw(page, "photo.jpg", size)
+    const [first, ...others] = await requestsInEach(browser, "/resize-image", [
+      resized(photo),
+      resized(await draw(page, "Звіт.png", size)),
+      resized(fromPhone(photo)),
+      refuse({ ...photo, buffer: photo.buffer.subarray(0, 300) }),
+      ...strangers("fake.jpg", Buffer.from("GIF89a")).map(refuse),
+    ])
+    expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })

@@ -1,6 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Checkbox } from "@trustytoolkit/design-system/checkbox"
-import { FileUpload, type FileUploadProps } from "@trustytoolkit/design-system/file-upload"
+import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
@@ -9,9 +9,13 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { useEffect, useReducer, useRef, useState } from "react"
 
+import { About } from "../About.tsx"
+import { kindsOf, offered, type Known } from "../neighbors.ts"
+import { refusal } from "../refusal.tsx"
 import { createClient, type Client } from "./client.ts"
 import { DownloadLink } from "./download.tsx"
 import type { ConverterMessages } from "./messages.ts"
+import type { Conversion } from "./protocol.ts"
 import {
   currentOf,
   entriesOf,
@@ -26,7 +30,8 @@ import {
 type Props = {
   locale: string
   messages: ConverterMessages
-  accept: FileUploadProps["accept"]
+  /** The kind of picture that it converts, whatever a file is called. */
+  takes: Known
   /** What the results' names end in. */
   extension: string
   /** What the conversion can't do without. */
@@ -36,7 +41,7 @@ type Props = {
 }
 
 /** Converts each file as soon as it is added, and offers the results one by one or together. */
-export const Converter = ({ locale, messages, accept, extension, needs, start }: Props) => {
+export const Converter = ({ locale, messages, takes, extension, needs, start }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const [detailed, setDetailed] = useState(false)
   const { files, refusals, results, zip } = state
@@ -57,16 +62,33 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
     }
   }, [])
 
-  const convert = async (file: File) => {
-    const job = new AbortController()
-    jobs.current.set(file, job)
-    const conversion = await work()
-      .convert(file, job.signal)
-      .catch(() => undefined)
+  /** `refused` is what is wrong with the file at first sight. */
+  const convert = async (file: File, refused: Conversion | undefined) => {
+    const signal = jobs.current.get(file)?.signal
     // It was taken off the list.
+    if (signal === undefined) return
+    const conversion =
+      refused ??
+      (await work()
+        .convert(file, signal)
+        .catch(() => undefined))
     if (conversion === undefined) return
     jobs.current.delete(file)
     dispatch({ type: "converted", file, conversion })
+  }
+
+  const refusedAs = (found: Known | "unread" | undefined): Conversion | undefined => {
+    if (found === takes) return undefined
+    return found === "unread" ? { problem: "unread" } : { problem: "format", found }
+  }
+
+  const begin = async (added: File[]) => {
+    if (added.length === 0) return
+    added.forEach((file) => jobs.current.set(file, new AbortController()))
+    const close = work().open()
+    const kinds = await kindsOf(added)
+    added.forEach((file, index) => void convert(file, refusedAs(kinds[index])))
+    close()
   }
 
   const list = (next: File[]) => {
@@ -78,7 +100,7 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
         jobs.current.delete(file)
       })
     dispatch({ type: "listed", files: next })
-    next.filter((file) => !files.includes(file)).forEach(convert)
+    void begin(next.filter((file) => !files.includes(file)))
   }
 
   const converting = isConverting(state)
@@ -140,28 +162,30 @@ export const Converter = ({ locale, messages, accept, extension, needs, start }:
     <LocaleProvider locale={locale}>
       <Workspace active={files.length > 0}>
         <FileUpload
-          accept={accept}
+          offers={offered([takes])}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
           messages={{
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
-            reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
-              FILE_EXISTS: messages.files.exists,
-            },
+            reasons: { FILE_EXISTS: messages.files.exists },
           }}
-          problems={refusals.map(({ file, problem }) =>
-            format(
+          problems={refusals.map(({ file, problem, found }) =>
+            refusal(
+              { file, known: found },
+              messages.neighbors,
               problem === "failed" && isLacking(...needs)
                 ? messages.unsupported
-                : messages.problems[problem],
-              { file },
+                : (messages.problems[problem] ?? messages.problems.damaged),
+              locale,
             ),
           )}
           detail={detail}
         />
+        {files.length === 0 && (
+          <About about={messages.about} newTab={messages.neighbors.newTab} locale={locale} />
+        )}
         <Notices messages={[...notices]} />
         {messages.keepDetails && hasDetails(state) && (
           <Checkbox

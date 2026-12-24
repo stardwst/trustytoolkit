@@ -11,7 +11,7 @@ const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%
 const heic = {
   name: "a.heic",
   mimeType: "image/heic",
-  buffer: await readFile(new URL("../../tools/heic-to-jpg/fixtures/several.heic", import.meta.url)),
+  buffer: await readFile(new URL("../../image/fixtures/heic/several.heic", import.meta.url)),
 }
 
 const onePage = async () => {
@@ -21,6 +21,9 @@ const onePage = async () => {
 }
 
 const drawn = (name: string) => (page: Page) => draw(page, name, { width: 60, height: 40 })
+
+/** Has see-through parts, which a page can only put on white by drawing it. */
+const logo = (page: Page) => draw(page, "a.png", { width: 60, height: 40, look: "logo" })
 
 type Case = {
   tool: string
@@ -47,7 +50,13 @@ const tools: Record<string, Case[]> = {
     },
     { tool: "crop-image", file: drawn("a.png"), start: press("Crop image") },
     { tool: "compress-pdf", file: async () => pdf },
+    { tool: "heic-to-png", file: async () => heic },
+    { tool: "jpg-to-png", file: drawn("a.jpg") },
+    { tool: "compress-jpg", file: drawn("a.jpg"), start: press("Compress JPGs") },
+    { tool: "compress-png", file: drawn("a.png"), start: press("Compress PNGs") },
   ],
+  // It has a writer of its own, and gets by without a canvas.
+  DecompressionStream: [{ tool: "png-to-jpg", file: drawn("a.png") }],
   OffscreenCanvas: [
     { tool: "heic-to-jpg", file: async () => heic },
     { tool: "webp-to-jpg", file: drawn("a.webp") },
@@ -55,6 +64,9 @@ const tools: Record<string, Case[]> = {
   CompressionStream: [
     { tool: "webp-to-png", file: drawn("a.webp") },
     { tool: "jpg-to-pdf", file: drawn("a.png"), start: press("Create PDF") },
+    { tool: "png-to-pdf", file: logo, start: press("Create PDF") },
+    { tool: "heic-to-png", file: async () => heic },
+    { tool: "jpg-to-png", file: drawn("a.jpg") },
   ],
 }
 
@@ -67,6 +79,9 @@ const drawing: Case[] = [
   { tool: "gif-maker", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
+  { tool: "webp-to-pdf", file: drawn("a.webp") },
+  { tool: "compress-jpg", file: drawn("a.jpg") },
+  { tool: "compress-png", file: drawn("a.png") },
 ]
 
 describe("A tool in a browser that can't do its work", anyScreen, () => {
@@ -86,6 +101,44 @@ describe("A tool in a browser that can't do its work", anyScreen, () => {
       }
     })
   }
+
+  context("when the browser can't unpack a PNG", () => {
+    it("says so in png-to-pdf, and doesn't call the PNG damaged", async ({ page }) => {
+      await openTool(page, "/png-to-pdf")
+      const upload = await drawn("a.png")(page)
+      await takeAway(page, "DecompressionStream")
+      await openTool(page, "/png-to-pdf")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(page.getByText("This browser is too old to work on images")).toBeVisible()
+      await expect(page.getByText("damaged")).toHaveCount(0)
+    })
+  })
+
+  context("when the browser has no canvas off the page, which PNG to JPG doesn't need", () => {
+    it("converts the PNG", async ({ page }) => {
+      await openTool(page, "/png-to-jpg")
+      const upload = await drawn("a.png")(page)
+      await takeAway(page, "OffscreenCanvas")
+      await openTool(page, "/png-to-jpg")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(page.getByText("Your JPG is ready.")).toBeVisible()
+    })
+  })
+
+  context("when the browser has no canvas off the page, which PNG to PDF rarely needs", () => {
+    it("takes a see-through PNG, and says that it turns white", async ({ page }) => {
+      await openTool(page, "/png-to-pdf")
+      const upload = await logo(page)
+      await takeAway(page, "OffscreenCanvas")
+      await openTool(page, "/png-to-pdf")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(
+        page.getByText("See-through parts of an image are white in the PDF"),
+      ).toBeVisible()
+      await press("Create PDF")(page)
+      await expect(page.getByText("Your PDF is ready.")).toBeVisible()
+    })
+  })
 
   context("when the browser has no canvas off the page", () => {
     for (const { tool, file } of drawing) {

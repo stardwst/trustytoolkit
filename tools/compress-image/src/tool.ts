@@ -1,6 +1,7 @@
+import type { CompressorMessages } from "@trustytoolkit/image/compressor/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
-const tool = defineTool({
+export default defineTool<CompressorMessages>({
   slug: "compress-image",
   messages: {
     en: {
@@ -35,6 +36,22 @@ const tool = defineTool({
           "This browser is too old to work on images, so {file} can't be compressed. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
+      neighbors: {
+        newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
+        heic: {
+          text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link>, then add that here.",
+          tool: "heic-to-jpg",
+        },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>Compress PDF</link> makes it smaller.",
+          tool: "compress-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
+      },
       strength: {
         label: "Compression",
         light: { label: "Light", hint: "Looks the same" },
@@ -58,6 +75,10 @@ const tool = defineTool({
       shrunk: "{dimensions} pixels, to fit the limit",
       turned: "Turned upright, now {size}",
       renewed: "The file was damaged, so the picture was saved anew. Now {size}",
+      losses: {
+        hdr: "It was made for HDR screens, and may look duller now",
+        colors: "Its strongest colors may be weaker now",
+      },
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {
         unread: "Couldn't be compressed, as the file can't be read. Remove it and add it again.",
@@ -69,11 +90,10 @@ const tool = defineTool({
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
-        device: "Couldn't be compressed. It may be too big for this device.",
+        device: "Couldn't be compressed. It is damaged, or too big for this device.",
       },
       veiled:
         "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
-      newTab: "opens in a new tab",
       dimmed:
         "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",
@@ -82,10 +102,7 @@ const tool = defineTool({
       download: "Download",
       downloadFile: "Download {file}",
       downloadAll: "Download all as ZIP",
+      archive: "compressed-images",
     },
   },
 })
-
-export type Messages = typeof tool.messages.en
-
-export default tool

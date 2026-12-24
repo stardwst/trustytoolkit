@@ -5,8 +5,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit --runExternalCode",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
@@ -16,12 +15,9 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@jsquash/oxipng": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "astro": "catalog:",
-    "libimagequant-wasm": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   }
 }

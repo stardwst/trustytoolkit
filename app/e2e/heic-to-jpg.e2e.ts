@@ -5,7 +5,7 @@ import type { Download, Page } from "@playwright/test"
 import { datedCopies, datesIn, hideCanvas } from "./pictures.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
-const fixtures = new URL("../../tools/heic-to-jpg/fixtures/", import.meta.url)
+const fixtures = new URL("../../image/fixtures/heic/", import.meta.url)
 
 /** A photo from an iPhone that was held upright, of an arrow that points up. */
 const arrow = await readFile(new URL("arrow.heic", fixtures))
@@ -234,9 +234,9 @@ describe("HEIC to JPG", () => {
       )
       await expect(page.getByText("3 JPGs are ready.")).toBeVisible()
       await expect(page.getByText("cut.heic is damaged")).toBeVisible()
-      await expect(page.getByText("shared.heic is already a JPG.")).toBeVisible()
-      await expect(page.getByText("notes.heic isn't a HEIC photo.")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a HEIC photo.")).toBeVisible()
+      await expect(page.getByText("shared.heic is already a JPG")).toBeVisible()
+      await expect(page.getByText("notes.heic is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
       await expectAccessible()
     })
   })

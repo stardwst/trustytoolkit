@@ -7,12 +7,21 @@ import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
-import { DownloadLink, Downloads, type Download } from "@trustytoolkit/image/batch/Downloads"
+import { DownloadLink, Downloads } from "@trustytoolkit/image/batch/Downloads"
 import type { Made } from "@trustytoolkit/image/batch/protocol"
-import { finished, isChecking, isFailed, waiting } from "@trustytoolkit/image/batch/state"
+import {
+  downloadsOf,
+  finished,
+  isChecking,
+  isFailed,
+  isFinished,
+  waiting,
+} from "@trustytoolkit/image/batch/state"
 import { useBatch } from "@trustytoolkit/image/batch/useBatch"
 import { rename } from "@trustytoolkit/image/names"
+import { offered } from "@trustytoolkit/image/neighbors"
 import type { Size } from "@trustytoolkit/image/pixels"
+import { refusal } from "@trustytoolkit/image/refusal"
 import { dimensions } from "@trustytoolkit/image/words"
 import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { fileSize } from "@trustytoolkit/utils/size"
@@ -37,15 +46,15 @@ type Props = { locale: string; messages: Messages }
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
-const downloadOf = (file: File, { blob, format: type, width, height }: Made): Download => ({
-  name: rename(file.name, `${width}x${height}`, type),
-  blob,
-})
+const takes = ["jpeg", "png", "webp"] as const
+
+const nameOf = (file: File, { format: type, width, height }: Made): string =>
+  rename(file.name, `${width}x${height}`, type)
 
 const sides = ["width", "height"] as const
 
 export const ResizeImage = ({ locale, messages }: Props) => {
-  const { state, list, retry, change, make } = useBatch<Size, Made>(start)
+  const { state, list, retry, change, make } = useBatch<Size, Made>({ takes, start })
   const [settings, setSettings] = useState<Settings>(initial)
   const { files, checked, stalled, refusals, results, working } = state
   const active = files.length > 0
@@ -61,10 +70,8 @@ export const ResizeImage = ({ locale, messages }: Props) => {
   const originals = plans.map(({ before }) => before)
   const planned = plans.length > 0 && plans.every(({ after }) => after !== undefined)
   const tooLarge = plans.find(({ after }) => after && isTooLarge(after))
-  const downloads = useMemo(
-    () => finished(state).map(({ file, result }) => downloadOf(file, result)),
-    [state],
-  )
+  const made = useMemo(() => downloadsOf(state, nameOf), [state])
+  const downloads = useMemo(() => (isFinished(state) ? [...made.values()] : []), [state, made])
 
   const sizeOf = (file: File): Size => {
     const size = plans.find((plan) => plan.file === file)?.after
@@ -89,6 +96,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
   const detail = (file: File) => {
     const plan = plans.find((other) => other.file === file)
     const result = results.get(file)
+    const download = made.get(file)
     if (plan === undefined) return null
     if (result !== undefined && isFailed(result)) {
       return <p className="text-sm font-medium text-danger">{messages.failures[result.failed]}</p>
@@ -109,7 +117,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
           })}
         </p>
         {result.renewed && <p>{messages.renewed}</p>}
-        {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
+        {files.length > 1 && download && <DownloadLink file={download} messages={messages} />}
       </div>
     )
   }
@@ -155,24 +163,17 @@ export const ResizeImage = ({ locale, messages }: Props) => {
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
         <FileUpload
-          accept={{
-            "image/jpeg": [".jpg", ".jpeg", ".jfif"],
-            "image/png": [".png"],
-            "image/webp": [".webp"],
-          }}
+          offers={offered(takes)}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
           messages={{
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
-            reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
-              FILE_EXISTS: messages.files.exists,
-            },
+            reasons: { FILE_EXISTS: messages.files.exists },
           }}
-          problems={refusals.map(({ file, problem }) =>
-            format(messages.problems[problem], { file }),
+          problems={refusals.map(({ file, problem, found }) =>
+            refusal({ file, known: found }, messages.neighbors, messages.problems[problem], locale),
           )}
           detail={detail}
         />
@@ -223,8 +224,8 @@ export const ResizeImage = ({ locale, messages }: Props) => {
                 <LinkedText
                   message={messages.veiled}
                   values={{}}
-                  href={localePath(locale, "webp-to-png")}
-                  newTab={messages.newTab}
+                  href={[localePath(locale, "webp-to-png")]}
+                  newTab={messages.neighbors.newTab}
                 />
               )}
             </Notices>

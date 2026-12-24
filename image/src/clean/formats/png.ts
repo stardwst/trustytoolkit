@@ -1,6 +1,7 @@
 import { pngChunk } from "@trustytoolkit/image/chunk"
 import { pngChunks, type Chunk } from "@trustytoolkit/image/inspect"
 
+import { bitsOf, headerIn, isSound, roundsOf, sizeOf, type Header } from "../../png.ts"
 import {
   deflate,
   four,
@@ -27,34 +28,16 @@ import {
   moveColors,
   type Pixels,
 } from "./pngHidden.ts"
-import type { Block, Layout } from "./pngRows.ts"
+import type { Layout } from "./pngRows.ts"
 
 const refuse = (): never => {
   throw new Refusal("damaged")
 }
 
-type Header = { width: number; height: number; depth: number; type: number; interlaced: boolean }
-
-/** How many numbers a pixel has, and how many bits these can take up, by the way colors are saved. */
-const kinds: Record<number, { numbers: number; depths: number[] }> = {
-  0: { numbers: 1, depths: [1, 2, 4, 8, 16] },
-  2: { numbers: 3, depths: [8, 16] },
-  3: { numbers: 1, depths: [1, 2, 4, 8] },
-  4: { numbers: 2, depths: [8, 16] },
-  6: { numbers: 4, depths: [8, 16] },
-}
 /** Pixels point into a list of colors. */
 const listed = 3
 
-const readHeader = ({ data }: Chunk): Header => {
-  if (data.length !== 13) return refuse()
-  const view = viewOf(data)
-  const [width, height] = [view.getUint32(0), view.getUint32(4)]
-  const [depth = 0, type = 0, packing, filter, interlace = 0] = data.subarray(8)
-  const isKnown = kinds[type]?.depths.includes(depth) && packing === 0 && filter === 0
-  if (!isKnown || interlace > 1 || width === 0 || height === 0) return refuse()
-  return { width, height, depth, type, interlaced: interlace === 1 }
-}
+const readHeader = ({ data }: Chunk): Header => headerIn(data) ?? refuse()
 
 const headerChunk = ({ width, height, depth, type, interlaced }: Header): Uint8Array =>
   pngChunk(
@@ -62,39 +45,10 @@ const headerChunk = ({ width, height, depth, type, interlaced }: Header): Uint8A
     join(four(width), four(height), Uint8Array.of(depth, type, 0, 0, interlaced ? 1 : 0)),
   )
 
-/** Where the seven rounds of an interlaced picture start, and how far apart their pixels are. */
-const rounds = [
-  [0, 0, 8, 8],
-  [4, 0, 8, 8],
-  [0, 4, 4, 8],
-  [2, 0, 4, 4],
-  [0, 2, 2, 4],
-  [1, 0, 2, 2],
-  [0, 1, 1, 2],
-] as const
-
-/** The rows that a picture is saved in, all at once or in rounds. */
-const blocksOf = ({ interlaced }: Header, width: number, height: number): Block[] =>
-  interlaced
-    ? rounds.map(([left, top, right, below]) => ({
-        across: Math.max(0, Math.ceil((width - left) / right)),
-        down: Math.max(0, Math.ceil((height - top) / below)),
-      }))
-    : [{ across: width, down: height }]
-
-const layoutOf = (header: Header, width: number, height: number): Layout => ({
-  blocks: blocksOf(header, width, height),
-  bits: header.depth * (kinds[header.type]?.numbers ?? 0),
+const layoutOf = (header: Header, size: { width: number; height: number } = header): Layout => ({
+  blocks: roundsOf(header, size).map(({ columns, rows }) => ({ across: columns, down: rows })),
+  bits: bitsOf(header),
 })
-
-/** How many bytes the pixels take up once they are unpacked. Each row starts with one of its own. */
-const sizeOf = (header: Header, width: number, height: number): number => {
-  const { blocks, bits } = layoutOf(header, width, height)
-  return blocks.reduce(
-    (sum, { across, down }) => sum + (across > 0 ? down * (1 + Math.ceil((across * bits) / 8)) : 0),
-    0,
-  )
-}
 
 /** What a chunk says about the colors, if it makes sense. */
 type Rule = (data: Uint8Array, header: Header, colors: number) => Uint8Array | undefined
@@ -391,7 +345,7 @@ const animate = async (
   shown: Pixels[]
   isReset: boolean
 }> => {
-  const shown = [{ data: main, layout: layoutOf(header, header.width, header.height) }]
+  const shown = [{ data: main, layout: layoutOf(header) }]
   if (plays === undefined) return { start: [], rest: [], shown, isReset: false }
   if (plays.length !== 8 || viewOf(plays).getUint32(0) !== frames.length) return refuse()
   let count = 0
@@ -419,11 +373,11 @@ const animate = async (
     } else {
       const content = join(...data)
       // oxlint-disable-next-line no-await-in-loop
-      const packed = await packedOnly(content, sizeOf(header, width, height))
+      const packed = await packedOnly(content, sizeOf(header, { width, height }))
       if (packed === undefined) return refuse()
       isReset ||= packed !== content
       rest.push({ number: next(), picture: shown.length })
-      shown.push({ data: packed, layout: layoutOf(header, width, height) })
+      shown.push({ data: packed, layout: layoutOf(header, { width, height }) })
     }
   }
   return {
@@ -492,10 +446,6 @@ const uncover = async (
   }
 }
 
-/** Whether a chunk is as it was written, by its checksum. */
-const isSound = (bytes: Uint8Array, { name, data, end }: Chunk): boolean =>
-  isSame(pngChunk(name, data).subarray(-4), bytes.subarray(end - 4, end))
-
 /**
  * Whether all pixels are there, and are packed and saved as they should be. If not, browsers show
  * different parts of the picture, or none of it.
@@ -507,11 +457,11 @@ export const isWhole = async (bytes: Uint8Array): Promise<boolean> => {
     if (head?.name !== "IHDR") return false
     if (chunks.some((chunk) => /^[A-Z]/.test(chunk.name) && !isSound(bytes, chunk))) return false
     const header = readHeader(head)
-    const size = sizeOf(header, header.width, header.height)
+    const size = sizeOf(header)
     if (size > mostPixels) return false
     const data = await packedOnly(join(...readFrames(chunks).main), size)
     if (data === undefined) return false
-    await checkRows([{ data, layout: layoutOf(header, header.width, header.height) }])
+    await checkRows([{ data, layout: layoutOf(header) }])
     return true
   } catch {
     return false
@@ -534,7 +484,7 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const header = readHeader(head)
   const saved = readFrames(chunks)
   const { plays, frames } = saved
-  const whole = sizeOf(header, header.width, header.height)
+  const whole = sizeOf(header)
   // No picture of an animation is bigger than the whole.
   if (whole * Math.max(1, plays ? frames.length : 1) > mostPixels) return refuse()
   const main = join(...saved.main)

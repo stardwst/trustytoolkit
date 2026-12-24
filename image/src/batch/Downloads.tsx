@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react"
 
 import { distinct } from "../names.ts"
 import { useUrl } from "../useUrl.ts"
+import type { Download } from "./state.ts"
 
-export type Download = { name: string; blob: Blob }
+export type { Download } from "./state.ts"
 
 export type DownloadMessages = {
   download: string

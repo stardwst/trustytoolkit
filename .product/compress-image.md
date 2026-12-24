@@ -14,16 +14,19 @@ private photos, limit how many they can do, or give little control over what is 
 
 - People drop images on **Choose images** or pick several at once, and can add more or remove some.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
-  isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already in
-  the list, or that the browser blocks pages from reading images or is too old to work on them. Its
-  content decides what a file is, not its name.
+  isn't a JPG, PNG or WebP image, is animated, is damaged or too big for the device, or is already
+  in the list, or that the browser blocks pages from reading images or is too old to work on them.
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.
+- What is in a file decides what it is, not its name. A JPG, PNG or WebP is taken whatever its
+  ending. For any other picture, a PDF or text, the page says what it is and what its ending should
+  be. It links to HEIC to JPG for a HEIC photo, and to Compress PDF for a PDF. Links open a new tab,
+  so that the list stays.
 
 ### Compressing
 
 - People choose how strongly to compress, for all images at once:
-  - **Light** looks the same. A PNG keeps every pixel exactly, unless it has to be turned.
+  - **Light** looks the same. Of a PNG, all that can be seen stays exactly as it was.
   - **Balanced**, the default, is hard to tell from the original.
   - **Strong** gives the smallest file. The loss may show.
   - **Size limit** takes a number in KB, for a form that sets one. Quality is lowered first. If that
@@ -34,7 +37,7 @@ private photos, limit how many they can do, or give little control over what is 
   so if nothing could be saved.
 - A stronger setting never gives a larger file than a lighter one.
 - Results can be downloaded one by one, or all in one ZIP. `photo.jpg` becomes
-  `photo-compressed.jpg`.
+  `photo-compressed.jpg`. Two that would have the same name are told apart by a number.
 - The page shows progress and stays responsive. Changing the setting ends the work and takes old
   results away. Adding or removing images also ends it, but finished ones stay.
 - If an image fails, the page says which one and why: the file can no longer be read or has changed,
@@ -66,6 +69,8 @@ private photos, limit how many they can do, or give little control over what is 
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
+- With the first file that is added, the page loads all that it needs. What it asks the server for
+  is the same whatever that file is or which setting is chosen, and whether it can be used.
 - There is no account, no watermark, and no limit on how many images or how often.
 
 ## Limits
@@ -77,11 +82,14 @@ private photos, limit how many they can do, or give little control over what is 
   can show in soft gradients and small colored details. One that would lose too much, or that packs
   nearly as small with all its colors, as a soft shadow can, is only packed more tightly.
 - A PNG with more than 16,777,216 pixels, such as one of 6000 × 4000, can't be reduced to a list of
-  colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and every
-  pixel stays. With **Size limit**, if packing isn't enough, it gets no more than that many pixels
-  before its colors are reduced.
-- Colors beyond the usual range of screens may be lost. The extra brightness that phones store for
-  HDR screens is always lost, and the page says so when a photo had it.
+  colors. **Balanced** and **Strong** then only pack it more tightly, as **Light** does, and all
+  that can be seen stays. With **Size limit**, if packing isn't enough, it gets no more than that
+  many pixels before its colors are reduced.
+- A WebP that is written anew loses colors beyond the usual range of screens, and the page says so. JPGs
+  and PNGs keep them.
+- The extra brightness that phones store for HDR screens is always lost, and the page says so when a
+  photo had it. A PNG that was made for HDR screens may look duller with fewer colors, which it says too.
+- With **Balanced** and **Strong**, colored edges in a JPG get softer.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 - How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers

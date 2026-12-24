@@ -82,6 +82,18 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when the tool looks inside of files itself", () => {
+    it("shows what usually fits in the picker, and still takes anything", async () => {
+      const accept = vi.fn<(details: { files: File[] }) => void>()
+      render(<FileUpload messages={messages} offers=".jpg" onFileAccept={accept} />)
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+      expect(input.accept).toBe(".jpg")
+      await userEvent.setup({ applyAccept: false }).upload(input, cat)
+      expect(await screen.findByText("cat.png")).toBeTruthy()
+      expect(accept).toHaveBeenCalledWith({ files: [cat] })
+    })
+  })
+
   context("when one file is taken, and a person picks its namesake", () => {
     it("takes it in place of the first, every time", async () => {
       const accept = vi.fn<(details: { files: File[] }) => void>()
@@ -99,7 +111,8 @@ describe("FileUpload", () => {
         await vi.waitFor(() => expect(accept.mock.lastCall?.[0].files).toEqual([namesake]))
         expect(accept.mock.lastCall?.[0].files[0]).toBe(namesake)
       }
-      expect(screen.queryByText("cat.png can't be used")).toBeNull()
+      // It is turned away for a moment, until the list is drawn anew.
+      await vi.waitFor(() => expect(screen.queryByText("cat.png can't be used")).toBeNull())
     })
   })
 
@@ -176,6 +189,15 @@ describe("FileUpload", () => {
       render(<FileUpload messages={{ ...messages, reasons }} maxFileSize={1} />)
       await pick(cat)
       expect((await screen.findByRole("status")).textContent).toBe("cat.png is too big")
+    })
+
+    it("can lead to somewhere that takes the file", async () => {
+      const reasons = {
+        FILE_TOO_LARGE: ({ name }: File) => <a href="/shrink">Make {name} smaller</a>,
+      }
+      render(<FileUpload messages={{ ...messages, reasons }} maxFileSize={1} />)
+      await pick(cat)
+      expect(await screen.findByRole("link", { name: "Make cat.png smaller" })).toBeTruthy()
     })
   })
 
