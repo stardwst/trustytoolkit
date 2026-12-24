@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
+import { join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { AstroIntegration } from "astro"
 
-import { contents, vendored } from "./contents.ts"
+import { contents, packed, vendored } from "./contents.ts"
 import { packages } from "./packages.ts"
 import { emptyShipment, note, noteCopied, problemsOf } from "./shipment.ts"
 
@@ -17,6 +17,16 @@ const copied = join("app", "public")
 const realPath = (path: string): string => {
   const [file = ""] = resolve(root, "app", path).split("?")
   return existsSync(file) ? realpathSync(file) : path
+}
+
+/** What to note for a file or module of the build: itself, or what is packed in it. */
+const originsOf = (id: string): string[] => {
+  const [file = ""] = id.split("?")
+  if (!relative(root, file).replaceAll("\\", "/").startsWith(packed)) return [id]
+  const sources: string[] = JSON.parse(
+    readFileSync(file.replace(/\.bin$/, ".sources.json"), "utf8"),
+  )
+  return sources.map((source) => realPath(join(root, source)))
 }
 
 /** Fails a build that puts something in the browser that the page about licenses doesn't name. */
@@ -32,11 +42,13 @@ export const checkNotices = (): AstroIntegration => {
     ) {
       for (const output of Object.values(bundle)) {
         if (output.type === "asset") {
-          for (const file of output.originalFileNames) note(shipment, realPath(file), root)
+          for (const file of output.originalFileNames.map(realPath).flatMap(originsOf)) {
+            note(shipment, file, root)
+          }
         } else if (this.environment?.name === "client") {
           // The other environment writes the pages. Its files are served, and its code isn't.
           for (const [id, { renderedLength }] of Object.entries(output.modules)) {
-            if (renderedLength > 0) note(shipment, id, root)
+            if (renderedLength > 0) for (const origin of originsOf(id)) note(shipment, origin, root)
           }
         }
       }

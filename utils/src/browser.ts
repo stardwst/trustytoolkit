@@ -1,5 +1,5 @@
 /** What a tool may need that not every browser has. */
-export type Part = "OffscreenCanvas" | "CompressionStream" | "WebAssembly"
+export type Part = "OffscreenCanvas" | "CompressionStream" | "DecompressionStream" | "WebAssembly"
 
 /** The start of every WebAssembly program, which makes one that does nothing. */
 const program = Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0)

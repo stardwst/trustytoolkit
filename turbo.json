@@ -18,10 +18,22 @@
       "env": ["GITHUB_SHA", "WORKERS_CI_COMMIT_SHA"],
       "outputs": ["dist/**"]
     },
-    "dev": { "dependsOn": ["//#fonts"], "cache": false, "persistent": true },
-    "preview": { "dependsOn": ["build"], "cache": false, "persistent": true },
-    "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": { "dependsOn": ["^test"] },
+    "dev": {
+      "dependsOn": ["//#fonts"],
+      "cache": false,
+      "persistent": true
+    },
+    "preview": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "test": {
+      "dependsOn": ["^test"]
+    },
     "@trustytoolkit/app#test": {
       "dependsOn": ["^test"],
       "inputs": [
@@ -34,27 +46,37 @@
         "$TURBO_ROOT$/pnpm-lock.yaml"
       ]
     },
-    "@trustytoolkit/sign-pdf#test": { "dependsOn": ["^test", "//#fonts"] },
+    "@trustytoolkit/sign-pdf#test": {
+      "dependsOn": ["^test", "//#fonts"]
+    },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
-    "lighthouse": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["CHROME_PATH"] },
+    "lighthouse": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["CHROME_PATH"]
+    },
     "//#fonts": {
       "inputs": [
         "devscripts/fonts/**",
+        "devscripts/pdf-data/**",
         "design-system/src/fonts.ts",
         "utils/src/i18n.ts",
-        "pnpm-lock.yaml"
+        "pnpm-lock.yaml",
+        "pdf/src/reader/unpack.ts",
+        "utils/fonts/**"
       ],
-      "outputs": ["design-system/fonts/**", "tools/sign-pdf/fonts/**"]
+      "outputs": ["design-system/fonts/**", "tools/sign-pdf/fonts/**", "pdf/data/**"]
     },
     "//#typecheck:devscripts": {
       "inputs": [
         "devscripts/**",
         "design-system/src/fonts.ts",
         "utils/src/i18n.ts",
+        "pdf/src/reader/unpack.ts",
         "tsconfig*.json",
         "vitest.config.ts"
       ]
@@ -63,6 +85,8 @@
       "inputs": [
         "devscripts/**",
         "design-system/src/fonts.ts",
+        "pdf/src/reader/unpack.ts",
+        "utils/fonts/**",
         "vitest.config.ts",
         ".github/pull_request_template.md",
         "pnpm-lock.yaml"

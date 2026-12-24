@@ -1,9 +1,13 @@
+import { assets } from "@trustytoolkit/pdf/reader/assets"
+import { lend } from "@trustytoolkit/pdf/reader/lending"
+import { readFrom, type Library, type Reader } from "@trustytoolkit/pdf/reader/library"
+
 import type { Check } from "./pdf.ts"
-import type { Job, Message, Request, Response, Result } from "./protocol.ts"
+import type { Job, Lending, Message, Request, Response, Result } from "./protocol.ts"
 import type { Quality } from "./resolution.ts"
 
-/** Why a job failed, where that is known. */
-export type Reason = "unloaded" | { page: number } | undefined
+/** Why a job failed, where that is known. `unsupported` if the browser can't use what a page needs. */
+export type Reason = "unloaded" | "missing" | "unsupported" | { page: number } | undefined
 
 export class Failure extends Error {
   readonly reason: Reason
@@ -30,15 +34,24 @@ export type Client = {
 const conversions = 10
 
 /** Runs jobs in a Web Worker, which starts, and loads pdf.js, with the first one. */
-export const createClient = (): Client => {
+export const createClient = (
+  /** Hears when a page has waited a while for something, and when that is over. */
+  onWaiting: (isWaiting: boolean) => void,
+  library: Pick<Library, "start" | "read"> = assets,
+): Client => {
   const pending = new Map<number, Pending>()
   let worker: Worker | undefined
   let count = 0
   let converted = 0
+  let port: MessagePort | undefined
+  let reader: Reader | undefined
 
   const end = (reason?: Reason) => {
     worker?.terminate()
     worker = undefined
+    port?.close()
+    port = undefined
+    onWaiting(false)
     converted = 0
     const jobs = [...pending.values()]
     pending.clear()
@@ -54,6 +67,14 @@ export const createClient = (): Client => {
     })
     // The worker didn't load, or ran out of memory. The next job gets a new one.
     started.addEventListener("error", () => end(loaded ? undefined : "unloaded"))
+    // The library belongs to the page, so that its download doesn't end with the worker.
+    const { port1, port2 } = new MessageChannel()
+    port = port1
+    reader = readFrom(library, (isWaiting) => {
+      if (port === port1) onWaiting(isWaiting)
+    })
+    lend(library.start, reader.read, port1)
+    started.postMessage({ library: port2 } satisfies Lending, [port2])
     return started
   }
 
@@ -88,16 +109,16 @@ export const createClient = (): Client => {
     },
     convert: async (file, quality, report) => {
       const response = await run({ type: "convert", file, quality }, report)
-      if (response.type !== "converted") {
-        // pdf.js remembers what it couldn't load. The next try starts afresh.
-        end()
-        const page = response.type === "failed" ? response.page : undefined
-        throw new Failure(page === undefined ? undefined : { page })
-      }
       converted += 1
-      // Ending the worker would also end what waits in it.
+      // Not because of a failure, as the server might see that a new worker is loaded. Ending the
+      // worker would also end what waits in it.
       if (converted >= conversions && pending.size === 0) end()
-      return response.result
+      if (response.type === "converted") return response.result
+      if (response.type === "missing") {
+        throw new Failure(reader?.missing()?.isUnsupported ? "unsupported" : "missing")
+      }
+      const page = response.type === "failed" ? response.page : undefined
+      throw new Failure(page === undefined ? undefined : { page })
     },
     stop: () => end(),
   }

@@ -16,7 +16,8 @@ that its language needs, and the device's fonts draw everything else. An E2E tes
 A page's own text should use every part that the page offers, so that a name adds no request.
 
 The same goes for any other font that draws what people type or open: Sign PDF loads all parts of its
-handwriting together, whatever the name is.
+handwriting together, whatever the name is, and tools that draw PDFs load
+[all that a PDF could need](./pdfs.md) as one file.
 
 `pnpm fonts` makes the files in `design-system/fonts/` from the npm package, for the languages in
 `locales`. `pnpm dev` and `pnpm build` run it first. It is needed because the package's small files
@@ -40,6 +41,15 @@ the browser picks slices by the characters on the page, so a file's name would s
 Make one file instead, with the characters that the site's own texts have in that language.
 `subset-font`, which `pnpm fonts` uses, can do that from `@fontsource-variable/noto-sans-jp` and the
 like. Leave the remaining characters to the device, and add the package to the notices.
+
+PDFs in these languages often need character maps, which come last in
+[the file that PDF tools load](./pdfs.md#the-file). A page in one of these languages may load a file with
+the maps first, as that depends on the page and not on the PDF:
+
+1. Add an order to `orders` in `devscripts/pdf-data/make.mts`, such as
+   `"pdf-data-maps-first": ["maps", "upright", "foxit", "decoders", "italic"]`.
+2. Let `createAssets` in `pdf/src/reader/assets.ts` take the address of either file, and give it the one
+   for the page's language.
 
 ## Titles drawn as pictures
 
