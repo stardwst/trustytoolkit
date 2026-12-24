@@ -4,6 +4,7 @@ import { decode } from "./decode.ts"
 import { MakeError } from "./failure.ts"
 import { inspect, type Kind } from "./inspect.ts"
 import type { Size } from "./pixels.ts"
+import { careFor } from "./screen.ts"
 
 /** Why a file can't be used. */
 export type Problem = "format" | "animated" | "damaged" | "blocked" | "unsupported"
@@ -12,16 +13,32 @@ export type Problem = "format" | "animated" | "damaged" | "blocked" | "unsupport
 export type Check = (Kind & Size) | { problem: Problem }
 
 /** A picture that is ready to work on. */
-export type Source = { bytes: Uint8Array<ArrayBuffer>; kind: Kind; bitmap: ImageBitmap }
+export type Source = {
+  bytes: Uint8Array<ArrayBuffer>
+  kind: Kind
+  bitmap: ImageBitmap
+  /** It was opened to be `exact`, and still has colors that Firefox fitted to the screen. */
+  adjusted: boolean
+}
 
-export const open = async (file: Blob): Promise<Source | { problem: Problem }> => {
+type Options = {
+  /** For a tool that reads colors: it gets the picture's own, also where Firefox fits them to the screen. */
+  exact?: boolean
+}
+
+export const open = async (
+  file: Blob,
+  { exact = false }: Options = {},
+): Promise<Source | { problem: Problem }> => {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = inspect(bytes)
   if ("problem" in kind) return kind
-  const problem = canvasProblem()
+  const problem = canvasProblem(exact)
   if (problem !== undefined) return { problem }
   try {
-    return { bytes, kind, bitmap: await decode(file, bytes, kind.format) }
+    const care = exact ? await careFor(bytes, kind.format) : undefined
+    const bitmap = await decode(file, bytes, kind.format, care?.options)
+    return { bytes, kind, bitmap, adjusted: care?.adjusted ?? false }
   } catch {
     return { problem: "damaged" }
   }
