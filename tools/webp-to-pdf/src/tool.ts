@@ -53,7 +53,7 @@ export default defineTool<ImagesToPdfMessages>({
           tool: "jpg-to-pdf",
         },
         heic: {
-          text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link> first.",
+          text: "{file} is a HEIC photo. <link>HEIC to JPG</link> makes a JPG of it, which JPG to PDF takes.",
           tool: "heic-to-jpg",
         },
       },
