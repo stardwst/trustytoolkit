@@ -118,7 +118,7 @@ const suffixes = (kind: Kind) => [
 ]
 
 describe("Files whose names say something else", () => {
-  it("are never sent to a tool that doesn't take them", () => {
+  it("are never sent to a tool that doesn't take them", anyScreen, () => {
     for (const { sends } of Object.values(tools)) {
       for (const [kind, [first = ""]] of Object.entries(sends)) {
         if (kind !== "pdf") expect(tools[first]?.takes).toContain(kind)
