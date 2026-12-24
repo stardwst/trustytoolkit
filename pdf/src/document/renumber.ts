@@ -12,6 +12,7 @@ import {
 } from "@cantoo/pdf-lib"
 
 import { refsIn } from "./edit.ts"
+import { latestIn } from "./references.ts"
 
 const name = PDFName.of
 
@@ -35,14 +36,22 @@ const collect = (object: PDFObject, refs: Set<PDFRef>): void => {
  * The objects to write: those that something leads to from where a document starts. A file may have
  * others, such as what it says is deleted, and what a signature that was taken out said.
  */
-const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
+export const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
   const wanted = new Set<PDFRef>()
   const { Root, Info, ID } = context.trailerInfo
   ;[Root, Info, ID].forEach((start) => start && collect(start, wanted))
+  let latest: ReadonlyMap<number, PDFRef> | undefined
   // What is added on the way is looked at as well.
   for (const ref of wanted) {
     const object = context.lookup(ref)
-    if (object !== undefined) collect(object, wanted)
+    if (object !== undefined) {
+      collect(object, wanted)
+      continue
+    }
+    // What can't be read may say the wrong generation. Readers take the object with the number.
+    latest ??= latestIn(context)
+    const meant = latest.get(ref.objectNumber)
+    if (meant !== undefined) wanted.add(meant)
   }
   return context
     .enumerateIndirectObjects()
@@ -65,7 +74,8 @@ export type Numbered = {
 export const renumber = (context: PDFContext): Numbered => {
   const live = liveOf(context)
   // What is written so wrongly that pdf-lib keeps it as it is can't be changed, so what it leads to
-  // keeps its number: the object that it names, or the one that has that number.
+  // keeps its number: the object that it names, or else the one that has the number, as it may say the
+  // wrong generation.
   const fixed = new Set(
     live.flatMap(([, object]) => (object instanceof PDFInvalidObject ? refsIn(object) : [])),
   )

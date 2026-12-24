@@ -1,4 +1,4 @@
-import { PDFHeader } from "@cantoo/pdf-lib"
+import { PDFHeader, PDFInvalidObject, PDFName, PDFRef } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { open } from "./document.ts"
@@ -107,6 +107,19 @@ describe("writing a document", () => {
       expect(used).toContain(50)
       expect(used).not.toContain(7)
       expect(misplaced).toEqual([])
+    })
+  })
+
+  context("when such an object says the wrong generation of what it leads to", () => {
+    it("keeps the object that has the number", async () => {
+      const doc = await pdf(1)
+      await doc.flush()
+      const font = PDFRef.of(50, 3)
+      doc.context.assign(font, doc.context.obj({ Type: "Font", BaseFont: "Kept" }))
+      const odd = PDFInvalidObject.of(new TextEncoder().encode("<< /Fonts [50 0 R] /Odd ( >>"))
+      doc.catalog.set(PDFName.of("Odd"), doc.context.register(odd))
+      const text = await textOf(await write(doc.context))
+      expect(text).toMatch(/\n50 3 obj\n<<[^>]*\/BaseFont \/Kept/)
     })
   })
 

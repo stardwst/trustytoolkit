@@ -10,6 +10,18 @@ import {
 /** No PDF has more objects, so a higher number is a flaw. */
 const highestNumber = 8_388_607
 
+/** The object that has a number, and the highest generation where several do. */
+export const latestIn = (context: PDFContext): ReadonlyMap<number, PDFRef> => {
+  const latest = new Map<number, PDFRef>()
+  context.enumerateIndirectObjects().forEach(([ref]) => {
+    const other = latest.get(ref.objectNumber)
+    if (other === undefined || other.generationNumber < ref.generationNumber) {
+      latest.set(ref.objectNumber, ref)
+    }
+  })
+  return latest
+}
+
 /**
  * Some programs get the generation in a reference wrong. Readers then take the object that has the
  * number, so such a reference is made to say its generation before anything follows it. One that
@@ -17,14 +29,7 @@ const highestNumber = 8_388_607
  */
 export const repairReferences = (context: PDFContext): void => {
   const objects = context.enumerateIndirectObjects()
-  // The highest generation of each number, which comes to be listed last.
-  const latest = new Map<number, PDFRef>()
-  objects.forEach(([ref]) => {
-    const other = latest.get(ref.objectNumber)
-    if (other === undefined || other.generationNumber < ref.generationNumber) {
-      latest.set(ref.objectNumber, ref)
-    }
-  })
+  const latest = latestIn(context)
   const meant = (value: PDFObject): PDFRef | undefined =>
     value instanceof PDFRef && context.lookup(value) === undefined
       ? latest.get(value.objectNumber)
