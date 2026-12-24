@@ -15,9 +15,20 @@ const scaled = (picture: Size, share: number): Size => ({
   height: Math.max(1, Math.round(picture.height * share)),
 })
 
+/** What a canvas on a page may have in all, so that a phone can show it, and on a side in Firefox. */
+const area = 4_000_000
+const side = 32_767
+
+/** How much smaller a copy is. `short` is what the shorter side should keep, if there is room. */
+export const shareOf = ({ width, height }: Size, short = 0): number => {
+  const long = Math.max(width, height)
+  const wanted = Math.max(longest / long, short / Math.min(width, height))
+  return Math.min(1, wanted, Math.sqrt(area / (width * height)), side / long)
+}
+
 /** A copy to show on the page, so that a large photo isn't in memory there as well. */
-export const shrink = (bitmap: ImageBitmap): ImageBitmap => {
-  const share = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
+export const shrink = (bitmap: ImageBitmap, short = 0): ImageBitmap => {
+  const share = shareOf(bitmap, short)
   // In two steps, as some browsers skip pixels when they make a picture much smaller at once.
   const between = canvasOf(scaled(bitmap, Math.min(1, share * 2)))
   between.brush.imageSmoothingQuality = "high"
