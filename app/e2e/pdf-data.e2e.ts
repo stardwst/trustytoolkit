@@ -611,6 +611,55 @@ describe("What a tool loads for a PDF", () => {
     expect(asked).toBe(2)
   })
 
+  for (const file of [plain, named("japanese")]) {
+    it(`is asked for eight times, and then by a button for everybody (${file.name})`, async ({
+      page,
+      context: visit,
+      isMobile,
+    }) => {
+      it.skip(isMobile, "It doesn't depend on the screen.")
+      let asked = 0
+      await visit.route(data, async (route) => {
+        asked += 1
+        await route.abort()
+      })
+      // The last pause alone takes five minutes.
+      await page.clock.install()
+      const tool = tools.find(({ path }) => path === "/split-pdf")!
+      await openTool(page, tool.path)
+      await add(page, tool, file)
+      const triedAgain = button(page, "Try again")
+      for (const [index, pause] of [2, 5, 15, 30, 60, 120, 300].entries()) {
+        const tries = index + 1
+        // One pause after the other.
+        /* oxlint-disable no-await-in-loop */
+        await expect.poll(() => asked, patient).toBe(tries)
+        await expect(triedAgain).toHaveCount(0)
+        // It begins only once the page knows that the try has failed, so this may come too early.
+        await expect
+          .poll(
+            async () => {
+              // Each pause is up to a quarter longer, by chance.
+              await page.clock.fastForward(pause * 1_250)
+              return asked
+            },
+            { ...patient, intervals: [500] },
+          )
+          .toBeGreaterThan(tries)
+        /* oxlint-enable no-await-in-loop */
+      }
+      await expect(page.getByText(stopped)).toBeVisible(patient)
+      await page.clock.fastForward("30:00")
+      // Time for a request that must not come.
+      await page.waitForTimeout(500)
+      expect(asked).toBe(8)
+      await visit.unroute(data)
+      await triedAgain.click()
+      await expect(page.getByText(stopped)).toHaveCount(0)
+      await expectDrawn(page, tool, file.name)
+    })
+  }
+
   it("isn't asked for by a page that nobody sees, until somebody does", async ({
     page,
     context: visit,
