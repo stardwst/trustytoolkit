@@ -14,6 +14,14 @@ const orientationTag = 0x0112
 const short = 3
 
 /**
+ * EXIF data without the name that a JPG puts in front. The name ends with a zero and one more byte,
+ * which only fills it up. It should be a zero too, but a few programs write another one, and
+ * Chromium and WebKit don't mind.
+ */
+export const tiffIn = (exif: Uint8Array): Uint8Array =>
+  startsWith(exif, "Exif\0") ? exif.subarray(6) : exif
+
+/**
  * Which way up a picture is, if its EXIF data says it. That is laid out as a TIFF file. Data that is
  * damaged or cut off says nothing, as it does to browsers when they show a JPG. They only disagree
  * about rare files: Firefox forgives two missing bytes, for one.
@@ -23,7 +31,7 @@ const short = 3
  * pixels, has a wrong checksum, or starts with the name that only a JPG needs. WebKit turns no PNG.
  */
 export const statedOrientation = (exif: Uint8Array): Orientation | undefined => {
-  const tiff = startsWith(exif, "Exif\0\0") ? exif.subarray(6) : exif
+  const tiff = tiffIn(exif)
   const little = startsWith(tiff, "II*\0")
   if (tiff.length < 8 || (!little && !startsWith(tiff, "MM\0*"))) return undefined
   const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)

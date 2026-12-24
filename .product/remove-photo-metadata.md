@@ -109,8 +109,6 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   and after.
 - Few photos say only in the EXIF that they have more pixels to the inch than usual, such as
   screenshots of some screens. Browsers show these at half their size, and twice as big afterwards.
-- Some browsers go by an EXIF block that starts in an unusual way, and others don't. The tool doesn't,
-  so such a photo can be on its side afterwards.
 - PNGs with more than about 2 GB of unpacked pixels, and files with far more parts than any photo has,
   are refused, as they could keep the device busy for minutes.
 

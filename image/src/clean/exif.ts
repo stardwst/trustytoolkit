@@ -1,4 +1,4 @@
-import { orientationOf, upright } from "../metadata.ts"
+import { orientationOf, tiffIn, upright } from "../metadata.ts"
 import { join, latin, text, viewOf, type Bytes } from "./bytes.ts"
 
 /** One detail in EXIF data. Its list says what the number of its tag means. */
@@ -12,10 +12,6 @@ export type Entry = {
 }
 
 const prefix = "Exif\0\0"
-
-const hasPrefix = (data: Uint8Array): boolean => text(data.subarray(0, 6)) === prefix
-
-const bodyOf = (data: Uint8Array): Uint8Array => (hasPrefix(data) ? data.subarray(6) : data)
 
 const isLittle = (tiff: Uint8Array): boolean => tiff[0] === 0x49
 
@@ -94,7 +90,7 @@ const pointers: Record<number, Entry["list"]> = { 0x8769: "camera", 0x8825: "pla
 
 /** The details in EXIF data. Damaged data gives those that can still be read. */
 export const readExif = (data: Uint8Array): Entry[] => {
-  const tiff = bodyOf(data)
+  const tiff = tiffIn(data)
   if (!isTiff(tiff)) return []
   const little = isLittle(tiff)
   // A list can point to itself, or to one that was read before.
@@ -123,7 +119,7 @@ export const thumbnailIn = (data: Uint8Array): Uint8Array | undefined => {
   const start = numberOf(0x0201)
   const size = numberOf(0x0202)
   if (start === undefined || size === undefined || size === 0) return undefined
-  return bodyOf(data).subarray(start, start + size)
+  return tiffIn(data).subarray(start, start + size)
 }
 
 /**
@@ -142,5 +138,5 @@ export const onlyTurned = (data: Uint8Array): Bytes | undefined => {
   view.setUint16(12, 3)
   view.setUint32(14, 1)
   view.setUint16(18, orientation)
-  return join(hasPrefix(data) ? latin(prefix) : new Uint8Array(), tiff)
+  return join(tiffIn(data) !== data ? latin(prefix) : new Uint8Array(), tiff)
 }

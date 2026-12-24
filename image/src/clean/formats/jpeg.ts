@@ -128,7 +128,7 @@ const read = (bytes: Uint8Array): Parts => {
 
 const marks = {
   jfif: "JFIF\0",
-  exif: "Exif\0\0",
+  exif: "Exif\0",
   profile: "ICC_PROFILE\0",
   adobe: "Adobe",
   xmp: "http://ns.adobe.com/xap/1.0/\0",

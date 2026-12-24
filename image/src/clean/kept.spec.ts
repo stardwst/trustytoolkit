@@ -76,6 +76,16 @@ describe("the way a photo is turned", () => {
     })
   })
 
+  context("when the EXIF starts with an unusual byte", () => {
+    it("stays, as Chromium and WebKit go by it", async () => {
+      const data = make.exif({ orientation: 6 })
+      const odd = await cleanPhoto(make.withSegments(segment(0xe1, "Exif\0\u00ff", data)))
+      const usual = await cleanPhoto(make.withSegments(segment(0xe1, exifMark, data)))
+      expect(odd.bytes).toEqual(usual.bytes)
+      expect(odd.removed.map(({ kind }) => kind)).toEqual(["exif"])
+    })
+  })
+
   context("when two EXIF blocks disagree", () => {
     it("is what the first one says, as in browsers", async () => {
       const blocks = [6, 3].map((orientation) =>

@@ -359,7 +359,7 @@ const fromPicture = (bytes: Uint8Array): Hint[] => {
     if (marker === 0xda || marker === 0xd9) break
     const end = at + 2 + viewOf(bytes).getUint16(at + 2)
     const data = bytes.subarray(at + 4, end)
-    const isExif = marker === 0xe1 && text(data.subarray(0, 6)) === "Exif\0\0"
+    const isExif = marker === 0xe1 && text(data.subarray(0, 5)) === "Exif\0"
     if (isExif) hints.push(...fromExif(data, true))
     else if (marker === 0xe1) hints.push(...fromXmp(data))
     else if (marker === 0xed) hints.push(...fromPhotoshop(data))
