@@ -787,6 +787,10 @@ export const unclear: [what: string, bytes: Bytes][] = [
     "a PNG with a brightness and colors that can't be",
     png(colors, [brightness(100_000), pngChunk("cHRM", latin(token.repeat(2)))]),
   ],
+  [
+    "a PNG with a brightness and two sets of basic colors",
+    png(colors, [mixture(...wide), mixture(...wide), brightness(20_000)]),
+  ],
   ["a PNG with two color profiles", png(colors, [inPng, inPng])],
   [
     "a PNG with a color profile and two brightnesses",

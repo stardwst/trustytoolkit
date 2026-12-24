@@ -95,12 +95,12 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   refused, as browsers show them in different ways, and no clean file could look the same in each: a
   WebP that sets bits without a meaning next to its see-through parts, a PNG that has a color
   profile or standard and says something about its colors twice, one with a brightness next to basic
-  colors that can't be, one with a wrong checksum behind its pixels, one whose list of colors ends
-  within a color, and a JPG with EXIF that ends within the way up and more EXIF behind it. So is a
-  photo whose color profile says that it ends within a part that is read, has a table that is cut
-  short, is wrong in two ways that browsers take differently, or has more than 100 parts. Real ones
-  have about 40 at most. The specs have a table of such files, and an E2E test compares each in
-  Chromium, Firefox and WebKit before and after.
+  colors that can't be or are there twice, one with a wrong checksum behind its pixels, one whose
+  list of colors ends within a color, and a JPG with EXIF that ends within the way up and more EXIF
+  behind it. So is a photo whose color profile says that it ends within a part that is read, has a
+  table that is cut short, is wrong in two ways that browsers take differently, or has more than 100
+  parts. Real ones have about 40 at most. The specs have a table of such files, and an E2E test
+  compares each in Chromium, Firefox and WebKit before and after.
 
 - A cropped HEIC can still have the part outside the crop. As the pixels are copied, that part stays,
   and the page says so. HEIC to JPG drops it for good. The page can tell by any of the three places in

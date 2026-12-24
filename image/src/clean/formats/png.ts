@@ -491,6 +491,8 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     start.filter((chunk) => chunk.name === name).length > 1
   const isNamed = own !== undefined || first("sRGB") !== undefined
   if (isNamed && ["iCCP", "sRGB", "gAMA", "cHRM"].some(isDoubled)) return refuse()
+  // WebKit also passes over a brightness if there are basic colors twice.
+  if (first("gAMA") !== undefined && isDoubled("cHRM")) return refuse()
   const found = own && (await profileOf(own.data, header.type))
   const profile = found === "blank" ? undefined : found
   const code = by("cICP", standard)

@@ -2,8 +2,8 @@ import { pngChunks } from "@trustytoolkit/image/inspect"
 
 /**
  * Whether a PNG can be packed more tightly and still looks the same in every browser. Packing goes by
- * the format alone: it drops a list of colors that no pixel needs, or a see-through color that no
- * pixel can have. Browsers don't agree on these, so one of them may show another picture afterwards.
+ * the format alone: it drops a list of colors that no pixel needs or a see-through color that no
+ * pixel can have, and names each color profile anew, though some browsers mind a long name. Browsers don't agree on these, so one of them may show another picture afterwards.
  */
 export const isPackable = (bytes: Uint8Array): boolean => {
   const chunks = [...pngChunks(bytes)]
@@ -11,6 +11,8 @@ export const isPackable = (bytes: Uint8Array): boolean => {
   const colors = chunks.find(({ name }) => name === "PLTE")?.data.length ?? 0
   const [seeThrough, ...others] = chunks.filter(({ name }) => name === "tRNS")
   const isListed = type === 3
+  const profile = chunks.find(({ name }) => name === "iCCP")?.data
+  if (profile && profile.indexOf(0) > 79) return false
   if (others.length > 0 || (!isListed && colors > 0)) return false
   if (seeThrough === undefined) return true
   const { data } = seeThrough
