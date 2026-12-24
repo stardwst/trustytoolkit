@@ -778,3 +778,36 @@ describe("what a program keeps besides the pages", () => {
     expect(content).not.toContain("SECRET")
   })
 })
+
+describe("the pages that weren't chosen", () => {
+  type Target = (doc: PDFDocument) => PDFRef | undefined
+  const targets: Record<string, Target> = {
+    "the whole document": (doc) => doc.context.trailerInfo.Root as PDFRef,
+    "all of its pages": (doc) => doc.catalog.get(name("Pages")) as PDFRef,
+    "one of them": (doc) => doc.getPage(1).ref,
+  }
+
+  it.each(Object.entries(targets))(
+    "don't come along if something on a page leads to %s, as a signature does",
+    async (_, target) => {
+      const doc = await pdf(3, (built, [page, second]) => {
+        if (!page || !second) return
+        addField(built, second, "name", "SECRET")
+        const to = target(built)
+        const signature = built.context.register(
+          built.context.obj({ Type: "Other", Reference: [{ Type: "SigRef", Data: to as PDFRef }] }),
+        )
+        // In an array too, where it has a place.
+        addLink(page, { PA: { Of: signature, All: [to] } })
+        const outlines = built.context.obj({ Title: PDFString.of("SECRET") })
+        built.catalog.set(name("Outlines"), built.context.register(outlines))
+      })
+      const picked = await pick(doc, [1])
+      const content = contentOf(picked)
+      expect(content).toContain("/SigRef")
+      expect(content).not.toMatch(new RegExp(`${hex("Page 2")}|${hex("Page 3")}|SECRET`))
+      expect(content.match(/\/Type \/Page\b/g)).toHaveLength(1)
+      expect(content.match(/\/Type \/Catalog\b/g)).toHaveLength(1)
+    },
+  )
+})
