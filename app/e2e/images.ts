@@ -158,7 +158,7 @@ export const rough = async (): Promise<Upload> => {
   const buffer = await readFile(new URL("../../image/fixtures/rough.webp", import.meta.url))
   const parts = withWebpHeader(buffer.subarray(12))
   parts.writeUInt8(parts.readUInt8(8) | 32, 8)
-  const profile = Buffer.alloc(132)
+  const profile = Buffer.alloc(132 + 101 * 12)
   profile.writeUInt32BE(101, 128)
   const [header, picture] = [parts.subarray(0, 18), parts.subarray(18)]
   const all = Buffer.concat([Buffer.from("WEBP"), header, riffChunk("ICCP", profile), picture])
