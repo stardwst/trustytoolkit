@@ -262,7 +262,7 @@ const rooms: Room[] = [
         ),
       ),
     ),
-    27,
+    26,
     1,
     // Two that are read, and one that is only checked.
     3,
@@ -287,9 +287,19 @@ const rooms: Room[] = [
   ],
 ]
 
+/** What comes out of a photo, or nothing if it is refused. */
+const outcome = async (photo: Bytes): Promise<Bytes[]> => {
+  try {
+    return [(await cleanPhoto(photo)).bytes]
+  } catch (error) {
+    if (error instanceof Error && error.message.endsWith("damaged.")) return []
+    throw error
+  }
+}
+
 /** As many different files as come out of these. */
 const outcomes = async (photos: Bytes[]): Promise<Bytes[]> => {
-  const cleaned = await Promise.all(photos.map(async (photo) => (await cleanPhoto(photo)).bytes))
+  const cleaned = (await Promise.all(photos.map(outcome))).flat()
   return [...new Map(cleaned.map((bytes) => [text(bytes), bytes])).values()]
 }
 

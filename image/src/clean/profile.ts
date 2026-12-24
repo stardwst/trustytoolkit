@@ -287,16 +287,11 @@ const emptyTable = (before: number, after: number): Uint8Array => {
   )
 }
 
-/** The start of a table without its numbers, which Firefox passes over, and not the whole profile. */
-const cutTable = latin("mft2\0\0\0\0")
-
-const unreadable = (name: string, data: Uint8Array): Uint8Array =>
-  isTable(name) && text(data.subarray(0, 3)) === "mft" ? cutTable : new Uint8Array(8)
-
 /**
  * One that can't be read makes some browsers pass over the whole profile, so it stays unreadable. If
  * only its size is too small, Firefox reads it anyway, WebKit does from 8 bytes on, and Chromium minds
- * less than 4 bytes in any part.
+ * less than 4 bytes in any part. Of a table that is cut short, Firefox goes on into the bytes behind
+ * it, so nobody can tell what it makes of that.
  */
 const rewrite = ({ name, data, rest, long }: Found, space: string): Tag => {
   if (long) {
@@ -309,8 +304,8 @@ const rewrite = ({ name, data, rest, long }: Found, space: string): Tag => {
   const size = data.length < 4 ? 0 : data.length < 8 ? 4 : 8
   const other = written(name, rest)
   if (other) return { name, data: other, size }
-  const broken = unreadable(name, data)
-  return { name, data: broken, size }
+  if (isTable(name) && text(data.subarray(0, 3)) === "mft") throw new Refusal("damaged")
+  return { name, data: new Uint8Array(8), size }
 }
 
 const point = (...values: [number, number, number]): Uint8Array =>

@@ -485,11 +485,6 @@ const overfull: Odd[] = (
       [["B2A0", new Uint8Array(8)]],
     ],
     ["a table that can't be read", [["A2B0", latin(token)]], [["A2B0", new Uint8Array(8)]]],
-    [
-      "a table that is cut short",
-      [["A2B0", join(table(3, 7919).subarray(0, 56), latin(token))]],
-      [["A2B0", table(3, 7919).subarray(0, 52)]],
-    ],
     ["a table for four numbers", [["A2B0", table(4, 7919)]], [["A2B0", table(4, 7919)]]],
     [
       "two tables",
@@ -805,6 +800,10 @@ export const unclear: [what: string, bytes: Bytes][] = [
   [
     "a WebP with something unknown about its see-through parts",
     webp(16, webpChunk("ALPH", Uint8Array.of((clear[0] ?? 0) | 0x80), clear.subarray(1)), picture),
+  ],
+  [
+    "a color profile with a table that is cut short",
+    inJpeg(withParts([["A2B0", join(table(3, 7919).subarray(0, 56), latin(token))]])),
   ],
   [
     "a color profile with more parts than any has",
