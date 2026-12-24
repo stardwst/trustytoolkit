@@ -63,6 +63,7 @@ const drawing: Case[] = [
   { tool: "resize-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
+  { tool: "pdf-to-png", file: onePage },
 ]
 
 describe("A tool in a browser that can't do its work", () => {

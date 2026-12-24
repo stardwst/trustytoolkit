@@ -43,6 +43,13 @@ const tools: Tool[] = [
     samples: [...needy, ...colorful],
   },
   {
+    path: "/pdf-to-png",
+    start: (page) => button(page, "Convert to PNG").click(),
+    drawn: "a[download]",
+    unloaded: "The PDF couldn't be converted. Check your connection and try again.",
+    samples: few,
+  },
+  {
     path: "/sign-pdf",
     drawn: "canvas[role=img]",
     unloaded: "This page couldn't be shown. Check your connection and try again.",
