@@ -222,6 +222,21 @@ const requestsForPdf = (browser: Browser, tool: Tool, file: Upload) =>
 // The snapshots of a trace stop Firefox for up to a second each while pdf.js draws.
 it.use({ trace: { mode: "retain-on-failure", snapshots: false } })
 
+/** Keeps the page from its second try, which would come by itself after 2 to 2.5 seconds. */
+const holdFirstPause = (page: Page) =>
+  page.addInitScript(() => {
+    const own = globalThis.setTimeout
+    const held = (run: TimerHandler, time?: number, ...rest: unknown[]) => {
+      const isFirst = !Reflect.has(globalThis, "isPausing")
+      if (!isFirst || time === undefined || time < 2_000 || time > 2_500) {
+        return own(run, time, ...rest)
+      }
+      Object.assign(globalThis, { isPausing: true })
+      return 0
+    }
+    Object.assign(globalThis, { setTimeout: held })
+  })
+
 describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
     context(`on ${tool.path}`, () => {
@@ -336,7 +351,7 @@ describe("What a tool loads for a PDF", () => {
           await openTool(page, tool.path)
           await add(page, tool, plain)
           await expectDrawn(page, tool, "plain")
-          expect(asked).toBe(1)
+          await expect.poll(() => asked).toBe(1)
           // Another PDF takes its place, and later one more, and the download goes on.
           await add(page, tool, named("arial"))
           await add(page, tool, named("japanese"))
@@ -355,13 +370,16 @@ describe("What a tool loads for a PDF", () => {
             asked += 1
             await (isOffline ? route.abort() : route.continue())
           })
+          await holdFirstPause(page)
           await openTool(page, tool.path)
           await add(page, tool, plain)
           await expectDrawn(page, tool, "plain")
-          const before = asked
+          // Before that, the try isn't over, and the next PDF has no reason for another.
+          await page.waitForFunction(() => Reflect.get(globalThis, "isPausing") === true)
+          expect(asked).toBe(1)
           await add(page, tool, { ...plain, name: "again.pdf" })
           await expectDrawn(page, tool, "again")
-          expect(asked).toBeGreaterThan(before)
+          await expect.poll(() => asked).toBeGreaterThan(1)
 
           isOffline = false
           await add(page, tool, named("japanese"))
