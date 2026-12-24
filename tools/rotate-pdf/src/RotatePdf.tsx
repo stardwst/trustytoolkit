@@ -69,7 +69,12 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
 
   return (
     <>
-      <Notices messages={about.signed ? [messages.signature] : []} />
+      <Notices
+        messages={[
+          ...(about.signed ? [messages.signature] : []),
+          ...(about.rights ? [messages.rights] : []),
+        ]}
+      />
       <PagePicker
         file={file}
         ranges={ranges}

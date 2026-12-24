@@ -22,39 +22,6 @@ import { apply } from "./placement.ts"
 
 const name = PDFName.of
 
-const fieldsOf = (doc: PDFDocument): PDFDict[] => {
-  const seen = new Set<PDFDict>()
-  const open = dictionariesIn(formOf(doc)?.lookupMaybe(name("Fields"), PDFArray))
-  while (open.length > 0) {
-    const field = open.pop()
-    if (field === undefined || seen.has(field)) continue
-    seen.add(field)
-    open.push(...dictionariesIn(field.lookupMaybe(name("Kids"), PDFArray)))
-  }
-  return [...seen]
-}
-
-const isSignature = (field: PDFDict) => inherited(field, "FT") === name("Sig")
-const isSigned = (field: PDFDict) => inherited(field, "V") !== undefined
-
-/**
- * `signed` is a digital signature that a change to the document breaks. `unsigned` is a place that
- * waits for one, which a picture of a signature doesn't fill.
- */
-export const signaturesIn = (doc: PDFDocument): { signed: boolean; unsigned: boolean } => {
-  const fields = fieldsOf(doc).filter(isSignature)
-  return { signed: fields.some(isSigned), unsigned: fields.some((field) => !isSigned(field)) }
-}
-
-/**
- * Whether Adobe's software has unlocked features of Adobe Reader for this file, such as saving a
- * filled-in form. Reader switches them off once the file has been changed by another program.
- */
-export const hasUsageRights = (doc: PDFDocument): boolean => {
-  const rights = doc.catalog.lookup(name("Perms"))
-  return rights instanceof PDFDict && (rights.has(name("UR3")) || rights.has(name("UR")))
-}
-
 const numbersOf = (array: PDFArray | undefined): number[] =>
   array?.asArray().map((_, index) => array.lookup(index, PDFNumber).asNumber()) ?? []
 
@@ -111,12 +78,12 @@ const orNone = <Found>(find: () => Found[]): Found[] => {
  * Where a page has something on top of it that hides what is drawn there, and that signing leaves as
  * it is: a comment, a stamp, or the box of a digital signature. Fields are seen to by `uncover`.
  */
-export const coversOf = (page: PDFPage): Box[] => {
+export const coversOf = (page: PDFPage, signed: ReadonlySet<PDFDict>): Box[] => {
   return orNone(() => dictionariesIn(page.node.Annots())).flatMap((annotation) =>
     orNone(() => {
       const kind = annotation.lookup(name("Subtype"))
       if (!isVisible(annotation) || seeThrough.some((other) => other === kind)) return []
-      if (kind === name("Widget") && !(isSignature(annotation) && isSigned(annotation))) return []
+      if (kind === name("Widget") && !signed.has(annotation)) return []
       const place = placeOf(annotation)
       if (place === undefined || place.width === 0 || place.height === 0) return []
       return paints(annotation) ? [place] : []
@@ -190,13 +157,17 @@ const isLeftToReader = (doc: PDFDocument, widget: PDFDict): boolean => {
  * the page, so one with a background would hide it. Such a field becomes a part of the page, as it
  * looks now, and one that the reader draws loses its background. All others stay as they are.
  */
-export const uncover = (page: PDFPage, areas: readonly Box[]): void => {
+export const uncover = (
+  page: PDFPage,
+  areas: readonly Box[],
+  signed: ReadonlySet<PDFDict>,
+): void => {
   const annotations = page.node.Annots()
   const covering = dictionariesIn(annotations).filter((annotation) => {
     if (annotation.lookup(name("Subtype")) !== name("Widget") || !isVisible(annotation))
       return false
     // It is what shows a digital signature, so it isn't touched.
-    if (isSignature(annotation) && isSigned(annotation)) return false
+    if (signed.has(annotation)) return false
     const place = placeOf(annotation)
     return place !== undefined && areas.some((area) => overlap(area, place))
   })

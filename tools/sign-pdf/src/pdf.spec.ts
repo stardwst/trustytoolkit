@@ -10,7 +10,9 @@ import {
   PDFString,
   rgb,
   type PDFPage,
+  type PDFRef,
 } from "@cantoo/pdf-lib"
+import { forTwo } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Art } from "./art.ts"
@@ -171,6 +173,20 @@ describe("check", () => {
       const doc = await withSignature("Ann")
       expect(await check(await doc.save())).toEqual({ pages: 1, warnings: ["signed"], covers: [] })
     })
+
+    it.each([true, false])(
+      "doesn't take the field for one without, if a part of it is signed (which says so: %s)",
+      async (saysSo) => {
+        const doc = await withSignature("Ann")
+        const part = doc.getPage(0).node.Annots()?.get(0) as PDFRef
+        const field = doc.context.register(doc.context.obj({ FT: "Sig", Kids: [part] }))
+        const shown = doc.context.lookup(part, PDFDict)
+        shown.delete(name("FT"))
+        if (saysSo) shown.set(name("Parent"), field)
+        doc.catalog.set(name("AcroForm"), doc.context.obj({ Fields: [field] }))
+        expect(await check(await doc.save())).toMatchObject({ warnings: ["signed"] })
+      },
+    )
   })
 
   context("when a file has a place for a digital signature", () => {
@@ -181,6 +197,11 @@ describe("check", () => {
         warnings: ["unsigned"],
         covers: [],
       })
+    })
+
+    it("still does if another one with the same name and place is signed", async () => {
+      const file = await check(await (await forTwo()).save())
+      expect(file).toMatchObject({ warnings: ["signed", "unsigned"] })
     })
   })
 })
