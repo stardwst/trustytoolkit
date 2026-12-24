@@ -39,10 +39,19 @@ export const isClear = (bitmap: ImageBitmap): boolean => {
   return false
 }
 
+/** A part of a picture in its own size, which takes no scaling. */
+const copied = (bitmap: ImageBitmap, area: Area): Pixels => {
+  const { width, height } = area
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (const strip of stripsOf(bitmap, area)) data.set(strip.data, strip.top * width * 4)
+  return { width, height, data }
+}
+
 /** Puts a decoded picture into one of the GIF's size. */
 export const pictureOf = (bitmap: ImageBitmap, { size, fitting, background }: Look): Picture => {
   const { from, to } = place(bitmap, size, fitting)
-  const pixels: Pixels = scale(from, stripsOf(bitmap, from), to)
+  const isSame = from.width === to.width && from.height === to.height
+  const pixels = isSame ? copied(bitmap, from) : scale(from, stripsOf(bitmap, from), to)
   return compose(pixels, to, size, background)
 }
 

@@ -74,7 +74,7 @@ uploaded first, and some put their name on the result.
 - The guess at the size can be far off if some pictures change much more than others.
 - A picture can be in the list only once. To show it twice, people add a copy with another name.
 - Pictures move one step at a time, which is slow in a long list.
-- A hundred pictures of 1920 × 1080 take a minute or more.
+- A hundred pictures of 1920 × 1080 can take minutes.
 - Colors that only newer screens show become the closest ones that every screen has.
 - If the screen has a color profile, Firefox turns the colors of a picture into those of the screen. The page gets
   the picture's own, but only for sRGB. For another profile it says that the colors may be a little off.

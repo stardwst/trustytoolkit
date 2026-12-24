@@ -307,7 +307,13 @@ export const GifMaker = ({ locale, messages }: Props) => {
         <Status id={status}>{news()}</Status>
         {working && <Progress label={messages.making} value={Math.round(outcome.share * 100)} />}
         {result && (
-          <Preview key={result.url} messages={messages} url={result.url} still={result.still} />
+          <Preview
+            key={result.url}
+            messages={messages}
+            url={result.url}
+            still={result.still}
+            clear={settings.background === "clear"}
+          />
         )}
       </Workspace>
     </LocaleProvider>

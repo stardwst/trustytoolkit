@@ -351,7 +351,7 @@ describe("GIF Maker", () => {
         document.documentElement.dir = "rtl"
       })
       expect(await overflow(page)).toBe(0)
-      await page.setViewportSize({ width: 640, height: 900 })
+      await page.setViewportSize({ width: 390, height: 900 })
       await page.evaluate(() => {
         document.documentElement.dir = "ltr"
         document.documentElement.style.fontSize = "200%"
