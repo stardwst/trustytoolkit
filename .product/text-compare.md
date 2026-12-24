@@ -77,7 +77,7 @@ without saying why when the difference can't be seen, such as another kind of sp
   removed and one added. The diff is right all the same.
 - A long line is shown around its changes. Of a very long result, 100,000 rows are shown, and the browser's
   own search finds only what is near the part in view. The diff has all of it.
-- Two texts of 50,000 lines took up to 3 seconds on a busy computer. The worst case, 200,000 lines that are
+- Two texts of 50,000 lines take 1 to 3 seconds, and 200,000 changed lines 2 to 4. The worst case, 200,000 lines that are
   all repeated in another order, can take half a minute.
 - Blocks that were moved are shown as removed in one place and added in the other.
 - Word and PDF files have to be pasted as text.
