@@ -5,6 +5,9 @@ import { made, type Contents, type Work } from "./contents.ts"
 /** Fonts, WebAssembly and other files that aren't code, whose license the code around them hides. */
 const opaque = /\.(?:wasm|woff2?|ttf|otf|pfb|bcmap|icc|bin|onnx|json)$/
 
+/** Text files that code loads. Those that are served as they are, such as `robots.txt`, are ours. */
+const text = /\.txt$/
+
 /** Files that people could have made elsewhere, among those that are served as they are. */
 const foreign = /\.(?:[cm]?js|css)$/
 
@@ -55,7 +58,8 @@ export const note = (shipment: Shipment, id: string, root: string): void => {
   const helper = helpers.find(([pattern]) => pattern.test(path))?.[1]
   if (helper !== undefined) shipment.packages.add(helper)
   else if (!path.replace(/^\0/, "").startsWith(ours)) shipment.unknown.add(id)
-  else if (opaque.test(path)) shipment.files.add(path.slice(path.indexOf(ours) + ours.length))
+  else if (opaque.test(path) || text.test(path))
+    shipment.files.add(path.slice(path.indexOf(ours) + ours.length))
 }
 
 /** Notes a file that the build only copies, by its path in the repository. */
