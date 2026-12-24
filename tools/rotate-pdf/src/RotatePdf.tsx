@@ -71,7 +71,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
     <>
       <Notices messages={about.signed ? [messages.signature] : []} />
       <PagePicker
-        file={file}
+        pictures={pdf.pictures}
         ranges={ranges}
         messages={messages.pages}
         labelOf={labelOf}

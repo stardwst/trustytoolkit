@@ -70,10 +70,15 @@ const problemOf = (error: unknown): Problem => {
 let parser: Parser | undefined
 
 const load = async (file: Blob) => {
-  if (!(await isPdf(file))) throw new Unusable("format")
   // Reading the file goes on in a worker of its own while this one draws. If it can't be loaded, the
   // page ends this worker too, so the next try starts with a new one.
+  if (parser?.isBroken()) {
+    parser.port.terminate()
+    parser = undefined
+  }
   parser ??= watch(new ParserWorker())
+  // Only now, so that the server is asked for the same whatever the file is.
+  if (!(await isPdf(file))) throw new Unusable("format")
   GlobalWorkerOptions.workerPort = parser.port
   const { losses, unloaded } = parser
   const before = losses()

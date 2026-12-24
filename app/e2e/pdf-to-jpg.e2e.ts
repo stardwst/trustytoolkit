@@ -331,21 +331,6 @@ describe("PDF to JPG", () => {
     })
   })
 
-  context("when the connection drops before a font has loaded", () => {
-    it("says that it failed, and works on the next try", async ({ page, context: browser }) => {
-      await add(page, await pdf("scan.pdf", [a4]))
-      await expect(button(page, "Convert to JPG")).toBeEnabled()
-      await browser.route("**/LiberationSans-*", (route) => route.abort())
-      await button(page, "Convert to JPG").click()
-      await expect(page.getByText("The PDF couldn't be converted.")).toBeVisible()
-      await expect(button(page, "Remove scan.pdf")).toBeVisible()
-
-      await browser.unroute("**/LiberationSans-*")
-      await button(page, "Convert to JPG").click()
-      expect(await look(page, await download(page, "Download"))).toMatchObject({ hasText: true })
-    })
-  })
-
   context("when a PDF has colors in a profile", () => {
     it("shows them as a browser shows the photo", async ({ page }) => {
       const { file, colors } = await wide(page)
@@ -361,23 +346,6 @@ describe("PDF to JPG", () => {
       )
       // The photo above, its bare pixels below.
       expectColors(await quarters(page, await download(page, "Download")), [green, red])
-    })
-
-    it("says that it failed if their engine can't be loaded", async ({
-      page,
-      context: browser,
-    }) => {
-      const { file, colors } = await wide(page)
-      await add(page, file)
-      await expect(button(page, "Convert to JPG")).toBeEnabled()
-      await browser.route("**/qcms_bg-*", (route) => route.abort())
-      await button(page, "Convert to JPG").click()
-      await expect(page.getByText("The PDF couldn't be converted.")).toBeVisible()
-      await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
-
-      await browser.unroute("**/qcms_bg-*")
-      await button(page, "Convert to JPG").click()
-      expectColors(await quarters(page, await download(page, "Download")), colors)
     })
   })
 

@@ -55,7 +55,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
           pdf.change()
         }}
       />
-      <PagePicker file={file} ranges={ranges} messages={messages.pages} />
+      <PagePicker pictures={pdf.pictures} ranges={ranges} messages={messages.pages} />
       <Result
         outcome={pdf.outcome}
         messages={{

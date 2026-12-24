@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/pdf": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "client-zip": "catalog:",
     "pdfjs-dist": "catalog:",

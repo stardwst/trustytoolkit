@@ -138,15 +138,23 @@ export const SignPdf = ({ locale, messages }: Props) => {
     client.current?.stop()
     dispatch({ type: "chosen", file })
     if (file === undefined) return
+    // Whatever the check says, so that the server is asked for the same. Not without a connection, as
+    // some browsers never load a script again that didn't come.
+    const opening = work()
+      .loaded()
+      .then(() => view(file))
+      .catch(explain)
+    const drop = () => void opening.then((opened) => typeof opened === "string" || opened.close())
     const check = await work()
       .run("check", file)
       .catch((error: unknown) => ({ problem: explain(error) }) as const)
+    if (chosen.current !== file || "problem" in check) drop()
     if (chosen.current !== file) return
     if ("problem" in check) {
       turnDown(file, check.problem)
       return
     }
-    const opened = await view(file).catch(explain)
+    const opened = await opening
     if (typeof opened === "string") {
       turnDown(file, opened)
       return
@@ -160,6 +168,18 @@ export const SignPdf = ({ locale, messages }: Props) => {
     }
     const { warnings, covers } = check
     dispatch({ type: "opened", file, viewer: opened, warnings, covers })
+  }
+
+  /** pdf.js keeps what it made of a page, right or wrong. The marks stay where they are. */
+  const reopen = async () => {
+    if (paper === undefined) return
+    const { file, warnings, covers } = paper
+    const opened = await view(file).catch(explain)
+    // The page still says that it couldn't be shown.
+    if (typeof opened === "string") return
+    if (chosen.current === file)
+      dispatch({ type: "opened", file, viewer: opened, warnings, covers })
+    else opened.close()
   }
 
   const nameOfMark = (mark: Mark, among = marks) =>
@@ -316,7 +336,8 @@ export const SignPdf = ({ locale, messages }: Props) => {
                 page={page}
                 sheet={sheet}
                 name={format(messages.page.name, { page: page + 1, count: viewer.pages })}
-                failure={messages.page.failed}
+                onRetry={reopen}
+                messages={messages.page}
                 onLeave={() => dispatch({ type: "selected", id: undefined })}
               >
                 {sheet &&

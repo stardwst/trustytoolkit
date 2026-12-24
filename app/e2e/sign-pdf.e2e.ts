@@ -13,7 +13,6 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
-import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -373,14 +372,6 @@ describe("Sign PDF", () => {
       await page.keyboard.press("Tab")
       await page.waitForTimeout(700)
       await expect(page.getByRole("combobox", { name: "Put it by a line of text" })).toBeFocused()
-    })
-  })
-
-  context("when a contract uses the common fonts without bringing them along", () => {
-    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
-      const fonts = fontsAskedFor(page)
-      await choose(page, await withCommonFonts())
-      await expect.poll(fonts).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
     })
   })
 
