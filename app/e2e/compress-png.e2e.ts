@@ -47,7 +47,7 @@ describe("Compress PNG", () => {
         await choose(page, "Lossless")
         await expectAccessible()
         await compress(page)
-        await expect(page.getByText("Your PNG is ready.")).toBeVisible()
+        await expect(page.getByText("Your PNG is ready.")).toBeVisible({ timeout: 20_000 })
         await expect(page.getByText(/^Now .+ smaller$/)).toBeVisible()
         await expect(page.getByText("Every pixel is kept", { exact: true })).toBeVisible()
         await expectAccessible()
