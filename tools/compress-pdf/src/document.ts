@@ -1,3 +1,4 @@
+import { isPdf } from "@trustytoolkit/pdf/header"
 import * as mupdf from "mupdf"
 
 import { hasPrintImages } from "./images.ts"
@@ -19,12 +20,6 @@ export class Unusable extends Error {
     this.problem = problem
   }
 }
-
-/** A PDF may have other data before its header, but readers only look this far. */
-const headerRange = 1024
-
-const isPdf = (bytes: Uint8Array): boolean =>
-  new TextDecoder("latin1").decode(bytes.subarray(0, headerRange)).includes("%PDF-")
 
 const isAt = (bytes: Uint8Array, at: number, word: string): boolean =>
   [...word].every((letter, index) => bytes[at + index] === letter.charCodeAt(0))

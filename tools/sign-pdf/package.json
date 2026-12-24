@@ -12,6 +12,7 @@
     "@cantoo/pdf-lib": "catalog:",
     "@fontsource/caveat": "^5.3.1",
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/pdf": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "opentype.js": "^2.0.2",
     "pdfjs-dist": "catalog:",

@@ -1,29 +1,19 @@
+import { read } from "@trustytoolkit/pdf/document"
+import { serve } from "@trustytoolkit/utils/worker"
+
 import { check, merge } from "./pdf.ts"
-import type { Job, Message, Request, Response } from "./protocol.ts"
 
-const reply = (message: Message) => postMessage(message)
-
-const read = async (file: File): Promise<Uint8Array> => new Uint8Array(await file.arrayBuffer())
-
-const run = async (id: number, job: Job): Promise<Response> => {
-  if (job.type === "check") {
-    return { id, type: "checked", check: await check(await read(job.file)) }
-  }
-  const bytes = await merge(
-    job.files.map((file) => () => read(file)),
-    (share) => reply({ id, type: "progress", share }),
-  )
-  return { id, type: "merged", blob: new Blob([bytes], { type: "application/pdf" }) }
+const jobs = {
+  check: async (file: File) => check(await read(file)),
+  merge: async (files: File[], report: (share: number) => void) => {
+    const bytes = await merge(
+      files.map((file) => () => read(file)),
+      report,
+    )
+    return new Blob([bytes], { type: "application/pdf" })
+  },
 }
 
-// One job after another, so that only one file at a time takes up memory.
-let last: Promise<void> = Promise.resolve()
+export type Jobs = typeof jobs
 
-addEventListener("message", ({ data: { id, job } }: MessageEvent<Request>) => {
-  last = last
-    .then(() => run(id, job))
-    .catch((): Response => ({ id, type: "failed" }))
-    .then(reply)
-})
-
-reply({ type: "ready" })
+serve(jobs)
