@@ -120,6 +120,37 @@ describe("PDF to PNG", () => {
     })
   })
 
+  context("when somebody picks a background while the file is still being looked at", () => {
+    it("doesn't move it away from them", async ({ page }) => {
+      // The answer about the file waits until the button of the mouse is down.
+      await page.addInitScript(() => {
+        const listen = Worker.prototype.addEventListener
+        const pressed = new Promise((resolve) => {
+          addEventListener("mousedown", resolve, { capture: true, once: true })
+        })
+        Worker.prototype.addEventListener = function (
+          type: string,
+          listener: EventListenerOrEventListenerObject,
+          options?: boolean | AddEventListenerOptions,
+        ) {
+          const later = async (event: Event) => {
+            await pressed
+            if (typeof listener === "function") listener.call(this, event)
+          }
+          listen.call(this, type, type === "message" ? later : listener, options)
+        }
+      })
+      await openTool(page, "/pdf-to-png")
+      await add(page)
+      const choice = page.getByText("Transparent", { exact: true })
+      await choice.hover()
+      await page.mouse.down()
+      await expect(page.getByText("1 page", { exact: true })).toBeVisible()
+      await page.mouse.up()
+      await expect(page.getByRole("radio", { name: "Transparent" })).toBeChecked()
+    })
+  })
+
   context("when the background changes afterwards", anyScreen, () => {
     it("takes the outdated images away", async ({ page }) => {
       await add(page)

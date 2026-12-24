@@ -159,7 +159,9 @@ export const Converter = ({ locale, messages, format }: Props) => {
           onFileAccept={({ files: [next] }) => void pick(next)}
           messages={{
             ...messages.files,
-            summary: pages === undefined ? undefined : count(messages.count, pages),
+            // Its line is there from the start. If it came later, it would push away the choices below
+            // just as somebody picks one.
+            summary: pages === undefined ? "\u00A0" : count(messages.count, pages),
             reasons: {
               FILE_INVALID_TYPE: messages.problems.format,
               TOO_MANY_FILES: messages.files.many,
