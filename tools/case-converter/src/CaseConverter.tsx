@@ -4,15 +4,16 @@ import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-sy
 import { useLatest } from "@trustytoolkit/design-system/latest"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
-import { useLasting } from "@trustytoolkit/design-system/timing"
+import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
 import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { directionOf } from "@trustytoolkit/utils/direction"
+import { format } from "@trustytoolkit/utils/i18n"
 import { connect } from "@trustytoolkit/utils/worker"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { adviceOn, isForCode } from "./advice.ts"
-import { cases, type Case, type Input } from "./convert.ts"
+import { adviceOn } from "./advice.ts"
+import { cases, isForCode, smallWords, type Case, type Input } from "./convert.ts"
 import { languages, type Language } from "./letters.ts"
 import type { Jobs } from "./protocol.ts"
 import type { Messages } from "./tool.ts"
@@ -30,11 +31,21 @@ export const CaseConverter = ({ locale, messages }: Props) => {
   useEffect(() => client.stop, [client])
   const convert = useCallback((next: Input) => client.run("convert", next), [client])
   const input = useMemo(() => ({ text, to, language }), [text, to, language])
-  const { output = "", working, failed, retry } = useLatest(convert, input)
+  const { output, working, failed, retry } = useLatest(convert, input)
+  const result = output?.text ?? ""
 
   const slow = useLasting(working)
-  const { copy, outcome } = useCopy(output)
+  const { copy, outcome } = useCopy(result)
   const ready = text !== "" && !working && !failed
+
+  const list = (items: readonly string[]) =>
+    new Intl.ListFormat(locale, { type: "unit" }).format(items)
+  // While a person types, each letter would make another name.
+  const guessed = useSettled(output === undefined ? "" : list(output.guessed))
+  const notices = [
+    ...adviceOn(input).map((name) => format(messages.advice[name], { words: list(smallWords) })),
+    ...(guessed === "" || text === "" ? [] : [format(messages.guessed, { names: guessed })]),
+  ]
 
   const clear = () => {
     empty()
@@ -75,15 +86,15 @@ export const CaseConverter = ({ locale, messages }: Props) => {
             }
           />
         </div>
-        <Notices messages={adviceOn(input).map((name) => messages.advice[name])} />
+        <Notices messages={notices} />
         <Status>{failed ? messages.failed : slow && messages.working}</Status>
         <Field label={messages.result}>
           <Textarea
             {...confidential}
             readOnly
-            dir={directionOf(output)}
+            dir={directionOf(result)}
             placeholder={messages.empty}
-            value={output}
+            value={result}
             className="h-[clamp(8rem,24svh,16rem)]"
           />
         </Field>

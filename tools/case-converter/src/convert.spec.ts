@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { cases, convert, type Case } from "./convert.ts"
+import { cases, convert, guessedIn, type Case } from "./convert.ts"
 import type { Language } from "./letters.ts"
 
 const made = (to: Case, text: string, language: Language = "other") =>
@@ -41,6 +41,15 @@ describe("convert", () => {
       ["version 2.5 is out", "Version 2.5 is out"],
       ["τι κάνεις; καλά", "Τι κάνεις; Καλά"],
       ["This Is a Headline With NASA", "This is a headline with NASA"],
+      [
+        "He Lives In The U.S. And Has A Ph.D. From MIT",
+        "He lives in the U.S. and has a Ph.D. from MIT",
+      ],
+      ["THE U.S. ECONOMY AT 9 A.M. IS UP", "The U.S. economy at 9 a.m. is up"],
+      ["e.g. This", "E.g. this"],
+      ["see node.js. then go", "See node.js. Then go"],
+      ["The 21st Century In 3D", "The 21st century in 3D"],
+      ["WORLD WAR II ENDS", "World war II ends"],
     ])("makes %j into %j", (text, result) => {
       expect(made("sentence", text)).toBe(result)
     })
@@ -59,6 +68,17 @@ describe("convert", () => {
         "Read https://example.com/a-b or Mail me@example.com",
       ],
       ["about example.com and www.test.pl", "About example.com and www.test.pl"],
+      ["see example.de/Weg, bbc.co.uk/News", "See example.de/Weg, bbc.co.uk/News"],
+      ["node.js and “README.md”", "node.js and “README.md”"],
+      ["open ~/Projects/app or C:\\Users\\me", "Open ~/Projects/app or C:\\Users\\me"],
+      ["the 1990s and the 21st century", "The 1990s and the 21st Century"],
+      ["at 9 a.m. in the U.S.", "At 9 a.m. in the U.S."],
+      ["THE U.S. ECONOMY", "The U.S. Economy"],
+      ["part ii of henry IV", "Part II of Henry IV"],
+      ["PART III", "Part III"],
+      ["rock 'n' roll", "Rock 'n' Roll"],
+      ["let n be small", "Let N Be Small"],
+      ["end.Start and Mr.Smith", "End.Start and Mr.Smith"],
     ])("makes %j into %j", (text, result) => {
       expect(made("title", text)).toBe(result)
     })
@@ -92,6 +112,10 @@ describe("convert", () => {
       ["title", "istanbul ılık", "az", "İstanbul Ilık"],
       ["upper", "istanbul", "other", "ISTANBUL"],
       ["title", "ijsberg in ijmuiden", "nl", "IJsberg In IJmuiden"],
+      ["title", "'s avonds in 's-hertogenbosch", "nl", "'s Avonds In 's-Hertogenbosch"],
+      ["sentence", "’t is koud", "nl", "’t Is koud"],
+      ["title", "ᾠδή ŉ", "other", "ᾨδή ʼN"],
+      ["upper", "საქართველო and", "other", "საქართველო AND"],
       ["sentence", "IJsland En IJmuiden", "nl", "IJsland en ijmuiden"],
       ["title", "IJSBERG", "nl", "IJsberg"],
       ["lower", "Ì", "lt", "i\u0307\u0300"],
@@ -109,6 +133,38 @@ describe("convert", () => {
     })
   })
 
+  it.each(cases.slice(0, 6))("leaves links, addresses and names of files alone in %s", (to) => {
+    for (const text of [
+      "https://Example.com/A?b=C",
+      "www.Example.com/Menu",
+      "Me@example.com",
+      "@Handle",
+      "example.de",
+      "example.de/Weg/zuM",
+      "node.js",
+      "App.spec.tsx",
+      "../Docs/readMe",
+    ])
+      expect(made(to, `(${text}).`)).toBe(`(${text}).`)
+  })
+
+  it.each(["p.ex. ça", "κ.λπ. ναι", "e.g. this", "st.john's", "10.5km", "wait...what"])(
+    "doesn't take %j for an address",
+    (text) => expect(made("upper", text)).toBe(text.toLocaleUpperCase("el")),
+  )
+
+  it("tells the names that it guessed, as a missing space looks the same", () => {
+    const text = "the end.start of node.js, node.js at https://a.de/b, me@b.de and ~/a.txt"
+    expect(guessedIn({ text, to: "upper", language: "other" })).toEqual(["end.start", "node.js"])
+    expect(guessedIn({ text, to: "snake", language: "other" })).toEqual([])
+  })
+
+  it("takes one capital for a letter, and two for Caps Lock", () => {
+    expect(made("title", "A 1")).toBe("A 1")
+    expect(made("title", "NASA")).toBe("Nasa")
+    expect(made("title", "NASA news")).toBe("NASA News")
+  })
+
   it("takes a book without space between words, or without lines, in its stride", () => {
     const start = performance.now()
     for (const text of [
@@ -116,6 +172,11 @@ describe("convert", () => {
       "a".repeat(500_000),
       "the cat. ".repeat(60_000),
       "@".repeat(500_000),
+      `@${"!".repeat(500_000)}x`,
+      "a.".repeat(250_000),
+      "ab.".repeat(150_000),
+      "ab.cd/".repeat(80_000),
+      "A".repeat(500_000),
     ])
       for (const to of cases) made(to, text)
     expect(performance.now() - start).toBeLessThan(20_000)

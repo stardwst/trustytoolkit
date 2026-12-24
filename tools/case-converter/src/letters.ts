@@ -31,8 +31,18 @@ const upperGreek = (word: string): string => {
   )
 }
 
+/** Unicode has capitals for Georgian, but people hardly write them, and many fonts lack them. */
+const georgian = /(\p{Script=Georgian}+)/u
+
 export const upper = (text: string, language: Language): string =>
-  text.replace(greek, upperGreek).toLocaleUpperCase(localeOf(language))
+  text
+    .split(georgian)
+    .map((part) =>
+      georgian.test(part)
+        ? part
+        : part.replace(greek, upperGreek).toLocaleUpperCase(localeOf(language)),
+    )
+    .join("")
 
 export const lower = (text: string, language: Language): string =>
   text.toLocaleLowerCase(localeOf(language))
@@ -40,18 +50,24 @@ export const lower = (text: string, language: Language): string =>
 /** Two letters in one character, which have a form of their own at the start of a word. */
 const digraphs: Record<string, string> = { Ǆ: "ǅ", Ǉ: "ǈ", Ǌ: "ǋ", Ǳ: "ǲ" }
 
-const first = /^\P{L}*?(\p{L}\p{M}*)/u
+const first = /^[^\p{Lu}\p{Lt}]*[\p{Lu}\p{Lt}]\p{M}*/u
+
+/** The iota below a Greek vowel, which stays there in a word with only its first letter large. */
+const iota = "\u0345"
 
 /** The form of a letter at the start of a word. */
 const initial = (letter: string, language: Language): string => {
-  // Georgian has capitals only for whole words.
-  if (/\p{Script=Georgian}/u.test(letter)) return letter
+  if (georgian.test(letter)) return letter
+  const parts = letter.normalize("NFD")
+  if (parts.includes(iota)) {
+    return (parts.replace(iota, "").toUpperCase() + iota).normalize("NFC")
+  }
   // Not as Greek, so that an accent stays.
   const capital = letter.toLocaleUpperCase(localeOf(language))
   const digraph = digraphs[capital]
   if (digraph !== undefined) return digraph
   // One letter can become two, such as ß and SS.
-  const [, start = capital] = first.exec(capital) ?? []
+  const [start = capital] = first.exec(capital) ?? []
   return start + lower(capital.slice(start.length), language)
 }
 
