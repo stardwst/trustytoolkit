@@ -8,7 +8,11 @@ type Props = { main: readonly Figure[]; more: readonly Figure[]; busy: boolean }
 export const Figures = ({ main, more, busy }: Props) => (
   <dl
     aria-busy={busy}
-    className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", busy && "text-muted")}
+    className={cn(
+      // Two columns, or one where large text needs the width.
+      "grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(7.5rem,50%-0.5rem)),1fr))] gap-2 sm:grid-cols-4",
+      busy && "text-muted",
+    )}
   >
     {main.map(({ label, value, detail }) => (
       <div key={label} className="border border-line bg-surface px-4 py-3 sm:col-span-2">
