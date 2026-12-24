@@ -20,10 +20,12 @@ import {
   type PDFPage,
   type PDFRef,
 } from "@cantoo/pdf-lib"
+import { isDynamic } from "@trustytoolkit/pdf/form"
+import { isPdf } from "@trustytoolkit/pdf/header"
 
 import { boxAround, cornersOf, ink, type Art, type Box } from "./art.ts"
 import { savesOf } from "./content.ts"
-import { coversOf, hasUsageRights, isDynamic, signaturesIn, uncover } from "./fields.ts"
+import { coversOf, hasUsageRights, signaturesIn, uncover } from "./fields.ts"
 import { apply, type Matrix } from "./placement.ts"
 
 /** Why a file can't be signed. */
@@ -53,13 +55,10 @@ class Unusable extends Error {
   }
 }
 
-/** A PDF may have other data before its header, but readers only look this far. */
-const headerRange = 1024
-
 const textOf = (bytes: Uint8Array) => new TextDecoder("latin1").decode(bytes)
 
 const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
-  if (!textOf(bytes.subarray(0, headerRange)).includes("%PDF-")) throw new Unusable("format")
+  if (!isPdf(bytes)) throw new Unusable("format")
   try {
     return await PDFDocument.load(bytes, {
       parseSpeed: ParseSpeeds.Fastest,

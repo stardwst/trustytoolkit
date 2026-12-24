@@ -4,10 +4,10 @@ import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
+import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useReducer, useRef, useState } from "react"
 
 import type { Art, Box, Point } from "./art.ts"
-import { createClient, Unloaded, type Client } from "./client.ts"
 import { formatOf, writeDate, type DateFormat } from "./dates.ts"
 import { handwrite } from "./handwriting.ts"
 import { nameOf } from "./lines.ts"
@@ -41,6 +41,9 @@ import {
 } from "./state.ts"
 import type { Messages } from "./tool.ts"
 import type { Viewer } from "./viewer.ts"
+import type { Jobs } from "./worker.ts"
+
+const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
 type Props = { locale: string; messages: Messages }
 
@@ -93,7 +96,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
   const [unloaded, setUnloaded] = useState(false)
   const [said, setSaid] = useState("")
 
-  const client = useRef<Client>(null)
+  const client = useRef<Client<Jobs>>(null)
   const chosen = useRef<File>(undefined)
   const count = useRef(0)
   const dateFormat = useRef<DateFormat>(undefined)
@@ -105,8 +108,8 @@ export const SignPdf = ({ locale, messages }: Props) => {
   const hint = useId()
   const status = useId()
 
-  const work = (): Client => {
-    client.current ??= createClient()
+  const work = (): Client<Jobs> => {
+    client.current ??= connect<Jobs>(start)
     return client.current
   }
 
@@ -136,7 +139,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
     dispatch({ type: "chosen", file })
     if (file === undefined) return
     const check = await work()
-      .check(file)
+      .run("check", file)
       .catch((error: unknown) => ({ problem: explain(error) }) as const)
     if (chosen.current !== file) return
     if ("problem" in check) {
@@ -256,7 +259,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
           return { page: on, art, matrix: matrixOf(art, box, await viewer.sheet(on)) }
         }),
       )
-      const blob = await work().sign(paper.file, drawings)
+      const blob = await work().run("sign", { file: paper.file, drawings })
       return { step: "done", url: URL.createObjectURL(blob) }
     }
     const result = await run().catch((error: unknown): Outcome => ({

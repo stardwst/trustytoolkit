@@ -15,42 +15,12 @@ import {
   type PDFDocument,
   type PDFPage,
 } from "@cantoo/pdf-lib"
+import { appearanceOf, dictionariesIn, formOf, inherited, isVisible } from "@trustytoolkit/pdf/form"
 
 import { boxAround, cornersOf, type Box, type Point } from "./art.ts"
 import { apply } from "./placement.ts"
 
-// `doc.getForm()` of pdf-lib is avoided here, as it removes a form's XFA part.
-
 const name = PDFName.of
-const hiddenFlag = 2
-const noViewFlag = 32
-
-const formOf = (doc: PDFDocument) => doc.catalog.lookupMaybe(name("AcroForm"), PDFDict)
-
-/** An XFA form that a reader draws by itself. Its only page says that the reader is too old. */
-export const isDynamic = (doc: PDFDocument): boolean =>
-  formOf(doc)?.has(name("XFA")) === true &&
-  doc.catalog.lookup(name("NeedsRendering")) === PDFBool.True
-
-/** What a field says itself, or the field that it is a part of. */
-const inherited = (field: PDFDict, key: string): unknown => {
-  const seen = new Set<PDFDict>()
-  let holder: PDFDict | undefined = field
-  while (holder !== undefined && !seen.has(holder)) {
-    seen.add(holder)
-    const value = holder.lookup(name(key))
-    if (value !== undefined) return value
-    const parent: unknown = holder.lookup(name("Parent"))
-    holder = parent instanceof PDFDict ? parent : undefined
-  }
-  return undefined
-}
-
-const dictionariesIn = (array: PDFArray | undefined): PDFDict[] =>
-  array?.asArray().flatMap((_, index) => {
-    const found = array.lookup(index)
-    return found instanceof PDFDict ? [found] : []
-  }) ?? []
 
 const fieldsOf = (doc: PDFDocument): PDFDict[] => {
   const seen = new Set<PDFDict>()
@@ -103,23 +73,6 @@ const overlap = (one: Box, other: Box): boolean =>
   other.left < one.left + one.width &&
   one.top < other.top + other.height &&
   other.top < one.top + one.height
-
-/** What a field looks like now. A checkbox has one appearance for each of its states. */
-const appearanceOf = (widget: PDFDict): PDFRef | undefined => {
-  const normal = widget.lookupMaybe(name("AP"), PDFDict)?.get(name("N"))
-  if (normal === undefined) return undefined
-  const found = widget.context.lookup(normal)
-  if (found instanceof PDFStream) return normal instanceof PDFRef ? normal : undefined
-  const state = widget.lookup(name("AS"))
-  if (!(found instanceof PDFDict) || !(state instanceof PDFName)) return undefined
-  const chosen = found.get(state)
-  return chosen instanceof PDFRef ? chosen : undefined
-}
-
-const isVisible = (widget: PDFDict): boolean => {
-  const flags = widget.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0
-  return (flags & (hiddenFlag | noViewFlag)) === 0
-}
 
 /** Whether something has an area filled with color, or a picture, that hides what is below it. */
 const isOpaque = (appearance: unknown): boolean => {
