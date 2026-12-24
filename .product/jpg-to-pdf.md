@@ -61,6 +61,9 @@ tools online ask people to upload them, and many make the photos blurry or add a
 ## Limits
 
 - What is see-through in an image becomes white, as paper is. The small picture shows it.
+- A PNG with more than 100 million pixels is refused. One with 16 bits for each color gets 8 if it is
+  see-through or has a brightness curve of its own. One made for HDR screens can look duller, which the
+  page says.
 - A PDF can't hold WebP, so a WebP photo is saved again as a JPG of high quality.
 - Text in a photo stays a picture, which can't be searched or copied.
 - An animated image becomes a still one.

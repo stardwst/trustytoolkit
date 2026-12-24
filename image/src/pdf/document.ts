@@ -56,16 +56,17 @@ export const createWriter = () => {
   }
 
   const colorSpace = (color: Picture["color"]): string => {
-    if (color.space === "palette") {
-      const { palette } = color
-      return `[/Indexed /DeviceRGB ${Math.floor(palette.length / 3) - 1} <${hex(palette)}>]`
+    const base = color.space === "palette" ? "rgb" : color.space
+    const device = spaces[base]
+    const based = ({ data, deflated }: { data: Bytes; deflated: boolean }) => {
+      const filter = deflated ? " /Filter /FlateDecode" : ""
+      const profile = stream(`/N ${channels[base]} /Alternate ${device}${filter}`, data)
+      return `[/ICCBased ${profile} 0 R]`
     }
-    const device = spaces[color.space]
-    if (color.profile === undefined) return device
-    const { data, deflated } = color.profile
-    const filter = deflated ? " /Filter /FlateDecode" : ""
-    const profile = stream(`/N ${channels[color.space]} /Alternate ${device}${filter}`, data)
-    return `[/ICCBased ${profile} 0 R]`
+    const space = color.profile ? based(color.profile) : device
+    if (color.space !== "palette") return space
+    const { palette } = color
+    return `[/Indexed ${space} ${Math.floor(palette.length / 3) - 1} <${hex(palette)}>]`
   }
 
   write("%PDF-1.7\n", new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]))

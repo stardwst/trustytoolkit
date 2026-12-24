@@ -20,7 +20,7 @@ also ask people to upload what is on their screen.
 - Each file is checked as it is added, by its content and not its name. One that can't be used is
   named, with the reason, and the others stay in the list. The reasons are that the file:
   - isn't a PNG
-  - is damaged
+  - is damaged, or has more than 100 million pixels
   - has to be drawn anew, which the browser blocks or is too old to do. A PNG without transparency
     rarely needs that
   - has the same name and size as one in the list, or can't be read
@@ -50,8 +50,10 @@ also ask people to upload what is on their screen.
 
 ### The PDF
 
-- No PNG is turned into a JPG. One without transparency goes in as it is, with its colors. Any other is
-  stored pixel for pixel on white.
+- No PNG is turned into a JPG. Most without transparency go in as they are. Any other is stored pixel for
+  pixel, on white where it was see-through.
+- The colors look as they do in a browser, however the PNG states them: as a profile, in numbers or as a
+  brightness curve.
 - An image that says how to turn it is upright, in every browser.
 - Notes saved in a PNG, such as a program's name, stay out of the PDF.
 
@@ -66,7 +68,8 @@ also ask people to upload what is on their screen.
 - What is see-through becomes white, as paper is. The page says so when an image has such parts, as
   screenshots of windows with round corners do. White drawings on a see-through ground can't be seen.
 - A photo saved as PNG makes a large PDF, as nothing is thrown away.
-- An image with transparency and a color profile of its own is stored in the usual colors of screens.
+- An image with 16 bits for each color gets 8 if its pixels have to be stored anew.
+- An HDR image can look duller. The page says so, by name.
 - Text in a screenshot stays a picture, which can't be searched or copied.
 - Of an animated PNG, only a still picture is shown, and the page says so.
 - A very tall screenshot becomes a very tall page, or a narrow strip on paper. It isn't cut into pages.

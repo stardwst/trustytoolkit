@@ -1,5 +1,8 @@
+import { checkPng, decodePng } from "../converter/decodePng.ts"
+import { flatten, rowsOf, strip, type Picture as Decoded } from "../converter/picture.ts"
+import { colorsOf } from "../converter/pngColors.ts"
 import { orientationOf, upright } from "../metadata.ts"
-import { suits } from "./jpeg.ts"
+import { filterRows } from "./filter.ts"
 import type { Bytes, Picture } from "./picture.ts"
 
 type Chunk = { type: string; data: Bytes }
@@ -18,6 +21,13 @@ const chunksOf = (bytes: Bytes): Chunk[] => {
   return chunks
 }
 
+/** Whether it was made for HDR screens. A PDF shows it as if it were for others. */
+export const isHdr = async (bytes: Bytes): Promise<boolean> => {
+  const chunks = chunksOf(bytes)
+  const find = (name: string) => chunks.find(({ type }) => type === name)?.data
+  return (await colorsOf(find, false)).losses.includes("hdr")
+}
+
 /** The last part of every PNG, which is always the same. Other data may follow it. */
 const ending = [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]
 
@@ -32,35 +42,70 @@ export const isWholePng = (bytes: Bytes): boolean => {
 
 const colorTypes = { gray: 0, rgb: 2, palette: 3 } as const
 
-/** The profile, still deflated, as both formats store it. It comes after a name and a zero. */
-const profileOf = async (chunk: Chunk | undefined, space: "gray" | "rgb") => {
-  if (chunk === undefined) return undefined
-  const data = chunk.data.subarray(chunk.data.indexOf(0) + 2)
-  try {
-    const inflated = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))
-    const profile = new Uint8Array(await new Response(inflated).arrayBuffer())
-    return suits(profile, space) ? { data, deflated: true } : undefined
-  } catch {
-    return undefined
+/** Our own rows for a PDF, a strip at a time, from pixels that lie on white. */
+const rowsFrom = async (picture: Decoded): Promise<Blob> => {
+  const { width, height } = picture
+  let next = 0
+  let above: Bytes | undefined
+  const rows = new ReadableStream<Bytes>({
+    pull: (controller) => {
+      const pixels = rowsOf(picture, next, strip)
+      flatten(pixels)
+      const filtered = filterRows(pixels, width, above)
+      above = filtered.last
+      controller.enqueue(filtered.rows)
+      next += strip
+      if (next >= height) controller.close()
+    },
+  })
+  return new Response(rows.pipeThrough(new CompressionStream("deflate"))).blob()
+}
+
+const profiled = (profile: Bytes | undefined) =>
+  profile && { profile: { data: profile, deflated: false } }
+
+/** Reads the pixels, for a PNG that a PDF can't hold as it is. */
+const redrawn = async (bytes: Bytes): Promise<Picture> => {
+  const { picture } = await decodePng(bytes, { still: true })
+  const { width, height, profile } = picture
+  return {
+    width,
+    height,
+    orientation: upright,
+    bits: 8,
+    inverted: false,
+    encoding: "rows",
+    color: { space: "rgb", ...profiled(profile) },
+    data: await rowsFrom(picture),
   }
 }
 
 /**
- * Takes a PNG's pixels as they are, still compressed. `undefined` for one that has transparency or
- * is interlaced, which a PDF would need in another form.
+ * Takes a PNG's pixels as they are, still compressed, where a PDF can hold them. Transparency,
+ * interlacing and a brightness curve of its own need them read and written anew. Either way the
+ * colors are what `colorsOf` says, so that two PNGs that say the same look the same.
  */
 export const readPng = async (bytes: Bytes): Promise<Picture | undefined> => {
   const chunks = chunksOf(bytes)
-  const find = (type: string) => chunks.find((chunk) => chunk.type === type)
+  const find = (type: string) => chunks.find((chunk) => chunk.type === type)?.data
 
-  const header = find("IHDR")?.data
-  const exif = find("eXIf")?.data
+  const header = find("IHDR")
   const pixels = chunks.filter(({ type }) => type === "IDAT")
   if (header === undefined || header.length < 13 || pixels.length === 0) return undefined
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
   const [bits = 0, type, , , interlaced] = header.subarray(8)
-  if (interlaced !== 0 || find("tRNS") !== undefined) return undefined
+  const isGray = type === colorTypes.gray
+  const isListed = type === colorTypes.palette
+  const { profile, tone } = await colorsOf(find, isGray || type === 4)
 
+  const isPlain =
+    interlaced === 0 && find("tRNS") === undefined && (isGray || isListed || type === 2)
+  if (!isPlain || (tone && !isListed) || (profile && isGray)) return redrawn(bytes)
+
+  // Anything after the last pixel stays out of the PDF.
+  if (!(await checkPng(bytes))) return redrawn(bytes)
+
+  const exif = find("eXIf")
   const picture = {
     width: view.getUint32(0),
     height: view.getUint32(4),
@@ -70,13 +115,9 @@ export const readPng = async (bytes: Bytes): Promise<Picture | undefined> => {
     encoding: "rows",
     data: new Blob(pixels.map(({ data }) => data)),
   } as const
-
-  if (type === colorTypes.palette) {
-    const palette = find("PLTE")?.data
-    return palette && { ...picture, color: { space: "palette", palette } }
-  }
-  if (type !== colorTypes.gray && type !== colorTypes.rgb) return undefined
-  const space = type === colorTypes.gray ? "gray" : "rgb"
-  const profile = await profileOf(find("iCCP"), space)
-  return { ...picture, color: { space, ...(profile && { profile }) } }
+  if (!isListed)
+    return { ...picture, color: { space: isGray ? "gray" : "rgb", ...profiled(profile) } }
+  const palette = find("PLTE")
+  const toned = tone ? palette?.map((value) => Math.round(tone(value / 255) * 255)) : palette
+  return toned && { ...picture, color: { space: "palette", palette: toned, ...profiled(profile) } }
 }

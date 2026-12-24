@@ -118,7 +118,7 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
 
   // A text that doesn't name the file is the same for each, so it is said once.
   const notices = new Set(
-    (["clear", "animated"] as const).flatMap((notice) => {
+    (["clear", "animated", "hdr"] as const).flatMap((notice) => {
       const text = messages.notices?.[notice]
       return text ? filesWith(state, notice).map((file) => format(text, { file })) : []
     }),

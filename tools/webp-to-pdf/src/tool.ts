@@ -36,6 +36,7 @@ export default defineTool<ImagesToPdfMessages>({
         format: "{file} isn't a WebP image.",
         heic: "{file} is a HEIC photo, not a WebP image.",
         damaged: "{file} is damaged.",
+        size: "{file} is too big for this device.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be put into a PDF. Allow canvas access for this site, or use another browser.",
         unsupported:

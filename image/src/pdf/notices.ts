@@ -1,7 +1,7 @@
 import { inspect, pngChunks, webpChunks, type Format } from "../inspect.ts"
 
-/** What an image has that its page won't: see-through parts, or more than one picture. */
-export type Notice = "clear" | "animated"
+/** What an image has that its page won't: see-through parts, more than one picture, or HDR. */
+export type Notice = "clear" | "animated" | "hdr"
 
 /** Whether an image says that it may be see-through. Most that do are solid all the same. */
 export const mayBeClear = (bytes: Uint8Array, format: Format): boolean => {

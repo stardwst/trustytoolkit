@@ -9,7 +9,7 @@ export type Picture = {
   bits: number
   color:
     | { space: "gray" | "rgb" | "cmyk"; profile?: { data: Bytes; deflated: boolean } }
-    | { space: "palette"; palette: Bytes }
+    | { space: "palette"; palette: Bytes; profile?: { data: Bytes; deflated: boolean } }
   /** Photo programs store CMYK upside down. */
   inverted: boolean
   /** `rows` is deflated, with each row filtered the way a PNG does it. */

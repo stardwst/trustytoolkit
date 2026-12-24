@@ -36,6 +36,7 @@ export default defineTool<ImagesToPdfMessages>({
         format: "{file} isn't a PNG image.",
         heic: "{file} is a HEIC photo, not a PNG image.",
         damaged: "{file} is damaged.",
+        size: "{file} is too big. It has more than 100 million pixels.",
         blocked:
           "This browser blocks pages from reading images, so {file} can't be put into a PDF. Allow canvas access for this site, or use another browser.",
         unsupported:
@@ -60,6 +61,7 @@ export default defineTool<ImagesToPdfMessages>({
       notices: {
         clear: "See-through parts of an image are white in the PDF, as paper is.",
         animated: "{file} is animated. Its page shows a still picture.",
+        hdr: "{file} was made for HDR screens. It may look duller in the PDF.",
       },
       checking: "Checking your PNGs…",
       paper: {

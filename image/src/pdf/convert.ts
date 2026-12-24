@@ -1,5 +1,7 @@
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
+import { checkPng, isWholeStill } from "../converter/decodePng.ts"
+import { Refusal } from "../converter/protocol.ts"
 import type { Format } from "../inspect.ts"
 import { knownIn, type Known } from "../neighbors.ts"
 import { createWriter } from "./document.ts"
@@ -8,10 +10,10 @@ import { isWholeJpeg, readJpeg } from "./jpeg.ts"
 import { layOut, placement, type Settings } from "./layout.ts"
 import { isAnimated, type Notice } from "./notices.ts"
 import { uprightSize, type Bytes, type Picture } from "./picture.ts"
-import { isWholePng, readPng } from "./png.ts"
+import { isHdr, isWholePng, readPng } from "./png.ts"
 
 /** Why an image can't be used. */
-export type Problem = "format" | "heic" | "damaged" | "blocked" | "unsupported"
+export type Problem = "format" | "heic" | "damaged" | "size" | "blocked" | "unsupported"
 
 /** `found` is what a file is instead, if it is another kind of picture. */
 export type Check = { problem: Problem; found?: Known } | { thumbnail: Blob; notices: Notice[] }
@@ -35,6 +37,17 @@ const isWhole = (bytes: Bytes, format: Format): boolean => {
   return format !== "png" || isWholePng(bytes)
 }
 
+/** What a PNG can't be used for. One that a browser still shows whole is drawn anew. */
+const problemOf = async (bytes: Bytes): Promise<Problem | undefined> => {
+  try {
+    await checkPng(bytes)
+    return undefined
+  } catch (error) {
+    if (error instanceof Refusal && error.problem === "size") return "size"
+    return (await isWholeStill(bytes)) ? undefined : "damaged"
+  }
+}
+
 /** What goes into the PDF as it is. `undefined` if the browser has to draw the image anew. */
 const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined> => {
   if (format === "jpeg") return readJpeg(bytes)
@@ -44,22 +57,26 @@ const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined
 /** Looks whether a file is an image in one of these formats that can be put into a PDF. */
 export const check = async (file: Blob, formats: readonly Format[]): Promise<Check> => {
   const bytes = await read(file)
-  const found = knownIn(bytes)
-  const format = formats.find((taken) => taken === found)
-  if (format === undefined) return { problem: found === "heic" ? "heic" : "format", found }
+  const known = knownIn(bytes)
+  const format = formats.find((taken) => taken === known)
+  if (format === undefined) return { problem: known === "heic" ? "heic" : "format", found: known }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
+  const refused = format === "png" ? await problemOf(bytes) : undefined
+  if (refused !== undefined) return { problem: refused }
   const source = { file, bytes, format }
   const problem = canvasProblem()
   if (problem !== undefined && (await readWhole(source)) === undefined) return { problem }
   try {
-    const animated: Notice[] = isAnimated(bytes) ? ["animated"] : []
+    const found: Notice[] = []
+    if (isAnimated(bytes)) found.push("animated")
+    if (format === "png" && (await isHdr(bytes))) found.push("hdr")
     if (problem === undefined) {
       const { thumbnail, clear } = await shrink(source)
-      return { thumbnail, notices: clear ? ["clear", ...animated] : animated }
+      return { thumbnail, notices: clear ? ["clear", ...found] : found }
     }
     // There is no small picture, or only noise, so the list gets the image itself.
     ;(await createImageBitmap(file)).close()
-    return { thumbnail: file, notices: animated }
+    return { thumbnail: file, notices: found }
   } catch {
     return { problem: "damaged" }
   }
