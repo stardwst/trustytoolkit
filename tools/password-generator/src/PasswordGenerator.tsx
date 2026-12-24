@@ -4,6 +4,7 @@ import { Choice } from "@trustytoolkit/design-system/choice"
 import { Field, Input } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useLasting } from "@trustytoolkit/design-system/timing"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -105,6 +106,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
   }
 
   const passphrase = settings.mode === "passphrase"
+  const loading = useLasting(passphrase && words === undefined && !missing)
 
   return (
     <LocaleProvider locale={locale}>
@@ -135,7 +137,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
               bits: number(Math.floor(secret.bits)),
             })}
         </Status>
-        {passphrase && missing && <Status>{messages.missing}</Status>}
+        <Status>{passphrase && missing ? messages.missing : loading && messages.loading}</Status>
         <Actions>
           <Button disabled={secret === undefined} onClick={copySecret}>
             {messages.copy}

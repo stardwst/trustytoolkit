@@ -25,6 +25,7 @@ const tool = defineTool({
           "Strong: {bits} bits. Out of reach for almost anybody, even if the site's passwords leak.",
         ample: "Very strong: {bits} bits. More than anybody can guess. A longer one adds nothing.",
       },
+      loading: "The list of words is still loading.",
       missing: "The list of words didn't load. Check your connection and reload the page.",
       copy: "Copy",
       renew: { password: "New password", passphrase: "New passphrase" },
