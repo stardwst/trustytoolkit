@@ -45,17 +45,17 @@ const tool = defineTool({
           "Georgian letters stay as they are, as people hardly write Georgian in capitals and many fonts lack them.",
         unknown: "This text has letters that are newer than your browser. Those stay as they are.",
         short:
-          "These short words stay small, but not at the start or end of a line: {words}. The list is for English. For other languages, choose Capitalize Each Word.",
+          "These short words stay small, but not at the start or end of a line: {words}. The list is for English. Check verbs such as Turn Up or Check In, where they need a capital. For other languages, choose Capitalize Each Word.",
         foreign:
           "Every word gets a capital, as the list of short words that stay small in titles is for English only.",
         me: "The word i becomes I, as in English. If i is a word of its own in your language, choose the language above.",
-        caps: "In a line typed with Caps Lock, every word changes: USA becomes Usa, even alone on its line, and O'NEILL becomes O'neill. Most Roman numerals stay, but VI, XI and XX only after an English word such as Chapter or Henry.",
+        caps: "In a line typed with Caps Lock, every word changes: USA becomes Usa, even alone on its line, and O'NEILL becomes O'neill. Links and e-mail addresses stay in capitals. Most Roman numerals stay, but VI, XI and XX only after an English word such as Chapter or Henry.",
         headline:
-          "A line counts as a headline if its words have capitals, three at least. In headlines and lines typed with Caps Lock, names lose their capitals too, as only a reader can tell them apart. Check them.",
+          "A line counts as a headline if its words have capitals, three at least. In headlines and lines typed with Caps Lock, names lose their capitals too, and so do the nouns of German, as only a reader can tell them apart. Check them.",
         ordinary:
           "An ordinary line keeps the capitals that it has. Only the starts of its sentences get one.",
         hesitant:
-          "Some words after a period stay small, as you typed them so and other sentences start with a capital. The period may belong to a short form.",
+          "Some words after a period or at the start of a line stay small, as you typed them so and other sentences start with a capital. The period may belong to a short form, or a sentence may go on from the line before.",
       },
       guessed:
         "Left as typed, as it looks like a link or the name of a file: {names}. If it isn't one, put a space after the period.",

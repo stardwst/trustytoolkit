@@ -10,7 +10,7 @@ const english = listOf(`
 /** Those of other languages: German, Polish, French, Spanish, Italian, Dutch, Turkish, Russian, Greek. */
 const foreign = listOf(`
   dr prof st vs cf etc al ca fig vol nr tel
-  bzw evtl ggf inkl exkl usw vgl sog bspw zzgl abs
+  bzw evtl ggf inkl exkl usw vgl sog bspw zzgl abs mwst
   np tzw itd itp ul tj wg zob
   chap suiv env av bd mme mlle
   sra srta ud uds pág
@@ -28,6 +28,12 @@ export const isShortened = (text: string, language?: Language): boolean => {
   if (language === undefined) return forms.english.has(small) || forms.foreign.has(small)
   return forms[language === "en" ? "english" : "foreign"].has(small)
 }
+
+/** English short forms that always have a capital, as they belong to a name. */
+const named = new Set(listOf("mr mrs ms dr prof st jr sr ltd inc corp"))
+
+export const isNamed = (small: string, language: Language): boolean =>
+  language === "en" && named.has(small)
 
 /** Short forms with periods inside, as they are written. */
 const known = {

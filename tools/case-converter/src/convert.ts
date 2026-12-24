@@ -1,11 +1,11 @@
-import { isForm, isNumeral, styleForm } from "./forms.ts"
+import { isForm, isNamed, isNumeral, styleForm } from "./forms.ts"
 import { alternate, capitalize, lower, upper, type Language } from "./letters.ts"
 import {
   hasStarts,
   isRest,
   isSmall,
   isSpecial,
-  readLine,
+  linesIn,
   type Kind,
   type Line,
   type Word,
@@ -41,7 +41,7 @@ export type Output = {
   text: string
   /** How many lines were typed in which way, where that counts. */
   lines: Record<Kind, number>
-  /** Whether words after the end of a sentence stay small, as they were typed so. */
+  /** Whether words that seem to start a sentence stay small, as they were typed so. */
   hesitant: boolean
   /** The first few names of sites and files that stay as they are. Nothing marks them for sure. */
   guessed: string[]
@@ -64,16 +64,28 @@ const isLetter = (text: string): boolean => /^\p{L}\p{M}*$/u.test(text)
 const isMe = (small: string, language: Language): boolean =>
   language === "en" && /^i(?:['’´`]\p{L}+)*$/u.test(small)
 
-/** A single letter in capitals, or a few tied by a sign, as in `R&D` or `AT&T`. */
+/** A single letter in capitals that means something. */
 const isSign = ({ text, tied }: Word, small: string, follows: string, language: Language) =>
-  (isLetter(text) && (tied || follows === "." || !single[language].includes(small))) ||
-  (tied && text.length < 3 && /&/.test(follows + text) && isLetter(text.slice(0, 1)))
+  isLetter(text) && (tied || follows === "." || !single[language].includes(small))
+
+/** `Q3`, `4B` or `H2O`, but not `1990S`. */
+const isCode = (text: string): boolean =>
+  /\p{Lu}/u.test(text) &&
+  /\d/.test(text) &&
+  /^\p{Lu}?(?:\d+\p{Lu})*\d*$/u.test(text) &&
+  !/^\d{2,}S$/.test(text)
+
+/** `r&d` as `R&D`, and `m&ms` as `M&Ms`. */
+const raise = (text: string, language: Language): string =>
+  upper(text.replace("&amp;", "&"), language)
+    .replace(/(?<=&\p{Lu})S$/u, "s")
+    .replace("&", text.includes("&amp;") ? "&amp;" : "&")
 
 type Place = { line: Line; index: number }
 
 /** Changes a word in small letters or a mix. Rules that hold for each of the three cases come first. */
 const restyle = (found: Word, { line, index }: Place, to: Styled, language: Language): string => {
-  const { text, opens, resumes, cut, tied, hyphen, fixed } = found
+  const { text, opens, quoted, resumes, cut, tied, hyphen, fixed } = found
   const caps = line.kind === "caps"
   if (fixed) return text
   const small = lower(text, language)
@@ -82,38 +94,55 @@ const restyle = (found: Word, { line, index }: Place, to: Styled, language: Lang
     const formed = styleForm(text, { caps, title: to !== "sentence", language })
     return starts && formed === small ? capitalize(formed, language) : formed
   }
+  if (text.includes("&")) {
+    return text === small && (starts || to !== "sentence") ? raise(text, language) : text
+  }
+  if (text.includes("/")) return caps ? small : text
   // With Caps Lock on, only a mix of both means something.
-  if (caps ? /(?!ß)\p{Ll}/u.test(text) && /^\p{L}/u.test(text) : isSpecial(text, language)) {
+  if (
+    caps
+      ? /^\p{L}/u.test(text) && /(?!ß)\p{Ll}/u.test(text) && /\p{Lu}/u.test(text)
+      : isSpecial(text, language)
+  ) {
     return text
   }
   const written = text === text.toUpperCase()
   if (isNumeral(text, line.words[index - 1]?.text, language) && (written || to !== "sentence")) {
     return text.toUpperCase()
   }
+  if (isCode(text)) return text
   // A capital behind digits would be another word: `21st`, `1990s`.
   if (/^\p{N}/u.test(text) || isRest(found, language)) return small
-  const follows = line.text.charAt(found.start + text.length)
-  const precedes = line.text.charAt(found.start - 1)
-  if (caps && (precedes === "&" || follows === "&") && text.length <= 3 && tied) return text
 
   if (to === "sentence") {
-    const stays = written && isSign(found, small, follows, language)
-    return starts || stays || isMe(small, language) ? capitalize(small, language) : small
+    const follows = line.text.charAt(found.start + text.length)
+    // A year in Polish: `2024 r.`
+    const isYear =
+      language === "other" && small === "r" && /\d{4}\s$/.test(line.text.slice(0, found.start))
+    const stays =
+      (written && !isYear && isSign(found, small, follows, language)) ||
+      (follows === "." && isNamed(small, language))
+    return starts || quoted || stays || isMe(small, language) ? capitalize(small, language) : small
   }
   if (to === "each" || language !== "en" || (written && tied)) return capitalize(small, language)
   const isLast = index === line.words.length - 1
-  const isLittle = isSmall(small) && (small !== "n" || cut)
+  // `Rock 'n' Roll` and `Guns n' Roses`
+  const isAnd = cut || /^['’]/.test(line.text.slice(found.start + text.length))
+  const isLittle = isSmall(small) && (small !== "n" || isAnd)
   // `In-House` and `Check-In`, but `State-of-the-Art`.
   const isEdge = hyphen.behind !== hyphen.before
-  return isLittle && !starts && !resumes && !isLast && !isEdge ? small : capitalize(small, language)
+  return isLittle && !starts && !quoted && !resumes && !isLast && !isEdge
+    ? small
+    : capitalize(small, language)
 }
 
 /** An ordinary line keeps all its capitals. Only starts of sentences get one. */
-const amend = (found: Word, sentences: boolean, language: Language): string => {
-  const { text, opens, fixed } = found
+const amend = (found: Word, starts: boolean, language: Language): string => {
+  const { text, fixed } = found
   if (fixed || /^\p{N}/u.test(text) || isRest(found, language)) return text
-  const starts = opens === "line" || (sentences && opens === "sure")
-  if (isSpecial(text, language)) return text
+  if (text.includes("&"))
+    return starts && text === lower(text, language) ? raise(text, language) : text
+  if (text.includes("/") || isSpecial(text, language)) return text
   return starts || isMe(text, language) ? capitalize(text, language) : text
 }
 
@@ -199,7 +228,7 @@ export const convert = ({ text, to, language }: Input): Output => {
     }
   }
 
-  const all = Array.from(text.matchAll(/[^\r\n]+/g), ([line]) => readLine(line, language))
+  const all = linesIn(text, language)
   const typed = to === "sentence" && hasStarts(all, language)
   let hesitant = false
   let count = 0
@@ -213,10 +242,13 @@ export const convert = ({ text, to, language }: Input): Output => {
       return put(line, (found, index) => restyle(found, { line, index }, to, language))
     }
     return put(line, (found) => {
-      if (typed && found.opens === "sure" && !found.fixed && /^\p{Ll}/u.test(found.text)) {
+      const { opens } = found
+      const isStart = opens === "line" || opens === "sure"
+      const starts = isStart && !(typed && (opens === "sure" || line.goesOn))
+      if (isStart && !starts && !found.fixed && /^\p{Ll}/u.test(found.text)) {
         hesitant ||= !isSpecial(found.text, language)
       }
-      return amend(found, !typed, language)
+      return amend(found, starts, language)
     })
   })
   return { text: made, lines, hesitant, guessed: guessedIn(text) }

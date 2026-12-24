@@ -1,13 +1,13 @@
-import { isForm, isShortened } from "./forms.ts"
+import { isForm, isNumeral, isShortened } from "./forms.ts"
 import type { Language } from "./letters.ts"
 import { fixedIn, type Piece } from "./pieces.ts"
 
-/** The words that the APA's style leaves small, and the `n` of `Rock 'n' Roll`. */
+/** The words and the short form that the APA's style leaves small, and the `n` of `Rock 'n' Roll`. */
 export const smallWords =
-  "a an the and as at but by for if in nor of off on or per so to up via yet 'n'".split(" ")
+  "a an the and as at but by for if in nor of off on or per so to up via vs. yet 'n'".split(" ")
 
 export const isSmall = (() => {
-  const all = new Set(smallWords.map((text) => text.replaceAll("'", "")))
+  const all = new Set(smallWords.map((text) => text.replace(/['.]/g, "")))
   return (text: string): boolean => all.has(text)
 })()
 
@@ -20,21 +20,29 @@ const form = String.raw`(?<![\p{L}\p{N}.])(?:\p{L}{1,2}(?:\.\p{L}{1,2})+|(?:\p{L
 const inner = "(?:\\p{Cf}+|['’´`·‧])"
 
 /** The ending of a short form in Finnish and Swedish, as in `EU:n`. */
-const suffix = String.raw`(?:(?<=\p{Lu}):(?:\p{Ll}{1,5}|\p{Lu}{1,2})(?!\p{L}))?`
+const suffix = String.raw`(?:(?<=\p{Lu}{2}):(?:\p{Ll}{1,5}|\p{Lu}{1,2})(?!\p{L}))?`
+
+/** Letters around a sign, as in `R&D`, `AT&T` or `M&Ms`. In a page's code, the sign is `&amp;`. */
+const company = String.raw`(?<![\p{L}\p{N}&])(?:\p{L}&(?:amp;)?\p{L}{1,2}|\p{L}{2,3}&(?:amp;)?\p{L})(?![\p{L}\p{N}&])`
+
+const speed = String.raw`(?<![\p{L}\p{N}])[kK]?[mM]\/[hHsS](?![\p{L}\p{N}])`
 
 const word = new RegExp(
-  String.raw`${form}|[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:${inner}\p{L}[\p{L}\p{N}\p{M}]*)*${suffix}`,
+  String.raw`${form}|${company}|${speed}|[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:${inner}\p{L}[\p{L}\p{N}\p{M}]*)*${suffix}`,
   "gu",
 )
 
 /**
  * How a word comes after a sentence's end: `sure` after a sign for it, `short` after a period that
- * belongs to a short form.
+ * belongs to a short form, `speech` after a question or an exclamation in quotes, as the sentence
+ * around it mostly goes on: `"Is it?" she asked.`
  */
-type Opening = "line" | "sure" | "short" | undefined
+type Opening = "line" | "sure" | "short" | "speech" | undefined
 
 export type Word = Piece & {
   opens: Opening
+  /** Whether it is the first of several words in quotes. */
+  quoted: boolean
   /** Whether it comes after a colon or a dash. */
   resumes: boolean
   /** Whether an apostrophe stands before it, for letters left out. */
@@ -47,7 +55,7 @@ export type Word = Piece & {
   fixed: boolean
 }
 
-const closing = String.raw`(?:["'”“’‘»«)\]}*_~]|\[[\p{L}\p{N}]{1,3}\])*`
+const closing = String.raw`((?:["'”“’‘»«)\]}*_~]|\[[\p{L}\p{N}]{1,3}\])*)`
 
 const ending = new RegExp(
   String.raw`([^\s.!?…;]*(?:\.[^\s.!?…;]+)*)([.!?…]+|;)${closing}\s+[^\p{L}\p{N}]*$`,
@@ -61,17 +69,48 @@ const reach = 60
 const marker = /^[^\p{L}\p{N}]*(?:(?:\d{1,3}|\p{L})\)|\d{1,3}\.(?!\d))/u
 
 const openingOf = (line: string, start: number, language: Language): Opening => {
-  const [, before = "", signs] = ending.exec(line.slice(Math.max(0, start - reach), start)) ?? []
+  const [, before = "", signs, closed = ""] =
+    ending.exec(line.slice(Math.max(0, start - reach), start)) ?? []
   if (signs === undefined) return undefined
   // The question mark of Greek looks like a semicolon.
   if (signs === ";") return /\p{Script=Greek}\p{M}*$/u.test(before) ? "sure" : undefined
+  if (/^[!?…]/.test(signs) && /^["'”“’‘»«]/.test(closed)) return "speech"
   if (signs !== ".") return "sure"
   const own = before.replace(/^[^\p{L}\p{N}]+/u, "")
-  return /^\p{L}$/u.test(own) ||
+  return /^\p{L}\p{M}*$/u.test(own) ||
     /^\p{L}{1,2}(?:\.\p{L}{1,4})+$/u.test(own) ||
     isShortened(own, language)
     ? "short"
     : "sure"
+}
+
+const closers: Record<string, string> = {
+  '"': '"',
+  "'": "'",
+  "“": "”",
+  "„": "“”",
+  "‘": "’",
+  "‚": "‘",
+  "«": "»",
+  "»": "«",
+}
+
+/** Whether quotes start before a word that hold more than this word. */
+const isQuoted = (line: string, start: number): boolean => {
+  const [, before = "", sign = ""] =
+    /(^|.)(["'“„‘‚«»])\s?$/u.exec(line.slice(Math.max(0, start - 4), start)) ?? []
+  const closer = closers[sign]
+  if (closer === undefined || /[^\s([—–-]/u.test(before)) return false
+  // Far enough for a word, and near enough to stay quick.
+  const [inside = ""] =
+    new RegExp(`^[^${closer}]*(?=[${closer}])`, "u").exec(line.slice(start, start + reach * 4)) ??
+    []
+  if (/^[\p{L}\p{N}\p{M}'’-]*$/u.test(inside)) return false
+  // `"Well," he said, "that is that."` goes on after the comma.
+  return !(
+    /,\s*\S\s?$/u.test(line.slice(Math.max(0, start - 4), start)) &&
+    /["”“»«]\s/.test(line.slice(Math.max(0, start - reach), start - 1))
+  )
 }
 
 export const isRest = ({ text, cut }: Word, language: Language): boolean =>
@@ -98,6 +137,7 @@ export const wordsIn = (line: string, language: Language): Word[] => {
           : /\s/.test(between)
             ? openingOf(line, start, language)
             : undefined,
+      quoted: isQuoted(line, start),
       resumes: /:\s|[–—]|\s-+\s/.test(between),
       cut: /(?<!\p{L})['’‘]$/u.test(line.slice(Math.max(0, start - 2), start)),
       tied:
@@ -137,15 +177,21 @@ export type Kind = "caps" | "headline" | "ordinary"
 
 const countOf = (text: string, letters: RegExp): number => text.match(letters)?.length ?? 0
 
-/** Caps Lock was on for nearly all of it. What has small letters for its own reason doesn't count. */
-const isCaps = (words: readonly Word[]): boolean => {
+/**
+ * Caps Lock was on for nearly all of it. What has small letters for its own reason doesn't count. The
+ * first letter of a word counts only as a capital with more behind it, as the case itself can have set
+ * any other, and a line should stay as it is when somebody changes it once more.
+ */
+const isCaps = (words: readonly Word[], language: Language): boolean => {
   let large = 0
   let small = 0
   let without = 0
-  for (const { text, fixed } of words) {
-    if (fixed || /^\p{N}/u.test(text) || /\p{Ll}\p{Lu}/u.test(text)) continue
-    large += countOf(text, /\p{Lu}/gu)
-    small += countOf(text, /(?!ß)\p{Ll}/gu)
+  for (const [index, { text, fixed }] of words.entries()) {
+    if (fixed || /^\p{N}|[.&/]|\p{Ll}\p{Lu}/u.test(text)) continue
+    if (isNumeral(text, words[index - 1]?.text, language)) continue
+    const inside = text.replace(/^./u, "")
+    large += countOf(/^\p{Lu}.*\p{Lu}/u.test(text) ? text : inside, /\p{Lu}/gu)
+    small += countOf(inside, /(?!ß)\p{Ll}/gu)
     without += countOf(text, /\p{Lo}/gu)
   }
   // Abbreviations are all that Chinese or Arabic lines have in capitals.
@@ -168,12 +214,45 @@ const isHeadline = (words: readonly Word[], language: Language): boolean => {
   return large > 2
 }
 
-export type Line = { text: string; words: Word[]; kind: Kind }
+export type Line = {
+  text: string
+  words: Word[]
+  kind: Kind
+  /** Whether the line before it hasn't ended its sentence, as in text copied from a PDF. */
+  goesOn: boolean
+}
 
-export const readLine = (text: string, language: Language): Line => {
-  const words = wordsIn(text, language)
-  const kind = isCaps(words) ? "caps" : isHeadline(words, language) ? "headline" : "ordinary"
-  return { text, words, kind }
+/** Signs that start a line of their own, such as those of a list. Mails quote with `>` in each line. */
+const item = /^\s*(?:[-*+•–#]|\d{1,3}[.)]|\p{L}\))\s/u
+
+const hasEnded = ({ text, words, kind }: Line, language: Language): boolean => {
+  if (words.length === 0 || kind !== "ordinary") return true
+  const opening = openingOf(`${text} `, text.length + 1, language)
+  return opening === "sure" || opening === "speech"
+}
+
+/** The lines with something in them. */
+export const linesIn = (text: string, language: Language): Line[] => {
+  const lines: Line[] = []
+  let end = 0
+  for (const { 0: line, index } of text.matchAll(/[^\r\n]+/g)) {
+    const words = wordsIn(line, language)
+    const kind = isCaps(words, language)
+      ? "caps"
+      : isHeadline(words, language)
+        ? "headline"
+        : "ordinary"
+    const before = lines.at(-1)
+    const isNext = before !== undefined && /^(?:\r\n|\n|\r)$/.test(text.slice(end, index))
+    lines.push({
+      text: line,
+      words,
+      kind,
+      goesOn: isNext && !item.test(line) && !hasEnded(before, language),
+    })
+    end = index + line.length
+  }
+  return lines
 }
 
 /**

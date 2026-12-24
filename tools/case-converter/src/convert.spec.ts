@@ -143,7 +143,72 @@ describe("convert", () => {
     })
   })
 
+  context("when a line goes on from the one before", () => {
+    it.each([
+      "The rain falls\non the roof\nof the house.",
+      "The rain falls,\r\nand it falls.",
+      "The list:\nmilk\neggs",
+      "> The rain falls\n> on the roof.",
+    ])("leaves its first word small in %j", (text) => {
+      expect(convert({ text, to: "sentence", language: "en" })).toMatchObject({
+        text,
+        hesitant: true,
+      })
+    })
+
+    it.each([
+      ["The rain falls.\non the roof", "The rain falls.\nOn the roof"],
+      ["The rain falls\n\non the roof", "The rain falls\n\nOn the roof"],
+      ["The list\n- milk\n2. eggs", "The list\n- Milk\n2. Eggs"],
+      ["THE RAIN\non the roof", "The rain\nOn the roof"],
+      ["the rain falls\non the roof", "The rain falls\nOn the roof"],
+    ])("starts one that doesn't, from %j", (text, result) => {
+      expect(made("sentence", text)).toBe(result)
+    })
+  })
+
+  context("when somebody changes a text once more", () => {
+    it.each([
+      ["sentence", "a O'NEILL", "A o'neill"],
+      ["title", "a O'NEILL", "A O'neill"],
+      ["title", "a BCDEFGHIJ", "A Bcdefghij"],
+      ["title", "x I'M HERE", "X I'm Here"],
+      ["each", "A1B2 c", "A1B2 C"],
+      ["title", "part ii PM", "Part II PM"],
+      ["sentence", "NO", "No"],
+    ] as const)("gives the same in %s for %j", (to, text, result) => {
+      expect(made(to, text)).toBe(result)
+      expect(made(to, result)).toBe(result)
+    })
+  })
+
+  context("when capitals mean something in a line typed with Caps Lock", () => {
+    it.each([
+      ["ROOM 4B OPENS IN Q3, NOT IN THE 1990S", "Room 4B opens in Q3, not in the 1990s"],
+      ["MEET DR. LEE, MRS. LEE AND PROF. LEE", "Meet Dr. lee, Mrs. lee and Prof. lee"],
+      ['HE ASKED: "WHY NOT NOW?" AND LEFT', 'He asked: "Why not now?" and left'],
+      ['"WELL," HE SAID, "THAT IS THAT."', '"Well," he said, "that is that."'],
+      ["SEE HTTPS://EXAMPLE.COM/A TODAY", "See HTTPS://EXAMPLE.COM/A today"],
+    ])("makes %j into %j", (text, result) => {
+      expect(made("sentence", text)).toBe(result)
+    })
+
+    it("knows a year in Polish and speed", () => {
+      expect(made("sentence", "W 2024 R. JECHAŁ 90 KM/H", "other")).toBe("W 2024 r. jechał 90 km/h")
+    })
+  })
+
   context("when it is a title", () => {
+    it.each([
+      ["the cost of r&d at at&t", "The Cost of R&D at AT&T"],
+      ["at&amp;t and m&ms", "AT&amp;T and M&Ms"],
+      ["ten vs. twenty", "Ten vs. Twenty"],
+      ["the lessons of 'the wall'", "The Lessons of 'The Wall'"],
+      ["guns n' roses", "Guns n' Roses"],
+    ])("makes %j into %j", (text, result) => {
+      expect(made("title", text)).toBe(result)
+    })
+
     it.each([
       ["the lord of the rings", "The Lord of the Rings"],
       ["what is it for", "What Is It For"],
