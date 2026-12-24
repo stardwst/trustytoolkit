@@ -10,7 +10,9 @@ import {
   place,
   turnedPng,
   turnedWebp,
+  type Upload,
 } from "./images.ts"
+import { requestsDuring } from "./requests.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 const animated = Buffer.concat([
@@ -227,6 +229,20 @@ describe("Compress Image", () => {
       await button(page, "Compress images").click()
       expect((await download(page)).name).toBe("sound-compressed.jpg")
     })
+  })
+
+  it("asks the server for the same, whatever is added", async ({ page, browser }) => {
+    const during = (file: Upload) =>
+      requestsDuring(browser, "/compress-image", async (tab) => {
+        await add(tab, file)
+        await button(tab, "Compress images").click()
+        await expect(tab.getByText("Your image is ready.")).toBeVisible()
+      })
+    const size = { width: 60, height: 40 }
+    const first = await during(await draw(page, "photo.jpg", size))
+    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
+    expect(await during(await draw(page, "Звіт.png", size))).toEqual(first)
+    expect(await during(fromPhone(await draw(page, "me.jpg", size)))).toEqual(first)
   })
 })
 

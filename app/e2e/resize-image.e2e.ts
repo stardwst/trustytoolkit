@@ -14,7 +14,9 @@ import {
   place,
   turnedPng,
   turnedWebp,
+  type Upload,
 } from "./images.ts"
+import { requestsDuring } from "./requests.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
@@ -156,5 +158,20 @@ describe("Resize Image", () => {
       expect((await download(page, "Download b-100x67.jpg")).name).toBe("b-100x67.jpg")
       await expect(button(page, "Remove a.jpg")).toBeVisible()
     })
+  })
+
+  it("asks the server for the same, whatever is added", async ({ page, browser }) => {
+    const during = (file: Upload) =>
+      requestsDuring(browser, "/resize-image", async (tab) => {
+        await add(tab, file)
+        await field(tab, "Width").fill("30")
+        await button(tab, "Resize images").click()
+        await expect(tab.getByText("Your image is ready.")).toBeVisible()
+      })
+    const size = { width: 60, height: 40 }
+    const first = await during(await draw(page, "photo.jpg", size))
+    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
+    expect(await during(await draw(page, "Звіт.png", size))).toEqual(first)
+    expect(await during(fromPhone(await draw(page, "me.jpg", size)))).toEqual(first)
   })
 })
