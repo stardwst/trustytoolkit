@@ -88,7 +88,7 @@ const tool = defineTool({
         "[more changes in this line: {changes}, characters not shown: {count}. The diff has them all.]",
       breaks: { crlf: "CRLF", lf: "LF", none: "no line break at the end" },
       fold: "Show equal lines ({count})",
-      foldAlike: "Show equal lines ({count}), of which {alike} differ in what you ignore",
+      foldAlike: "Show equal lines ({count}). With differences that you ignore: {alike}",
       hint: "Hard to see: {first} in the first text, {second} in the second.",
       nothing: "nothing",
       several: "{count} × {character}",

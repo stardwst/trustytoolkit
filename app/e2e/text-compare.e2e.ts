@@ -236,6 +236,15 @@ describe("Text Compare", () => {
       },
     )
 
+    it("says how many hidden lines differ in what is ignored", anyScreen, async ({ page }) => {
+      await openTool(page, path)
+      const words = (changed: string) => `${changed}\n${lines(20, (index) => `Line ${index}`)}`
+      await compare(page, words("one"), words("two").replace("Line 9", "line 9"))
+      await choose(page, "Capital letters")
+      const name = "Show equal lines (17). With differences that you ignore: 1"
+      await expect(button(page, name)).toBeVisible()
+    })
+
     it("lists a long pasted text like a file", anyScreen, async ({ page }) => {
       await openTool(page, path)
       await area(page, "First").fill("start ")
