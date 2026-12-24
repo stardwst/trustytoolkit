@@ -29,7 +29,8 @@ account before the download.
 ### Downloads
 
 - The PNG has exactly the chosen size, and sharp edges, as each square is a whole number of pixels.
-- The SVG stays sharp at any size, as for a poster.
+- The SVG stays sharp at any size, as for a poster. It starts out about as large as the PNG, with a whole
+  number of pixels for each square, as a screen shows uneven ones otherwise.
 - Both are black on white, with the light margin of at least four squares that scanners need. The files
   are always called `qr-code`, and nothing in them but the code says what it holds.
 
@@ -38,16 +39,20 @@ account before the download.
 - If a text is too long, the page says how much room it takes and how much there is, and whether a lower
   error correction would help. The largest code holds 2,953, 2,331, 1,663 or 1,273 English letters at the
   four levels. Digits take less room. Accents, emoji and most other alphabets take more.
-- A link without `https://`, and a space or line break around a link, are pointed out, as some phones
-  don't open those. The code is still made as typed.
+- A link without `https://`, a space or line break in or around a link, and invisible characters there are
+  pointed out, as some phones don't open those, or open a page that doesn't exist. The code is still made
+  as typed.
+- These notices wait for a pause in typing. A screen reader hears the code's size then too.
 - From about 100 squares on a side, the page says that some cameras can't read so many.
 - If the browser is too old to make a PNG, the page says that and still offers the SVG.
 
 ### Privacy
 
 - The text never leaves the device, and what the page asks the server for is the same whatever is
-  typed. Nothing is saved: closing or reloading the page clears the text.
-- The browser's spelling check is off in the text, as some browsers send what is typed away for it.
+  typed. Nothing is saved: leaving or reloading the page clears the text, also for somebody who comes
+  back to it.
+- The browser's spelling check and writing suggestions are off in the text, as some browsers send what is
+  typed away for them.
 
 ## Limits
 
@@ -56,6 +61,8 @@ account before the download.
 - The page doesn't check whether a link works. Try the code with a phone before printing many.
 - Text beyond English is written as UTF-8 without a note that says so, as phones expect. A very old
   scanner may show other letters.
+- Half of an emoji, which some programs leave behind when they cut a text, can't be written in UTF-8. The
+  code holds `�` in its place.
 - With much text in a small PNG, the margin gets wider, as squares only grow by whole pixels.
 
 ## Out of Scope

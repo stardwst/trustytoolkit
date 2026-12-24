@@ -45,7 +45,9 @@ describe("QR Code Generator", () => {
       await expectAccessible()
 
       await area(page).pressSequentially(link)
-      await expect(page.getByText("In print, make it at least 2 cm (0.8 in) wide.")).toBeVisible()
+      await expect(
+        page.locator("p", { hasText: "In print, make it at least 2 cm (0.8 in) wide." }),
+      ).toBeVisible()
       await expectAccessible()
       expect(await read(await code(page).screenshot())).toEqual({ text: link, level: "M" })
 
@@ -120,6 +122,19 @@ describe("QR Code Generator", () => {
       await button(page, "Download PNG").click()
       await expect(page.getByText("This browser is too old to make a PNG.")).toBeVisible()
       expect((await download(page, "SVG")).name).toBe("qr-code.svg")
+    })
+  })
+
+  context("when a person goes to another page and back", () => {
+    it("has forgotten the text", async ({ page }) => {
+      await openTool(page, "/qr-code-generator")
+      await area(page).fill("Hello")
+      await expect(code(page)).toBeVisible()
+      await page.goto("/licenses")
+      await page.goBack()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("QR Code Generator")
+      await expect(area(page)).toHaveValue("")
+      await expect(code(page)).toHaveCount(0)
     })
   })
 

@@ -1,15 +1,17 @@
 import { Button } from "@trustytoolkit/design-system/button"
-import { Field, Textarea } from "@trustytoolkit/design-system/field"
+import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useSettled } from "@trustytoolkit/design-system/timing"
+import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useDeferredValue, useMemo, useState } from "react"
 
-import { hasEdges, isDense, lacksScheme, printWidth } from "./advice.ts"
+import { hasEdges, hasHidden, isBroken, isDense, lacksScheme, printWidth } from "./advice.ts"
 import { toSvg } from "./picture.ts"
 import { toPng } from "./png.ts"
 import { Preview } from "./Preview.tsx"
@@ -34,14 +36,10 @@ const name = "qr-code"
 type Result = { code?: Code; tooLong?: Room }
 
 export const QrCodeGenerator = ({ locale, messages }: Props) => {
-  const area = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState("")
+  const { area, text, setText } = useTyped()
   const [level, setLevel] = useState<Level>("M")
   const [size, setSize] = useState<Size>("medium")
   const [problem, setProblem] = useState<"unsupported" | "failed">()
-
-  // What was typed before React took over.
-  useEffect(() => setText(area.current?.value ?? ""), [])
 
   // A long text takes a moment, for which typing doesn't wait.
   const current = useDeferredValue(text)
@@ -75,11 +73,20 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
     })
   }
 
-  const notices = [
-    lacksScheme(current) && messages.scheme,
-    hasEdges(current) && messages.edges,
-    code !== undefined && isDense(code) && messages.dense,
-  ].filter((notice) => notice !== false)
+  const notices =
+    code === undefined
+      ? []
+      : [
+          lacksScheme(current) && messages.scheme,
+          hasEdges(current) && messages.edges,
+          hasHidden(current) && messages.hidden,
+          isBroken(current) && messages.broken,
+          isDense(code) && messages.dense,
+        ].filter((notice) => notice !== false)
+
+  // While a person types, notices would come and go, and a screen reader would read out each.
+  const settled = useSettled(notices.join("\n")).split("\n")
+  const summary = useSettled(code === undefined ? "" : about(code))
 
   const savePng = async () => {
     if (code === undefined) return
@@ -107,11 +114,10 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           invalid={tooLong !== undefined}
         >
           <Textarea
+            {...confidential}
+            {...literal}
             ref={area}
             dir={directionOf(text)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
             placeholder={messages.placeholder}
             className="min-h-24"
             onChange={({ target }) => setText(target.value)}
@@ -150,8 +156,9 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           label={messages.code}
           empty={tooLong ? messages.none : messages.empty}
         />
-        <Status>{code && about(code)}</Status>
-        <Notices messages={notices} />
+        {code && <p className="text-center text-muted">{about(code)}</p>}
+        <output className="sr-only">{summary}</output>
+        <Notices messages={notices.filter((notice) => settled.includes(notice))} />
         <Actions>
           <Button disabled={code === undefined} onClick={savePng}>
             {messages.png}

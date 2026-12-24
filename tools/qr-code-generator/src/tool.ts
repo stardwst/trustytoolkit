@@ -9,7 +9,7 @@ const tool = defineTool({
       privacy: {
         label: "Your text stays on this device.",
         explanation:
-          "Your browser makes the code on this device. Trusty Toolkit never receives your text and doesn't save it. The code holds exactly what you typed: it leads through no address of ours, so nobody counts who scans it, and it works for as long as your link does. Closing or reloading this page clears the text.",
+          "Your browser makes the code on this device. Trusty Toolkit never receives your text and doesn't save it. The code holds exactly what you typed: it leads through no address of ours, so nobody counts who scans it, and it works for as long as your link does. Leaving or reloading this page clears the text.",
       },
       text: "Link or text",
       placeholder: "https://example.com",
@@ -40,6 +40,10 @@ const tool = defineTool({
         "If this is a link, put https:// in front of it. Without that, many phones show it as text and don't open it.",
       edges:
         "There is a space or a line break around the link, and the code holds that too. Remove it, as some phones don't open the link otherwise.",
+      hidden:
+        "There is an invisible character in or around the link, and the code holds that too, so it may lead to a page that doesn't exist. Type the link by hand, or copy it from the browser's address bar.",
+      broken:
+        "There is a space or a line break inside the link, and the code holds that too. If all of this is one link, remove it.",
       dense:
         "So much text makes many small squares, which some cameras can't read. Shorten it, or show the code large.",
       png: "Download PNG",

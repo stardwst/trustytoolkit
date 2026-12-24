@@ -1,6 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Choice } from "@trustytoolkit/design-system/choice"
-import { confidential, Field, Textarea } from "@trustytoolkit/design-system/field"
+import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
@@ -108,6 +108,7 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
           {/* React doesn't hold the text, as it would write all of it back with every letter. */}
           <Textarea
             {...confidential}
+            {...literal}
             ref={area}
             dir="ltr"
             aria-describedby={fault && `${id}-fault`}
@@ -168,6 +169,7 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
         <Field label={messages.result}>
           <Textarea
             {...confidential}
+            {...literal}
             readOnly
             dir="ltr"
             wrap={made && style === "format" ? "off" : "soft"}

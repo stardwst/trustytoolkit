@@ -129,6 +129,19 @@ describe("Word Counter", () => {
     })
   })
 
+  context("when a person goes to another page and back", () => {
+    it("has forgotten the text", async ({ page }) => {
+      await openTool(page, "/word-counter")
+      await area(page).fill("Hello")
+      await expect(figure(page, "Words")).toHaveText("1")
+      await page.goto("/licenses")
+      await page.goBack()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Word Counter")
+      await expect(area(page)).toHaveValue("")
+      await expect(figure(page, "Words")).toHaveText("0")
+    })
+  })
+
   context("when the page is reloaded", () => {
     it("has forgotten the text", async ({ page }) => {
       await openTool(page, "/word-counter")
