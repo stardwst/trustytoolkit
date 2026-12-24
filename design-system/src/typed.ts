@@ -1,9 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 /** Whether somebody came back to the page. Browsers then fill in again what was chosen or typed. */
 export const isReturn = (): boolean => {
   const [entry] = performance.getEntriesByType("navigation")
   return entry instanceof PerformanceNavigationTiming && entry.type === "back_forward"
+}
+
+/** Forgets what a person gave to the page, when a browser has kept the whole page for their return. */
+export const useReturn = (forget: () => void): void => {
+  useEffect(() => {
+    const listen = ({ persisted }: PageTransitionEvent) => {
+      if (persisted) forget()
+    }
+    addEventListener("pageshow", listen)
+    return () => removeEventListener("pageshow", listen)
+  }, [forget])
+}
+
+/** For a text area with a result. WebKit fills in the old one too, for somebody who comes back. */
+export const useResultArea = (): RefObject<HTMLTextAreaElement | null> => {
+  const area = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (area.current !== null && isReturn()) area.current.value = ""
+  }, [])
+  return area
 }
 
 /**
@@ -24,14 +44,8 @@ export const useTyped = () => {
     if (area.current !== null && isReturn()) area.current.value = ""
     // What was typed before React took over.
     setText(area.current?.value ?? "")
-
-    // A browser can also keep the whole page as it was.
-    const forget = ({ persisted }: PageTransitionEvent) => {
-      if (persisted) empty()
-    }
-    addEventListener("pageshow", forget)
-    return () => removeEventListener("pageshow", forget)
-  }, [empty])
+  }, [])
+  useReturn(empty)
 
   return { area, text, setText, empty }
 }
