@@ -150,13 +150,19 @@ export const broken = ({ buffer, ...file }: Upload): Upload => ({
   buffer: Buffer.concat([buffer.subarray(0, -6), buffer.subarray(-2)]),
 })
 
-/** The same see-through WebP with bits set that have no meaning, so that it can't be cleaned. */
-export const oddWebp = ({ buffer, ...file }: Upload): Upload => {
-  const odd = Buffer.from(buffer)
-  const at = odd.indexOf("ALPH") + 8
-  if (at < 8) throw new Error("The WebP has nothing see-through.")
-  odd.writeUInt8(odd.readUInt8(at) | 0xc0, at)
-  return { ...file, buffer: odd }
+/**
+ * A WebP so rough that no setting makes it smaller. Its color profile says that it has more parts than
+ * any has, so it can't be cleaned, but browsers show it.
+ */
+export const rough = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/rough.webp", import.meta.url))
+  const parts = withWebpHeader(buffer.subarray(12))
+  parts.writeUInt8(parts.readUInt8(8) | 32, 8)
+  const profile = Buffer.alloc(132)
+  profile.writeUInt32BE(101, 128)
+  const [header, picture] = [parts.subarray(0, 18), parts.subarray(18)]
+  const all = Buffer.concat([Buffer.from("WEBP"), header, riffChunk("ICCP", profile), picture])
+  return { name: "rough.webp", mimeType: "image/webp", buffer: riffChunk("RIFF", all) }
 }
 
 export const add = (page: Page, ...files: Upload[]) =>

@@ -11,9 +11,9 @@ import {
   fromPhone,
   look,
   namesIn,
-  oddWebp,
   owner,
   place,
+  rough,
   telling,
   turnedPng,
   turnedWebp,
@@ -216,9 +216,8 @@ describe("Compress Image", () => {
 
   context("when a file has notes that can't be taken out", () => {
     it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
-      // So rough that no setting makes it smaller. Under the limit, it would be handed back as it is.
-      const size = { width: 600, height: 400, quality: 0.01, look: "logo" } as const
-      await add(page, oddWebp(await draw(page, "a.webp", size)))
+      // Under the limit, it would be handed back as it is.
+      await add(page, await rough())
       await page.getByText("Size limit", { exact: true }).click()
       await button(page, "Compress images").click()
       await expect(page.getByText("can't be taken out safely. It isn't handed back.")).toBeVisible()
@@ -256,10 +255,16 @@ describe("Compress Image", () => {
       for (const file of files) {
         /* oxlint-disable no-await-in-loop */
         const name = `Download ${file.name.replace(".", "-compressed.")}`
+        const link = page.getByRole("link", { name, exact: true })
         // Without one, the file couldn't get smaller, and there is nothing new to look at.
-        if ((await page.getByRole("link", { name, exact: true }).count()) === 0) continue
+        if ((await link.count()) === 0) continue
         packed += 1
-        await expectSamePicture(page, file, await download(page, name))
+        // Chromium stops after some twenty downloads, so this reads what the link has.
+        const bytes = await link.evaluate(async (element) => {
+          const response = await fetch((element as HTMLAnchorElement).href)
+          return [...new Uint8Array(await response.arrayBuffer())]
+        })
+        await expectSamePicture(page, file, { ...file, buffer: Buffer.from(bytes) })
         /* oxlint-enable no-await-in-loop */
       }
       expect(packed).toBeGreaterThan(0)
