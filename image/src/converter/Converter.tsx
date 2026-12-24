@@ -6,12 +6,13 @@ import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking, type Part } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
+import { save } from "@trustytoolkit/utils/save"
 import { useEffect, useReducer, useRef, useState } from "react"
 
 import { knownBy } from "../neighbors.ts"
 import { refusal } from "../refusal.tsx"
 import { createClient, type Client } from "./client.ts"
-import { DownloadLink, save } from "./download.tsx"
+import { DownloadLink } from "./download.tsx"
 import type { ConverterMessages } from "./messages.ts"
 import {
   currentOf,

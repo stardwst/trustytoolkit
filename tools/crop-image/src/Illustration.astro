@@ -1,0 +1,51 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="cr-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="cr-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <path id="cr-face" d="M72 74 220 9l108 54-148 65z" />
+    <clipPath id="cr-clip">
+      <path d="M0 0h100v100H0z" />
+    </clipPath>
+    <pattern id="cr-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+    <g id="cr-photo" clip-path="url(#cr-clip)">
+      <path d="M0 0h100v100H0z" fill="#75e8d1" />
+      <circle cx="70" cy="28" r="10" fill="#fcffff" />
+      <path d="M0 100V66l28-32 30 36 13-14 29 28v16z" fill="#006962" />
+      <path d="M0 100V82l27-28 44 46z" fill="#02ac9c" />
+    </g>
+  </defs>
+  <path d="M8 115 205 28l187 89-198 87Z" fill="url(#cr-grid)" />
+  <use href="#cr-face" y="81" x="8" fill="#046862" opacity=".28" filter="url(#cr-cast)" />
+  <g transform="translate(0 65)">
+    <path fill="#048281" d="M72 74v11l108 54v-11z" />
+    <path fill="#024949" d="M180 128v11l148-65V63z" />
+    <use href="#cr-photo" transform="matrix(1.48 -.65 1.08 .54 72 74)" />
+    <use href="#cr-face" fill="#024949" fill-opacity=".45" />
+    <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+  </g>
+  <g data-layer="middle">
+    <g transform="translate(0 34)">
+      <use href="#cr-face" y="24" x="5" fill="#007771" opacity=".16" filter="url(#cr-blur)" />
+    </g>
+  </g>
+  <g data-layer="top">
+    <g transform="translate(0 25) matrix(1.48 -.65 1.08 .54 72 74)">
+      <g transform="translate(24 12) scale(.66)">
+        <use href="#cr-photo" />
+        <path d="M33 0v100M67 0v100M0 33h100M0 67h100" stroke="#fff" stroke-opacity=".55" />
+        <path d="M0 0h100v100H0z" stroke="#fcffff" stroke-width="3" />
+        <path
+          d="M-4 18V-4h22M82-4h22v22M104 82v22H82M18 104H-4V82"
+          stroke="#005451"
+          stroke-width="5"
+        />
+      </g>
+    </g>
+  </g>
+</svg>

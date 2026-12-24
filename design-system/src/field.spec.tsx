@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { Field, Input } from "./field.tsx"
+import { Field, Input, Textarea } from "./field.tsx"
 
 const width = (invalid = false) => (
   <Field label="Width" hint="In pixels" error="Enter a number" invalid={invalid}>
@@ -28,6 +28,19 @@ describe("Field", () => {
       render(width(true))
       expect(await screen.findByText("Enter a number")).toBeTruthy()
       expect(screen.getByRole("textbox").getAttribute("aria-invalid")).toBe("true")
+    })
+  })
+
+  context("when a tool reads a long text itself", () => {
+    it("names the text area and hands it over", () => {
+      const area: { current: HTMLTextAreaElement | null } = { current: null }
+      render(
+        <Field label="Your text">
+          <Textarea ref={area} defaultValue="Hello" />
+        </Field>,
+      )
+      expect(screen.getByRole("textbox", { name: "Your text" })).toBe(area.current)
+      expect(area.current?.value).toBe("Hello")
     })
   })
 })

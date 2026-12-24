@@ -1,6 +1,7 @@
 import type { Made } from "@trustytoolkit/image/batch/protocol"
 import type { Recipe } from "@trustytoolkit/image/encode"
 import { types, type Kind } from "@trustytoolkit/image/inspect"
+import { high, writeLossy, written } from "@trustytoolkit/image/lossy"
 import type { Pixels, Size } from "@trustytoolkit/image/pixels"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -19,43 +20,24 @@ export type Tools = {
   scale: (size: Size) => Pixels
 }
 
-/**
- * The first is high enough that saving the image once more can't be seen. The others are for one
- * that came with a low quality, as a high one would only make the file large.
- */
-const qualities = [90, 80, 70]
-
 const isLarger = (a: Size, b: Size): boolean => a.width * a.height > b.width * b.height
-
-const written = (bytes: Bytes | undefined): Bytes => {
-  if (bytes === undefined) throw new Error("The picture couldn't be written.")
-  return bytes
-}
-
-const writeLossy = async (
-  pixels: Pixels,
-  { format, most }: { format: "jpeg" | "webp"; most: number },
-  { encode }: Pick<Tools, "encode">,
-  [quality = 90, ...lower]: readonly number[] = qualities,
-): Promise<Bytes> => {
-  const bytes = written(await encode(pixels, { format, quality }))
-  return bytes.length > most && lower.length > 0
-    ? writeLossy(pixels, { format, most }, { encode }, lower)
-    : bytes
-}
 
 const write = async (pixels: Pixels, image: Image, tools: Tools): Promise<Bytes> => {
   const { kind } = image
   const { encode } = tools
   if (kind.format !== "png" && !kind.lossless) {
-    return writeLossy(
+    const { format } = kind
+    const { bytes } = await writeLossy(
       pixels,
-      {
-        format: kind.format,
-        most: isLarger(pixels, image) ? Number.POSITIVE_INFINITY : image.bytes,
-      },
+      [
+        { format, quality: high },
+        { format, quality: 80 },
+        { format, quality: 70 },
+      ],
+      isLarger(pixels, image) ? Number.POSITIVE_INFINITY : image.bytes,
       tools,
     )
+    return bytes
   }
   // A graphic with few colors stays one, or its file would grow while its picture shrinks.
   const few =

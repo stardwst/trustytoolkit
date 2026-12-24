@@ -19,7 +19,11 @@ type Bytes = Uint8Array<ArrayBuffer>
 
 /** How to write a picture. Quality goes from 0 to 100. */
 export type Recipe =
-  | { format: "jpeg"; quality: number }
+  /**
+   * `chroma` is how many pixels share a color, across as well as down. Without it, each has its own
+   * from a quality of 90, and shares it below.
+   */
+  | { format: "jpeg"; quality: number; chroma?: 1 | 2 }
   | { format: "webp"; quality: number | "lossless" }
   /** Without `colors`, a PNG is exact. With it, a palette of that many has to reach `least`. */
   | { format: "png"; colors?: { count: number; quality: number; least: number } }
@@ -111,8 +115,13 @@ export const encode = async (pixels: Pixels, recipe: Recipe): Promise<Bytes | un
   const { data, width, height } = pixels
   switch (recipe.format) {
     case "jpeg": {
-      const { quality } = recipe
-      const result = (await jpeg()).encode(data, width, height, { ...jpegDefaults, quality })
+      const { quality, chroma } = recipe
+      const options = {
+        ...jpegDefaults,
+        quality,
+        ...(chroma !== undefined && { auto_subsample: false, chroma_subsample: chroma }),
+      }
+      const result = (await jpeg()).encode(data, width, height, options)
       if (result === null) throw new Error("The JPG couldn't be written.")
       return result
     }

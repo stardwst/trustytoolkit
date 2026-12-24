@@ -45,6 +45,7 @@ const tools: Record<string, Case[]> = {
         await press("Resize images")(page)
       },
     },
+    { tool: "crop-image", file: drawn("a.png"), start: press("Crop image") },
     { tool: "compress-pdf", file: async () => pdf },
     { tool: "heic-to-png", file: async () => heic },
     { tool: "jpg-to-png", file: drawn("a.jpg") },
@@ -68,6 +69,7 @@ const tools: Record<string, Case[]> = {
 const drawing: Case[] = [
   { tool: "compress-image", file: drawn("a.png") },
   { tool: "resize-image", file: drawn("a.png") },
+  { tool: "crop-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
   { tool: "webp-to-pdf", file: drawn("a.webp") },
