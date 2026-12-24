@@ -714,6 +714,9 @@ importers:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
+      '@trustytoolkit/image':
+        specifier: workspace:*
+        version: link:../../image
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils

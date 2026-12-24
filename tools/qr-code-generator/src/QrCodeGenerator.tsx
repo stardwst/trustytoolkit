@@ -5,6 +5,7 @@ import { Select } from "@trustytoolkit/design-system/select"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
 import { format } from "@trustytoolkit/utils/i18n"
+import { save } from "@trustytoolkit/utils/save"
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
 import { hasEdges, isDense, lacksScheme, printWidth } from "./advice.ts"
@@ -13,7 +14,6 @@ import { toPng } from "./png.ts"
 import { Preview } from "./Preview.tsx"
 import { levels, type Level } from "./qr/capacity.ts"
 import { encode, limitOf, type Code, type Room } from "./qr/encode.ts"
-import { save } from "./save.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }

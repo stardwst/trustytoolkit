@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
