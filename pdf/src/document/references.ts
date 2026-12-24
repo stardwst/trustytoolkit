@@ -1,11 +1,14 @@
 import {
   PDFArray,
   PDFDict,
+  PDFInvalidObject,
   PDFRef,
   PDFStream,
   type PDFContext,
   type PDFObject,
 } from "@cantoo/pdf-lib"
+
+import { refsIn } from "./edit.ts"
 
 /** No PDF has more objects, so a higher number is a flaw. */
 const highestNumber = 8_388_607
@@ -45,6 +48,7 @@ export const repairReferences = (context: PDFContext): void => {
   while (open.length > 0) {
     const object = open.pop()
     if (object instanceof PDFRef) reserve(object)
+    else if (object instanceof PDFInvalidObject) refsIn(object).forEach(reserve)
     else if (object instanceof PDFStream) open.push(object.dict)
     else if (object instanceof PDFDict) {
       object.entries().forEach(([key, value]) => {

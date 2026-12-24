@@ -74,6 +74,18 @@ describe("writing a document", () => {
       expect(stream).toMatch(/\r$/)
       expect(textIn(written)).toContain(`stream\n${stream}\nendstream`)
     })
+
+    it("leaves that object out, as the stream then says it itself", async () => {
+      const doc = await open(await sample("indirect-length.pdf"))
+      const { used, wanted } = await tableOf(await write(doc.context))
+      const unused = [...used].filter((number) => !wanted.has(number))
+      // What the table itself and the groups of objects are.
+      const text = await textOf(await write(doc.context))
+      const own = unused.filter(
+        (number) => !new RegExp(`\\n${number} 0 obj\\n<<[^]*?/Type /(ObjStm|XRef)`).test(text),
+      )
+      expect(own).toEqual([])
+    })
   })
 
   context("when a few pages are taken out of a long document", () => {
@@ -107,6 +119,19 @@ describe("writing a document", () => {
       expect(used).toContain(50)
       expect(used).not.toContain(7)
       expect(misplaced).toEqual([])
+    })
+  })
+
+  context("when such an object leads to a number that nothing has", () => {
+    it("still leads nowhere once pages are taken out and others are added", async () => {
+      const doc = await pdf(2)
+      await doc.flush()
+      // The next one, which the first object to be added would get. The odd object has the one before.
+      const missing = doc.context.largestObjectNumber + 2
+      const odd = new TextEncoder().encode(`<< /Fonts [${missing} 0 R] /Odd ( >>`)
+      doc.getPage(0).node.set(PDFName.of("Odd"), doc.context.register(PDFInvalidObject.of(odd)))
+      const { used } = await tableOf(await taken(await doc.save({ useObjectStreams: false }), [1]))
+      expect(used).not.toContain(missing)
     })
   })
 

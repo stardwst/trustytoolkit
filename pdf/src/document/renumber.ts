@@ -28,8 +28,12 @@ const collect = (object: PDFObject, refs: Set<PDFRef>): void => {
   if (object instanceof PDFRef) refs.add(object)
   else if (object instanceof PDFDict) object.values().forEach((value) => collect(value, refs))
   else if (object instanceof PDFArray) object.asArray().forEach((value) => collect(value, refs))
-  else if (object instanceof PDFStream) collect(object.dict, refs)
-  else if (object instanceof PDFInvalidObject) refsIn(object).forEach((ref) => refs.add(ref))
+  else if (object instanceof PDFStream) {
+    // A stream's length is written in it, so an object that only says that is of no use.
+    object.dict.entries().forEach(([key, value]) => {
+      if (key !== name("Length")) collect(value, refs)
+    })
+  } else if (object instanceof PDFInvalidObject) refsIn(object).forEach((ref) => refs.add(ref))
 }
 
 /**
