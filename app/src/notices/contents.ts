@@ -480,6 +480,14 @@ export const made: Record<string, string> = {
 
 /** Other people's files that are in this repository, by folder. */
 export const vendored: Record<string, Work> = {
+  "tools/password-generator/words": {
+    name: "EFF's large word list",
+    license: "CC-BY-4.0",
+    copyright: ["Joseph Bonneau and the Electronic Frontier Foundation, 2016"],
+    source: "https://www.eff.org/dice",
+    text: "./NOTICE",
+    files: ["*.txt"],
+  },
   "utils/fonts/liberation-sans": {
     name: "Liberation Sans",
     version: "2.1.5",

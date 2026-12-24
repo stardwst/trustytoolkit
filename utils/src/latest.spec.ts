@@ -1,6 +1,5 @@
-import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
-
 import { latest } from "./latest.ts"
+import { context, describe, expect, it, vi } from "./test.ts"
 
 /** Work that ends when the test says so. */
 const setup = () => {
