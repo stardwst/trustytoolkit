@@ -108,7 +108,10 @@ describe("a tool's page", () => {
         await page.addInitScript(watch)
         await openTool(page, `/${slug}`)
         const file = await makers[kind](page)
-        await page.locator('input[type="file"]').setInputFiles([file])
+        // With a single file, it goes on to ask for another where it said that it is checking.
+        await page
+          .locator('input[type="file"]')
+          .setInputFiles(slug === "merge-pdf" ? [file, { ...file, name: "b.pdf" }] : [file])
         await expect(
           page.getByRole("button", { name: `Remove ${file.name}` }).first(),
         ).toBeVisible()
