@@ -13,6 +13,9 @@ export const usePhotos = () => {
   /** The latest call of `clean`. One that a change of the list has ended finds another here. */
   const current = useRef<symbol>(null)
 
+  /** Counts how often the worker was ended. What it was asked before that has no answer. */
+  const ended = useRef(0)
+
   const work = (): Client<Jobs> => {
     client.current ??= connect<Jobs>(start)
     return client.current
@@ -21,9 +24,11 @@ export const usePhotos = () => {
   useEffect(() => () => client.current?.stop(), [])
 
   const look = async (file: File) => {
+    const before = ended.current
     try {
       dispatch({ type: "looked", file, report: await work().run("look", file) })
     } catch (error) {
+      if (ended.current !== before) return
       if (error instanceof Unloaded) dispatch({ type: "stalled" })
       else dispatch({ type: "looked", file, report: { problem: "device" } })
     }
@@ -32,9 +37,16 @@ export const usePhotos = () => {
   const list = (files: File[]) => {
     current.current = null
     const added = files.filter((file) => !state.files.includes(file))
-    const stalled = state.stalled ? unseen(state).filter((file) => files.includes(file)) : []
+    const open = unseen(state).filter((file) => files.includes(file))
+    // The worker does one thing after another, so a photo that takes long would hold up the others
+    // even after it is gone from the list.
+    const isStuck = state.working || unseen(state).length > open.length
+    if (isStuck) {
+      ended.current += 1
+      client.current?.stop()
+    }
     dispatch({ type: "listed", files })
-    ;[...stalled, ...added].forEach(look)
+    ;[...(isStuck || state.stalled ? open : []), ...added].forEach(look)
   }
 
   const retry = () => {
