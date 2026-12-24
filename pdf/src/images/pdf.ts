@@ -16,6 +16,7 @@ import { added, Unloaded, watch, type Parser } from "./parser.ts"
 // The linter looks for a default export in the file itself, but Vite adds it.
 // oxlint-disable-next-line import/default
 import ParserWorker from "./parser.worker.ts?worker"
+import { withoutNotes } from "./png.ts"
 import { resolutions, scaleFor, withResolution } from "./resolution.ts"
 import type { Format, Settings } from "./settings.ts"
 
@@ -195,14 +196,15 @@ const draw = async (
     Math.max(1, Math.round(viewport.width)),
     Math.max(1, Math.round(viewport.height)),
   )
-  // pdf.js asks for one that isn't transparent, but a canvas keeps the first that it has.
-  if (isTransparent) canvas.getContext("2d", { willReadFrequently: true })
+  // On one that can't be transparent, as pdf.js asks for, browsers smooth letters for the dots of a
+  // screen, and black text gets colored edges. A canvas keeps the first kind that it has.
+  canvas.getContext("2d", { willReadFrequently: true })
   try {
     // pdf.js draws on either kind of canvas, but its types only know the one in a document.
     await page.render({
       canvas: canvas as unknown as HTMLCanvasElement,
       viewport,
-      ...(isTransparent && { background: "rgba(0, 0, 0, 0)" }),
+      background: isTransparent ? "rgba(0, 0, 0, 0)" : "#fff",
     }).promise
   } catch (error) {
     throw new Undrawable(page.pageNumber, { cause: error })
@@ -215,7 +217,7 @@ const draw = async (
   const bytes = new Uint8Array(await drawn.arrayBuffer())
   Object.assign(canvas, { width: 0, height: 0 })
   const resolution = reduced ? Math.round(scale * 72) : resolutions[quality]
-  const image = withResolution(bytes, format, resolution)
+  const image = withResolution(format === "png" ? withoutNotes(bytes) : bytes, format, resolution)
   return { image: new Blob([image], { type }), thumbnail, reduced }
 }
 

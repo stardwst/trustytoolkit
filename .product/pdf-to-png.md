@@ -40,13 +40,16 @@ white box. Screenshots are cut off, and free tools online ask people to upload t
 
 - Every page becomes one image, the way a PDF reader shows it: turned the right way, with comments and
   what was filled into a form. Colors follow the file's color profiles. Nothing is lost when the image
-  is saved, as PNG keeps every dot as it was drawn.
+  is saved, as PNG keeps every dot as it was drawn. The edges of letters are shades of their color, the
+  same on every computer.
 - With a transparent background, only what the page draws is there. The small pictures on the page
   show a checkered pattern where an image is see-through.
 - One page is downloaded as a PNG. For several, there is one ZIP with all of them, and a small picture
   of each page that downloads only that page.
 - Images are named after the file and the page, as in `offer-01.png`, so that a folder keeps them in
   order. They print at the size of their page.
+- Besides the picture, an image only says how many dots per inch it has. What a browser adds is taken
+  out, such as a code by Firefox that would be the same in all images until it is closed.
 
 ### Privacy
 

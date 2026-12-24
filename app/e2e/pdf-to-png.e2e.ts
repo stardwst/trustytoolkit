@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises"
 
-import { BlendMode, PDFDocument, rgb } from "@cantoo/pdf-lib"
+import { BlendMode, PDFDocument, rgb, StandardFonts } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { countColored } from "./pictures.ts"
+import { context, describe, expect, it, onceInWebKit, openTool } from "./test.ts"
 
 /**
  * A page of one by one inch in four quarters. Above, solid red and half see-through blue. Below, green
@@ -32,12 +33,22 @@ const download = async (page: Page, link: string): Promise<Download> => {
   return started
 }
 
+/** The names of a PNG's parts. Several in a row with the same name count as one. */
+const partsOf = (png: Buffer): string[] => {
+  const names: string[] = []
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    const name = png.toString("latin1", at + 4, at + 8)
+    if (names.at(-1) !== name) names.push(name)
+  }
+  return names
+}
+
 /** The size of a downloaded image, and the color in the middle of each quarter. */
 const look = async (page: Page, file: Download) => {
   const bytes = await readFile(await file.path())
   expect(bytes.subarray(1, 4).toString()).toBe("PNG")
-  // The dots per inch are noted right behind the header.
-  expect(bytes.subarray(37, 41).toString()).toBe("pHYs")
+  // The dots per inch are noted, and nothing that the browser wrote. Firefox would add a code.
+  expect(partsOf(bytes)).toEqual(["IHDR", "pHYs", "IDAT", "IEND"])
   return page.evaluate(async (data) => {
     const response = await fetch(`data:image/png;base64,${data}`)
     const image = await createImageBitmap(await response.blob())
@@ -88,6 +99,8 @@ describe("PDF to PNG", () => {
   })
 
   context("when a transparent background is picked", () => {
+    it.skip(onceInWebKit, "The images don't depend on the screen.")
+
     it("leaves out what the page doesn't draw", async ({ page, expectAccessible }) => {
       await add(page, 2)
       await page.getByText("Transparent", { exact: true }).click()
@@ -110,6 +123,8 @@ describe("PDF to PNG", () => {
   })
 
   context("when the background changes afterwards", () => {
+    it.skip(onceInWebKit, "What is taken away doesn't depend on the screen.")
+
     it("takes the outdated images away", async ({ page }) => {
       await add(page)
       await button(page, "Convert to PNG").click()
@@ -117,6 +132,28 @@ describe("PDF to PNG", () => {
       await page.getByText("Transparent", { exact: true }).click()
       await expect(page.getByRole("link", { name: "Download" })).toHaveCount(0)
       await expect(button(page, "Convert to PNG")).toBeEnabled()
+    })
+  })
+
+  context("when somebody looks at the images closely", () => {
+    it.skip(onceInWebKit, "The images don't depend on the screen.")
+
+    it("has no color at the edges of black letters", async ({ page }) => {
+      const doc = await PDFDocument.create()
+      const font = await doc.embedFont(StandardFonts.TimesRoman)
+      const sheet = doc.addPage([300, 200])
+      for (let line = 0; line < 12; line += 1) {
+        const text = "The quick brown fox jumps over the lazy dog"
+        sheet.drawText(text, { x: 10, y: 180 - 14 * line, size: 11, font })
+      }
+      const buffer = Buffer.from(await doc.save())
+      const file = { name: "text.pdf", mimeType: "application/pdf", buffer }
+      await page.locator('input[type="file"]').setInputFiles([file])
+      await button(page, "Convert to PNG").click()
+      const saved = await readFile(await (await download(page, "Download")).path())
+      const { colored, dark } = await countColored(page, saved, "image/png")
+      expect(dark).toBeGreaterThan(1000)
+      expect(colored).toBe(0)
     })
   })
 })

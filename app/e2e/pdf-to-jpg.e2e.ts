@@ -12,7 +12,7 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
-import { hideCanvas } from "./pictures.ts"
+import { countColored, hideCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -260,6 +260,9 @@ describe("PDF to JPG", () => {
       expect(file.suggestedFilename()).toBe("scan.jpg")
       expect(sent).toEqual([])
       expect(await look(page, file)).toMatchObject({ width: 1240, height: 1754 })
+      // Black letters have grey edges, and no colored ones as on a screen.
+      const saved = await readFile(await file.path())
+      expect((await countColored(page, saved, "image/jpeg")).colored).toBe(0)
     })
   })
 

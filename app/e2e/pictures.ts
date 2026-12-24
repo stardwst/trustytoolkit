@@ -102,3 +102,28 @@ export const limitCanvas = async (page: Page, pixels: number): Promise<void> => 
     await route.fulfill({ response, body: code + (await response.text()) })
   })
 }
+
+/**
+ * How many pixels of a picture have a color, and how many are dark. Browsers can smooth letters for the
+ * colored dots of a screen, which depends on the computer.
+ */
+export const countColored = (page: Page, picture: Buffer, type: string) =>
+  page.evaluate(
+    async ([data, kind]) => {
+      const response = await fetch(`data:${kind};base64,${data}`)
+      const image = await createImageBitmap(await response.blob())
+      const drawing = new OffscreenCanvas(image.width, image.height).getContext("2d")
+      if (drawing === null) throw new Error("There is no canvas.")
+      drawing.drawImage(image, 0, 0)
+      const { data: colors } = drawing.getImageData(0, 0, image.width, image.height)
+      let [colored, dark] = [0, 0]
+      for (let at = 0; at < colors.length; at += 4) {
+        const [red = 0, green = 0, blue = 0] = colors.subarray(at, at + 3)
+        // A little, as JPG rounds.
+        if (Math.max(red, green, blue) - Math.min(red, green, blue) > 6) colored += 1
+        if (green < 64) dark += 1
+      }
+      return { colored, dark }
+    },
+    [picture.toString("base64"), type] as const,
+  )
