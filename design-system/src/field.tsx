@@ -1,6 +1,6 @@
 import { Field as Ark } from "@ark-ui/react/field"
 import { cn } from "@trustytoolkit/utils/cn"
-import type { ReactNode } from "react"
+import type { ReactNode, RefAttributes } from "react"
 
 export type FieldProps = Ark.RootProps & {
   label: ReactNode
@@ -22,7 +22,9 @@ export const Field = ({ label, hint, error, className, children, ...props }: Fie
 const control =
   "w-full border bg-surface px-3 placeholder:text-muted disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted aria-invalid:border-danger"
 
-export const Input = ({ className, ...props }: Ark.InputProps) => (
+type InputProps = Ark.InputProps & RefAttributes<HTMLInputElement>
+
+export const Input = ({ className, ...props }: InputProps) => (
   <Ark.Input className={cn(control, "min-h-11", className)} {...props} />
 )
 
