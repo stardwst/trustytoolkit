@@ -2,6 +2,7 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { Field, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useEffect, useRef, useState } from "react"
 
@@ -76,7 +77,7 @@ export const WordCounter = ({ locale, messages }: Props) => {
           {/* React doesn't hold the text, as it would write a whole book back with every letter. */}
           <Textarea
             ref={area}
-            dir="auto"
+            dir={directionOf(text)}
             autoComplete="off"
             spellCheck={false}
             placeholder={messages.placeholder}

@@ -160,6 +160,8 @@ For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter
 - Read the text with a `ref` when the page starts, as people can type before React runs.
 - Set `autoComplete="off"` and `spellCheck={false}`. Some browsers keep what is typed for the next
   visit, or send it away to check it.
+- Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
+  seconds on a very long line.
 - Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
   `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
 

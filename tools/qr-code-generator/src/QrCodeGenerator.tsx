@@ -4,6 +4,7 @@ import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
+import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
@@ -107,7 +108,7 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
         >
           <Textarea
             ref={area}
-            dir="auto"
+            dir={directionOf(text)}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}

@@ -8,6 +8,7 @@
     "./browser": "./src/browser.ts",
     "./canvas": "./src/canvas.ts",
     "./cn": "./src/cn.ts",
+    "./direction": "./src/direction.ts",
     "./i18n": "./src/i18n.ts",
     "./save": "./src/save.ts",
     "./size": "./src/size.ts",

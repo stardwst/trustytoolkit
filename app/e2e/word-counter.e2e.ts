@@ -68,6 +68,17 @@ describe("Word Counter", () => {
     })
   })
 
+  context("when the text is in Arabic", () => {
+    it("runs from right to left, and back for English", async ({ page }) => {
+      await openTool(page, "/word-counter")
+      await area(page).fill("هل أنت بخير؟ نعم.")
+      await expect(area(page)).toHaveCSS("direction", "rtl")
+      await expect(figure(page, "Sentences")).toHaveText("2")
+      await area(page).fill("Hello")
+      await expect(area(page)).toHaveCSS("direction", "ltr")
+    })
+  })
+
   context("when a person pastes a book", () => {
     it("counts it and stays quick for the next letter", async ({ page }) => {
       await openTool(page, "/word-counter")
