@@ -1,4 +1,4 @@
-import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib"
+import { PDFDict, PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { pdf, sign } from "./fixtures.ts"
@@ -83,6 +83,30 @@ describe("taking a signature out", () => {
       expect(annotation).toContain("/Subtype /Stamp")
       expect(annotation).toContain("/AP")
       expect(annotation).not.toMatch(/\/V |\/FT|\/Parent/)
+    })
+  })
+
+  context("when an entry of a field is of the wrong type", () => {
+    const wrong = [3, PDFString.of("x"), [3], { A: 3 }, null]
+    const entries = ["AP", "F", "FT", "Kids", "Parent", "Rect", "T", "V"]
+    const shapes = {
+      ...inPlace,
+      "an object of its own": (doc, field) => {
+        const ref = doc.context.register(field)
+        return { fields: [ref], annotations: [ref] }
+      },
+    } satisfies typeof inPlace
+
+    describe.each(Object.entries(shapes))("and the field is %s", (_, place) => {
+      it.each(entries)("doesn't fail over its /%s", async (key) => {
+        const docs = wrong.map((value) =>
+          signedInPlace((built, field) => {
+            field.set(PDFName.of(key), built.context.obj(value as never))
+            return place(built, field)
+          }),
+        )
+        for (const doc of await Promise.all(docs)) expect(() => unsign(doc)).not.toThrow()
+      })
     })
   })
 })

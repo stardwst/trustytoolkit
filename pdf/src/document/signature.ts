@@ -38,17 +38,21 @@ const showsSignature = (annotation: PDFDict): boolean =>
 
 export const isSigned = (doc: PDFDocument): boolean => signaturesOf(doc).size > 0
 
-const isDrawn = (widget: PDFDict): boolean =>
-  widget.lookupMaybe(name("AP"), PDFDict)?.lookup(name("N")) instanceof PDFStream
+// Nothing here expects an entry to be of the right type, as a damaged field must not stop a tool.
+
+const isDrawn = (widget: PDFDict): boolean => {
+  const look = widget.lookup(name("AP"))
+  return look instanceof PDFDict && look.lookup(name("N")) instanceof PDFStream
+}
 
 /** Keeps what a signature looks like, but nothing that says it is one. */
 const toStamp = (widget: PDFDict): void => {
-  const flags = widget.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0
+  const flags = widget.lookup(name("F"))
   for (const key of ["FT", "V", "T", "TU", "Ff", "Parent", "Kids", "Lock", "SV", "MK", "A", "AA"]) {
     widget.delete(name(key))
   }
   widget.set(name("Subtype"), name("Stamp"))
-  widget.set(name("F"), PDFNumber.of(flags | fixed))
+  widget.set(name("F"), PDFNumber.of((flags instanceof PDFNumber ? flags.asNumber() : 0) | fixed))
 }
 
 /**
@@ -68,9 +72,11 @@ export const unsign = (doc: PDFDocument): void => {
 
   const blank = new Set<PDFDict>()
   new Set([...signed, ...shown]).forEach((field) => {
-    const parent = field.lookupMaybe(name("Parent"), PDFDict)
-    const siblings = parent?.lookupMaybe(name("Kids"), PDFArray)
-    if (siblings !== undefined) parent?.set(name("Kids"), without(siblings, signed))
+    const parent = field.lookup(name("Parent"))
+    const siblings = parent instanceof PDFDict ? parent.lookup(name("Kids")) : undefined
+    if (parent instanceof PDFDict && siblings instanceof PDFArray) {
+      parent.set(name("Kids"), without(siblings, signed))
+    }
     if (isDrawn(field)) toStamp(field)
     else blank.add(field)
   })
