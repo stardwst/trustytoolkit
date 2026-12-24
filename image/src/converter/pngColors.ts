@@ -1,5 +1,4 @@
 import {
-  gamma,
   isHdrCurve,
   profileFor,
   screenProfile,
@@ -13,7 +12,10 @@ import type { Loss } from "./protocol.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
 
-type Colors = { profile?: Bytes; losses: Loss[] }
+/** What a number has to become, both from 0 to 1. */
+export type Tone = (value: number) => number
+
+type Colors = { profile?: Bytes; tone?: Tone; losses: Loss[] }
 
 /** Real profiles have a few kilobytes, or for printers a few hundred. */
 const longest = 4_000_000
@@ -52,6 +54,16 @@ const primariesIn = (data: Uint8Array): Primaries | undefined => {
   return [red, green, blue, white].every(isPoint) ? [red, green, blue, white] : undefined
 }
 
+/** Whether these are the colors of ordinary screens, give or take how they were rounded. */
+const areUsual = (points: Primaries): boolean =>
+  points.flat().every((value, at) => Math.abs(value - (srgbPrimaries.flat()[at] ?? 0)) < 0.001)
+
+/** How screens store an amount of light. */
+const stored = (light: number): number =>
+  light <= 0.003_130_8 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055
+
+const linear = 8
+
 const exponentIn = (data: Uint8Array): number | undefined => {
   if (data.length !== 4) return undefined
   const stated = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(0)
@@ -64,6 +76,10 @@ const exponentIn = (data: Uint8Array): number | undefined => {
  * Which colors the numbers in a PNG stand for, as an ICC profile that a JPG can carry. A PNG can say
  * so in four ways. The first that is there and makes sense counts, in the order that the PNG
  * specification gives them.
+ *
+ * A brightness curve of its own comes as a `tone` for the pixels instead. A JPG is made for the curve
+ * of screens: with another one, what it loses shows in the dark parts, and white would mix wrongly
+ * with what is half see-through.
  */
 export const colorsOf = async (
   find: (name: string) => Uint8Array | undefined,
@@ -72,22 +88,26 @@ export const colorsOf = async (
   const [primaries, transfer, matrix] = find("cICP") ?? []
   if (primaries !== undefined && transfer !== undefined && matrix === 0) {
     if (isHdrCurve(transfer)) return { losses: ["hdr"] }
-    const profile = profileFor(primaries, transfer, matrix)
-    if (profile !== "unknown") return { profile, losses: [] }
+    const tone = transfer === linear ? stored : undefined
+    const profile = profileFor(primaries, tone ? 13 : transfer, matrix)
+    if (profile !== "unknown") return { profile, tone, losses: [] }
   }
 
-  const stored = find("iCCP")
-  if (stored) {
+  const packed = find("iCCP")
+  if (packed) {
     // It comes after a name, a zero, and another for how it is compressed.
-    const whole = await inflated(stored.subarray(stored.indexOf(0) + 2)).catch(() => undefined)
+    const whole = await inflated(packed.subarray(packed.indexOf(0) + 2)).catch(() => undefined)
     const profile = whole && profileForPixels(whole, isGray)
-    return { profile, losses: profile ? [] : ["colors"] }
+    if (profile) return { profile, losses: [] }
   }
   if (find("sRGB")) return { losses: [] }
 
-  const points = primariesIn(find("cHRM") ?? new Uint8Array())
   const exponent = exponentIn(find("gAMA") ?? new Uint8Array())
-  if (points === undefined && exponent === undefined) return { losses: [] }
-  const curve = exponent === undefined ? srgb : gamma(exponent)
-  return { profile: screenProfile(points ?? srgbPrimaries, curve), losses: [] }
+  // Browsers leave out a cHRM without it, as only half of the colors are known then.
+  if (exponent === undefined) return { losses: packed ? ["colors"] : [] }
+  const points = primariesIn(find("cHRM") ?? new Uint8Array())
+  // Browsers take a gAMA alone as a change to a screen's curve, for which 2.2 stands.
+  if (points === undefined) return { tone: (value) => value ** (exponent / 2.2), losses: [] }
+  const profile = areUsual(points) ? undefined : screenProfile(points, srgb)
+  return { profile, tone: (value) => stored(value ** exponent), losses: [] }
 }

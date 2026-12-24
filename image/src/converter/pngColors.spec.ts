@@ -3,7 +3,7 @@ import { deflateSync } from "node:zlib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { profileFor } from "../color.ts"
-import { ascii, concat } from "../fixtures.ts"
+import { concat } from "../fixtures.ts"
 import { colorsOf } from "./pngColors.ts"
 
 const long = (...values: number[]): Uint8Array =>
@@ -46,26 +46,21 @@ describe("the colors that a PNG states", () => {
     expect((await from({ cICP: Uint8Array.of(12, 13, 0, 1) })).profile).toEqual(displayP3)
   })
 
-  it("can be a brightness curve, and three colors with their white", async () => {
-    // 1.8, as the first Macs had.
-    const { profile } = await from({ gAMA: long(55_556) })
-    expect(partOf(profile, "rTRC")).toEqual([
-      ...ascii("para"),
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0xcc,
-      0xcc,
-    ])
-    const wide = (await from({ gAMA: long(45_455), cHRM: points })).profile
-    expect(partOf(wide, "gXYZ")).toEqual(partOf(displayP3, "gXYZ"))
+  it("can be a brightness curve, which the pixels take on", async () => {
+    const usual = await from({ gAMA: long(45_455) })
+    expect(usual.profile).toBeUndefined()
+    expect(usual.tone?.(0.5)).toBeCloseTo(0.5, 4)
+    // As light is, without a curve: half of it is stored as 0.73.
+    const plain = await from({ gAMA: long(100_000) })
+    expect(plain.tone?.(0.5)).toBeCloseTo(0.73, 2)
+    expect((await from({ cICP: Uint8Array.of(1, 8, 0, 1) })).tone?.(0.5)).toBeCloseTo(0.735, 3)
+  })
+
+  it("can also be three colors with their white, but not without a curve", async () => {
+    const { profile, tone } = await from({ gAMA: long(100_000), cHRM: points })
+    expect([...(profile ?? [])]).toEqual([...displayP3])
+    expect(tone?.(0.5)).toBeCloseTo(0.735, 3)
+    expect(await from({ cHRM: points })).toEqual({ losses: [] })
   })
 
   context("when they are for shades of gray", () => {
@@ -89,8 +84,17 @@ describe("the colors that a PNG states", () => {
     })
   })
 
+  it("go on to the next that is there if a profile is broken, as in browsers", async () => {
+    const { tone, losses } = await from({
+      iCCP: concat("name\0\0", "nonsense"),
+      gAMA: long(100_000),
+    })
+    expect(tone?.(0.5)).toBeCloseTo(0.73, 2)
+    expect(losses).toEqual([])
+  })
+
   it("leaves out numbers that make no sense", async () => {
-    expect((await from({ gAMA: long(0) })).profile).toBeUndefined()
+    expect(await from({ gAMA: long(0) })).toEqual({ losses: [] })
     expect((await from({ gAMA: long(1), cHRM: new Uint8Array(32) })).profile).toBeUndefined()
   })
 })

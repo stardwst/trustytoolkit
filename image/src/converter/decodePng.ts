@@ -121,15 +121,17 @@ export const decodePng = async (bytes: Bytes): Promise<PngPicture> => {
   const plan = (interlaced ? rounds : [{ left: 0, top: 0, across: 1, down: 1 }]).map((round) =>
     roundOf(header, depth, round),
   )
-  const stored = chunks.filter(({ name }) => name === "IDAT").map(({ data }) => data)
+  const stored = chunks
+    .filter(({ name, data }) => name === "IDAT" && data.length > 0)
+    .map(({ data }) => data)
   const needed = plan.reduce((sum, { rows, length }) => sum + rows * length, 0)
   // Too little data for the size it states. Known before any memory is taken for the pixels.
   if (needed > stored.reduce((sum, { length }) => sum + length, 0) * mostShrunk) {
     throw new Refusal("damaged")
   }
 
-  const paint = createPainter(header, find)
-  const { profile, losses } = await colorsOf(find, type === 0 || type === 4)
+  const { profile, tone, losses } = await colorsOf(find, type === 0 || type === 4)
+  const paint = createPainter(header, find, tone)
   const pixels = new Uint8Array(width * height * 4)
   const size = Math.max(1, depth >> 3)
   const { fill, more, stop } = createReader(inflate(stored))

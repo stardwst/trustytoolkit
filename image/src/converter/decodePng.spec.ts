@@ -72,6 +72,25 @@ describe("reading a PNG", () => {
       // The closest of the 8-bit numbers, which isn't always the upper half.
       expect(await pixelsOf(png(header(1, 1, 16, 0), data(0, 0, 200)))).toEqual([[1, 1, 1, 255]])
     })
+
+    it("gives the ones of a screen where they are stored with another brightness", async () => {
+      // 1.0: as much light as the numbers say. Opacity has nothing to do with it.
+      const curve: Part = ["gAMA", Uint8Array.of(0, 1, 0x86, 0xa0)]
+      const half = png(header(1, 1, 8, 6), curve, data(0, 0, 128, 255, 128))
+      expect(await pixelsOf(half)).toEqual([[0, 186, 255, 128]])
+      const list: Part = ["PLTE", Uint8Array.of(0, 128, 255)]
+      const listed = png(header(1, 1, 8, 3), curve, list, data(0, 0))
+      expect(await pixelsOf(listed)).toEqual([[0, 186, 255, 255]])
+      // With 16 bits, dark shades that 8 bits can't tell apart become different ones.
+      const dark = png(header(2, 1, 16, 0), curve, data(0, 0, 20, 0, 120))
+      const [first, second] = await pixelsOf(dark)
+      expect([first?.[0], second?.[0]]).toEqual([6, 15])
+      const bits = png(header(2, 1, 2, 0), curve, data(0, 0b01100000))
+      expect(await pixelsOf(bits)).toEqual([
+        [155, 155, 155, 255],
+        [212, 212, 212, 255],
+      ])
+    })
   })
 
   context("when its rows are stored as differences", () => {
@@ -128,9 +147,8 @@ describe("reading a PNG", () => {
       const [first, rest] = [content.subarray(0, 4), content.subarray(4)]
       const whole = png(header(1, 1, 8, 2), [name, first], [name, rest])
       // Behind the first of the two: 8 bytes in front of all, 25 for the header, and 16 for itself.
-      const empty = Buffer.concat(
-        Array.from({ length: 200_000 }, () => partOf([name, Buffer.alloc(0)])),
-      )
+      const part = partOf([name, Buffer.alloc(0)])
+      const empty = Buffer.alloc(200_000 * part.length, part)
       const bytes = Buffer.concat([whole.subarray(0, 49), empty, whole.subarray(49)])
       expect(await pixelsOf(new Uint8Array(bytes))).toEqual([[1, 2, 3, 255]])
     })

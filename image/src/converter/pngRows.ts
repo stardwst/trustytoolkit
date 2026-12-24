@@ -1,3 +1,4 @@
+import type { Tone } from "./pngColors.ts"
 import { Refusal } from "./protocol.ts"
 
 export type Header = {
@@ -48,13 +49,23 @@ const paintGray = (value: number, opacity: number, pixels: Uint8Array, to: numbe
   pixels[to + 3] = opacity
 }
 
+/** What each number that so many bits can say becomes, as 8 bits. */
+const tableOf = (bits: 8 | 16, tone: Tone): Uint8Array => {
+  const most = 2 ** bits - 1
+  return Uint8Array.from({ length: most + 1 }, (_, at) => Math.round(tone(at / most) * 255))
+}
+
 /** Turns the numbers of a row into pixels of red, green, blue and opacity. */
 export const createPainter = (
   { bits, type }: Header,
   find: (name: string) => Uint8Array | undefined,
+  tone: Tone = (value) => value,
 ) => {
   const channels = channelsOf[type] ?? 1
-  const colors = find("PLTE") ?? new Uint8Array()
+  const toned = tableOf(8, tone)
+  // From all 16 bits, as a curve can pull the dark ones far apart.
+  const tonedLong = bits === 16 ? tableOf(16, tone) : toned
+  const colors = (find("PLTE") ?? new Uint8Array()).map((value) => toned[value] ?? 0)
   const clear = find("tRNS")
   if (type === palette && (colors.length < 3 || colors.length % 3 !== 0)) {
     throw new Refusal("damaged")
@@ -64,6 +75,10 @@ export const createPainter = (
   const level = (row: Uint8Array, at: number): number => {
     const high = row[at] ?? 0
     return bits === 16 ? ((high * 256 + (row[at + 1] ?? 0)) * 255 + 32_895) >> 16 : high
+  }
+  const shade = (row: Uint8Array, at: number): number => {
+    const high = row[at] ?? 0
+    return (bits === 16 ? tonedLong[high * 256 + (row[at + 1] ?? 0)] : toned[high]) ?? 0
   }
   const most = 2 ** Math.min(bits, 8) - 1
 
@@ -94,18 +109,18 @@ export const createPainter = (
       if (bits < 8) {
         const value = ((row[(index * bits) >> 3] ?? 0) >> (8 - bits - ((index * bits) & 7))) & most
         if (type === palette) paintListed(value, pixels, to)
-        else paintGray((value * 255) / most, value === hole?.[0] ? 0 : 255, pixels, to)
+        else paintGray(toned[(value * 255) / most] ?? 0, value === hole?.[0] ? 0 : 255, pixels, to)
         continue
       }
       const at = index * channels * step
       if (type === palette) paintListed(row[at] ?? 0, pixels, to)
       else if (channels <= 2) {
         const opacity = channels === 2 ? level(row, at + step) : opacityAt(row, at)
-        paintGray(level(row, at), opacity, pixels, to)
+        paintGray(shade(row, at), opacity, pixels, to)
       } else {
-        pixels[to] = level(row, at)
-        pixels[to + 1] = level(row, at + step)
-        pixels[to + 2] = level(row, at + 2 * step)
+        pixels[to] = shade(row, at)
+        pixels[to + 1] = shade(row, at + step)
+        pixels[to + 2] = shade(row, at + 2 * step)
         pixels[to + 3] = channels === 4 ? level(row, at + 3 * step) : opacityAt(row, at)
       }
     }

@@ -39,8 +39,8 @@ now, and most sites that make one want the image uploaded.
   mixed with white. The page says so when an image has any.
 - The image keeps its size in pixels, and is upright if the PNG says how to turn it. A PNG of any kind
   works, also interlaced, with a list of colors, in gray or with 16 bits.
-- Its colors look the same as before. However a PNG states them, as a profile, in numbers or as a
-  brightness curve, the JPG gets a profile that says the same.
+- Its colors look the same as before in a browser, however the PNG states them: as a profile, in numbers
+  or as a brightness curve.
 - The quality is high enough that a difference is hard to see in a photo. There is no setting for it.
 - Notes saved in the PNG, such as a date or the program it was made with, aren't copied. The page says
   so when an image has them. In the ZIP, a JPG is dated when the ZIP is made.
