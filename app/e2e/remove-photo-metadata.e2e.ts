@@ -30,6 +30,10 @@ const screen = await fixture("screen.jpg")
 const plain = await fixture("plain.jpg")
 const heic = await fixture("phone.heic", "image/heic")
 
+/** One byte among its pixels is wrong, so that a browser shows only a part of it. */
+const damaged = await fixture("restarts.jpg")
+damaged.buffer[damaged.buffer.length - 300] = 0xff
+
 /** Is in the phone's name, serial number and notes. */
 const secret = "Zq7Hidden"
 
@@ -60,6 +64,22 @@ const pixels = async (page: Page, file: Upload): Promise<number[]> => {
   const { width, height, at } = await look(page, file)
   const across = Array.from({ length: 24 }, (_, index) => index / 23)
   return [width, height, ...across.flatMap((y) => across.flatMap((x) => at(x, y)))]
+}
+
+/**
+ * Cleans the photos and compares how each looks before and after. No more than ten at a time, as
+ * Chromium drops what a page downloads beyond that within a second.
+ */
+const expectSame = async (page: Page, photos: readonly Upload[]) => {
+  await add(page, ...photos)
+  await cleanAll(page)
+  for (const photo of photos) {
+    /* oxlint-disable no-await-in-loop */
+    const result = await download(page, `Download ${photo.name.replace(".", "-clean.")}`)
+    expect(result.buffer.includes(secret)).toBe(false)
+    expect(await pixels(page, result), photo.name).toEqual(await pixels(page, photo))
+    /* oxlint-enable no-await-in-loop */
+  }
 }
 
 describe("Remove Photo Metadata", () => {
@@ -112,28 +132,22 @@ describe("Remove Photo Metadata", () => {
 
   context("when a photo has to be turned", () => {
     it("looks the same in this browser as before, whichever way it was held", async ({ page }) => {
-      const flat = { width: 48, height: 32 }
-      const photos = [
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map(held),
-        undecided(),
-        turnedPng(await draw(page, "side.png", flat)),
-        turnedWebp(await draw(page, "side.webp", flat)),
-      ]
-      await add(page, ...photos)
-      await cleanAll(page)
-      for (const photo of photos) {
-        /* oxlint-disable no-await-in-loop */
-        const name = photo.name.replace(".", "-clean.")
-        const result = await download(page, `Download ${name}`)
-        expect(result.buffer.includes(secret)).toBe(false)
-        expect(await pixels(page, result), photo.name).toEqual(await pixels(page, photo))
-        /* oxlint-enable no-await-in-loop */
-      }
+      const photos = [1, 2, 3, 4, 5, 6, 7, 8].map(held)
+      await expectSame(page, photos)
       // They really were turned, each in its own way.
       const ways = new Set<string>()
       // oxlint-disable-next-line no-await-in-loop
-      for (const photo of photos.slice(0, 8)) ways.add(String(await pixels(page, photo)))
+      for (const photo of photos) ways.add(String(await pixels(page, photo)))
       expect(ways.size).toBe(8)
+    })
+
+    it("looks the same as a PNG, a WebP, or with two notes that disagree", async ({ page }) => {
+      const flat = { width: 48, height: 32 }
+      await expectSame(page, [
+        undecided(),
+        turnedPng(await draw(page, "side.png", flat)),
+        turnedWebp(await draw(page, "side.webp", flat)),
+      ])
     })
   })
 
@@ -203,10 +217,12 @@ describe("Remove Photo Metadata", () => {
         phone,
         { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not a photo") },
         { ...plain, name: "cut.jpg", buffer: plain.buffer.subarray(0, 900) },
+        { ...damaged, name: "damaged.jpg" },
         { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
       )
       await expect(page.getByText("fake.png isn't a JPG, PNG, WebP or HEIC photo.")).toBeVisible()
       await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
+      await expect(page.getByText("damaged.jpg is damaged")).toBeVisible()
       await expect(page.getByText("scan.pdf isn't a JPG, PNG, WebP or HEIC photo.")).toBeVisible()
       await expectAccessible()
       await cleanAll(page)
