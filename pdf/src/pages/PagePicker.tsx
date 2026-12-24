@@ -4,6 +4,7 @@ import { Actions, Status } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
 import { useId, type ReactNode } from "react"
 
+import { LoadAgain } from "./LoadAgain.tsx"
 import type { PageMessages } from "./messages.ts"
 import { PageGrid, type Tone } from "./PageGrid.tsx"
 import { everyPage } from "./ranges.ts"
@@ -26,7 +27,7 @@ type Props = {
 export const PagePicker = ({ pictures, ranges, messages, children, ...grid }: Props) => {
   const keys = useId()
   const { count, pages, problem } = ranges
-  const { previews, isUnloaded, onUnloaded, retry } = pictures
+  const { previews, problem: failure, onUnloaded, retry } = pictures
 
   return (
     <div className="flex flex-col gap-3">
@@ -59,14 +60,15 @@ export const PagePicker = ({ pictures, ranges, messages, children, ...grid }: Pr
         </output>
       </div>
       {children}
-      <Status>{isUnloaded ? messages.unloaded : ""}</Status>
-      {isUnloaded && (
+      <Status>{failure ? messages[failure] : ""}</Status>
+      {failure === "unloaded" && (
         <Actions>
           <Button variant="outline" onClick={retry}>
             {messages.retry}
           </Button>
         </Actions>
       )}
+      <LoadAgain messages={messages} />
       {previews && (
         <PageGrid
           previews={previews}

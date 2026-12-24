@@ -1,9 +1,13 @@
-import { createAssets } from "@trustytoolkit/pdf/reader/assets"
+import type { Borrowed } from "@trustytoolkit/pdf/reader/lending"
 import { Unknown } from "@trustytoolkit/pdf/reader/library"
 import colorEngine from "pdfjs-dist/wasm/qcms_bg.wasm?url&inline"
 
-/** Where pdf.js is told to ask for what it needs. Nothing is there: `serve` answers instead. */
-export const folder = "/pdfjs/"
+/**
+ * Where pdf.js is told to ask for what it needs. Nothing is there: `serve` answers instead. It has no
+ * slash at the start, as pdf.js imports a script from here if a decoder doesn't start. Nobody answers
+ * that, and this way the browser refuses it without asking the server, which would see the name.
+ */
+export const folder = "pdfjs/"
 
 const nameIn = (url: unknown): string | undefined =>
   typeof url === "string" && url.startsWith(folder) ? url.slice(folder.length) : undefined
@@ -12,14 +16,10 @@ type Scope = Pick<typeof globalThis, "fetch" | "XMLHttpRequest">
 
 /**
  * Answers what pdf.js loads in the scope of its worker, which it does by name. pdf.js leaves out what
- * it can't draw without a word, so `lose` hears of everything that didn't come, and `failed` of a
- * download that broke off, which goes for later PDFs too.
+ * it can't draw without a word, so `lose` hears of everything that didn't come.
  */
-export const serve = (scope: Scope, { lose, failed }: { lose: () => void; failed: () => void }) => {
-  const library = createAssets(failed)
+export const serve = (scope: Scope, library: Pick<Borrowed, "read">, lose: () => void): void => {
   const load = scope.fetch.bind(scope)
-  // Everything it needs is the same for every PDF, and pdf.js is there by now.
-  library.start()
 
   scope.fetch = async (input, init) => {
     const name = nameIn(input)

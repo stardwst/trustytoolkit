@@ -4,7 +4,9 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Browser, Page } from "@playwright/test"
 
 import { button, type Upload } from "./images.ts"
-import { colorful, needy, plain } from "./needy-pdfs.ts"
+import { colorful, everything, mixed, needy, plain, torn, twice } from "./needy-pdfs.ts"
+import { refuseWebAssembly, takeAway } from "./pictures.ts"
+import { createSlowSite, type Seen } from "./slow-site.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 /**
@@ -22,37 +24,87 @@ type Tool = {
   start?: (page: Page) => Promise<void>
   /** Where the drawn page is: a canvas, a picture, or a link to one. */
   drawn: string
+  /** What the page says while something for a PDF isn't there. */
+  missing: string
+  unsupported: string
+  /** The script that reads files, and what the page says if it doesn't come. */
+  reader: string
   unloaded: string
+  /** Does what it takes to get the finished file, for a tool that doesn't need the pictures. */
+  save?: (page: Page) => Promise<void>
   samples: Upload[]
 }
 
 const named = (name: string): Upload => needy.find((file) => file.name === `${name}.pdf`)!
 
+/** One font, one character map and one decoder: pdf.js asks for each kind in another way. */
 const few = needy.filter(({ name }) => /^(?:arial|japanese|jpeg-2000)\.pdf$/.test(name))
 const picker = {
   drawn: "li img",
-  unloaded: "Some pages couldn't be shown. Check your connection and try again.",
+  missing:
+    "Some pages can't be shown yet, as their fonts couldn't be loaded. Check your connection.",
+  unsupported: "Some pages can't be shown, as this browser lacks something they need.",
+  reader: "**/_astro/pdf.worker*",
+  unloaded: "The pages couldn't be shown. Check your connection and try again.",
 }
+const choosePage = (page: Page) =>
+  page.getByRole("checkbox", { name: "Page 1", exact: true }).click()
 
 const tools: Tool[] = [
   {
     path: "/pdf-to-jpg",
     start: (page) => button(page, "Convert to JPG").click(),
     drawn: "a[download]",
-    unloaded: "The PDF couldn't be converted. Check your connection and try again.",
+    missing:
+      "This PDF can't be converted yet, as its fonts couldn't be loaded. Check your connection.",
+    unsupported: "This PDF can't be converted, as this browser lacks something it needs.",
+    reader: "**/_astro/worker-*",
+    unloaded: "The tool couldn't be loaded. Check your connection and try again.",
     samples: [...needy, ...colorful],
   },
   {
     path: "/sign-pdf",
     drawn: "canvas[role=img]",
-    unloaded: "This page couldn't be shown. Check your connection and try again.",
+    missing:
+      "This page can't be shown yet, as its fonts couldn't be loaded. Check your connection.",
+    unsupported: "This page can't be shown, as this browser lacks something it needs.",
+    reader: "**/_astro/pdf.worker*",
+    unloaded: "The tool couldn't be loaded. Check your connection and try again.",
     samples: [...needy, ...colorful],
   },
-  { path: "/split-pdf", ...picker, samples: [...needy, ...colorful] },
+  {
+    path: "/split-pdf",
+    ...picker,
+    save: async (page) => {
+      await choosePage(page)
+      await button(page, "Split PDF").click()
+    },
+    samples: [...needy, ...colorful],
+  },
   // These two share the page picker with Split PDF.
-  { path: "/rotate-pdf", ...picker, samples: few },
-  { path: "/delete-pdf-pages", ...picker, samples: few },
+  {
+    path: "/rotate-pdf",
+    ...picker,
+    save: async (page) => {
+      await button(page, "Turn right").click()
+      await button(page, "Save rotated PDF").click()
+    },
+    samples: few,
+  },
+  {
+    path: "/delete-pdf-pages",
+    ...picker,
+    save: async (page) => {
+      await choosePage(page)
+      await button(page, "Delete pages").click()
+    },
+    samples: few,
+  },
 ]
+
+/** What the page says, to everybody, once it has stopped trying. */
+const stopped = "Fonts that some PDFs need couldn't be loaded. Check your connection and try again."
+const loading = "Loading fonts…"
 
 /** Files that no tool takes, and what the page says about them. */
 const refused = async (): Promise<{ file: Upload; said: string }[]> => {
@@ -108,13 +160,25 @@ const expectDrawn = (page: Page, { drawn }: Tool, name: string) =>
 /** pdf.js's two scripts. The browser is told to load both before it reads the PDF, in no fixed order. */
 const isPdfjs = (path: string) => /\/pdf\.(?:worker|renderer)\.min/.test(path)
 
+/** Unpacks the file. The browser is told to load it together with the file, in no fixed order either. */
+const isUnpacker = (path: string) => path.includes("/unpacker.worker")
+
 /** All that the server is asked for because of a file, in order, on a page that has seen none yet. */
 const requestsFor = async (
   browser: Browser,
   tool: Tool,
   use: (page: Page) => Promise<void>,
+  /** How often the download fails first. */
+  failures = 0,
 ): Promise<string[]> => {
   const visit = await browser.newContext()
+  let left = failures
+  if (failures > 0) {
+    await visit.route(data, async (route) => {
+      left -= 1
+      await (left < 0 ? route.continue() : route.abort())
+    })
+  }
   const page = await visit.newPage()
   await openTool(page, tool.path)
   await page.waitForLoadState("networkidle")
@@ -131,7 +195,12 @@ const requestsFor = async (
   await page.waitForLoadState("networkidle")
   await visit.close()
   const scripts = asked.filter(isPdfjs).toSorted()
-  return asked.map((path) => (isPdfjs(path) ? (scripts.shift() ?? path) : path))
+  return [
+    ...asked
+      .filter((path) => !isUnpacker(path))
+      .map((path) => (isPdfjs(path) ? (scripts.shift() ?? path) : path)),
+    ...asked.filter(isUnpacker),
+  ]
 }
 
 const requestsForPdf = (browser: Browser, tool: Tool, file: Upload) =>
@@ -146,90 +215,281 @@ it.use({ trace: { mode: "retain-on-failure", snapshots: false } })
 describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
     context(`on ${tool.path}`, () => {
-      it("is the same whatever the PDF holds", async ({ browser }) => {
-        // Up to 14 PDFs, each on a new page.
-        it.setTimeout(240_000)
-        const expected = await requestsForPdf(browser, tool, plain)
-        expect(expected.filter((path) => path.includes("/pdf-data"))).toHaveLength(1)
-        for (const file of tool.samples) {
-          // One after another, or the browser would run out of breath.
-          // oxlint-disable-next-line no-await-in-loop
-          expect(await requestsForPdf(browser, tool, file), file.name).toEqual(expected)
-        }
-      })
+      context("on any screen", () => {
+        // Not a gap: desktop Chromium, Firefox and Safari run all of these. The two phone projects have
+        // the same engines and code, and only another screen.
+        it.skip(({ isMobile }) => isMobile, "What is asked for doesn't depend on the screen.")
 
-      it("is the same for a file that the tool can't use", async ({ browser }) => {
-        it.slow()
-        const expected = await requestsForPdf(browser, tool, plain)
-        for (const { file, said } of await refused()) {
-          // oxlint-disable-next-line no-await-in-loop
-          const asked = await requestsFor(browser, tool, async (page) => {
-            await page.locator('input[type="file"]').setInputFiles(file)
-            await expect(page.getByText(said)).toBeVisible()
-          })
-          expect(asked, file.name).toEqual(expected)
-        }
-      })
-
-      it("is nothing for a file that doesn't even call itself a PDF", async ({ page }) => {
-        await openTool(page, tool.path)
-        await page.waitForLoadState("networkidle")
-        const asked: string[] = []
-        page.context().on("request", (request) => asked.push(request.url()))
-        await page
-          .locator('input[type="file"]')
-          .setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("Text") })
-        await expect(page.getByText("a.txt")).toBeVisible()
-        await page.waitForLoadState("networkidle")
-        expect(asked).toEqual([])
-      })
-
-      it("doesn't hold up a PDF that needs none of it", async ({ page, context: visit }) => {
-        let release = () => {}
-        const held = new Promise<void>((resolve) => (release = resolve))
-        let asked = 0
-        await visit.route(data, async (route) => {
-          asked += 1
-          await held
-          await route.continue()
+        it("is the same for the first PDF, whatever it holds", async ({ browser }) => {
+          it.slow()
+          const [expected, asked] = await Promise.all(
+            [plain, await everything()].map((file) => requestsForPdf(browser, tool, file)),
+          )
+          expect(expected?.filter((path) => path.includes("/pdf-data"))).toHaveLength(1)
+          expect(asked).toEqual(expected)
         })
-        await openTool(page, tool.path)
-        await add(page, tool, plain)
-        await expectDrawn(page, tool, "plain")
-        expect(asked).toBe(1)
-        release()
+
+        it("is the same for each PDF after it, and draws them all", async ({
+          page,
+          context: visit,
+        }) => {
+          it.slow()
+          const asked: string[] = []
+          visit.on("request", (request) => {
+            const { protocol, pathname } = new URL(request.url())
+            if (protocol !== "blob:" && protocol !== "data:") asked.push(pathname)
+          })
+          const requestsHere = async (file: Upload) => {
+            asked.length = 0
+            await add(page, tool, file)
+            await expectDrawn(page, tool, file.name)
+            return asked.toSorted()
+          }
+          // PDF to JPG starts afresh after ten PDFs, whatever they hold.
+          for (const samples of [tool.samples.slice(0, 7), tool.samples.slice(7)].filter(
+            ([first]) => first,
+          )) {
+            // Each has to be gone before the next one comes.
+            /* oxlint-disable no-await-in-loop */
+            await openTool(page, tool.path)
+            await requestsHere(plain)
+            const expected = await requestsHere({ ...plain, name: "again.pdf" })
+            expect(expected.filter((path) => path.includes("/pdf-data"))).toEqual([])
+            for (const file of samples)
+              expect(await requestsHere(file), file.name).toEqual(expected)
+            /* oxlint-enable no-await-in-loop */
+          }
+        })
+
+        it("is the same for a file that the tool can't use", async ({ browser }) => {
+          it.slow()
+          const files = await refused()
+          const [expected, ...rest] = await Promise.all([
+            requestsForPdf(browser, tool, plain),
+            ...files.map(({ file, said }) =>
+              requestsFor(browser, tool, async (page) => {
+                await page.locator('input[type="file"]').setInputFiles(file)
+                await expect(page.getByText(said)).toBeVisible(patient)
+              }),
+            ),
+          ])
+          rest.forEach((asked, index) => expect(asked, files[index]?.file.name).toEqual(expected))
+        })
+
+        it("is the same after a failed download, and comes by itself", async ({ browser }) => {
+          it.slow()
+          const after = (file: Upload) =>
+            requestsFor(
+              browser,
+              tool,
+              async (page) => {
+                const again = page
+                  .context()
+                  .waitForEvent("requestfinished", (request) => request.url().includes("/pdf-data"))
+                await add(page, tool, file)
+                if (file === plain) await expectDrawn(page, tool, file.name)
+                else await expect(page.getByText(tool.missing), file.name).toBeVisible(patient)
+                await again
+                await expectDrawn(page, tool, file.name)
+                await expect(page.getByText(tool.missing)).toHaveCount(0)
+              },
+              1,
+            )
+          const [expected, asked] = await Promise.all([plain, await everything()].map(after))
+          expect(expected?.filter((path) => path.includes("/pdf-data"))).toHaveLength(2)
+          // For a decoder, pdf.js would load a script instead.
+          expect(asked).toEqual(expected)
+        })
+
+        it("is nothing for a file that doesn't even call itself a PDF", async ({ page }) => {
+          await openTool(page, tool.path)
+          await page.waitForLoadState("networkidle")
+          const asked: string[] = []
+          page.context().on("request", (request) => asked.push(request.url()))
+          await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("Text") })
+          await expect(page.getByText("a.txt")).toBeVisible()
+          await page.waitForLoadState("networkidle")
+          expect(asked).toEqual([])
+        })
+
+        it("doesn't hold up a PDF that needs none of it", async ({ page, context: visit }) => {
+          let release = () => {}
+          const held = new Promise<void>((resolve) => (release = resolve))
+          let asked = 0
+          await visit.route(data, async (route) => {
+            asked += 1
+            await held
+            await route.continue()
+          })
+          await openTool(page, tool.path)
+          await add(page, tool, plain)
+          await expectDrawn(page, tool, "plain")
+          expect(asked).toBe(1)
+          // Another PDF takes its place, and later one more, and the download goes on.
+          await add(page, tool, named("arial"))
+          await add(page, tool, named("japanese"))
+          release()
+          await expectDrawn(page, tool, "japanese")
+          expect(asked).toBe(1)
+        })
+
+        it("is asked for again with the next PDF, needed or not", async ({
+          page,
+          context: visit,
+        }) => {
+          let asked = 0
+          let isOffline = true
+          await visit.route(data, async (route) => {
+            asked += 1
+            await (isOffline ? route.abort() : route.continue())
+          })
+          await openTool(page, tool.path)
+          await add(page, tool, plain)
+          await expectDrawn(page, tool, "plain")
+          const before = asked
+          await add(page, tool, { ...plain, name: "again.pdf" })
+          await expectDrawn(page, tool, "again")
+          expect(asked).toBeGreaterThan(before)
+
+          isOffline = false
+          await add(page, tool, named("japanese"))
+          await expectDrawn(page, tool, "japanese")
+          const complete = asked
+          await add(page, tool, named("arial"))
+          await expectDrawn(page, tool, "arial")
+          expect(asked).toBe(complete)
+        })
+
+        it("is said to load only if the PDF waits for it, and only as long", async ({
+          page,
+          context: visit,
+        }) => {
+          let settle = (_isThere: boolean) => {}
+          const settled = new Promise<boolean>((resolve) => (settle = resolve))
+          await visit.route(data, async (route) => {
+            await ((await settled) ? route.continue() : route.abort())
+          })
+          await openTool(page, tool.path)
+          await add(page, tool, named("japanese"))
+          await expect(page.getByText(loading)).toBeVisible(patient)
+          // What the PDF before it waited for is not its business.
+          await add(page, tool, plain)
+          await expect(page.getByText(loading)).toHaveCount(0)
+          settle(false)
+          await expectDrawn(page, tool, "plain")
+          // Longer than the page waits before it says something.
+          await page.waitForTimeout(1_000)
+          await expect(page.getByText(loading)).toHaveCount(0)
+          await expect(page.getByText(tool.missing)).toHaveCount(0)
+        })
+
+        it("can be asked for by everybody once the page has stopped trying", async ({
+          page,
+          context: visit,
+        }) => {
+          let asked = 0
+          let isGone = true
+          await visit.route(data, async (route) => {
+            asked += 1
+            await (isGone ? route.fulfill({ status: 404 }) : route.continue())
+          })
+          await openTool(page, tool.path)
+          await add(page, tool, plain)
+          await expect(page.getByText(stopped)).toBeVisible(patient)
+          await expectDrawn(page, tool, "plain")
+          // The first pause would be two seconds.
+          await page.waitForTimeout(3_500)
+          expect(asked).toBe(1)
+          isGone = false
+          await button(page, "Try again").click()
+          await expect(page.getByText(stopped)).toHaveCount(0)
+          await expect(button(page, "Try again")).toHaveCount(0)
+          await add(page, tool, named("japanese"))
+          await expectDrawn(page, tool, "japanese")
+          expect(asked).toBe(2)
+        })
+
+        it("comes after pdf.js, which people can load again if it didn't come", async ({
+          page,
+          context: visit,
+        }) => {
+          let asked = 0
+          visit.on("request", (request) => (asked += Number(request.url().includes("/pdf-data"))))
+          await visit.route(tool.reader, (route) => route.abort())
+          await openTool(page, tool.path)
+          await page.locator('input[type="file"]').setInputFiles(named("arial"))
+          await expect(page.getByText(tool.unloaded)).toBeVisible(patient)
+          expect(asked).toBe(0)
+          await visit.unroute(tool.reader)
+          await button(page, "Try again").click()
+          await expect(page.getByText(tool.unloaded)).toHaveCount(0, patient)
+          await tool.start?.(page)
+          await expectDrawn(page, tool, "arial")
+          expect(asked).toBe(1)
+        })
+
+        it("isn't asked for by a browser that can't unpack it, which says so", async ({ page }) => {
+          const asked: string[] = []
+          page.context().on("request", (request) => asked.push(request.url()))
+          await takeAway(page, "DecompressionStream")
+          await openTool(page, tool.path)
+          await add(page, tool, plain)
+          await expectDrawn(page, tool, "plain")
+          await add(page, tool, named("japanese"))
+          await expect(page.getByText(tool.unsupported)).toBeVisible(patient)
+          await expect(page.getByText("Check your connection")).toHaveCount(0)
+          expect(asked.filter((url) => url.includes("/pdf-data"))).toEqual([])
+        })
+
+        it("isn't blamed on the connection if the browser refuses WebAssembly", async ({
+          page,
+        }) => {
+          const asked: string[] = []
+          page.context().on("request", (request) => asked.push(request.url()))
+          await refuseWebAssembly(page)
+          await openTool(page, tool.path)
+          await add(page, tool, named("jpeg-2000"))
+          await expect(page.getByText(tool.unsupported)).toBeVisible(patient)
+          // pdf.js has scripts that do the same, and their names would tell what the PDF holds.
+          expect(asked.filter((url) => url.includes("fallback"))).toEqual([])
+        })
       })
 
-      it("is missed by each PDF that needs it, says so, and comes with the next try", async ({
+      it("is missed by each PDF that needs it, says so, and comes by itself", async ({
         page,
         context: visit,
         expectAccessible,
+        isMobile,
       }) => {
         it.slow()
         await visit.route(data, (route) => route.abort())
         await openTool(page, tool.path)
-        for (const file of tool.samples.filter((each) => needy.includes(each))) {
+        for (const file of (isMobile ? few : tool.samples).filter((each) => needy.includes(each))) {
           // One that needs nothing comes first each time, and takes the message away.
           // oxlint-disable-next-line no-await-in-loop
           await add(page, tool, plain)
           // oxlint-disable-next-line no-await-in-loop
           await expectDrawn(page, tool, `plain, before ${file.name}`)
           // oxlint-disable-next-line no-await-in-loop
-          await expect(page.getByText(tool.unloaded)).toHaveCount(0)
+          await expect(page.getByText(tool.missing)).toHaveCount(0)
           // oxlint-disable-next-line no-await-in-loop
           await add(page, tool, file)
           // oxlint-disable-next-line no-await-in-loop
-          await expect(page.getByText(tool.unloaded), file.name).toBeVisible(patient)
+          await expect(page.getByText(tool.missing), file.name).toBeVisible(patient)
           // Nothing wrong or empty stands behind the message, where nobody could read it.
           // oxlint-disable-next-line no-await-in-loop
           await expect(page.locator(tool.drawn), file.name).toBeHidden()
         }
         await expectAccessible()
 
+        // It would tell the server which PDFs need something.
+        await expect(button(page, "Try again")).toHaveCount(0)
+
         await visit.unroute(data)
-        await (tool.start ? tool.start(page) : button(page, "Try again").click())
         await expectDrawn(page, tool, "the last")
-        await expect(page.getByText(tool.unloaded)).toHaveCount(0)
+        await expect(page.getByText(tool.missing)).toHaveCount(0)
       })
 
       it("is missed when the connection breaks off half way", async ({ page, context: visit }) => {
@@ -240,37 +500,137 @@ describe("What a tool loads for a PDF", () => {
         })
         await openTool(page, tool.path)
         await add(page, tool, named("japanese"))
-        await expect(page.getByText(tool.unloaded)).toBeVisible(patient)
+        await expect(page.getByText(tool.missing)).toBeVisible(patient)
       })
 
-      it("is asked for again with the next PDF, needed or not", async ({
-        page,
-        context: visit,
-      }) => {
-        let asked = 0
-        let isOffline = true
-        await visit.route(data, async (route) => {
-          asked += 1
-          await (isOffline ? route.abort() : route.continue())
+      const { save } = tool
+      if (save) {
+        it("isn't needed to save the file", async ({ page, context: visit }) => {
+          await visit.route(data, (route) => route.abort())
+          await openTool(page, tool.path)
+          await add(page, tool, await twice(named("japanese")))
+          await expect(page.getByText(tool.missing)).toBeVisible(patient)
+          await save(page)
+          await expect(page.getByRole("link", { name: "Download" })).toBeVisible()
+          await expect(page.getByText(tool.missing)).toBeVisible()
         })
-        await openTool(page, tool.path)
-        await add(page, tool, plain)
-        await expectDrawn(page, tool, "plain")
-        const before = asked
-        await add(page, tool, { ...plain, name: "again.pdf" })
-        await expectDrawn(page, tool, "again")
-        expect(asked).toBeGreaterThan(before)
-
-        isOffline = false
-        await add(page, tool, named("japanese"))
-        await expectDrawn(page, tool, "japanese")
-        const complete = asked
-        await add(page, tool, named("arial"))
-        await expectDrawn(page, tool, "arial")
-        expect(asked).toBe(complete)
-      })
+      }
     })
   }
+
+  it("comes whole, and once, even if a page can't be drawn meanwhile", async ({
+    browser,
+    baseURL,
+    isMobile,
+  }) => {
+    it.skip(isMobile, "It doesn't depend on the screen.")
+    it.slow()
+    const tool = tools.find(({ path }) => path === "/pdf-to-jpg")!
+    const isData = (path: string) => path.includes("/pdf-data")
+    const seenFor = async (use: (page: Page) => Promise<void>): Promise<Seen[]> => {
+      const site = await createSlowSite(baseURL!, isData, 500_000)
+      const visit = await browser.newContext({ baseURL: site.url })
+      const page = await visit.newPage()
+      await openTool(page, tool.path)
+      await use(page)
+      const download = () => site.seen.find(({ path }) => isData(path))
+      // It has to go on for long enough for this test to say something.
+      expect(download()?.isComplete).toBe(false)
+      const second = { ...plain, name: "second.pdf" }
+      await add(page, tool, second)
+      await expectDrawn(page, tool, "second")
+      await expect.poll(() => download()?.isComplete, patient).toBe(true)
+      await page.waitForLoadState("networkidle")
+      await visit.close()
+      site.close()
+      return site.seen.toSorted((a, b) => (a.path < b.path ? -1 : 1))
+    }
+    const [expected, seen] = await Promise.all([
+      seenFor(async (page) => {
+        await add(page, tool, plain)
+        await expectDrawn(page, tool, "plain")
+      }),
+      seenFor(async (page) => {
+        await add(page, tool, await torn())
+        await expect(page.getByText("Page 2 can't be drawn")).toBeVisible(patient)
+      }),
+    ])
+    expect(expected?.filter(({ path }) => isData(path))).toHaveLength(1)
+    expect(seen).toEqual(expected)
+  })
+
+  for (const tool of tools.filter(({ path }) => /sign|split/.test(path))) {
+    it(`is missed only by the page that needs it (${tool.path})`, async ({
+      page,
+      context: visit,
+      isMobile,
+    }) => {
+      it.skip(isMobile, "It doesn't depend on the screen.")
+      await visit.route(data, (route) => route.abort())
+      await openTool(page, tool.path)
+      await add(page, tool, await mixed(named("times")))
+      await expect(page.getByText(tool.missing)).toBeVisible(patient)
+      if (tool.path === "/sign-pdf") {
+        await button(page, "Next page").click()
+        await expect(page.getByText(tool.missing)).toHaveCount(0)
+      }
+      await expectDrawn(page, tool, "page 2")
+      await expect(page.locator(tool.drawn)).toHaveCount(1)
+    })
+  }
+
+  it("is given up when nothing of it comes for long, and asked for again", async ({
+    page,
+    context: visit,
+    isMobile,
+  }) => {
+    it.skip(isMobile, "It doesn't depend on the screen.")
+    it.slow()
+    let asked = 0
+    await visit.route(data, async (route) => {
+      asked += 1
+      if (asked > 1) await route.continue()
+    })
+    const tool = tools.find(({ path }) => path === "/split-pdf")!
+    await openTool(page, tool.path)
+    await add(page, tool, named("japanese"))
+    await expect(page.getByText(loading)).toBeVisible(patient)
+    await expect(page.getByText(tool.missing)).toBeVisible(patient)
+    await expect(page.getByText(loading)).toHaveCount(0)
+    await expectDrawn(page, tool, "japanese")
+    expect(asked).toBe(2)
+  })
+
+  it("isn't asked for by a page that nobody sees, until somebody does", async ({
+    page,
+    context: visit,
+    isMobile,
+  }) => {
+    it.skip(isMobile, "It doesn't depend on the screen.")
+    let asked = 0
+    await visit.route(data, async (route) => {
+      asked += 1
+      await route.abort()
+    })
+    await openTool(page, "/split-pdf")
+    const turn = (isHidden: boolean) =>
+      page.evaluate((is) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => is })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, isHidden)
+    await turn(true)
+    await add(
+      page,
+      tools.find(({ path }) => path === "/split-pdf")!,
+      plain,
+    )
+    await expect.poll(() => asked, patient).toBe(1)
+    // The next try would come after two seconds.
+    await page.waitForTimeout(3_000)
+    expect(asked).toBe(1)
+    await turn(false)
+    await expect.poll(() => asked).toBe(2)
+  })
 
   it("can't be asked for piece by piece", () => {
     const files = readdirSync(new URL("../dist/_astro", import.meta.url))

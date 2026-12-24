@@ -12,18 +12,39 @@ loads it. `app/e2e/pdf-data.e2e.ts` compares the requests for PDFs that each nee
 Keep to this when you change it or add a tool:
 
 - Call `start` once pdf.js itself has arrived, so that the first page doesn't have to wait, and again
-  with each new file, in case the last download failed. Never call it because a page needs something.
-- `read` waits for a file and never asks the server for it.
-- If a file didn't come, pdf.js draws the page without it, wrongly and without a word. Compare `losses`
-  before and after, and say that the page couldn't be shown.
+  with each new file. Never call it because a page needs something.
+- If the download fails, or nothing of it comes for 15 seconds, it is tried again after 2, 5, 15, 30, 60,
+  120 and 300 seconds, each a little longer by chance. Then it stops, and at once if the server doesn't
+  have the file (404 or 410). A hidden tab waits until somebody sees it, and a connection that is back
+  brings a try at once. None of this depends on the PDF, or on whether there still is one.
+- Once it has stopped, everybody gets a message and a button, `LoadAgain`, whether or not their PDF needs
+  anything. That somebody presses it is something the server sees, like any other thing a person does.
+  A message about a page that misses something never has a button.
+- The library belongs to the page, and so does the download, which nothing ends: not a failed page, not
+  another PDF. A worker borrows from it (`pdf/src/reader/lending.ts`). A worker of its own only unpacks.
+- `read` waits for a file and never asks the server for it. After a moment, the page says that fonts are
+  loading, but only if the PDF waits for one.
+- If something didn't come, pdf.js draws the page without it, wrongly and without a word, and keeps the
+  result. So draw with `use` of `openPdf` (`pdf/src/reader/open.ts`). It notices, opens the file anew for
+  that page alone, and rejects with `Missing` if that doesn't help. Wait for `whole` then, and draw again.
+- Have one document at a time in a worker of pdf.js. As long as one is open, pdf.js remembers a decoder
+  that didn't come, and draws the next document without it.
+- Don't let the number of requests depend on what became of a PDF. PDF to JPG takes a new worker after ten
+  conversions, and counts those that failed too.
 - The color engine is part of PDF to JPG's own worker instead, as pdf.js can't wait for it. The other
   tools don't use color profiles.
 - Open every file that somebody adds with pdf.js, also one that the tool then turns away as damaged or
   protected. Start once the tool's own worker has loaded, before it says anything about the file.
 
-What the server can still see: that somebody added a file to a tool, and, after a failed download, that
-somebody pressed **Try again**, which only appears for a PDF that needed something. The upload field turns
-away a file that doesn't call itself a PDF, such as `a.txt`, before anything is asked for.
+What the server can still see: that somebody added a file to a tool. The upload field turns away a file
+that doesn't call itself a PDF, such as `a.txt`, before anything is asked for. And if somebody closes the
+tab as soon as they have their result, the download breaks off at a point that depends on how long their PDF
+took. A page can't change that.
+
+pdf.js has ways of its own to ask the server, which go past the library. If a decoder doesn't start, it
+imports a script that does the same. In PDF to JPG, `folder` in `src/assets.ts` makes the browser refuse
+that. The other tools give pdf.js no address. Look for `fetch`, `import(`, `XMLHttpRequest` and `new Worker`
+in its two scripts when you take a new version.
 
 ## The File
 

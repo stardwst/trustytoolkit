@@ -53,8 +53,14 @@ const tool = defineTool({
         previous: "Previous page",
         next: "Next page",
         failed: "This page can't be shown.",
-        unloaded: "This page couldn't be shown. Check your connection and try again.",
+        loading: "Loading fonts…",
+        missing:
+          "This page can't be shown yet, as its fonts couldn't be loaded. Check your connection.",
+        stopped:
+          "Fonts that some PDFs need couldn't be loaded. Check your connection and try again.",
         retry: "Try again",
+        unsupported:
+          "This page can't be shown, as this browser lacks something it needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
       },
       signature: {
         name: "Signature {number}",

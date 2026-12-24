@@ -12,7 +12,7 @@ import {
 import { folder } from "./assets.ts"
 import { Canvases, Filters } from "./canvas.ts"
 import { lasting } from "./fonts.ts"
-import { Unloaded, watch, type Parser } from "./parser.ts"
+import { added, Unloaded, watch, type Parser } from "./parser.ts"
 // The linter looks for a default export in the file itself, but Vite adds it.
 // oxlint-disable-next-line import/default
 import ParserWorker from "./parser.worker.ts?worker"
@@ -67,20 +67,29 @@ const problemOf = (error: unknown): Problem => {
   return certificate ? "certificate" : "damaged"
 }
 
+let library: MessagePort | undefined
 let parser: Parser | undefined
 
+/** Where to read what pdf.js needs. Has to be known before the first file. */
+export const useLibrary = (port: MessagePort): void => {
+  library = port
+}
+
+/**
+ * Reading the file goes on in a worker of its own while this one draws. If it can't be loaded, the
+ * page ends this worker too, so the next try starts with a new one.
+ */
+const ready = (): Parser => {
+  if (library === undefined) throw new Error("The page didn't lend its library.")
+  parser ??= watch(new ParserWorker(), library)
+  return parser
+}
+
 const load = async (file: Blob) => {
-  // Reading the file goes on in a worker of its own while this one draws. If it can't be loaded, the
-  // page ends this worker too, so the next try starts with a new one.
-  if (parser?.isBroken()) {
-    parser.port.terminate()
-    parser = undefined
-  }
-  parser ??= watch(new ParserWorker())
+  const { port, losses, unloaded } = ready()
   // Only now, so that the server is asked for the same whatever the file is.
   if (!(await isPdf(file))) throw new Unusable("format")
-  GlobalWorkerOptions.workerPort = parser.port
-  const { losses, unloaded } = parser
+  GlobalWorkerOptions.workerPort = port
   const before = losses()
   const data = new Uint8Array(await file.arrayBuffer())
   const task = getDocument({
@@ -140,6 +149,8 @@ const withDocument = async <Result>(
 export const check = async (file: Blob): Promise<Check> => {
   const problem = canvasProblem()
   if (problem !== undefined) return { problem }
+  // Heard once pdf.js is there, and then all that it could need starts to load.
+  ready().port.postMessage(added)
   try {
     return await withDocument(file, async (doc) => {
       await refuse(doc)
@@ -191,7 +202,8 @@ const draw = async (page: PDFPageProxy, quality: Quality): Promise<Picture> => {
   return { image: new Blob([image], { type: "image/jpeg" }), thumbnail, reduced }
 }
 
-const missing = () => new Error("Something needed to draw the page is missing.")
+/** Something needed to draw a page isn't there, so its image would be wrong. */
+export class Lacking extends Error {}
 
 /** Draws every page, one after another. `report` gets the share that is done, from 0 to 1. */
 export const convert = (
@@ -213,9 +225,9 @@ export const convert = (
         page.cleanup()
       } catch (error) {
         // What didn't come explains more than the page it was needed for.
-        throw complete() ? error : missing()
+        throw complete() ? error : new Lacking()
       }
-      if (!complete()) throw missing()
+      if (!complete()) throw new Lacking()
       report(number / doc.numPages)
     }
     return pictures

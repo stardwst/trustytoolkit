@@ -1,7 +1,7 @@
 import { isLacking, type Part } from "./browser.ts"
 import { afterEach, context, describe, expect, it, vi } from "./test.ts"
 
-const parts: Part[] = ["OffscreenCanvas", "CompressionStream", "WebAssembly"]
+const parts: Part[] = ["OffscreenCanvas", "CompressionStream", "DecompressionStream", "WebAssembly"]
 
 describe("isLacking", () => {
   afterEach(() => vi.unstubAllGlobals())

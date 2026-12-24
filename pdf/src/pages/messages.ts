@@ -30,7 +30,13 @@ export const pageMessages = {
       chosen: "{chosen} of {count} chosen",
       all: "Choose all",
       none: "Clear",
-      unloaded: "Some pages couldn't be shown. Check your connection and try again.",
+      unloaded: "The pages couldn't be shown. Check your connection and try again.",
+      loading: "Loading fonts…",
+      missing:
+        "Some pages can't be shown yet, as their fonts couldn't be loaded. Check your connection.",
+      stopped: "Fonts that some PDFs need couldn't be loaded. Check your connection and try again.",
+      unsupported:
+        "Some pages can't be shown, as this browser lacks something they need. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
       retry: "Try again",
       keys: "Hold Shift to choose all pages in between. The arrow keys move from page to page.",
     },

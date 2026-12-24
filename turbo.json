@@ -76,6 +76,7 @@
         "devscripts/**",
         "design-system/src/fonts.ts",
         "utils/src/i18n.ts",
+        "pdf/src/reader/unpack.ts",
         "tsconfig*.json",
         "vitest.config.ts"
       ]
@@ -84,6 +85,8 @@
       "inputs": [
         "devscripts/**",
         "design-system/src/fonts.ts",
+        "pdf/src/reader/unpack.ts",
+        "utils/fonts/**",
         "vitest.config.ts",
         ".github/pull_request_template.md",
         "pnpm-lock.yaml"

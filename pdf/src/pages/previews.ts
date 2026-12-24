@@ -9,7 +9,7 @@ export type Previews = {
   /**
    * Draws a page, counted from 1, when its turn comes, and returns the picture's address. Rejects
    * once `signal` says that nobody is looking anymore, or if the page can't be drawn. That is with
-   * `Unloaded` if something for it didn't come.
+   * `Unloaded` if pdf.js didn't come, and with `Missing` if something for the page didn't.
    */
   draw: (page: number, signal: AbortSignal) => Promise<string>
   /** Gives back the memory. The addresses stop working. */
@@ -51,7 +51,11 @@ const drawPage = async (doc: PDFDocumentProxy, number: number): Promise<Blob> =>
  * Small pictures of a file's pages. They are drawn one at a time and kept as JPEGs, each a few
  * kilobytes, so that a document with a thousand pages doesn't take a thousand canvases.
  */
-export const createPreviews = (file: File): Previews => {
+export const createPreviews = (
+  file: File,
+  /** Hears when a page has waited a while for something, and when that is over. */
+  onWaiting: (isWaiting: boolean) => void,
+): Previews => {
   let tasks: Task[] = []
   const urls: string[] = []
   let isBusy = false
@@ -61,10 +65,10 @@ export const createPreviews = (file: File): Previews => {
     // Such a browser gives noise instead, which is worse than no picture.
     if (!canReadPageCanvas()) throw new Error("The browser hides what is drawn.")
     // The library is large, so it comes only with the first file.
-    const { openPdf } = await import("./pdfjs.ts").catch(() => {
+    const { openFile } = await import("./pdfjs.ts").catch(() => {
       throw new Unloaded("The previews didn't load.")
     })
-    return openPdf(file)
+    return openFile(file, onWaiting)
   }
 
   // At once and not with the first page, as a file that the tool turns away has none.
@@ -87,11 +91,10 @@ export const createPreviews = (file: File): Previews => {
       try {
         // One at a time, on purpose: see above.
         // oxlint-disable-next-line no-await-in-loop
-        const { doc, isComplete } = await opened
+        const { use } = await opened
         // oxlint-disable-next-line no-await-in-loop
-        const picture = await drawPage(doc, task.page)
+        const picture = await use((doc) => drawPage(doc, task.page))
         if (isClosed) throw closed()
-        if (!isComplete()) throw new Unloaded("Something for the page didn't load.")
         const url = URL.createObjectURL(picture)
         urls.push(url)
         task.resolve(url)
