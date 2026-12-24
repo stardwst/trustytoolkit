@@ -81,10 +81,12 @@ export const GifMaker = ({ locale, messages }: Props) => {
     [result],
   )
 
-  // The button that was pressed goes away or is turned off, and the focus would go with it.
+  // The button that was pressed goes away or is turned off, and the focus would go with it. One that is
+  // turned off can still have it for a moment.
   const { step } = outcome
   useEffect(() => {
-    if (document.activeElement !== document.body) return
+    const { activeElement, body } = document
+    if (activeElement !== body && activeElement !== createButton.current) return
     if (step === "working") stopButton.current?.focus()
     if (step === "done") downloadLink.current?.focus()
     if (step === "failed") createButton.current?.focus()
