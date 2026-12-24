@@ -101,7 +101,7 @@ describe("Files of pictures", () => {
 
   context("when different ones have as many bytes", () => {
     it("still all get into the GIF", async () => {
-      const same = repeatedIn(Array(16).fill({ size: 5 }))
+      const same = repeatedIn(Array.from({ length: 16 }, () => ({ size: 5 })))
       const times = Array(16).fill(5)
       const wrong = { ...order, times, mixed: true, repeated: same }
       const { frames } = await seen((await make(wrong, read, () => {}, signal)).gif)
