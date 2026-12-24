@@ -13,6 +13,7 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
+import { settled } from "./pointer.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -52,6 +53,7 @@ const drag = async (page: Page, target: Locator, x: number, y: number) => {
   await page.mouse.down()
   await page.mouse.move(fromX + x, fromY + y, { steps: 5 })
   await page.mouse.up()
+  await settled(page)
 }
 
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Or type your name" })
