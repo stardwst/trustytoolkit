@@ -133,8 +133,9 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
             problems={result.type === "unreadable" ? [messages.unreadable] : []}
           />
         )}
-        <div className="grid items-end gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <Choice
+            className="gap-1"
             label={messages.style.label}
             items={styles.map((value) => ({ value, label: messages.style[value] }))}
             value={style}
@@ -152,7 +153,15 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
             onValueChange={({ value: [next] }) => isIndent(next) && setIndent(next)}
           />
         </div>
-        {fault && sentence && <Fault id={`${id}-fault`} fault={fault} sentence={sentence} />}
+        {fault && sentence && (
+          <Fault id={`${id}-fault`} fault={fault} sentence={sentence}>
+            {file === undefined && (
+              <Button variant="outline" className="self-start" onClick={goToFault}>
+                {messages.go}
+              </Button>
+            )}
+          </Fault>
+        )}
         {verdict && <p className="text-center text-muted">{verdict}</p>}
         <output className="sr-only">{summary}</output>
         <Status>{failed ? messages.failed : slow && messages.working}</Status>
@@ -170,9 +179,6 @@ export const JsonFormatter = ({ locale, messages }: Props) => {
         {made?.whole === false && <Status>{messages.beginning}</Status>}
         <Actions>
           {failed && <Button onClick={retry}>{messages.retry}</Button>}
-          {fault && file === undefined && fault.mistake !== "huge" && (
-            <Button onClick={goToFault}>{messages.go}</Button>
-          )}
           <Button disabled={made === undefined || working} onClick={copyAll}>
             {messages.copy}
           </Button>

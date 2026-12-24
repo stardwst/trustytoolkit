@@ -6,7 +6,8 @@ import { tracesOf } from "./typing.ts"
 
 const password = (page: Page) => page.getByRole("group", { name: "Your password" }).locator("p")
 const passphrase = (page: Page) => page.getByRole("group", { name: "Your passphrase" }).locator("p")
-const box = (page: Page, name: string) => page.getByRole("checkbox", { name })
+/** Switches a checkbox where people click, as its own input is hidden. */
+const toggle = (page: Page, label: string) => page.getByText(label).click()
 
 const choosePassphrase = async (page: Page) => {
   await page.getByText("Passphrase", { exact: true }).click()
@@ -56,9 +57,9 @@ describe("Password Generator", () => {
     it("follows them", async ({ page }) => {
       await openTool(page, "/password-generator")
       await page.getByRole("textbox", { name: "Length" }).fill("64")
-      await box(page, "Uppercase letters").uncheck({ force: true })
-      await box(page, "Symbols").uncheck({ force: true })
-      await box(page, "Leave out look-alikes").check({ force: true })
+      await toggle(page, "Uppercase letters")
+      await toggle(page, "Symbols, such as")
+      await toggle(page, "Leave out look-alikes")
       await expect(password(page)).toHaveText(/^[a-km-z2-9]{64}$/)
       await expect(page.getByText("Very strong: 322 bits.")).toBeVisible()
     })
@@ -74,9 +75,9 @@ describe("Password Generator", () => {
       await expect(button(page, "Copy")).toBeDisabled()
       await length.fill("8")
       await expect(password(page)).toHaveText(/^\S{8}$/)
-      for (const name of ["Lowercase", "Uppercase", "Digits", "Symbols"])
+      for (const name of ["Lowercase letters", "Uppercase letters", "Digits", "Symbols, such as"])
         // oxlint-disable-next-line no-await-in-loop -- One click after the other, as a person does.
-        await box(page, name).uncheck({ force: true })
+        await toggle(page, name)
       await expect(page.getByText("Choose at least one kind.")).toBeVisible()
       await expect(password(page)).toHaveText("")
       await expectAccessible()
@@ -93,8 +94,8 @@ describe("Password Generator", () => {
       await page.getByRole("textbox", { name: "Words" }).fill("4")
       await page.getByRole("combobox", { name: "Between the words" }).click()
       await page.getByRole("option", { name: "Space" }).click()
-      await box(page, "Start each word").check({ force: true })
-      await box(page, "End one word").check({ force: true })
+      await toggle(page, "Start each word")
+      await toggle(page, "End one word")
       await expect(passphrase(page)).toHaveText(/^([A-Z][a-z-]+\d? ){3}[A-Z][a-z-]+\d?$/)
       await expect(passphrase(page)).toHaveText(/\d/)
       await expect(page.getByText("Fair: 57 bits.")).toBeVisible()
@@ -158,7 +159,7 @@ describe("Password Generator", () => {
       async (page) => {
         await page.getByRole("textbox", { name: "Length" }).fill("9")
         await button(page, "New password").click()
-        await box(page, "Digits").uncheck({ force: true })
+        await toggle(page, "Digits")
         await button(page, "Copy").click()
       },
     ]

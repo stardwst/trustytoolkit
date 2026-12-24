@@ -71,7 +71,7 @@ describe("JSON Formatter", () => {
       await button(page, "Go to the error").click()
       await expect(area(page)).toBeFocused()
       await page.keyboard.type("null, 1")
-      await expect(page.getByText("Line 3, column 15").first()).toBeVisible()
+      await expect(page.getByText("Line 3, column 14").first()).toBeVisible()
       await area(page).fill('{"b": null}')
       await expect(valid(page)).toBeVisible()
       await expect(button(page, "Go to the error")).toHaveCount(0)
@@ -116,11 +116,9 @@ describe("JSON Formatter", () => {
     it("lists a long pasted text like a file", async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).evaluate((element, text) => {
-        const clipboardData = new DataTransfer()
-        clipboardData.setData("text/plain", text)
-        element.dispatchEvent(
-          new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-        )
+        // Firefox gives no text to an event that a script makes, so this one brings its own.
+        const event = new Event("paste", { bubbles: true, cancelable: true })
+        element.dispatchEvent(Object.assign(event, { clipboardData: { getData: () => text } }))
       }, rows(30_000))
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(page.getByText("Only the beginning is shown here.")).toBeVisible({

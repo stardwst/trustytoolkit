@@ -176,7 +176,7 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
             {amount("length")}
             <fieldset className="flex flex-col">
               <legend className="font-medium">{messages.kinds.label}</legend>
-              <div className="grid sm:grid-cols-2">
+              <div className="grid justify-items-start gap-x-4 sm:grid-cols-2">
                 {kinds.map((kind) => (
                   <Checkbox
                     key={kind}
