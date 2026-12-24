@@ -11,9 +11,11 @@ import { gapAt, type Point } from "./gap.ts"
 
 /** Moving less than this is a click by an unsteady hand. */
 const threshold = 6
-/** How near to an edge the pages start to scroll, and how far they do in a frame at most. */
+/** How near to an edge the pages start to scroll, and how far they do in a millisecond at most. */
 const edge = 56
-const fastest = 18
+const fastest = 1.1
+/** The longest that counts in one go, so that pages don't jump after the browser was busy. */
+const longest = 100
 
 /** Marks what a finger can drag a page by. Anywhere else, it scrolls. */
 export const handle = { "data-handle": "" }
@@ -34,12 +36,13 @@ type Options = {
   onDrop: (page: number, gap: number) => void
 }
 
-/** How far to scroll now, as the pointer is near an edge or beyond it. */
-const scrollBy = (scroller: HTMLElement, { y }: Point): number => {
+/** How far to scroll after some milliseconds, as the pointer is near an edge or beyond it. */
+const scrollBy = (scroller: HTMLElement, { y }: Point, time: number): number => {
   const { top, bottom } = scroller.getBoundingClientRect()
   const before = Math.max(0, top + edge - y)
   const after = Math.max(0, y - bottom + edge)
-  return Math.round((Math.min(after, edge) - Math.min(before, edge)) * (fastest / edge))
+  const share = (Math.min(after, edge) - Math.min(before, edge)) / edge
+  return Math.round(share * fastest * Math.min(time, longest))
 }
 
 const stop = (event: MouseEvent) => {
@@ -75,6 +78,7 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
       let step: "waiting" | "dragging" | "given up" = "waiting"
       let gap = 0
       let frame = 0
+      let last = performance.now()
       listening.current?.abort()
       const controller = new AbortController()
       listening.current = controller
@@ -84,13 +88,20 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
         setDrag(undefined)
       })
 
-      const look = () => {
-        if (list.current === null || scroller.current === null) return
-        scroller.current.scrollTop += scrollBy(scroller.current, point)
+      const findGap = () => {
+        if (list.current === null) return
         const boxes = [...list.current.children].map((child) => child.getBoundingClientRect())
         gap = gapAt(boxes, point, getComputedStyle(list.current).direction === "rtl")
+      }
+
+      const look = () => {
+        if (scroller.current === null) return
+        const now = performance.now()
+        scroller.current.scrollTop += scrollBy(scroller.current, point, now - last)
+        last = now
+        findGap()
         const picture = tile.querySelector("img")?.src
-        setDrag((last) => (last?.gap === gap ? last : { page, gap, picture }))
+        setDrag((before) => (before?.gap === gap ? before : { page, gap, picture }))
         if (ghost.current) ghost.current.style.translate = `${point.x}px ${point.y}px`
         frame = requestAnimationFrame(look)
       }
@@ -113,12 +124,16 @@ export const useDrag = ({ list, scroller, ghost, onDrop }: Options) => {
         if (step !== "waiting") return
         if (Math.hypot(point.x - from.x, point.y - from.y) < threshold) return
         step = "dragging"
+        last = performance.now()
         look()
       })
       on("pointerup", () => {
         if (step !== "waiting") swallowClick()
         controller.abort()
-        if (step === "dragging") drop.current(page, gap)
+        if (step !== "dragging") return
+        // The pointer may have moved since the last frame.
+        findGap()
+        drop.current(page, gap)
       })
       on("pointercancel", () => controller.abort())
       addEventListener(

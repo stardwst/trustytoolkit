@@ -43,7 +43,7 @@ export const MoveControls = ({ count, isReady, steps, messages, ...props }: Prop
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-center gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <Button variant="outline" onClick={() => onStep(-1)} disabled={!isReady}>
           {messages.earlier}
         </Button>
