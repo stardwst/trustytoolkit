@@ -2,8 +2,10 @@ import {
   PDFArray,
   PDFDict,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFNumber,
+  PDFStream,
   PDFString,
   type PDFPage,
   type PDFRef,
@@ -133,7 +135,12 @@ describe("taking a signature out", () => {
       doc.catalog.delete(name("AcroForm"))
       const of = (entries: object) => doc.context.obj(entries as never) as unknown as PDFDict
       const signature = doc.context.register(
-        of({ Type: "Sig", Name: PDFString.of("Ann"), ByteRange: [0, 1, 2, 3] }),
+        of({
+          Type: "Sig",
+          Name: PDFString.of("Ann"),
+          ByteRange: [0, 1, 2, 3],
+          Contents: PDFHexString.of("00"),
+        }),
       )
       arrange(doc, { page, look, signature, of })
     })
@@ -207,6 +214,32 @@ describe("taking a signature out", () => {
       show(page, part)
       formWith(doc, field)
     },
+    "in a field, and that something else leads to": (doc, { page, look, signature, of }) => {
+      const drawn = look.lookup(name("AP"), PDFDict).lookup(name("N"), PDFStream)
+      drawn.dict.set(name("PieceInfo"), of({ App: { Private: signature } }))
+      const field = doc.context.register(withEntries(look, of({ FT: "Sig", V: signature })))
+      show(page, field)
+      formWith(doc, field)
+      doc.catalog.set(name("Other"), doc.context.obj([signature]))
+    },
+    "in a group whose part says what it is": (doc, { page, look, signature, of }) => {
+      const part = doc.context.register(withEntries(look, of({ FT: "Sig" })))
+      const text = doc.context.register(of({ FT: "Tx", T: PDFString.of("b") }))
+      show(page, part)
+      formWith(doc, doc.context.register(of({ V: signature, Kids: [part, text] })))
+    },
+    "in a field that is a part of itself": (doc, { page, look, signature, of }) => {
+      const field = doc.context.register(withEntries(look, of({ FT: "Sig", V: signature })))
+      doc.context.lookup(field, PDFDict).set(name("Kids"), doc.context.obj([field]))
+      show(page, field)
+      formWith(doc, field)
+    },
+    "on a page that nobody sees": (doc, { look, signature, of }) => {
+      const field = doc.context.register(withEntries(look, of({ FT: "Sig", V: signature })))
+      const sheet = doc.context.register(of({ Type: "Template", Annots: [field] }))
+      const list = { Names: [PDFString.of("a"), sheet] }
+      doc.catalog.set(name("Names"), of({ Templates: list }))
+    },
     "in no field, but in what its author allows": (doc, { signature, of }) => {
       doc.catalog.set(name("Perms"), of({ DocMDP: signature }))
     },
@@ -240,6 +273,37 @@ describe("taking a signature out", () => {
       const stamp = String(doc.getPage(0).node.Annots()?.lookup(0))
       expect(stamp).toContain("/Subtype /Stamp")
       expect(stamp).toMatch(/\/On \d+ 0 R/)
+    })
+  })
+
+  context("when a field that is a part of itself is signed", () => {
+    it("keeps what it looks like on the page", async () => {
+      const doc = await arranged(arrangements["in a field that is a part of itself"]!)
+      unsign(doc)
+      const stamp = String(doc.getPage(0).node.Annots()?.lookup(0))
+      expect(stamp).toContain("/Subtype /Stamp")
+      expect(stamp).not.toContain("/Kids")
+    })
+  })
+
+  context("when only the text for screen readers leads to a signature", () => {
+    it("finds it, and takes out who signed", async () => {
+      const doc = await arranged((built, { look, signature, of }) => {
+        const field = built.context.register(withEntries(look, of({ FT: "Sig", V: signature })))
+        built.catalog.set(name("StructTreeRoot"), of({ K: { Type: "OBJR", Obj: field } }))
+      })
+      expect(isSigned(doc)).toBe(true)
+      unsign(doc)
+      expect(isSigned(doc)).toBe(false)
+      expect(await reachable(doc)).not.toContain("(Ann)")
+    })
+  })
+
+  context("when a signature that nothing leads to is left from before", () => {
+    it("doesn't call the document signed", async () => {
+      const doc = await arranged(() => {})
+      expect(contentOf(doc)).toContain("(Ann)")
+      expect(isSigned(doc)).toBe(false)
     })
   })
 
