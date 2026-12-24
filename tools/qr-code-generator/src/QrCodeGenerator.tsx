@@ -9,7 +9,7 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
-import { hasEdges, isDense, lacksScheme, printWidth } from "./advice.ts"
+import { hasEdges, hasHidden, isBroken, isDense, lacksScheme, printWidth } from "./advice.ts"
 import { toSvg } from "./picture.ts"
 import { toPng } from "./png.ts"
 import { Preview } from "./Preview.tsx"
@@ -75,11 +75,16 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
     })
   }
 
-  const notices = [
-    lacksScheme(current) && messages.scheme,
-    hasEdges(current) && messages.edges,
-    code !== undefined && isDense(code) && messages.dense,
-  ].filter((notice) => notice !== false)
+  const notices =
+    code === undefined
+      ? []
+      : [
+          lacksScheme(current) && messages.scheme,
+          hasEdges(current) && messages.edges,
+          hasHidden(current) && messages.hidden,
+          isBroken(current) && messages.broken,
+          isDense(code) && messages.dense,
+        ].filter((notice) => notice !== false)
 
   const savePng = async () => {
     if (code === undefined) return

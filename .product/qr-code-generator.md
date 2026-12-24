@@ -38,8 +38,9 @@ account before the download.
 - If a text is too long, the page says how much room it takes and how much there is, and whether a lower
   error correction would help. The largest code holds 2,953, 2,331, 1,663 or 1,273 English letters at the
   four levels. Digits take less room. Accents, emoji and most other alphabets take more.
-- A link without `https://`, and a space or line break around a link, are pointed out, as some phones
-  don't open those. The code is still made as typed.
+- A link without `https://`, a space or line break in or around a link, and invisible characters there are
+  pointed out, as some phones don't open those, or open a page that doesn't exist. The code is still made
+  as typed.
 - From about 100 squares on a side, the page says that some cameras can't read so many.
 - If the browser is too old to make a PNG, the page says that and still offers the SVG.
 
