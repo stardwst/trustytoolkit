@@ -48,7 +48,9 @@ private photos, limit how many they can do, or give little control over what is 
 - A PNG or WebP that only says how to turn it, which not every browser follows, is always written anew
   to turn it. Its file can then be larger than the original, and the page says that it was turned.
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
-  video or second picture that a phone put in the same file.
+  video or second picture that a phone put in the same file. Colors stay, but not the name or serial
+  number of the screen that they were made for.
+- A PNG with something in it that can't be accounted for is written anew, pixel for pixel.
 - A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
   handed back as it is, it fails instead, and the page says why.
 

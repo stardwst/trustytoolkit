@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test"
 import {
   add,
   button,
+  damaged,
   download,
   draw,
   expectNothingSent,
@@ -19,9 +20,7 @@ import { context, describe, expect, it, openTool } from "./test.ts"
 const fixture = async (name: string, mimeType = "image/jpeg"): Promise<Upload> => ({
   name,
   mimeType,
-  buffer: await readFile(
-    new URL(`../../tools/remove-photo-metadata/fixtures/${name}`, import.meta.url),
-  ),
+  buffer: await readFile(new URL(`../../image/fixtures/${name}`, import.meta.url)),
 })
 
 /** A phone on its side took it, and noted the place, the date, its name and its serial number. */
@@ -29,10 +28,6 @@ const phone = await fixture("phone.jpg")
 const screen = await fixture("screen.jpg")
 const plain = await fixture("plain.jpg")
 const heic = await fixture("phone.heic", "image/heic")
-
-/** One byte among its pixels is wrong, so that a browser shows only a part of it. */
-const damaged = await fixture("restarts.jpg")
-damaged.buffer[damaged.buffer.length - 300] = 0xff
 
 /** Is in the phone's name, serial number and notes. */
 const secret = "Zq7Hidden"
@@ -217,7 +212,7 @@ describe("Remove Photo Metadata", () => {
         phone,
         { name: "fake.png", mimeType: "image/png", buffer: Buffer.from("not a photo") },
         { ...plain, name: "cut.jpg", buffer: plain.buffer.subarray(0, 900) },
-        { ...damaged, name: "damaged.jpg" },
+        await damaged(),
         { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
       )
       await expect(page.getByText("fake.png isn't a JPG, PNG, WebP or HEIC photo.")).toBeVisible()

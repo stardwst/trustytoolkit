@@ -20,8 +20,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "astro": "catalog:",
-    "exiftool-vendored.pl": "^13.69.0",
-    "libheif-js": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

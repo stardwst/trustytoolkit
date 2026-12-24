@@ -1,3 +1,4 @@
+import { clean } from "@trustytoolkit/image/clean"
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { createWriter } from "./document.ts"
@@ -31,10 +32,18 @@ const isWhole = (bytes: Bytes, format: Format): boolean => {
   return format !== "png" || isWholePng(bytes)
 }
 
-/** What goes into the PDF as it is. `undefined` if the browser has to draw the image anew. */
-const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined> => {
-  if (format === "jpeg") return readJpeg(bytes)
-  return format === "png" ? readPng(bytes) : undefined
+/**
+ * What goes into the PDF as it is, without anything that is hidden in the file. `undefined` if the
+ * browser has to draw the image anew.
+ */
+export const readWhole = async ({ bytes, format }: Source): Promise<Picture | undefined> => {
+  if (format !== "jpeg" && format !== "png") return undefined
+  const take = format === "jpeg" ? readJpeg : readPng
+  const original = await take(bytes)
+  const cleaned = original && (await clean(bytes, format))
+  const picture = cleaned && (await take(cleaned))
+  // Cleaning leaves out a note about how it is turned that browsers don't follow, unlike the list.
+  return picture && { ...picture, orientation: original.orientation }
 }
 
 export const check = async (file: Blob): Promise<Check> => {

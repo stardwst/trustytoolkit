@@ -51,7 +51,9 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - Photos are upright, the way they were taken, in every browser and for every kind of image.
 - A JPG goes in as it is, so it loses no quality and keeps its colors. So does a PNG.
 - Where and with which camera a photo was taken stays out of the PDF. So does the short video that
-  some phones add to a photo.
+  some phones add to a photo, and the name or serial number of the screen that its colors are for.
+- A JPG or PNG with something in it that can't be accounted for is drawn anew, so that nothing hidden
+  gets into the PDF. A JPG then loses a little quality.
 
 ### Privacy
 

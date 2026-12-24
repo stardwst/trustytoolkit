@@ -8,10 +8,13 @@ import {
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
   fromPhone,
   look,
   namesIn,
+  owner,
   place,
+  telling,
   turnedPng,
   turnedWebp,
 } from "./images.ts"
@@ -50,6 +53,20 @@ describe("Resize Image", () => {
       // Turned to the right, what was on top is on the right.
       expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
       expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when an image keeps its size, and says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", async ({ page }) => {
+      const photo = await telling()
+      await add(page, photo)
+      await expect(page.getByText("48 × 32 pixels")).toBeVisible()
+      await field(page, "Width").fill("48")
+      await button(page, "Resize images").click()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
     })
   })
 

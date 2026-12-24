@@ -50,7 +50,8 @@ Many sites that offer it want the photo uploaded first.
 - Quality stays high. An image that already has the new size isn't compressed again. The exception
   is a PNG or WebP that only says how to turn it, which not every browser follows: it is written anew
   to turn it, and its file can get larger.
-- What is noted in the file is left out, such as where and when a photo was taken.
+- What is noted in the file is left out, such as where and when a photo was taken, or whose screen its
+  colors are for. The colors stay.
 
 ### Privacy
 

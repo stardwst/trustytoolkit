@@ -48,6 +48,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
 - Animated WebPs aren't converted, as a PNG holds one still image. The page says so rather than give
   the first one without a word.
 - Hidden details, such as a date or location, aren't copied. The page says so when an image has them.
+  A color profile is kept without the name or serial number of the screen that it was made for.
 - An image that only its hidden details turn upright stays as browsers show it.
 - There is no set limit on size, but a device with little memory may not manage very large images.
 

@@ -1,5 +1,4 @@
-import { orientationOf, upright } from "@trustytoolkit/image/metadata"
-
+import { orientationOf, upright } from "../metadata.ts"
 import { join, latin, text, viewOf, type Bytes } from "./bytes.ts"
 
 /** One detail in EXIF data. Its list says what the number of its tag means. */

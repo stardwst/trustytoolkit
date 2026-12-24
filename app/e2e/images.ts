@@ -110,6 +110,29 @@ export const turnedWebp = ({ buffer, ...file }: Upload): Upload => {
   return { ...file, buffer: riffChunk("RIFF", Buffer.concat([Buffer.from("WEBP"), parts, exif])) }
 }
 
+/** Is in the name, model and serial number of the screen below, once for each. */
+export const owner = "Zq7Hidden"
+
+/**
+ * A small JPG that says more than its picture in the parts that the picture needs: whose screen its
+ * colors are for, and something behind its last pixel.
+ */
+export const telling = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/screen.jpg", import.meta.url))
+  return {
+    name: "screen.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.concat([buffer.subarray(0, -2), Buffer.from(owner), buffer.subarray(-2)]),
+  }
+}
+
+/** A JPG with one wrong byte among its pixels, so that nobody can tell what belongs to them. */
+export const damaged = async (): Promise<Upload> => {
+  const buffer = await readFile(new URL("../../image/fixtures/restarts.jpg", import.meta.url))
+  buffer[buffer.length - 300] = 0xff
+  return { name: "damaged.jpg", mimeType: "image/jpeg", buffer }
+}
+
 export const add = (page: Page, ...files: Upload[]) =>
   page.locator('input[type="file"]').setInputFiles(files)
 
@@ -176,6 +199,15 @@ export const look = async (page: Page, { buffer }: Upload): Promise<Look> => {
       return [...data.subarray(pixel * 4, pixel * 4 + 4)]
     },
   }
+}
+
+/** Fails unless the browser shows both images with the very same colors all over. */
+export const expectSamePicture = async (page: Page, one: Upload, other: Upload): Promise<void> => {
+  const [before, after] = [await look(page, one), await look(page, other)]
+  expect([after.width, after.height]).toEqual([before.width, before.height])
+  const shares = Array.from({ length: 12 }, (_, index) => index / 11)
+  const colorsOf = ({ at }: Look) => shares.flatMap((y) => shares.map((x) => at(x, y)))
+  expect(colorsOf(after)).toEqual(colorsOf(before))
 }
 
 /** The names of the files in a ZIP, from the list at its end. */

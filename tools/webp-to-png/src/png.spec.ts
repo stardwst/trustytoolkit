@@ -1,5 +1,7 @@
 import { crc32, inflateSync } from "node:zlib"
 
+import { isIn, profile as screenProfile, secret } from "@trustytoolkit/image/clean/fixtures"
+import { plain } from "@trustytoolkit/image/clean/profile"
 import type { Picture } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
@@ -105,12 +107,15 @@ describe("writing a PNG", () => {
   })
 
   context("when the picture has a color profile", () => {
-    it("keeps it, before the pixels", async () => {
-      const profile = Uint8Array.from({ length: 5000 }, (_, at) => at % 256)
+    it("keeps its colors, before the pixels, and not whose screen they are for", async () => {
+      const profile = screenProfile()
       const png = await read(await encodePng({ ...picture(() => 255), profile }))
       expect(png.names).toEqual(["IHDR", "iCCP", "IDAT", "IEND"])
       expect(png.profile?.toString("latin1", 0, 13)).toBe("ICC profile\0\0")
-      expect(new Uint8Array(inflateSync(png.profile?.subarray(13) ?? ""))).toEqual(profile)
+      const kept = new Uint8Array(inflateSync(png.profile?.subarray(13) ?? ""))
+      expect(isIn(profile, secret)).toBe(true)
+      expect(isIn(kept, secret)).toBe(false)
+      expect(kept).toEqual(plain(profile)?.profile)
     })
   })
 })

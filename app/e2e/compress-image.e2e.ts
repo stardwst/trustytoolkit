@@ -1,13 +1,17 @@
 import {
   add,
   button,
+  damaged,
   download,
   draw,
   expectNothingSent,
+  expectSamePicture,
   fromPhone,
   look,
   namesIn,
+  owner,
   place,
+  telling,
   turnedPng,
   turnedWebp,
 } from "./images.ts"
@@ -180,13 +184,22 @@ describe("Compress Image", () => {
     })
   })
 
+  context("when an image can't get smaller, and says whose screen it was made on", () => {
+    it("hands it back with the same picture, and without that", async ({ page }) => {
+      const photo = await telling()
+      await add(page, photo)
+      await page.getByText("Size limit", { exact: true }).click()
+      await button(page, "Compress images").click()
+      const result = await download(page)
+      expect(photo.buffer.includes(owner)).toBe(true)
+      expect(result.buffer.includes(owner)).toBe(false)
+      await expectSamePicture(page, photo, result)
+    })
+  })
+
   context("when a file has notes that can't be taken out", () => {
     it("says so, rather than hand it back with them", async ({ page, expectAccessible }) => {
-      const photo = await draw(page, "cut.jpg", { width: 300, height: 200 })
-      // A stray byte between its first two parts, which browsers pass over.
-      const second = 4 + photo.buffer.readUInt16BE(4)
-      const parts = [photo.buffer.subarray(0, second), Buffer.of(0), photo.buffer.subarray(second)]
-      await add(page, { ...photo, buffer: Buffer.concat(parts) })
+      await add(page, await damaged())
       // Already under the limit, it would be handed back as it is.
       await page.getByText("Size limit", { exact: true }).click()
       await button(page, "Compress images").click()

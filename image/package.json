@@ -6,6 +6,14 @@
   "type": "module",
   "exports": {
     "./chunk": "./src/chunk.ts",
+    "./clean": "./src/clean/clean.ts",
+    "./clean/bytes": "./src/clean/bytes.ts",
+    "./clean/exif": "./src/clean/exif.ts",
+    "./clean/exiftool": "./src/clean/exiftool.ts",
+    "./clean/fixtures": "./src/clean/fixtures.ts",
+    "./clean/photo": "./src/clean/photo.ts",
+    "./clean/profile": "./src/clean/profile.ts",
+    "./clean/split": "./src/clean/split.ts",
     "./decode": "./src/decode.ts",
     "./encode": "./src/encode.ts",
     "./failure": "./src/failure.ts",
@@ -50,6 +58,8 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "astro": "catalog:",
+    "exiftool-vendored.pl": "^13.69.0",
+    "libheif-js": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

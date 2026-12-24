@@ -1,6 +1,6 @@
-import { find, text, viewOf } from "./bytes.ts"
-import { readExif, thumbnailIn, type Entry } from "./exif.ts"
-import type { Piece, Plain } from "./split.ts"
+import { find, text, viewOf } from "@trustytoolkit/image/clean/bytes"
+import { readExif, thumbnailIn, type Entry } from "@trustytoolkit/image/clean/exif"
+import type { Piece, Plain } from "@trustytoolkit/image/clean/split"
 
 /** What people get to know about a photo, in the order in which they see it. */
 export const types = [

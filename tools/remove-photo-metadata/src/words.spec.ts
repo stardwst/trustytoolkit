@@ -1,7 +1,7 @@
+import type { Kept } from "@trustytoolkit/image/clean/split"
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Finding } from "./findings.ts"
-import type { Kept } from "./split.ts"
 import tool from "./tool.ts"
 import { leftOf, linesOf } from "./words.ts"
 

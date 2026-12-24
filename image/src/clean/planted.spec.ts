@@ -5,7 +5,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import { find, four, isSame, join, latin, two, viewOf, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
 import { boxesIn } from "./formats/boxes.ts"
-import { clean, inspect } from "./photo.ts"
+import { cleanPhoto, look } from "./photo.ts"
 
 const { secret, segment, pngChunk, webpChunk, webpFile } = make
 
@@ -527,18 +527,18 @@ describe.each(all)("something hidden in a %s", (format, plain, cases) => {
       async () => {
         expect(isSame(photo, plain)).toBe(false)
         if (answer === "refused") {
-          await expect(inspect(photo)).rejects.toThrow("damaged")
-          await expect(clean(photo)).rejects.toThrow("damaged")
+          await expect(look(photo)).rejects.toThrow("damaged")
+          await expect(cleanPhoto(photo)).rejects.toThrow("damaged")
           return
         }
-        const { bytes, found } = await clean(photo)
-        expect(found).not.toEqual([])
+        const { bytes, removed } = await cleanPhoto(photo)
+        expect(removed).not.toEqual([])
         expect(make.isIn(bytes, short)).toBe(false)
-        const again = await clean(bytes)
-        expect(again.found).toEqual([])
+        const again = await cleanPhoto(bytes)
+        expect(again.removed).toEqual([])
         expect(again.bytes).toEqual(bytes)
         // Whatever was there, nothing of it makes a difference to the new file.
-        if (format === "color profile") expect(bytes).toEqual((await clean(plain)).bytes)
+        if (format === "color profile") expect(bytes).toEqual((await cleanPhoto(plain)).bytes)
       },
     )
   })
@@ -546,9 +546,9 @@ describe.each(all)("something hidden in a %s", (format, plain, cases) => {
 
 describe("bits of a WebP that mean nothing, next to how its see-through parts are packed", () => {
   it("are taken out", async () => {
-    const { bytes, found } = await clean(webpFile(about(16), oddTransparency, lossy))
-    expect(found).toEqual([{ type: "other", values: [] }])
-    expect(bytes).toEqual((await clean(make.transparent)).bytes)
+    const { bytes, removed } = await cleanPhoto(webpFile(about(16), oddTransparency, lossy))
+    expect(removed).toEqual([{ kind: "other" }])
+    expect(bytes).toEqual((await cleanPhoto(make.transparent)).bytes)
     expect(bytes).toEqual(make.transparent)
   })
 })

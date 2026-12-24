@@ -1,4 +1,5 @@
 import { pngChunk } from "@trustytoolkit/image/chunk"
+import { plain } from "@trustytoolkit/image/clean/profile"
 import { rowsOf, type Picture } from "@trustytoolkit/image/converter/picture"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -108,7 +109,9 @@ const filterRow = (
 
 /** Writes a picture as a PNG with the very same pixels, transparency and color profile. */
 export const encodePng = async (picture: Picture): Promise<Blob> => {
-  const { width, height, profile } = picture
+  const { width, height } = picture
+  // The one of a screen can say whose it is.
+  const profile = picture.profile && plain(picture.profile)?.profile
   const opaque = isOpaque(picture)
   const size = opaque ? 3 : 4
 
