@@ -1,8 +1,8 @@
+import { latest } from "@trustytoolkit/utils/latest"
 import { connect } from "@trustytoolkit/utils/worker"
 import { useEffect, useMemo, useState } from "react"
 
 import { nothing, type Counts } from "./count.ts"
-import { latest } from "./latest.ts"
 import type { Jobs } from "./protocol.ts"
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
