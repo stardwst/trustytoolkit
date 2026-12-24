@@ -156,8 +156,14 @@ export const GifMaker = ({ locale, messages }: Props) => {
     dispatch({ type: "started" })
     const control = new AbortController()
     making.current = control
-    const report = (share: number) =>
+    // There can be a thousand steps, and the page only shows whole percents.
+    let last = 0
+    const report = (share: number) => {
+      const percent = Math.round(share * 100)
+      if (percent === last) return
+      last = percent
       dispatch({ type: "went", outcome: { step: "working", share } })
+    }
     const went = await work()
       .run("make", order, report, control.signal)
       .then(outcomeOf)
