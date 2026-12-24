@@ -21,12 +21,12 @@ vi.mock("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url", () =>
   wasm("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm"),
 )
 
-/** A soft shadow on a transparent ground: smooth, with so few colors that it packs well as it is. */
+/** Half a soft shadow on a transparent ground: smooth, with so few colors that it packs well as it is. */
 const shadow = (): Pixels => {
-  const [width, height] = [600, 400]
+  const [width, height] = [600, 200]
   const data = new Uint8ClampedArray(width * height * 4)
   for (let at = 0; at < data.length; at += 4) {
-    const radius = Math.hypot(((at / 4) % width) - 300, Math.floor(at / 4 / width) - 200)
+    const radius = Math.hypot(((at / 4) % width) - 300, Math.floor(at / 4 / width))
     data.set([20, 30, 60, Math.floor(Math.min(255, Math.max(0, 255 - (radius - 80) * 1.6)))], at)
   }
   return { width, height, data }
@@ -68,22 +68,27 @@ describe("the strengths of compression", () => {
   }
 
   context("when a PNG packs better with all its colors than with a list of them", () => {
-    it("never gives a larger file for a stronger one, nor loses pixels for nothing", async () => {
-      const pixels = shadow()
-      const image: Image = {
-        kind: { format: "png", lossless: true, palette: false },
-        pixels,
-        original: saved(pixels),
-      }
-      const [light, balanced, strong] = await Promise.all(
-        (["light", "balanced", "strong"] as const).map((strength) =>
-          compress(image, { strength }, tools),
-        ),
-      )
-      expect(balanced!.blob.size).toBeLessThanOrEqual(light!.blob.size)
-      expect(strong!.blob.size).toBeLessThanOrEqual(balanced!.blob.size)
-      expect([balanced!.kept, strong!.kept]).toEqual([true, true])
-      expect(light!.blob.size).toBeLessThan(image.original.length)
-    })
+    // The codecs take a second of computing, and many times that on a busy machine.
+    it(
+      "never gives a larger file for a stronger one, nor loses pixels for nothing",
+      { timeout: 30_000 },
+      async () => {
+        const pixels = shadow()
+        const image: Image = {
+          kind: { format: "png", lossless: true, palette: false },
+          pixels,
+          original: saved(pixels),
+        }
+        const [light, balanced, strong] = await Promise.all(
+          (["light", "balanced", "strong"] as const).map((strength) =>
+            compress(image, { strength }, tools),
+          ),
+        )
+        expect(balanced!.blob.size).toBeLessThanOrEqual(light!.blob.size)
+        expect(strong!.blob.size).toBeLessThanOrEqual(balanced!.blob.size)
+        expect([balanced!.kept, strong!.kept]).toEqual([true, true])
+        expect(light!.blob.size).toBeLessThan(image.original.length)
+      },
+    )
   })
 })

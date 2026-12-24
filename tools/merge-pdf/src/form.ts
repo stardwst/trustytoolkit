@@ -12,7 +12,6 @@ import {
   PDFNumber,
   PDFOptionList,
   PDFRawStream,
-  PDFRef,
   PDFStream,
   PDFString,
   PDFTextField,
@@ -22,14 +21,11 @@ import {
   type PDFField,
   type PDFPage,
 } from "@cantoo/pdf-lib"
+import { appearanceOf, formOf, isVisible } from "@trustytoolkit/pdf/form"
 
 type Box = { left: number; bottom: number; right: number; top: number }
 
 const name = PDFName.of
-const hiddenFlag = 2
-const noViewFlag = 32
-
-const formOf = (doc: PDFDocument) => doc.catalog.lookupMaybe(name("AcroForm"), PDFDict)
 
 const isTrue = (value: unknown) => value === PDFBool.True
 
@@ -61,23 +57,6 @@ const boundsOf = (appearance: PDFDict): Box | undefined => {
     [x2, y2],
   ]
   return boxAround(corners.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]))
-}
-
-/** What a field looks like now. A checkbox has one appearance for each of its states. */
-const appearanceOf = (widget: PDFDict): PDFRef | undefined => {
-  const normal = widget.lookupMaybe(name("AP"), PDFDict)?.get(name("N"))
-  if (normal === undefined) return undefined
-  const found = widget.context.lookup(normal)
-  if (found instanceof PDFStream) return normal instanceof PDFRef ? normal : undefined
-  const state = widget.lookup(name("AS"))
-  if (!(found instanceof PDFDict) || !(state instanceof PDFName)) return undefined
-  const chosen = found.get(state)
-  return chosen instanceof PDFRef ? chosen : undefined
-}
-
-const isVisible = (widget: PDFDict): boolean => {
-  const flags = widget.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0
-  return (flags & (hiddenFlag | noViewFlag)) === 0
 }
 
 /** Draws a field's appearance on its page, fitted into its place as a PDF reader would. */

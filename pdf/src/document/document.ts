@@ -2,13 +2,14 @@ import {
   EncryptedPDFError,
   ParseSpeeds,
   PDFArray,
-  PDFBool,
   PDFDict,
   PDFDocument,
   PDFName,
 } from "@cantoo/pdf-lib"
 
 import { isComplete } from "./complete.ts"
+import { isDynamic } from "./form.ts"
+import { isPdf } from "./header.ts"
 import { mendParser } from "./parser.ts"
 import { repairReferences } from "./references.ts"
 import { isSigned } from "./signature.ts"
@@ -35,12 +36,6 @@ export class Unusable extends Error {
   }
 }
 
-/** A PDF may have other data before its header, but readers only look this far. */
-const headerRange = 1024
-
-const isPdf = (bytes: Uint8Array): boolean =>
-  new TextDecoder("latin1").decode(bytes.subarray(0, headerRange)).includes("%PDF-")
-
 const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   if (!isPdf(bytes)) throw new Unusable("format")
   mendParser()
@@ -59,11 +54,6 @@ const load = async (bytes: Uint8Array): Promise<PDFDocument> => {
   repairReferences(doc.context)
   return doc
 }
-
-/** An XFA form that a reader draws by itself. Its only page says that the reader is too old. */
-const isDynamic = ({ catalog }: PDFDocument): boolean =>
-  catalog.lookupMaybe(name("AcroForm"), PDFDict)?.has(name("XFA")) === true &&
-  catalog.lookup(name("NeedsRendering")) === PDFBool.True
 
 export const hasAttachments = ({ catalog }: PDFDocument): boolean => {
   const files = catalog
