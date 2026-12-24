@@ -6,8 +6,8 @@ const around = 3
 /** Hiding fewer lines than this would save nothing. */
 const worth = 4
 
-/** Equal rows that are hidden behind a button. */
-export type Fold = { start: number; count: number }
+/** Equal rows that are hidden behind a button, and how many of them have differences that are ignored. */
+export type Fold = { start: number; count: number; alike: number }
 
 /** What is shown: rows by their place, and folds by theirs, below zero. */
 export type Entries = { list: Int32Array; folds: ReadonlyMap<number, Fold>; isCut: boolean }
@@ -17,6 +17,14 @@ export const mostEntries = 100_000
 
 /** Stands for the fold that starts at a row. */
 const foldAt = (start: number): number => -start - 1
+
+const alikeIn = (rows: Rows, start: number, stop: number): number => {
+  let count = 0
+  for (let index = start; index < stop; index += 1) {
+    if (rowAt(rows, index).kind === kinds.alike) count += 1
+  }
+  return count
+}
 
 const isEqual = (rows: Rows, index: number): boolean => {
   const { kind } = rowAt(rows, index)
@@ -36,7 +44,7 @@ export const entriesOf = (rows: Rows, opened: ReadonlySet<number>): Entries => {
     const stop = end === length ? length : end - around
     if (stop - start >= worth && !opened.has(start)) {
       for (; index < start; index += 1) list.push(index)
-      folds.set(foldAt(start), { start, count: stop - start })
+      folds.set(foldAt(start), { start, count: stop - start, alike: alikeIn(rows, start, stop) })
       list.push(foldAt(start))
       index = stop
     }

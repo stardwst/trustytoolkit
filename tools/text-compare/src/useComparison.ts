@@ -40,8 +40,8 @@ const startJobs = () => {
       }
     },
     skip: () => running?.abort(),
-    draw: (id: number, rows: Rows): Promise<Drawn[] | undefined> =>
-      client.run("draw", { id, rows }).catch(() => undefined),
+    draw: (id: number, rows: Rows, signal: AbortSignal): Promise<Drawn[] | undefined> =>
+      client.run("draw", { id, rows }, undefined, signal).catch(() => undefined),
     end: client.stop,
   }
 }

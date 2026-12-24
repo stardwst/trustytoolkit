@@ -70,6 +70,49 @@ describe("createComparer", () => {
     expect(await comparer.draw({ id, rows: split })).toBeUndefined()
   })
 
+  it("draws long lines only when they are needed, and stops when they aren't any more", async () => {
+    const lines = (end: string) =>
+      file(
+        Array.from({ length: 300 }, (_, line) =>
+          Array.from({ length: 2500 }, (_word, at) =>
+            at % 5 ? `word${line}` : `w${at}${end}`,
+          ).join(" "),
+        ).join("\n"),
+      )
+    const { comparer, id, split, sheets } = await compared(lines("a"), lines("b"))
+    expect(sheets).toBeUndefined()
+    const control = new AbortController()
+    const started = performance.now()
+    setTimeout(() => control.abort(), 100)
+    await expect(comparer.draw({ id, rows: split }, undefined, control.signal)).rejects.toThrow()
+    expect(performance.now() - started).toBeLessThan(1500)
+  })
+
+  it("says when a file has carriage returns that end no line", async () => {
+    const { hasReturns, split } = await compared(file("a\rb"), file("a\r\nb"))
+    expect(hasReturns).toEqual({ first: true, second: false })
+    expect(split.length).toBeGreaterThan(3)
+  })
+
+  context("when only ignored differences are left", () => {
+    it.each([
+      ["capital letters", "Total\n", "total\n", { case: true }],
+      [
+        "both kinds of a small sigma",
+        "\u039F\u0394\u039F\u03A3 \u0391\n",
+        "\u03BF\u03B4\u03BF\u03C2\u03B1\n",
+        { case: true, space: true },
+      ],
+      ["white space", "a b\n", "ab\n", { space: true }],
+      ["line ends", "a \r\n", "a\n", { ends: true }],
+      ["blank lines", "a\n\n", "a\n", { blank: true }],
+    ])("counts %s, and doesn't call the texts the same", async (_, first, second, ignore) => {
+      const { isSame, counts } = await compared(file(first), file(second), ignore)
+      expect(isSame).toBe(false)
+      expect(counts).toEqual({ removed: 0, added: 0, edited: 0, alike: 1 })
+    })
+  })
+
   it("ends when nobody needs it any more", async () => {
     const lines = (seed: number) =>
       file(Array.from({ length: 40_000 }, (_, at) => `${(at * at * seed) % 97}`).join("\n"))

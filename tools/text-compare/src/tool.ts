@@ -44,6 +44,8 @@ const tool = defineTool({
       failed: "The tool couldn't do this. Check your connection and free some memory.",
       retry: "Try again",
       same: "The texts are the same.",
+      encoded:
+        "The texts are the same. Only the encoding of the files differs: {first} and {second}.",
       ignored:
         "The texts are the same, apart from what you chose to ignore. Lines with that: {count}.",
       typed:
@@ -65,6 +67,11 @@ const tool = defineTool({
         "The file ends its lines with CRLF (Windows). A pasted text loses that, so it isn't counted as a difference.",
       encoding:
         "{file} is in UTF-16, and the diff is in UTF-8. Save the file as UTF-8 before you apply the diff to it.",
+      returns:
+        "{file} has line ends in the style of old Macs (CR), which don't count as line ends here. Save it with LF to compare it line by line.",
+      capitals:
+        "Letters without exactly one capital, such as ß and the Turkish İ and ı, are compared as they are.",
+      narrow: "Side by side doesn't fit here, so the texts are in one column.",
       result: "Differences",
       line: {
         same: "Line {number}:",
@@ -75,12 +82,17 @@ const tool = defineTool({
         after: "After the change, line {number}:",
       },
       absent: "No line here",
-      left: "[characters not shown: {count}]",
+      left: "[equal characters not shown: {count}]",
+      leftChanged: "[changed characters not shown: {count}]",
+      leftChanges:
+        "[more changes in this line: {changes}, characters not shown: {count}. The diff has them all.]",
       breaks: { crlf: "CRLF", lf: "LF", none: "no line break at the end" },
       fold: "Show equal lines ({count})",
+      foldAlike: "Show equal lines ({count}), of which {alike} differ in what you ignore",
       hint: "Hard to see: {first} in the first text, {second} in the second.",
       nothing: "nothing",
       several: "{count} × {character}",
+      others: "{count} more",
       more: "There are more differences like this in the line.",
       cut: "Only the first {count} lines are shown here. The diff has all of them.",
       copy: "Copy as diff",

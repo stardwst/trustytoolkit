@@ -1,7 +1,13 @@
 /** Whether a place is between two characters, and not inside of one. */
-export const isGap = (text: string, at: number): boolean =>
-  !/^[\uDC00-\uDFFF\u200D\u{1F3FB}-\u{1F3FF}\p{M}]/u.test(text.slice(at, at + 2)) &&
-  text[at - 1] !== "\u200D"
+export const isGap = (text: string, at: number): boolean => {
+  if (text[at - 1] === "\u200D") return false
+  const after = text.slice(at, at + 2)
+  return !(
+    /^[\uDC00-\uDFFF]/.test(after) ||
+    after.startsWith("\u200D") ||
+    /^(?:\p{M}|\p{Emoji_Modifier})/u.test(after)
+  )
+}
 
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
@@ -27,6 +33,13 @@ export const gapAfter = (text: string, at: number): number => {
 const isInWord = (text: string, at: number): boolean =>
   /[\p{L}\p{N}_]/u.test(text[at] ?? "") && /[\p{L}\p{N}_]/u.test(text[at - 1] ?? "")
 
+/** The end of a word that isn't very long, or the same place again. */
+const wordEnd = (text: string, at: number): number => {
+  let end = at
+  while (end - at < widest && isInWord(text, end)) end += 1
+  return end
+}
+
 /**
  * Cuts a text where the last few characters say so. After a change, two texts are cut in the same
  * places again, so that equal parts can be found however long the texts are. `size` is the usual length,
@@ -41,8 +54,7 @@ export const chunksOf = (text: string, size: number, keepsWords = false): string
     hash = ((hash << 4) + Math.imul(text.charCodeAt(at - 1), 0x9e3779b1)) >>> 0
     const length = at - start
     if (length < size / 4 || ((hash >>> 8) % size !== 0 && length < 8 * size)) continue
-    let end = at
-    while (keepsWords && end - at < widest && isInWord(text, end)) end += 1
+    const end = keepsWords ? wordEnd(text, at) : at
     if (!isGap(text, end)) continue
     chunks.push(text.slice(start, end))
     start = end

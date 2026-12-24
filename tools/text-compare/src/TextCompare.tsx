@@ -9,9 +9,10 @@ import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-syste
 import { format } from "@trustytoolkit/utils/i18n"
 import { save } from "@trustytoolkit/utils/save"
 import { fileSize } from "@trustytoolkit/utils/size"
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 import { mostLines, type Comparison, type Which } from "./comparison.ts"
+import type { Encoding } from "./decode.ts"
 import { Differences, type View } from "./Differences.tsx"
 import { nothingIgnored, type Ignore } from "./ignore.ts"
 import type { Ends } from "./lines.ts"
@@ -39,6 +40,12 @@ const sideAt = (target: EventTarget | null): Which | undefined => {
   return sides.find((which) => which === side?.dataset.side)
 }
 
+const encodings: Record<Encoding, string> = {
+  "utf-8": "UTF-8",
+  "utf-16le": "UTF-16 LE",
+  "utf-16be": "UTF-16 BE",
+}
+
 const isEqual = ({ counts }: Comparison): boolean =>
   counts.removed + counts.added + counts.edited === 0
 
@@ -58,6 +65,25 @@ const useNarrow = (): boolean =>
     () => false,
   )
 
+/** Two columns need this many times the size of the text. */
+const tight = 16
+
+/** Whether there is no room for two columns, as with large text on a small screen. */
+const useTight = () => {
+  const place = useRef<HTMLDivElement>(null)
+  const [isTight, setTight] = useState(false)
+  useEffect(() => {
+    if (place.current === null) return
+    const watcher = new ResizeObserver(([entry]) => {
+      const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+      if (entry) setTight(entry.contentRect.width < tight * size)
+    })
+    watcher.observe(place.current)
+    return () => watcher.disconnect()
+  }, [])
+  return { place, isTight }
+}
+
 export const TextCompare = ({ locale, messages }: Props) => {
   const first = useSource()
   const second = useSource()
@@ -66,7 +92,9 @@ export const TextCompare = ({ locale, messages }: Props) => {
   const isNarrow = useNarrow()
   const [chosen, setChosen] = useState<View>()
   // Two columns are too narrow on a phone.
-  const view = chosen ?? (isNarrow ? "single" : "split")
+  const wanted = chosen ?? (isNarrow ? "single" : "split")
+  const { place: fields, isTight } = useTight()
+  const view = isTight ? "single" : wanted
   const [copy, setCopy] = useState<{ from: Blob; problem?: true }>()
 
   const input = useMemo(
@@ -116,7 +144,15 @@ export const TextCompare = ({ locale, messages }: Props) => {
   const compared = result.type === "compared" ? result : undefined
   const isExact = !Object.values(ignore).includes(true)
 
+  const areFiles = [first, second].every(({ side }) => "file" in side)
+  const isEncoded = (made: Comparison) =>
+    made.isSame && areFiles && made.encodings.first !== made.encodings.second
+
   const verdictOf = (made: Comparison): string => {
+    if (isEncoded(made)) {
+      const [one, other] = sides.map((which) => encodings[made.encodings[which]])
+      return format(messages.encoded, { first: one ?? "", second: other ?? "" })
+    }
     if (made.isSame) return messages.same
     const { removed, added, edited, alike } = made.counts
     if (isEqual(made)) return format(messages.ignored, { count: number(alike) })
@@ -131,7 +167,6 @@ export const TextCompare = ({ locale, messages }: Props) => {
   const noticesOf = (made: Comparison): string[] => {
     const [before, after] = sides.map((which) => endNameOf(made.ends[which], messages))
     const { ends } = messages
-    const isTyped = first.file === undefined && second.file === undefined
     return [
       ...(before && after && before !== after
         ? [
@@ -141,12 +176,16 @@ export const TextCompare = ({ locale, messages }: Props) => {
         : []),
       ...(made.isAdapted ? [messages.adapted] : []),
       ...sides
-        .filter((which) => made.encodings[which] !== "utf-8")
+        .filter((which) => made.hasReturns[which])
+        .map((which) => format(messages.returns, { file: nameOf(which) })),
+      ...(made.hasOddCapitals ? [messages.capitals] : []),
+      ...sides
+        .filter((which) => !made.isSame && made.encodings[which] !== "utf-8")
         .map((which) => format(messages.encoding, { file: nameOf(which) })),
       ...(!isEqual(made) && made.counts.alike > 0
         ? [format(messages.alike, { count: number(made.counts.alike) })]
         : []),
-      ...(made.isSame && isTyped ? [messages.typed] : []),
+      ...(made.isSame && !areFiles && !made.isAdapted ? [messages.typed] : []),
       ...(made.isSame || isExact ? [] : [messages.whole]),
     ]
   }
@@ -186,7 +225,7 @@ export const TextCompare = ({ locale, messages }: Props) => {
     <LocaleProvider locale={locale}>
       {/* There is nothing to choose first, so the texts have the illustration's place from the start. */}
       <Workspace active>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div ref={fields} className="grid items-start gap-4 sm:grid-cols-2">
           {sides.map((which) => (
             <SourceField
               key={which}
@@ -219,9 +258,10 @@ export const TextCompare = ({ locale, messages }: Props) => {
         <Choice
           label={messages.view.label}
           items={views.map((value) => ({ value, label: messages.view[value] }))}
-          value={view}
+          value={wanted}
           onValueChange={({ value }) => setChosen(views.find((known) => known === value))}
         />
+        {chosen === "split" && isTight && <p className="text-center">{messages.narrow}</p>}
         {compared && (
           <div className="flex flex-col gap-2">
             {compared.isSame || isEqual(compared) ? (

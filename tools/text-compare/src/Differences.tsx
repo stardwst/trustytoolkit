@@ -37,7 +37,8 @@ const Hints = ({ drawn, locale, messages }: Texts & { drawn: Drawn }) => (
   </>
 )
 
-type RowProps = Texts & { index: number; kind: Kind; drawn: Drawn; view: View }
+/** `place` is where it is among all rows of the table, as most of them aren't on the page. */
+type RowProps = Texts & { index: number; place: number; kind: Kind; drawn: Drawn; view: View }
 
 const roles = {
   [kinds.same]: ["same", "same"],
@@ -46,37 +47,56 @@ const roles = {
   [kinds.replaced]: ["removed", "added"],
 } as const
 
+/** How many rows of the table an entry can take: a changed line has two in one column, and its hints. */
+const rowsFor = (rows: Rows, entry: number, view: View): number => {
+  if (entry < 0 || rowAt(rows, entry).kind !== kinds.edited) return 1
+  return view === "split" ? 2 : 3
+}
+
+/** Where each entry starts among all rows of the table. The header is the first. */
+const placesOf = (rows: Rows, { list }: Entries, view: View): Int32Array => {
+  const places = new Int32Array(list.length + 1)
+  let place = 2
+  list.forEach((entry, index) => {
+    places[index] = place
+    place += rowsFor(rows, entry, view)
+  })
+  places[list.length] = place
+  return places
+}
+
 /** A row of the table, or two for a changed line in one column. */
-const Row = ({ index, kind, drawn, view, ...texts }: RowProps) => {
+const Row = ({ index, place, kind, drawn, view, ...texts }: RowProps) => {
   const { first, second } = drawn
   const [before, after] = roles[kind]
   const left = <Line line={first} role={before} {...texts} />
   const right = <Line line={second} role={after} {...texts} />
   // Two lines that count as equal are one line in one column.
   const isOne = kind === kinds.same || kind === kinds.alike
+  const hasFirst = view === "single" && first !== undefined && !(isOne && second)
   return (
     <>
       {view === "split" ? (
-        <tr data-row={index} tabIndex={-1}>
+        <tr data-row={index} aria-rowindex={place} tabIndex={-1}>
           {left}
           {right}
         </tr>
       ) : (
         <>
-          {first && !(isOne && second) && (
-            <tr data-row={index} tabIndex={-1}>
+          {hasFirst && (
+            <tr data-row={index} aria-rowindex={place} tabIndex={-1}>
               {left}
             </tr>
           )}
           {second && (
-            <tr data-row={index} tabIndex={-1}>
+            <tr data-row={index} aria-rowindex={place + (hasFirst ? 1 : 0)} tabIndex={-1}>
               {right}
             </tr>
           )}
         </>
       )}
       {drawn.hints.length > 0 && (
-        <tr>
+        <tr aria-rowindex={place + (view === "split" ? 1 : 2)}>
           <td
             colSpan={view === "split" ? 2 : 1}
             className="border-y border-line bg-canvas px-3 py-1 font-sans"
@@ -98,8 +118,11 @@ const useNear = (element: RefObject<HTMLElement | null>, isAlways: boolean): Pla
     if (isAlways || element.current === null) return
     const watcher = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) setPlace((last) => ({ ...last, isNear: true }))
-        else if (entry) setPlace({ isNear: false, height: entry.boundingClientRect.height })
+        if (entry === undefined) return
+        if (entry.isIntersecting) setPlace((last) => ({ ...last, isNear: true }))
+        // What has the focus stays, or the next key would start at the top of the page.
+        else if (!entry.target.contains(document.activeElement))
+          setPlace({ isNear: false, height: entry.boundingClientRect.height })
       },
       { root: element.current.closest("[data-scroller]"), rootMargin: "100% 0px" },
     )
@@ -109,14 +132,17 @@ const useNear = (element: RefObject<HTMLElement | null>, isAlways: boolean): Pla
   return isAlways ? { isNear: true } : place
 }
 
-type Draw = (id: number, rows: Rows) => Promise<Drawn[] | undefined>
+type Draw = (id: number, rows: Rows, signal: AbortSignal) => Promise<Drawn[] | undefined>
 
 type GroupProps = Texts & {
   comparison: Comparison
   view: View
   entries: Entries
+  places: Int32Array
   start: number
   draw: Draw
+  /** Gives the focus to the row that it is meant for, if that is among these. */
+  onDrawn: (place: HTMLElement) => void
   onOpen: (row: number) => void
   /** The worker has forgotten the texts, as after it ran out of memory. */
   onLost: () => void
@@ -126,8 +152,10 @@ const Group = ({
   comparison,
   view,
   entries,
+  places,
   start,
   draw,
+  onDrawn,
   onOpen,
   onLost,
   ...texts
@@ -141,23 +169,25 @@ const Group = ({
 
   useEffect(() => {
     if (!isNear || sheet !== undefined) return
-    let isCurrent = true
+    const control = new AbortController()
     const indexes = some.filter((entry) => entry >= 0)
     const wanted = new Int32Array(3 * indexes.length)
     indexes.forEach((index, at) => wanted.set(rows.subarray(3 * index, 3 * index + 3), 3 * at))
-    void draw(comparison.id, wanted).then((all) => {
-      if (!isCurrent) return
+    void draw(comparison.id, wanted, control.signal).then((all) => {
+      if (control.signal.aborted) return
       if (all === undefined) onLost()
       else setLoaded({ from: some, rows: new Map(all.map((one, at) => [indexes[at] ?? 0, one])) })
     })
-    return () => {
-      isCurrent = false
-    }
+    return () => control.abort()
   }, [isNear, sheet, some, rows, comparison.id, draw, onLost])
 
   const drawnAt = (index: number) =>
     sheet?.[index] ?? (loaded?.from === some ? loaded.rows.get(index) : undefined)
   const isReady = isNear && (sheet !== undefined || loaded?.from === some)
+
+  useLayoutEffect(() => {
+    if (isReady && place.current !== null) onDrawn(place.current)
+  })
 
   if (!isReady) {
     return (
@@ -171,12 +201,14 @@ const Group = ({
   }
   return (
     <tbody ref={place}>
-      {Array.from(some, (entry) => {
+      {Array.from(some, (entry, index) => {
+        const at = places[start + index] ?? 1
         const fold = entries.folds.get(entry)
         if (fold) {
-          const count = new Intl.NumberFormat(texts.locale).format(fold.count)
+          const number = (count: number) => new Intl.NumberFormat(texts.locale).format(count)
+          const text = fold.alike > 0 ? texts.messages.foldAlike : texts.messages.fold
           return (
-            <tr key={entry}>
+            <tr key={entry} aria-rowindex={at}>
               <td
                 colSpan={view === "split" ? 2 : 1}
                 className="border-y border-line bg-canvas p-0 text-center font-sans"
@@ -186,7 +218,7 @@ const Group = ({
                   className="min-h-11 w-full cursor-pointer px-3 text-accent hover:underline focus-visible:-outline-offset-2"
                   onClick={() => onOpen(fold.start)}
                 >
-                  {format(texts.messages.fold, { count })}
+                  {format(text, { count: number(fold.count), alike: number(fold.alike) })}
                 </button>
               </td>
             </tr>
@@ -195,7 +227,17 @@ const Group = ({
         const drawn = drawnAt(entry)
         if (drawn === undefined) return null
         const { kind } = rowAt(rows, entry)
-        return <Row key={entry} index={entry} kind={kind} drawn={drawn} view={view} {...texts} />
+        return (
+          <Row
+            key={entry}
+            index={entry}
+            place={at}
+            kind={kind}
+            drawn={drawn}
+            view={view}
+            {...texts}
+          />
+        )
       })}
     </tbody>
   )
@@ -217,15 +259,26 @@ export const Differences = ({ comparison, view, draw, onLost, ...texts }: Props)
   const isCurrent = opened?.view === view && opened.id === comparison.id
   const open = isCurrent ? opened.rows : undefined
   const entries = useMemo(() => entriesOf(rows, open ?? new Set()), [rows, open])
+  const places = useMemo(() => placesOf(rows, entries, view), [rows, entries, view])
   const target = useRef<number>(null)
 
-  // The button that was pressed is gone, so focus goes on to the first line that it hid.
+  // Lines that aren't drawn yet can't have the focus. Until then, it is on the table.
   useLayoutEffect(() => {
-    if (target.current === null) return
-    const row = scroller.current?.querySelector<HTMLElement>(`[data-row="${target.current}"]`)
-    ;(row ?? scroller.current)?.focus({ preventScroll: true })
-    target.current = null
+    if (target.current !== null) scroller.current?.focus({ preventScroll: true })
   })
+
+  // The button that was pressed is gone, so focus goes on to the first line that it hid.
+  const focusIn = (place: HTMLElement) => {
+    if (target.current === null) return
+    const row = place.querySelector<HTMLElement>(`[data-row="${target.current}"]`)
+    if (row === null) return
+    target.current = null
+    // Unless the person has gone on to something else.
+    const { activeElement } = document
+    if (activeElement === document.body || activeElement === scroller.current) {
+      row.focus({ preventScroll: true })
+    }
+  }
 
   const starts = Array.from(
     { length: Math.ceil(entries.list.length / group) },
@@ -246,9 +299,12 @@ export const Differences = ({ comparison, view, draw, onLost, ...texts }: Props)
         style={{ "--digits": String(longest).length } as CSSProperties}
         className="@container relative max-h-[75svh] overflow-y-auto border border-line bg-surface font-mono text-sm leading-6"
       >
-        <table className="w-full table-fixed border-collapse">
+        <table
+          aria-rowcount={(places.at(-1) ?? 1) - 1}
+          className="w-full table-fixed border-collapse"
+        >
           <thead className={cn("font-sans", view === "single" && "sr-only")}>
-            <tr className="border-b border-line bg-canvas text-left">
+            <tr aria-rowindex={1} className="border-b border-line bg-canvas text-left">
               {(view === "split" ? [messages.first, messages.second] : [messages.result]).map(
                 (name) => (
                   <th key={name} scope="col" className="px-3 py-1 font-medium">
@@ -264,8 +320,10 @@ export const Differences = ({ comparison, view, draw, onLost, ...texts }: Props)
               comparison={comparison}
               view={view}
               entries={entries}
+              places={places}
               start={start}
               draw={draw}
+              onDrawn={focusIn}
               onLost={onLost}
               onOpen={(row) => {
                 target.current = row

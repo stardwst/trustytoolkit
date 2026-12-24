@@ -10,7 +10,7 @@ export type Role = keyof Messages["line"]
 
 const looks: Record<Role, { sign: string; className?: string }> = {
   same: { sign: "" },
-  alike: { sign: "" },
+  alike: { sign: "\u2248" },
   removed: { sign: "\u2212", className: "bg-danger/10" },
   before: { sign: "\u2212", className: "bg-danger/10" },
   added: { sign: "+", className: "bg-accent/10" },
@@ -23,8 +23,18 @@ type PartProps = { part: Part; isRemoved: boolean; locale: string; messages: Mes
 
 const Text = ({ part, isRemoved, locale, messages }: PartProps) => {
   if (part.left !== undefined) {
-    const count = new Intl.NumberFormat(locale).format(part.left)
-    return <span className="text-muted">{format(messages.left, { count })}</span>
+    const number = (count: number) => new Intl.NumberFormat(locale).format(count)
+    const { left, changes } = part
+    if (changes === undefined && !part.isChanged) {
+      return <span className="text-muted">{format(messages.left, { count: number(left) })}</span>
+    }
+    return (
+      <strong>
+        {changes === undefined
+          ? format(messages.leftChanged, { count: number(left) })
+          : format(messages.leftChanges, { count: number(left), changes: number(changes) })}
+      </strong>
+    )
   }
   const isCode = part.isSign && part.text.startsWith("U+")
   const text = isCode ? <span className={box}>{part.text}</span> : part.text

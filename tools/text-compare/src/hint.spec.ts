@@ -21,6 +21,13 @@ describe("sentenceOf", () => {
       "Latin é (U+00E9)",
       "Latin e (U+0065) and combining acute accent (U+0301)",
     ],
+    [
+      "how many more there are",
+      "\t \u00A0\t \u00A0\t ",
+      "",
+      "tab (U+0009), space (U+0020), no-break space (U+00A0), tab (U+0009), space (U+0020), no-break space (U+00A0), and 2 more",
+      "nothing",
+    ],
     ["what has no name", "\uE000", "", "U+E000", "nothing"],
   ])("names %s", (_, first, second, before, after) => {
     expect(say(first, second)).toBe(

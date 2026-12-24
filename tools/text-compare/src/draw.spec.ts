@@ -1,15 +1,20 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { draw, type Line } from "./draw.ts"
-import { kinds, none } from "./rows.ts"
+import { draw as drawing, type Line } from "./draw.ts"
+import { kinds, none, type Row } from "./rows.ts"
+import { finish } from "./work.ts"
 
 const { edited, replaced, same } = kinds
+
+const draw = (first: readonly string[], second: readonly string[], row: Row) =>
+  finish(drawing(first, second, row))
 
 /** Changes in square brackets, signs in angle brackets, and dots with a number for what is left out. */
 const written = (line: Line | undefined): string =>
   (line?.parts ?? [])
-    .map(({ text, isChanged, isSign, left }) => {
-      if (left !== undefined) return `...${left}`
+    .map(({ text, isChanged, isSign, left, changes }) => {
+      if (left !== undefined)
+        return `...${isChanged ? "!" : ""}${left}${changes ? `+${changes}` : ""}`
       const shown = isSign ? `<${text}>` : text
       return isChanged ? `[${shown}]` : shown
     })
@@ -47,8 +52,8 @@ describe("draw", () => {
       const { hints } = compare(first, second)
       if (before === undefined) return expect(hints).toEqual([])
       const codes = hints.map((hint) => [
-        hint.first.map(({ code }) => code),
-        hint.second.map(({ code }) => code),
+        hint.first.named.map(({ code }) => code),
+        hint.second.named.map(({ code }) => code),
       ])
       return expect(codes).toEqual([[before, after]])
     })
@@ -76,6 +81,72 @@ describe("draw", () => {
   it("leaves out what is far from a change", () => {
     const { first } = compare(`${"a".repeat(5000)} one b\n`, `${"a".repeat(5000)} two b\n`)
     expect(first).toBe(`...4701${"a".repeat(299)} [one] b`)
+  })
+
+  it("shows a sign with nothing but its own code", () => {
+    const drawn = draw([], ["\uFEFF  \n"], { first: none, second: 0, kind: replaced })
+    expect(written(drawn.second)).toBe("[<U+FEFF>][<\u2423\u2423>]")
+  })
+
+  it("never shows half of a character", () => {
+    const { first } = compare(`${"😀".repeat(15_000)}a`, `${"😀".repeat(15_000)}b`)
+    expect(first).toBe(`...29700${"😀".repeat(150)}[a]`)
+  })
+
+  context("when something hard to see is next to a change that everybody sees", () => {
+    it.each([
+      ["a zero-width space", "total \u200B100", "total 200", "total [<U+200B>1]00", "U+200B", ""],
+      [
+        "a no-break space",
+        "price\u00A010 euro",
+        "price 20 euro",
+        "price[<U+00A0>10] euro",
+        "U+00A0",
+        "U+0020",
+      ],
+    ])("names %s", (_, one, other, first, before, after) => {
+      const drawn = compare(one, other)
+      expect(drawn.first.replaceAll("][", "")).toBe(first)
+      const codes = drawn.hints.map((hint) => [hint.first, hint.second])
+      expect(
+        codes.map((sides) => sides.map(({ named }) => named.map(({ code }) => code).join())),
+      ).toEqual([[before, after]])
+    })
+  })
+
+  context("when a long line has several changes", () => {
+    const words = Array.from({ length: 20_000 }, (_, at) => `word${at}`)
+
+    it.each([1, 3, 40, 499, 500, 501, 600, 6000])("shows or counts all %d of them", (count) => {
+      const step = Math.floor(words.length / count)
+      const after = words.map((word, at) =>
+        at % step === 0 && at < count * step ? `NEW${at}` : word,
+      )
+      const { first, second } = draw([words.join(" ")], [after.join(" ")], {
+        first: 0,
+        second: 0,
+        kind: edited,
+      })
+      for (const line of [first, second]) {
+        const marks = line?.parts.filter(({ isChanged }) => isChanged).length ?? 0
+        const more = line?.parts.at(-1)?.changes ?? 0
+        expect(marks + more).toBe(count)
+        expect(marks).toBe(Math.min(count, 500))
+        const [text, left] = [
+          line?.parts.map((part) => part.text).join("") ?? "",
+          line?.parts ?? [],
+        ]
+        const hidden = left.reduce((sum, part) => sum + (part.left ?? 0), 0)
+        expect(text.length + hidden).toBe((line === first ? words : after).join(" ").length)
+      }
+      // Each has some of the text around it.
+      expect(written(second)).toMatch(/word1 word2 /)
+    })
+
+    it("says that what is left out of a long change differs too", () => {
+      const { second } = compare("a b", `a ${words.join(" ")} b`)
+      expect(second).toMatch(/^a \[word0 .*\]\.\.\.!\d+\[.*word19999 ?\] ?b$/)
+    })
   })
 
   it("is quick with very long lines", () => {

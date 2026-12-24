@@ -23,7 +23,8 @@ const keyOf = (line: string, ignore: Ignore): string => {
     : ignore.ends
       ? line.slice(0, endOfText(line))
       : line
-  return ignore.case ? kept.toLowerCase() : kept
+  // A capital sigma becomes one of two small ones, by where it stands in a word.
+  return ignore.case ? kept.toLowerCase().replaceAll("\u03C2", "\u03C3") : kept
 }
 
 /** Goes backwards, as a pattern would start over at each space in a long line. */

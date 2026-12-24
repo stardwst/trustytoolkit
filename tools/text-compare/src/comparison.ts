@@ -26,6 +26,10 @@ export type Comparison = Layout & {
   encodings: Record<Which, Encoding>
   /** Typed text was given the line ends of the file that it is compared with. */
   isAdapted: boolean
+  /** A carriage return stands alone somewhere, as at the line ends of old Macs. */
+  hasReturns: Record<Which, boolean>
+  /** Capital letters are ignored, and there are some that have no small letter of their own. */
+  hasOddCapitals: boolean
   /** Every difference, also those that are ignored. */
   patch: Blob
   sheets?: Sheets
@@ -40,8 +44,8 @@ export type Result =
 /** The most lines that a text can have. */
 export const mostLines = 200_000
 
-/** Up to this many rows are sent with the result, so that nothing flickers while people type. */
-const small = 1000
+/** So much is drawn along with the result, so that nothing flickers while people type. */
+const small = { rows: 1000, characters: 200_000 }
 
 type Read = { text: string; encoding: Encoding; isTyped: boolean }
 
@@ -78,8 +82,23 @@ const compareTexts = function* (
   return { ...layout, exact: blocksOf({ removed: all.first, added: all.second }) }
 }
 
-const drawAll = ({ first, second }: Texts, rows: Rows): Drawn[] =>
-  Array.from({ length: rows.length / 3 }, (_, index) => draw(first, second, rowAt(rows, index)))
+const drawAll = function* ({ first, second }: Texts, rows: Rows): Work<Drawn[]> {
+  const all: Drawn[] = []
+  for (let index = 0; index < rows.length / 3; index += 1) {
+    all.push(yield* draw(first, second, rowAt(rows, index)))
+    yield
+  }
+  return all
+}
+
+const sheetsOf = function* (texts: Texts, { split, single }: Layout): Work<Sheets> {
+  return { split: yield* drawAll(texts, split), single: yield* drawAll(texts, single) }
+}
+
+const lengthOf = (lines: readonly string[]): number =>
+  lines.reduce((sum, line) => sum + line.length, 0)
+
+const hasReturn = ({ text }: Read): boolean => /\r(?!\n)/.test(text)
 
 /** Compares two texts, and keeps the last ones to draw parts of the result when they are needed. */
 export const createComparer = () => {
@@ -102,6 +121,10 @@ export const createComparer = () => {
 
       const lines = { first: linesOf(first.text), second: linesOf(second.text) }
       const { exact, ...layout } = await pace(compareTexts(lines, input), signal)
+      const isSmall =
+        layout.split.length <= 3 * small.rows &&
+        lengthOf(lines.first) + lengthOf(lines.second) <= small.characters
+      const sheets = isSmall ? await pace(sheetsOf(lines, layout), signal) : undefined
       texts = { ...lines, id }
       return {
         type: "compared",
@@ -111,18 +134,22 @@ export const createComparer = () => {
         ends: { first: endsOf(lines.first), second: endsOf(lines.second) },
         encodings: { first: first.encoding, second: second.encoding },
         isAdapted: adapted.some((text) => text !== undefined),
+        hasReturns: { first: hasReturn(first), second: hasReturn(second) },
+        hasOddCapitals: input.ignore.case && /[\u00DF\u0130\u0131]/.test(first.text + second.text),
         patch: new Blob(patchOf(nameOf(input), lines.first, lines.second, exact), {
           type: "text/x-diff",
         }),
-        ...(layout.split.length <= 3 * small && {
-          sheets: { split: drawAll(lines, layout.split), single: drawAll(lines, layout.single) },
-        }),
+        ...(sheets && { sheets }),
       }
     },
 
     /** Gives nothing if there is a newer comparison. */
-    draw: ({ id, rows }: { id: number; rows: Rows }): Promise<Drawn[] | undefined> =>
-      Promise.resolve(id === texts.id ? drawAll(texts, rows) : undefined),
+    draw: async (
+      { id, rows }: { id: number; rows: Rows },
+      _report?: unknown,
+      signal?: AbortSignal,
+    ): Promise<Drawn[] | undefined> =>
+      id === texts.id ? await pace(drawAll(texts, rows), signal) : undefined,
   }
 }
 

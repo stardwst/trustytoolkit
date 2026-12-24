@@ -73,7 +73,11 @@ const narrow = (first: string, second: string): Piece[] => {
     const most = Math.min(cut(first).length, cut(second).length)
     if (2 * (cut(shared).length + cut(rest).length) < most) return [different(first, second)]
   }
-  return [same(shared), different(first.slice(start, before), second.slice(start, after)), same(rest)]
+  return [
+    same(shared),
+    different(first.slice(start, before), second.slice(start, after)),
+    same(rest),
+  ]
 }
 
 /** Compares lists of words or of longer parts, and gives what lies between the changes too. */
@@ -100,6 +104,24 @@ const inWords = (first: string, second: string): Work<Piece[]> =>
     return narrow(one, other)
   })
 
+/** How much of a comparison of two long parts to keep, in each text. */
+type Kept = { count: number; first: number; second: number }
+
+/** Near the end of the parts, what is in common may have its counterpart in the next ones. */
+const sure = 0.8 * near
+
+const surePart = (pieces: readonly Piece[]): Kept | undefined => {
+  let kept: Kept | undefined
+  let [first, second] = [0, 0]
+  for (const [index, piece] of pieces.entries()) {
+    first += piece.first.length
+    second += piece.second.length
+    if (Math.max(first, second) > sure) break
+    if (piece.isSame) kept = { count: index + 1, first, second }
+  }
+  return kept && Math.max(kept.first, kept.second) > near / 2 ? kept : undefined
+}
+
 /**
  * Compares two long texts from start to end, as much at a time as is quick. That can mark more than
  * the fewest possible changes, but nothing that differs is left out.
@@ -112,28 +134,25 @@ const inTurns = function* (first: string, second: string): Work<Piece[]> {
     const end = gapBefore(second, start + near)
     const found = yield* inWords(first.slice(from, to), second.slice(start, end))
     const isLast = to === first.length && end === second.length
-    // What comes after the last thing in common may have its counterpart further on.
-    const last = isLast ? -1 : found.findLastIndex(({ isSame, first: text }) => isSame && text !== "")
-    const kept = last === -1 ? found : found.slice(0, last + 1)
-    const [one, other] = [kept.map((piece) => piece.first), kept.map((piece) => piece.second)].map(
-      (texts) => texts.join("").length,
-    )
-    const isEnough = one !== undefined && other !== undefined && Math.max(one, other) > near / 2
-    for (const piece of isEnough ? kept : found) pieces.push(piece)
-    from = isEnough ? from + one : to
-    start = isEnough ? start + other : end
+    const kept = isLast ? undefined : surePart(found)
+    for (const piece of found.slice(0, kept?.count)) pieces.push(piece)
+    from = kept ? from + kept.first : to
+    start = kept ? start + kept.second : end
     yield
   }
   pieces.push(different(first.slice(from), second.slice(start)))
   return pieces
 }
 
-const compareTexts = (first: string, second: string): Work<Piece[]> => {
-  const length = Math.max(first.length, second.length)
-  return length <= near ? inWords(first, second) : inTurns(first, second)
+const compareTexts = function* (first: string, second: string): Work<Piece[]> {
+  if (Math.max(first.length, second.length) <= near) return yield* inWords(first, second)
+  const { start, before, after } = middleOf(first, second)
+  const middle = yield* inTurns(first.slice(start, before), second.slice(start, after))
+  return [same(first.slice(0, start)), ...middle, same(first.slice(before))]
 }
 
-const chunkSize = (length: number): number => Math.max(256, 2 ** Math.ceil(Math.log2(length / 50_000)))
+const chunkSize = (length: number): number =>
+  Math.max(256, 2 ** Math.ceil(Math.log2(length / 50_000)))
 
 const compareLong = (first: string, second: string): Work<Piece[]> => {
   const size = chunkSize(Math.max(first.length, second.length))
@@ -144,9 +163,7 @@ const compareLong = (first: string, second: string): Work<Piece[]> => {
 const joined = (pieces: readonly Piece[]): Piece[] => {
   const all: { isSame: boolean; first: string[]; second: string[] }[] = []
   for (const { first, second, isSame } of pieces) {
-    if (first === second && (first === "" || !isSame)) {
-      if (first === "") continue
-    }
+    if (first === "" && second === "") continue
     const last = all.at(-1)
     if (last?.isSame === isSame) {
       last.first.push(first)
