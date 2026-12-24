@@ -31,8 +31,11 @@ save the text, or send it away to check its grammar.
 - **Characters** are what people see as one: an emoji of a family, a flag, or a letter with its accents
   and vowel signs. Spaces count, and a line break is one character. The number without both is below.
   Marks that nobody sees, such as soft hyphens, don't count.
-- **Sentences** end with the marks of their language, such as `.`, `?`, `。`, `।` or `؟`, or with their line.
-  What follows speech in quotes, as in `“Is it?” she asked.`, belongs to it.
+- **Sentences** end with the marks of their language, such as `.`, `…`, `?`, `。`, `।` or `؟`, or with their
+  line. The number of a list item, as in `1. Buy milk`, isn't one.
+- What follows speech belongs to it if it starts with a small letter, as in `“Is it?” she asked.` That goes for the marks
+  `"…"`, `“…”`, `„…”`, `„…“`, `»…«`, `«…»` and `« … »`. In Chinese and Japanese, which have no small letters, whatever stands
+  right behind `”`, `」` or `』` belongs to it.
 - **Paragraphs** are the lines with something in them.
 - **Reading time** is for 238 words a minute, the average for adults who read English silently.
   **Speaking time** is for 140, an unhurried talk. The page shows both speeds.
@@ -51,12 +54,15 @@ save the text, or send it away to check its grammar.
   word. A form can count an emoji as two characters or more.
 - Browsers have different dictionaries, so words in Chinese or Thai can differ between them. For a
   Chinese text, people often mean the characters when they ask for words.
-- An abbreviation before a name, as in `Dr. Smith`, looks like the end of a sentence. Thai has no mark
+- An abbreviation before a name, as in `Dr. Smith`, looks like the end of a sentence, and so does a German date,
+  as in `am 3. Oktober`. In Chinese, `“好。”他走了。` counts as one, although it can be two. Thai has no mark
   for the end of one, so there each line counts as one.
 - Text copied from a PDF often has a line break at the end of each line. Each line is then a paragraph
   and a sentence. The page says so when it sees that.
 - Browsers from before 2024 may be unable to split text. There, words in scripts without spaces are
   counted too low, which the page says, and rare characters can be off.
+- Rarer scripts without spaces, such as Javanese or Balinese, count as one word a line, as browsers have no
+  dictionary for them.
 - The times are averages for English. People, languages and texts differ a lot.
 
 ## Out of Scope

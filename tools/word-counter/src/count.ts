@@ -27,8 +27,8 @@ type Line = Pick<Counts, "words" | "characters" | "solid" | "sentences" | "guess
 
 const breaks = /\r\n|[\n\r\u0085\u2028\u2029]/u
 
-/** Spaces and dashes, also a dash typed as two hyphens. A single hyphen joins a word. */
-const between = /[\s\u200B\u2012-\u2015\u2E3A\u2E3B]+|--+/u
+/** Spaces, dashes and the word mark of Ethiopic, also a dash typed as two hyphens. One joins a word. */
+const between = /[\s\u200B\u1361\u2012-\u2015\u2E3A\u2E3B]+|--+/u
 
 /** What makes a word: a letter or a digit. */
 const meaning = /[\p{L}\p{N}]/u
@@ -44,10 +44,12 @@ const invisible = /^(?:\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc})+$/u
 
 /** How many lines have to go on in the next one before the page says so. One or two can be a style. */
 const enough = 3
-/** Shorter ones that go on are rather a list, or a poem. */
+/** Shorter ones that go on are rather a list, or a poem. Chinese and Japanese letters are twice as wide. */
 const wide = 40
-const open = /[\p{L}\p{N},;]$/u
-const continues = /^\s*\p{Ll}/u
+const ideographic = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u
+const open = /[\p{L}\p{M}\p{N},;،؛、，]$/u
+/** A small letter, or one of a script that has no capitals to start a sentence with. */
+const continues = /^\s*[\p{Ll}\p{Lo}]/u
 
 /**
  * The words in text without spaces. Where parts of it are written in a script that uses spaces,
@@ -61,14 +63,34 @@ const wordsWithin = (text: string, segments: Segments): number => {
   }).length
 }
 
-const speech = /[.!?…]["'”’»]+\s*$/u
+/** Speech that ends here. German and Danish close it with marks that others open it with. */
+const speech = /[.!?]["'”’“‘»«›‹)]+\s*$/u
+/** French has a space before the mark, which then starts what the browser takes for the next sentence. */
+const speechWithSpace = /[.!?]\s+$/u
+const small = /^\p{Ll}/u
+const closedSmall = /^[»›«‹]\s*\p{Ll}/u
+/** Without capitals and spaces, only what follows at once can belong to the speech. */
+const wideSpeech = /[.!?。！？｡]["'”’」』》〉]+$/u
+const wideLetter = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 
-/** The sentences with something in them. In `“Is it?” she asked.`, what comes after belongs to it. */
+/** Whether `sentence` belongs to the one before, as in `“Is it?” she asked.` */
+const goesWith = (before: string, sentence: string): boolean =>
+  (speech.test(before) && small.test(sentence)) ||
+  (speechWithSpace.test(before) && closedSmall.test(sentence)) ||
+  (wideSpeech.test(before) && wideLetter.test(sentence))
+
+/** The number of an item in a list: `1. Buy milk`. */
+const item = /^\s*(?:\d{1,3}|\p{L})\.\s*$/u
+
+/** The sentences with something in them. */
 const sentencesIn = (line: string, segments: Segments): number => {
-  const sentences = segments.sentences(line).filter((sentence) => meaning.test(sentence))
+  // Browsers end a sentence at three periods, and not at the one character for them.
+  const all = segments.sentences(line.replaceAll("…", "..."))
+  const sentences = all.filter((sentence) => meaning.test(sentence))
   return sentences.filter((sentence, index) => {
     const before = sentences[index - 1]
-    return before === undefined || !speech.test(before) || !continues.test(sentence)
+    if (before === undefined) return true
+    return !goesWith(before, sentence) && !(index === 1 && item.test(before))
   }).length
 }
 
@@ -90,7 +112,8 @@ const countLine = (line: string, segments: Segments): Line => {
 const goesOn = (line: string): boolean => {
   const text = line.trimEnd()
   // Only its last letter, as a line can be a whole book.
-  return text.length > wide && open.test(text.slice(-2))
+  const end = text.slice(-2)
+  return text.length > (ideographic.test(end) ? wide / 2 : wide) && open.test(end)
 }
 
 const isWrapped = (lines: readonly string[]): boolean => {

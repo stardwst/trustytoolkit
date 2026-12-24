@@ -43,6 +43,7 @@ describe("createCounter", () => {
       ["शुभ प्रभात दुनिया", 3],
       ["안녕하세요 세계", 2],
       ["re\u0301sume\u0301 co\u00ADoperate", 2],
+      ["ሰላም፡ለዓለም፡ሁሉ", 3],
     ])("counts %s", (text, words) => {
       expect(count(text)).toMatchObject({ words, guessed: false })
     })
@@ -81,6 +82,19 @@ describe("createCounter", () => {
     it.each([
       ["It costs 3.50. Really?! Yes…", 3],
       ["“Is it?” she asked. It was.", 2],
+      ["„Czy to on?” zapytała. „Tak.” Wyszła.", 3],
+      ["„Ist es?“ fragte sie. Ja.", 2],
+      ["»Ist es?« fragte sie. »Ja.« Er ging.", 3],
+      ["« Est-ce lui ? » demanda-t-elle. « Oui. » Il partit.", 3],
+      ["« Est-ce lui\u202F?\u00A0» demanda-t-elle.", 1],
+      ["「本当？」と彼女は聞いた。はい。", 2],
+      ["“是吗？”她问。“是。”", 2],
+      ["“好。”“是吗？”", 2],
+      ["Wait… What? Wait... What?", 4],
+      ["Wait… what?", 1],
+      ["1. Buy milk\n2. Go home. Sleep.", 3],
+      ["a. First\nb. Second", 2],
+      ["How many? 5. Really.", 3],
       ["今天天气很好。我们去公园吧!好。", 3],
       ["यह अच्छा है। हाँ।", 2],
       ["هل أنت بخير؟ نعم.", 2],
@@ -96,6 +110,15 @@ describe("createCounter", () => {
 
     it("are noticed when sentences go on in the next line", () => {
       expect(count([line, line, line, line].join("\n")).wrapped).toBe(true)
+    })
+
+    it.each([
+      ["Hebrew", "השועל החום המהיר קופץ מעל הכלב העצלן ורץ אל היער"],
+      ["Hindi", "तेज़ भूरी लोमड़ी आलसी कुत्ते के ऊपर से कूदती है और जंगल की ओर"],
+      ["Chinese", "敏捷的棕色狐狸跳过了懒狗然后跑进了森林里面去找它的朋友们"],
+    ])("are noticed in %s, which has no capitals", (_, own) => {
+      expect(count([own, own, own, own].join("\n")).wrapped).toBe(true)
+      expect(count([own, own, own, own].join("।\n")).wrapped).toBe(false)
     })
 
     it.each([
