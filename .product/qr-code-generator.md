@@ -29,7 +29,8 @@ account before the download.
 ### Downloads
 
 - The PNG has exactly the chosen size, and sharp edges, as each square is a whole number of pixels.
-- The SVG stays sharp at any size, as for a poster.
+- The SVG stays sharp at any size, as for a poster. It starts out about as large as the PNG, with a whole
+  number of pixels for each square, as a screen shows uneven ones otherwise.
 - Both are black on white, with the light margin of at least four squares that scanners need. The files
   are always called `qr-code`, and nothing in them but the code says what it holds.
 
@@ -57,6 +58,8 @@ account before the download.
 - The page doesn't check whether a link works. Try the code with a phone before printing many.
 - Text beyond English is written as UTF-8 without a note that says so, as phones expect. A very old
   scanner may show other letters.
+- Half of an emoji, which some programs leave behind when they cut a text, can't be written in UTF-8. The
+  code holds `�` in its place.
 - With much text in a small PNG, the margin gets wider, as squares only grow by whole pixels.
 
 ## Out of Scope
