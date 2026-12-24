@@ -12,6 +12,9 @@ export type Picture = {
   details?: Uint8Array<ArrayBuffer>
 }
 
+/** More takes 400 MB and as much again for the result, which few phones have to give. */
+export const mostPixels = 100_000_000
+
 /** Rows of a picture without the padding between them, as a copy. */
 export const rowsOf = (
   { width, height, pixels, stride }: Picture,

@@ -10,6 +10,7 @@ const marker = {
   jfif: 0xe0,
   exif: 0xe1,
   profile: 0xe2,
+  photoshop: 0xed,
   adobe: 0xee,
   lastApp: 0xef,
   comment: 0xfe,
@@ -88,6 +89,12 @@ const profileOf = (parts: Uint8Array[]): Bytes | undefined => {
   }
   return profile
 }
+
+const notes = new Set<number>([marker.exif, marker.photoshop, marker.comment])
+
+/** Whether it says more than what is seen, such as when and where a photo was taken. */
+export const hasNotes = (bytes: Bytes): boolean =>
+  segmentsOf(bytes).some(({ code }) => notes.has(code))
 
 const spaces = new Map([
   [1, "gray"],

@@ -27,6 +27,7 @@
     "./compressor/serve": "./src/compressor/serve.ts",
     "./converter/Artwork": "./src/converter/Artwork.astro",
     "./converter/Converter": "./src/converter/Converter.tsx",
+    "./converter/decodeJpeg": "./src/converter/decodeJpeg.ts",
     "./converter/decodePng": "./src/converter/decodePng.ts",
     "./converter/jpeg": "./src/converter/jpeg.ts",
     "./converter/messages": "./src/converter/messages.ts",

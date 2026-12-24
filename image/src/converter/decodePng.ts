@@ -1,7 +1,7 @@
 import { checksum } from "../chunk.ts"
 import { pngChunks, startsWith, type Chunk } from "../inspect.ts"
 import { orientationIn } from "../metadata.ts"
-import type { Picture } from "./picture.ts"
+import { mostPixels, type Picture } from "./picture.ts"
 import { colorsOf } from "./pngColors.ts"
 import { channelsOf, createPainter, unfilter, type Header } from "./pngRows.ts"
 import { Refusal, type Loss } from "./protocol.ts"
@@ -93,9 +93,6 @@ const chunksOf = (bytes: Bytes): Chunk[] => {
   if (chunks[0]?.name !== "IHDR" || chunks.some(isWrong)) throw new Refusal("damaged")
   return chunks
 }
-
-/** More takes 400 MB and as much again for the JPG, which few phones have to give. */
-const mostPixels = 100_000_000
 
 /** Deflate can't make anything smaller than this share of it. */
 const mostShrunk = 1032
