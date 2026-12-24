@@ -39,6 +39,15 @@ export const pagesOf = (ranges: readonly Range[]): ReadonlySet<number> =>
     ranges.flatMap(({ from, to }) => Array.from({ length: to - from + 1 }, (_, i) => from + i)),
   )
 
+/** Pages as ranges of those that follow each other, in the order that they are given. */
+export const rangesOf = (pages: readonly number[]): Range[] => {
+  const starts = pages.flatMap((page, index) => (pages[index - 1] === page - 1 ? [] : [index]))
+  return starts.map((start, index) => {
+    const last = (starts[index + 1] ?? pages.length) - 1
+    return { from: pages[start] ?? 0, to: pages[last] ?? 0 }
+  })
+}
+
 export const everyPage = (count: number): Range[] => [{ from: 1, to: count }]
 
 const inOrder = (ranges: Range[]): Range[] => ranges.toSorted((a, b) => a.from - b.from)

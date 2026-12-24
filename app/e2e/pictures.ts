@@ -1,5 +1,6 @@
 import { utimes, writeFile } from "node:fs/promises"
 
+import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib"
 import type { Page, TestInfo } from "@playwright/test"
 
 /** Files with the same content and a date, to add as a person would from their disk. */
@@ -102,3 +103,44 @@ export const limitCanvas = async (page: Page, pixels: number): Promise<void> => 
     await route.fulfill({ response, body: code + (await response.text()) })
   })
 }
+
+/** A PDF with small black letters, which a browser smooths in another way than large ones. */
+export const smallPrint = async () => {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.TimesRoman)
+  const sheet = doc.addPage([300, 200])
+  for (let line = 0; line < 12; line += 1) {
+    const text = "The quick brown fox jumps over the lazy dog"
+    sheet.drawText(text, { x: 10, y: 180 - 14 * line, size: 11, font })
+  }
+  return {
+    name: "text.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await doc.save()),
+  }
+}
+
+/**
+ * How many pixels of a picture have a color, and how many are dark. Browsers can smooth letters for the
+ * colored dots of a screen, which depends on the computer.
+ */
+export const countColored = (page: Page, picture: Buffer, type: string) =>
+  page.evaluate(
+    async ([data, kind]) => {
+      const response = await fetch(`data:${kind};base64,${data}`)
+      const image = await createImageBitmap(await response.blob())
+      const drawing = new OffscreenCanvas(image.width, image.height).getContext("2d")
+      if (drawing === null) throw new Error("There is no canvas.")
+      drawing.drawImage(image, 0, 0)
+      const { data: colors } = drawing.getImageData(0, 0, image.width, image.height)
+      let [colored, dark] = [0, 0]
+      for (let at = 0; at < colors.length; at += 4) {
+        const [red = 0, green = 0, blue = 0] = colors.subarray(at, at + 3)
+        // A little, as JPG rounds.
+        if (Math.max(red, green, blue) - Math.min(red, green, blue) > 6) colored += 1
+        if (green < 64) dark += 1
+      }
+      return { colored, dark }
+    },
+    [picture.toString("base64"), type] as const,
+  )

@@ -4,7 +4,7 @@ import { readFrom, type Library, type Reader } from "@trustytoolkit/pdf/reader/l
 
 import type { Check } from "./pdf.ts"
 import type { Job, Lending, Message, Request, Response, Result } from "./protocol.ts"
-import type { Quality } from "./resolution.ts"
+import type { Format, Settings } from "./settings.ts"
 
 /** Why a job failed, where that is known. `unsupported` if the browser can't use what a page needs. */
 export type Reason = "unloaded" | "missing" | "unsupported" | { page: number } | undefined
@@ -22,7 +22,7 @@ type Pending = { settle: (response: Response) => void; fail: (reason: Reason) =>
 
 export type Client = {
   check: (file: File) => Promise<Check>
-  convert: (file: File, quality: Quality, report: (share: number) => void) => Promise<Result>
+  convert: (file: File, settings: Settings, report: (share: number) => void) => Promise<Result>
   /** Ends whatever is still going on. Its promises are rejected. */
   stop: () => void
 }
@@ -35,6 +35,7 @@ const conversions = 10
 
 /** Runs jobs in a Web Worker, which starts, and loads pdf.js, with the first one. */
 export const createClient = (
+  format: Format,
   /** Hears when a page has waited a while for something, and when that is over. */
   onWaiting: (isWaiting: boolean) => void,
   library: Pick<Library, "start" | "read"> = assets,
@@ -107,8 +108,8 @@ export const createClient = (
       if (response.type !== "checked") throw new Error("The file couldn't be checked.")
       return response.check
     },
-    convert: async (file, quality, report) => {
-      const response = await run({ type: "convert", file, quality }, report)
+    convert: async (file, settings, report) => {
+      const response = await run({ type: "convert", file, format, settings }, report)
       converted += 1
       // Not because of a failure, as the server might see that a new worker is loaded. Ending the
       // worker would also end what waits in it.
