@@ -27,6 +27,7 @@ const tool = defineTool({
       },
       loading: "The list of words is still loading.",
       missing: "The list of words didn't load. Check your connection and reload the page.",
+      made: { password: "New password made.", passphrase: "New passphrase made." },
       copy: "Copy",
       renew: { password: "New password", passphrase: "New passphrase" },
       copied:

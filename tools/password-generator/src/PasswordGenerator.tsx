@@ -53,7 +53,18 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
     if (copied === "blocked") select(shown.current)
   }, [copied])
 
-  const renew = () => setSecret(undefined)
+  /** How often a person has asked for another one. The text for screen readers is new each time. */
+  const [asked, setAsked] = useState(0)
+
+  const renew = () => {
+    setSecret(undefined)
+    setAsked(0)
+  }
+
+  const renewAgain = () => {
+    setSecret(undefined)
+    setAsked(asked + 1)
+  }
 
   // A browser can keep the whole page for when somebody comes back to it.
   useEffect(() => {
@@ -142,10 +153,14 @@ export const PasswordGenerator = ({ locale, messages }: Props) => {
           <Button disabled={secret === undefined} onClick={copySecret}>
             {messages.copy}
           </Button>
-          <Button variant="outline" disabled={secret === undefined} onClick={renew}>
+          <Button variant="outline" disabled={secret === undefined} onClick={renewAgain}>
             {messages.renew[settings.mode]}
           </Button>
         </Actions>
+        {/* The password itself isn't read out, as others may hear it. */}
+        <output className="sr-only">
+          {asked > 0 && <span key={asked}>{messages.made[settings.mode]}</span>}
+        </output>
         <Status>{copied && messages[copied]}</Status>
         {passphrase ? (
           <>
