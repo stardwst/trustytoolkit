@@ -48,7 +48,7 @@ describe("layOut", () => {
   it("pairs lines of long blocks where only the numbers differ", () => {
     const text = (first: number) =>
       Array.from({ length: 3000 }, (_, index) => `item number ${2 * index + first}\n`).join("")
-    expect(lay(text(0), `new\n${text(1)}`).counts).toMatchObject({ added: 1, edited: 2999 })
+    expect(lay(text(0), `new\n${text(1)}`).counts).toMatchObject({ added: 1, edited: 3000 })
   })
 
   it("keeps lines that differ only in what is ignored, and counts them", () => {
