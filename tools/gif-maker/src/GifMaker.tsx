@@ -1,6 +1,4 @@
 import { Button } from "@trustytoolkit/design-system/button"
-import { Field, Input } from "@trustytoolkit/design-system/field"
-import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
@@ -8,12 +6,12 @@ import { dimensions } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
 import { fileSize } from "@trustytoolkit/utils/size"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
-import { useEffect, useId, useReducer, useRef } from "react"
+import { useCallback, useEffect, useId, useReducer, useRef } from "react"
 
 import type { Jobs, Made } from "./jobs.ts"
 import { Appearance, Course } from "./Options.tsx"
+import { Pictures } from "./Pictures.tsx"
 import { Preview } from "./Preview.tsx"
-import { longest, shortest, timeOf } from "./settings.ts"
 import {
   arranged,
   effectsOf,
@@ -23,7 +21,6 @@ import {
   orderOf,
   priceOf,
   reduce,
-  timeFor,
   type Action,
   type Known,
   type Outcome,
@@ -32,12 +29,6 @@ import type { Messages } from "./tool.ts"
 import { useGuess } from "./useGuess.ts"
 
 type Props = { locale: string; messages: Messages }
-
-const accepted = {
-  "image/jpeg": [".jpg", ".jpeg", ".jfif"],
-  "image/png": [".png"],
-  "image/webp": [".webp"],
-}
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
@@ -61,15 +52,17 @@ export const GifMaker = ({ locale, messages }: Props) => {
   const client = useRef<Client<Jobs>>(null)
   /** Ends the making of the GIF. */
   const making = useRef<AbortController>(null)
+  /** What came back about the pictures and isn't on the page yet. */
+  const news = useRef<Action[]>([])
   const status = useId()
   const createButton = useRef<HTMLButtonElement>(null)
   const stopButton = useRef<HTMLButtonElement>(null)
   const downloadLink = useRef<HTMLAnchorElement>(null)
 
-  const work = (): Client<Jobs> => {
+  const work = useCallback((): Client<Jobs> => {
     client.current ??= connect<Jobs>(start)
     return client.current
-  }
+  }, [])
 
   const { guess, guessing } = useGuess(order, working, work)
 
@@ -93,42 +86,69 @@ export const GifMaker = ({ locale, messages }: Props) => {
   }, [step])
 
   /** For everything that makes the GIF outdated, or the one that is being made. */
-  const change = (action: Action) => {
+  const change = useCallback((action: Action) => {
     making.current?.abort()
     dispatch(action)
-  }
+  }, [])
 
-  const look = async (file: File) => {
-    try {
-      const answer = await work().run("look", file)
-      if ("problem" in answer) {
-        dispatch({ type: "looked", file, answer })
-        return
+  /**
+   * Takes news of the pictures together, the longer the list is, as each time it is drawn again takes
+   * longer too.
+   */
+  const tell = useCallback((action: Action, count: number) => {
+    news.current.push(action)
+    if (news.current.length > 1) return
+    setTimeout(() => news.current.splice(0).forEach(dispatch), Math.min(300, count))
+  }, [])
+
+  const look = useCallback(
+    async (file: File, count: number) => {
+      try {
+        const answer = await work().run("look", file)
+        if ("problem" in answer) {
+          tell({ type: "looked", file, answer }, count)
+          return
+        }
+        const { thumbnail, ...rest } = answer
+        const picture: Known = { ...rest, url: URL.createObjectURL(thumbnail) }
+        tell({ type: "looked", file, answer: picture }, count)
+      } catch (error) {
+        if (error instanceof Unloaded) tell({ type: "stalled", file }, count)
+        else tell({ type: "looked", file, answer: { problem: "unread" } }, count)
       }
-      const { thumbnail, ...rest } = answer
-      const picture: Known = { ...rest, url: URL.createObjectURL(thumbnail) }
-      dispatch({ type: "looked", file, answer: picture })
-    } catch (error) {
-      if (error instanceof Unloaded) dispatch({ type: "stalled", file })
-      else dispatch({ type: "looked", file, answer: { problem: "unread" } })
-    }
-  }
+    },
+    [work, tell],
+  )
 
-  const list = (given: File[]) => {
-    const next = arranged(files, given)
-    change({ type: "listed", files: next })
-    files
-      .filter((file) => !next.includes(file))
-      .forEach((file) => URL.revokeObjectURL(known.get(file)?.url ?? ""))
-    const added = next.filter((file) => !files.includes(file))
-    // Once more are added, those that couldn't be looked at get another try too.
-    const again = stalled && added.length > 0
-    next.filter((file) => (again ? !known.has(file) : added.includes(file))).forEach(look)
-  }
+  const list = useCallback(
+    (given: File[]) => {
+      const next = arranged(files, given)
+      change({ type: "listed", files: next })
+      files
+        .filter((file) => !next.includes(file))
+        .forEach((file) => URL.revokeObjectURL(known.get(file)?.url ?? ""))
+      const added = next.filter((file) => !files.includes(file))
+      // Once more are added, those that couldn't be looked at get another try too.
+      const again = stalled && added.length > 0
+      next
+        .filter((file) => (again ? !known.has(file) : added.includes(file)))
+        .forEach((file) => look(file, next.length))
+    },
+    [files, known, stalled, change, look],
+  )
+
+  const reject = useCallback(
+    (rejected: File[]) => dispatch({ type: "rejected", files: rejected }),
+    [],
+  )
+  const retime = useCallback(
+    (file: File, time: string) => change({ type: "timed", file, time }),
+    [change],
+  )
 
   const retry = () => {
     dispatch({ type: "retried" })
-    files.filter((file) => !known.has(file)).forEach(look)
+    files.filter((file) => !known.has(file)).forEach((file) => look(file, files.length))
   }
 
   const make = async () => {
@@ -156,41 +176,6 @@ export const GifMaker = ({ locale, messages }: Props) => {
     requestAnimationFrame(() => createButton.current?.focus())
   }
 
-  const detail = (file: File) => {
-    const picture = known.get(file)
-    const time = timeFor(state, file)
-    const { row, rowFor, error } = messages.timing
-    return (
-      <>
-        {picture && (
-          <p className="text-sm text-muted">
-            {format(messages.now, { dimensions: dimensions(picture) })}
-          </p>
-        )}
-        {settings.timing === "own" && (
-          <Field
-            label={row}
-            error={format(error, {
-              least: shortest.toLocaleString(locale),
-              most: longest.toLocaleString(locale),
-            })}
-            invalid={timeOf(time) === undefined}
-            className="text-sm"
-          >
-            <Input
-              aria-label={format(rowFor, { file: file.name })}
-              inputMode="decimal"
-              autoComplete="off"
-              className="max-w-28"
-              value={time}
-              onChange={({ target }) => change({ type: "timed", file, time: target.value })}
-            />
-          </Field>
-        )}
-      </>
-    )
-  }
-
   const price = () => {
     if (guess === undefined) return undefined
     const percent = priceOf(guess)
@@ -201,7 +186,7 @@ export const GifMaker = ({ locale, messages }: Props) => {
     return format(percent > 0 ? messages.mixed.larger : messages.mixed.smaller, { percent: share })
   }
 
-  const news = () => {
+  const message = () => {
     if (isLooking(state)) return messages.looking
     if (stalled) return messages.unloaded
     if (lack === "pictures") return messages.few
@@ -220,38 +205,27 @@ export const GifMaker = ({ locale, messages }: Props) => {
     if (guessing) return messages.guessing
     if (guess === undefined) return ""
     const seconds = order.times.reduce((sum, time) => sum + time, 0) / 100
-    return format(messages.guess, {
+    return format(guess.exact ? messages.guess : messages.rough, {
       size: fileSize(settings.mixed ? guess.mixed : guess.plain, locale),
       seconds: seconds.toLocaleString(locale),
     })
   }
 
-  const formats = { none: "format", some: "formatOrHeic", all: "heic" } as const
-
   return (
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
-        <FileUpload
-          accept={accepted}
-          maxFiles={Number.POSITIVE_INFINITY}
-          acceptedFiles={files}
-          onFileAccept={({ files: next }) => list(next)}
-          onFileReject={({ files: rejected }) =>
-            dispatch({ type: "rejected", files: rejected.map(({ file }) => file) })
-          }
-          thumbnail={(file) => known.get(file)?.url}
-          messages={{
-            ...messages.files,
-            summary: files.length === 1 ? messages.files.single : messages.files.multiple,
-            reasons: {
-              FILE_INVALID_TYPE: messages.problems[formats[state.heic]],
-              FILE_EXISTS: messages.files.exists,
-            },
-          }}
-          problems={refusals.map(({ file, problem }) =>
-            format(messages.problems[problem], { file }),
-          )}
-          detail={detail}
+        <Pictures
+          locale={locale}
+          messages={messages}
+          files={files}
+          known={known}
+          refusals={refusals}
+          heic={state.heic}
+          times={state.times}
+          time={settings.timing === "own" ? settings.time : undefined}
+          onList={list}
+          onReject={reject}
+          onTime={retime}
         />
         {first && (
           <>
@@ -304,7 +278,7 @@ export const GifMaker = ({ locale, messages }: Props) => {
             )}
           </Actions>
         )}
-        <Status id={status}>{news()}</Status>
+        <Status id={status}>{message()}</Status>
         {working && <Progress label={messages.making} value={Math.round(outcome.share * 100)} />}
         {result && (
           <Preview

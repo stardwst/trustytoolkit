@@ -1,8 +1,9 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Picture } from "./gif/animate.ts"
+import { choose, survey } from "./gif/choose.ts"
 import { decode } from "./gif/decode.fixture.ts"
-import { guess, make, sample } from "./make.ts"
+import { guess, make, sample, type Read } from "./make.ts"
 
 const size = { width: 30, height: 20 }
 const solid = 0xff000000
@@ -15,7 +16,8 @@ const picture = (index: number): Picture =>
     return ((isDot ? 0x2020ff : ((x * y) % 7) * 0x1f1f1f) | solid) >>> 0
   })
 const read = async (index: number) => picture(index)
-const order = { size, fitting: "fit", background: undefined, plays: 0, mixed: false } as const
+const repeated = () => false
+const order = { size, plays: 0, mixed: false, repeated }
 const { signal } = new AbortController()
 const seen = async (blob: Blob) => decode(new Uint8Array(await blob.arrayBuffer()))
 
@@ -62,37 +64,113 @@ describe("Work that nobody waits for", () => {
   })
 })
 
+describe("A GIF with mixed dots", () => {
+  const large = { width: 120, height: 80 }
+  /** From one color to another, down the picture. Each has few colors, and all together too many. */
+  const gradient = (index: number): Picture =>
+    Uint32Array.from({ length: 9600 }, (_, at) => {
+      const share = Math.floor(at / 120) / 80
+      const red = Math.round(index * 25 * (1 - share) + 40)
+      const green = Math.round((255 - index * 20) * share)
+      return (red | (green << 8) | (Math.round(200 * share) << 16) | solid) >>> 0
+    })
+
+  it("isn't larger and worse at once because its pictures share their colors", async () => {
+    const surveys = Array.from({ length: 8 }, (_, index) => survey(gradient(index)))
+    expect(choose(surveys)).toMatchObject({ colors: expect.anything(), settled: false })
+    const wanted = { ...order, size: large, times: Array(8).fill(5), mixed: true }
+    const { gif } = await make(
+      wanted,
+      async (index) => gradient(index),
+      () => {},
+      signal,
+    )
+    const { frames } = await seen(gif)
+    frames.forEach(({ pixels }, index) => {
+      expect(new Uint32Array(pixels.buffer)).toEqual(gradient(index))
+    })
+  })
+})
+
 describe("A guess at the size", () => {
+  const stack = (count: number) => ({ size, count, repeated })
+
   context("when there are few pictures", () => {
-    it("is exact", async () => {
-      const { gif } = await make({ ...order, times: [5, 5, 5, 5] }, read, () => {}, signal)
-      expect((await guess(order, 4, read, signal)).plain).toBe(gif.size)
+    it("is exact, with mixed dots too", async () => {
+      const times = Array(13).fill(5)
+      const { gif } = await make({ ...order, times }, read, () => {}, signal)
+      const mixed = await make({ ...order, times, mixed: true }, read, () => {}, signal)
+      expect(await guess(stack(13), read, signal)).toEqual({
+        plain: gif.size,
+        mixed: mixed.gif.size,
+        exact: true,
+      })
     })
   })
 
   context("when there are many", () => {
-    it("tries only some of them, and is close", async () => {
+    const next = (index: number) => ((index * 48_271) % 233) / 233
+    /** Every pixel is another one, so that it takes a lot of room. */
+    const noise = (index: number): Picture =>
+      Uint32Array.from({ length: 600 }, (_, at) => {
+        return ((Math.floor(next(at + index * 601) * 200) * 0x010101) | solid) >>> 0
+      })
+
+    const compare = async (count: number, pictureOf: Read, isAgain: (index: number) => boolean) => {
       const asked = new Set<number>()
-      const { plain } = await guess(
-        order,
-        20,
-        async (index) => {
-          asked.add(index)
-          return picture(index)
-        },
+      const reading = async (index: number) => {
+        asked.add(index)
+        return pictureOf(index)
+      }
+      const known = { ...stack(count), repeated: isAgain }
+      const { plain, exact } = await guess(known, reading, signal)
+      const times = Array(count).fill(5)
+      const { gif } = await make(
+        { ...order, times, repeated: isAgain },
+        pictureOf,
+        () => {},
         signal,
       )
-      const { gif } = await make({ ...order, times: Array(20).fill(5) }, read, () => {}, signal)
-      expect(asked.size).toBe(6)
-      expect(Math.abs(plain / gif.size - 1)).toBeLessThan(0.15)
+      return { tried: asked.size, exact, off: Math.abs(plain / gif.size - 1) }
+    }
+
+    it("tries only some of them, says so, and is close", async () => {
+      const { tried, exact, off } = await compare(40, read, repeated)
+      expect(tried).toBeLessThanOrEqual(13)
+      expect(exact).toBe(false)
+      expect(off).toBeLessThan(0.15)
+    })
+
+    it("is close if each picture is there twice", async () => {
+      const twice = async (index: number) => noise(index >> 1)
+      const { off } = await compare(40, twice, (index) => index % 2 === 1)
+      expect(off).toBeLessThan(0.15)
+    })
+
+    it("is close if every second picture is another kind", async () => {
+      const title = Uint32Array.from({ length: 600 }, () => 0xffffffff)
+      const slides = async (index: number) => (index % 2 === 1 ? noise(index) : title)
+      expect((await compare(41, slides, repeated)).off).toBeLessThan(0.25)
+    })
+
+    it("is close if the pictures at both ends are plain", async () => {
+      const plain = Uint32Array.from({ length: 600 }, () => 0xff808080)
+      const film = async (index: number) => (index < 2 || index > 37 ? plain : noise(index))
+      expect((await compare(40, film, repeated)).off).toBeLessThan(0.25)
     })
   })
 
-  it("never asks for a picture that isn't there", () => {
-    for (let count = 2; count < 12; count += 1) {
-      const tried = sample(count)
-      expect(tried).toEqual([...new Set(tried)].toSorted((one, other) => one - other))
-      expect(tried.at(-1)).toBe(count - 1)
+  it("never asks for a picture that isn't there, and tries fewer large ones", () => {
+    const large = { width: 1920, height: 1080 }
+    for (let count = 2; count < 60; count += 1) {
+      for (const isAgain of [() => false, () => true, (index: number) => index % 2 === 1]) {
+        const { tried, telling } = sample({ size: large, count, repeated: isAgain })
+        expect(tried).toEqual([...new Set(tried)].toSorted((one, other) => one - other))
+        expect(tried[0]).toBe(0)
+        expect(tried.length).toBeLessThanOrEqual(7)
+        expect(tried.at(-1)).toBeLessThan(count)
+        expect([...telling].every((index) => tried.includes(index - 1))).toBe(true)
+      }
     }
   })
 })

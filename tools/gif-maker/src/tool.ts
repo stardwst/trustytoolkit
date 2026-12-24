@@ -85,7 +85,7 @@ const tool = defineTool({
       },
       mixed: {
         label: "Smooth out colors with fine dots",
-        hint: "A GIF has at most 256 colors in each picture. Dots of two colors hide steps in skies and shadows, and look grainy up close.",
+        hint: "Each picture gets at most 255 colors. Dots of two colors hide steps in skies and shadows, and look grainy up close.",
         larger: "Here, they make the GIF about {percent} larger.",
         smaller: "Here, they make the GIF about {percent} smaller.",
         none: "Here, they hardly change the size of the GIF.",
@@ -99,6 +99,8 @@ const tool = defineTool({
         "That is too much for a GIF with {count} pictures. Make it {dimensions} pixels or smaller, or remove some pictures.",
       guessing: "Working out how large the GIF gets…",
       guess: "The GIF will have about {size} and take {seconds} seconds.",
+      rough:
+        "The GIF will take {seconds} seconds and have roughly {size}. That is a guess from some of the pictures, and can be off by half or more.",
       make: "Create GIF",
       making: "Creating the GIF",
       stop: "Stop",

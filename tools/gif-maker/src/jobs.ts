@@ -32,8 +32,13 @@ export type Order = Look & {
   mixed: boolean
 }
 
-/** About how many bytes the GIF will have, without and with mixed dots. */
-export type Guess = { plain: number; mixed: number }
+/** How many bytes the GIF will have, without and with mixed dots. */
+export type Guess = {
+  plain: number
+  mixed: number
+  /** Whether all pictures were tried. Otherwise it is a rough guess from some of them. */
+  exact: boolean
+}
 
 /** `still` is a GIF of the first picture only, for people who don't want things to move. */
 export type Made = { gif: Blob; still: Blob }

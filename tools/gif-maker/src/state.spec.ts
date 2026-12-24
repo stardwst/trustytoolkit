@@ -189,8 +189,8 @@ describe("The work", () => {
 
 describe("The price of mixed dots", () => {
   it("is given in percent, and left out if it is next to nothing", () => {
-    expect(priceOf({ plain: 1000, mixed: 1250 })).toBe(25)
-    expect(priceOf({ plain: 1000, mixed: 900 })).toBe(-10)
-    expect(priceOf({ plain: 1000, mixed: 1012 })).toBe(0)
+    expect(priceOf({ plain: 1000, mixed: 1250, exact: true })).toBe(25)
+    expect(priceOf({ plain: 1000, mixed: 900, exact: true })).toBe(-10)
+    expect(priceOf({ plain: 1000, mixed: 1012, exact: true })).toBe(0)
   })
 })

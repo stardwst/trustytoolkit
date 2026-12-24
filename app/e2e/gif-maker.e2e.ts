@@ -14,7 +14,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { displayP3, pngOf } from "./png.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Color = readonly [number, number, number, number]
 
@@ -73,7 +73,7 @@ describe("GIF Maker", () => {
       await expectAccessible()
     })
 
-    it("plays the same in this browser, up to the last picture", async ({ page }) => {
+    it("comes to rest on the last picture in this browser if it runs once", anyScreen, async ({ page }) => {
       await open(page, plain("1.png", red), plain("2.png", blue), plain("3.png", green))
       await choose(page, "Set number")
       await field(page, "Times it runs").fill("1")
@@ -127,6 +127,9 @@ describe("GIF Maker", () => {
       await expect(page.getByText("That is too much for a GIF with 2 pictures.")).toContainText(
         "Make it 3528 × 2352 pixels or smaller",
       )
+      // What the page names can be typed.
+      await field(page, "Height").fill("2352")
+      await expect(button(page, "Create GIF")).toBeEnabled()
       await field(page, "Width").fill("30")
       await expect(field(page, "Height")).toHaveValue("20")
       const { seen } = await create(page)
@@ -140,8 +143,33 @@ describe("GIF Maker", () => {
     })
   })
 
+  context("when photos have the usual shape of a phone's screen", () => {
+    it("fills the GIF with them, without a line of the background", anyScreen, async ({ page }) => {
+      const dark = [10, 10, 14, 255] as const
+      await open(page, plain("1.png", dark, 1125, 2436), plain("2.png", blue, 1125, 2436))
+      await expect(button(page, "Create GIF")).toBeEnabled()
+      await expect(page.getByText("Pictures of another shape")).toHaveCount(0)
+      const { seen } = await create(page)
+      expect(seen).toMatchObject({ width: 369, height: 800 })
+      const colors = new Set(new Uint32Array(seen.frames[0]!.pixels.slice().buffer))
+      expect([...colors]).toEqual([0xff0e0a0a])
+    })
+  })
+
+  context("when there are many pictures", () => {
+    it("says that the size is only a guess", anyScreen, async ({ page }) => {
+      const pictures = Array.from({ length: 16 }, (_, index) =>
+        plain(`${index}.png`, [index * 15, 60, 90, 255], 30 + (index % 3), 20),
+      )
+      await open(page, ...pictures)
+      await expect(page.getByText("The GIF will take 8 seconds and have roughly")).toContainText(
+        "can be off by half or more",
+      )
+    })
+  })
+
   context("when a picture has another shape", () => {
-    it("shows it whole on a color, or fills the GIF, and never stretches it", async ({ page }) => {
+    it("shows it whole on a color, or fills the GIF, and never stretches it", anyScreen, async ({ page }) => {
       await open(page, plain("1.png", red), plain("2.png", blue, 40, 40))
       await expect(page.getByText("Pictures of another shape")).toBeVisible()
       const whole = await create(page)
@@ -174,7 +202,7 @@ describe("GIF Maker", () => {
         },
       })
 
-    it("keeps nothing of the picture before, and says what happens to soft edges", async ({
+    it("keeps nothing of the picture before, and says what happens to soft edges", anyScreen, async ({
       page,
     }) => {
       await open(page, ball("1.png", 15), ball("2.png", 45))
@@ -191,7 +219,7 @@ describe("GIF Maker", () => {
   })
 
   context("when a photo comes from a phone", () => {
-    it("is upright, and keeps the place to itself", async ({ page }) => {
+    it("is upright, and keeps the place to itself", anyScreen, async ({ page }) => {
       await openTool(page, "/gif-maker")
       const photo = await draw(page, "1.jpg", { width: 60, height: 40 })
       const [turned, still] = [fromPhone(photo), { ...fromPhone(photo), name: "2.jpg" }]
@@ -208,7 +236,7 @@ describe("GIF Maker", () => {
   })
 
   context("when a file can't be used", () => {
-    it("names it and the reason, and goes on with the others", async ({ page }) => {
+    it("names it and the reason, and goes on with the others", anyScreen, async ({ page }) => {
       const broken = plain("broken.png", red)
       broken.buffer = broken.buffer.subarray(0, 60)
       await open(page, plain("1.png", red), broken)
@@ -243,7 +271,7 @@ describe("GIF Maker", () => {
   })
 
   context("when colors are missing", () => {
-    it("says that there are at most 256, and what dots cost, before the GIF is made", async ({
+    it("says that there are at most 255, and what dots cost, before the GIF is made", async ({
       page,
     }) => {
       const shades = (name: string, blueness: number) =>
@@ -253,7 +281,7 @@ describe("GIF Maker", () => {
           at: (left, top) => [left * 2, top * 2, blueness, 255],
         })
       await open(page, shades("1.png", 40), shades("2.png", 200))
-      await expect(page.getByText("A GIF has at most 256 colors")).toContainText(
+      await expect(page.getByText("Each picture gets at most 255 colors")).toContainText(
         /Here, they make the GIF about \d+% larger\./,
       )
       const less = await create(page)
@@ -278,7 +306,7 @@ describe("GIF Maker", () => {
   })
 
   context("when the pictures are others", () => {
-    it("asks the server for the same", async ({ browser, baseURL }) => {
+    it("asks the server for the same", anyScreen, async ({ browser, baseURL }) => {
       const askedFor = async (use: (page: Page) => Promise<void>): Promise<string[]> => {
         const visit = await browser.newContext({ baseURL: baseURL ?? "" })
         const asked: string[] = []
@@ -308,7 +336,7 @@ describe("GIF Maker", () => {
   })
 
   context("when the screen has a color profile in Firefox", () => {
-    it("keeps the picture's own colors, or says that it can't", async ({
+    it("keeps the picture's own colors, or says that it can't", anyScreen, async ({
       baseURL,
       browserName,
       playwright,

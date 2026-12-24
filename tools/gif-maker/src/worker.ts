@@ -27,6 +27,10 @@ let kept = { look: "", pictures: new Map<string, Picture>() }
 /** The list takes each file only once, by these three. */
 const keyOf = ({ name, size, lastModified }: File) => `${lastModified} ${size} ${name}`
 
+/** Different pictures hardly ever have the same number of bytes. */
+const repeatedIn = (files: File[]) => (index: number) =>
+  files[index]?.size === files[index - 1]?.size
+
 /** Reads pictures the way they are in the GIF, and keeps the first of them. */
 const reader = (files: File[], { size, fitting, background }: Look): Read => {
   const look = JSON.stringify([size, fitting, background])
@@ -70,14 +74,16 @@ serve({
   },
   guess: async ({ files, ...look }, _, signal) => {
     try {
-      return await guess(look, files.length, reader(files, look), signal)
+      const stack = { size: look.size, count: files.length, repeated: repeatedIn(files) }
+      return await guess(stack, reader(files, look), signal)
     } catch (error) {
       return { failed: reasonOf(error) }
     }
   },
   make: async ({ files, ...order }, report, signal) => {
     try {
-      return await make(order, reader(files, order), report, signal)
+      const wanted = { ...order, repeated: repeatedIn(files) }
+      return await make(wanted, reader(files, order), report, signal)
     } catch (error) {
       return { failed: reasonOf(error) }
     }
