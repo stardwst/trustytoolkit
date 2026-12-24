@@ -46,7 +46,7 @@ a watermark.
 - Links to websites still work.
 - What was filled into a form looks as it did, in any language. Most forms become plain parts of
   their pages, which can't be edited anymore. A form that leaves it to the PDF reader to draw what
-  was filled in stays a form.
+  was filled in stays a form. What lies over something else, such as a signature, stays on top.
 
 ### Privacy
 
@@ -59,7 +59,8 @@ a watermark.
 
 - Bookmarks, and links from one page to another, don't work in the merged file.
 - Digital signatures are no longer valid, because merging changes the document. The page says this
-  when a signed file is in the list.
+  when a signed file is in the list. A signature's details, such as the signer's certificate, aren't
+  in the new file.
 - Files attached to a PDF, such as the data in some electronic invoices, aren't in the merged file.
   The page says this when such a PDF is in the list.
 - The structure that helps screen readers through a document is lost.

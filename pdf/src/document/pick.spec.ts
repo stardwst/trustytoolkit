@@ -5,9 +5,9 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  PDFRef,
   PDFStream,
   PDFString,
-  type PDFRef,
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
@@ -387,9 +387,23 @@ describe("an optional entry that isn't what it should be", () => {
     expect(await check(await sample(file))).toEqual({
       pages: 3,
       signed: false,
+      rights: false,
       attachments: false,
     })
     expect((await pickSample(file, [1, 3])).getPageCount()).toBe(2)
+  })
+})
+
+describe("a reference to an object that isn't there", () => {
+  it("doesn't lead to one that is added, which would take its number", async () => {
+    const doc = await pdf(2, (built, [page]) => {
+      page?.node.set(name("Missing"), PDFRef.of(built.context.largestObjectNumber + 1))
+    })
+    // Without object streams, which would have that number.
+    const source = await open(await doc.save({ useObjectStreams: false }))
+    const picked = createPicker(source)([0], { attachments: false })
+    const [page] = (await load(await write(picked.file))).getPages()
+    expect(page?.node.lookup(name("Missing"))).toBeUndefined()
   })
 })
 
@@ -544,6 +558,149 @@ describe("forms", () => {
     const content = contentOf(picked)
     expect(content).toContain(hex("Ann"))
     expect(content).not.toMatch(new RegExp(`Secret|${hex("Secret")}|salary`))
+  })
+
+  context("when fields are written in place, and not as objects of their own", () => {
+    /** Such a field is there twice: in the form, or in a field of it, and on its page. */
+    const inPlace = (isGrouped: boolean) =>
+      pdf(2, (built, pages) => {
+        const fields = pages.map((page, index) => {
+          const field = built.context.obj({
+            Type: "Annot",
+            Subtype: "Widget",
+            Rect: [10, 50, 90, 70],
+            FT: "Tx",
+            T: PDFString.of(`name${index + 1}`),
+            V: PDFString.of(`Text ${index + 1}`),
+          })
+          page.node.set(name("Annots"), built.context.obj([field.clone()]))
+          return field
+        })
+        const group = { T: PDFString.of("group"), Kids: fields }
+        built.catalog
+          .getOrCreateAcroForm()
+          .dict.set(name("Fields"), built.context.obj(isGrouped ? [group] : fields))
+      })
+
+    it.each([
+      [false, "name2"],
+      [true, "group.name2"],
+    ])("keeps those of the pages that are there (in a group: %s)", async (isGrouped, expected) => {
+      const picked = await pick(await inPlace(isGrouped), [2])
+      const fields = picked.getForm().getFields()
+      expect(fields.map((field) => field.getName())).toEqual([expected])
+      expect(picked.getForm().getTextField(expected).getText()).toBe("Text 2")
+      const shown = picked.getPage(0).node.Annots()?.get(0)
+      expect(fields[0]?.acroField.getWidgets()[0]?.dict).toBe(
+        picked.context.lookup(shown as PDFRef),
+      )
+      expect(contentOf(picked)).not.toMatch(/name1|Text 1/)
+    })
+  })
+
+  context("when a field that is written in place is like one of another page", () => {
+    type Shape = { said: object; group: object; hasPage: boolean }
+
+    /** On each page a field in the same box. What was typed is in the field, or in its group. */
+    const alike = (shape: (index: number) => Shape, isSecondFirst: boolean, isObject: boolean) =>
+      pdf(2, (built, pages) => {
+        const groups = pages.map((page, index) => {
+          const { said, group, hasPage } = shape(index)
+          const widget = built.context.obj({
+            Type: "Annot",
+            Subtype: "Widget",
+            Rect: [10, 50, 90, 70],
+            ...(hasPage ? { P: page.ref } : {}),
+            ...said,
+          } as never) as unknown as PDFDict
+          page.node.set(name("Annots"), built.context.obj([widget.clone()]))
+          const whole = built.context.obj({ ...group, Kids: [widget] } as never)
+          return isObject ? built.context.register(whole) : whole
+        })
+        const fields = isSecondFirst ? groups.toReversed() : groups
+        built.catalog.getOrCreateAcroForm().dict.set(name("Fields"), built.context.obj(fields))
+      })
+
+    const typed = ["SECRETONE", "SECRETTWO"].map((text) => PDFString.of(text))
+    const titles = ["first", "second"].map((text) => PDFString.of(text))
+    const shapes: Record<string, (index: number) => Shape> = {
+      "a name only in its group": (index) => ({
+        said: {},
+        group: { T: titles[index], FT: "Tx", V: typed[index] },
+        hasPage: true,
+      }),
+      "a name of its own as well": (index) => ({
+        said: { T: PDFString.of("name"), FT: "Tx", V: typed[index] },
+        group: { T: titles[index] },
+        hasPage: true,
+      }),
+      "a name only in its group, and doesn't say its page": (index) => ({
+        said: {},
+        group: { T: titles[index], FT: "Tx", V: typed[index] },
+        hasPage: false,
+      }),
+      "a name of its own, and doesn't say its page": (index) => ({
+        said: { T: PDFString.of("name"), FT: "Tx", V: typed[index] },
+        group: { T: titles[index] },
+        hasPage: false,
+      }),
+    }
+    const cases = Object.keys(shapes).flatMap((shape) =>
+      [true, false].flatMap((isSecondFirst) =>
+        [true, false].map((isObject) => ({ shape, isSecondFirst, isObject })),
+      ),
+    )
+
+    it.each(cases)(
+      "has nothing of the other's, with $shape (second first: $isSecondFirst, in objects: $isObject)",
+      async ({ shape, isSecondFirst, isObject }) => {
+        const doc = await alike(shapes[shape]!, isSecondFirst, isObject)
+        const [first, second] = await Promise.all([pick(doc, [1]), pick(doc, [2])])
+        const names = [first, second].map((picked) =>
+          picked
+            .getForm()
+            .getFields()
+            .map((field) => field.getName()),
+        )
+        expect(contentOf(first)).not.toContain("SECRETTWO")
+        expect(contentOf(second)).not.toContain("SECRETONE")
+        expect(names[0]?.join()).not.toContain("second")
+        expect(names[1]?.join()).not.toContain("first")
+        // If it doesn't say its page, nothing may tell whose it is.
+        if (!shapes[shape]!(0).hasPage) return
+        expect(contentOf(first)).toContain("SECRETONE")
+        expect(contentOf(second)).toContain("SECRETTWO")
+        expect(names.map((list) => list.length)).toEqual([1, 1])
+      },
+    )
+
+    it("has nothing of the other's if no form lists it", async () => {
+      const doc = await alike(shapes["a name only in its group"]!, false, false)
+      const fields = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray)
+      fields?.remove(0)
+      expect(contentOf(await pick(doc, [1]))).not.toMatch(/SECRET|second/)
+    })
+  })
+
+  context("when only the form has a field written in place, and its page an object", () => {
+    it("can still be filled in", async () => {
+      const doc = await pdf(2, (built, [page]) => {
+        if (page === undefined) return
+        const field = built.context.obj({
+          Type: "Annot",
+          Subtype: "Widget",
+          Rect: [10, 50, 90, 70],
+          FT: "Tx",
+          T: PDFString.of("name"),
+          V: PDFString.of("Ann"),
+        })
+        page.node.addAnnot(built.context.register(field))
+        const form = built.catalog.getOrCreateAcroForm()
+        form.dict.set(name("Fields"), built.context.obj([field.clone()]))
+      })
+      const picked = await pick(doc, [1])
+      expect(picked.getForm().getTextField("name").getText()).toBe("Ann")
+    })
   })
 
   context("when a field is shown on several pages", () => {
@@ -725,4 +882,37 @@ describe("what a program keeps besides the pages", () => {
     expect(content).toContain("% PICTURE")
     expect(content).not.toContain("SECRET")
   })
+})
+
+describe("the pages that weren't chosen", () => {
+  type Target = (doc: PDFDocument) => PDFRef | undefined
+  const targets: Record<string, Target> = {
+    "the whole document": (doc) => doc.context.trailerInfo.Root as PDFRef,
+    "all of its pages": (doc) => doc.catalog.get(name("Pages")) as PDFRef,
+    "one of them": (doc) => doc.getPage(1).ref,
+  }
+
+  it.each(Object.entries(targets))(
+    "don't come along if something on a page leads to %s, as a signature does",
+    async (_, target) => {
+      const doc = await pdf(3, (built, [page, second]) => {
+        if (!page || !second) return
+        addField(built, second, "name", "SECRET")
+        const to = target(built)
+        const signature = built.context.register(
+          built.context.obj({ Type: "Other", Reference: [{ Type: "SigRef", Data: to as PDFRef }] }),
+        )
+        // In an array too, where it has a place.
+        addLink(page, { PA: { Of: signature, All: [to] } })
+        const outlines = built.context.obj({ Title: PDFString.of("SECRET") })
+        built.catalog.set(name("Outlines"), built.context.register(outlines))
+      })
+      const picked = await pick(doc, [1])
+      const content = contentOf(picked)
+      expect(content).toContain("/SigRef")
+      expect(content).not.toMatch(new RegExp(`${hex("Page 2")}|${hex("Page 3")}|SECRET`))
+      expect(content.match(/\/Type \/Page\b/g)).toHaveLength(1)
+      expect(content.match(/\/Type \/Catalog\b/g)).toHaveLength(1)
+    },
+  )
 })

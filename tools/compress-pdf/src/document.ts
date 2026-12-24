@@ -81,11 +81,35 @@ export const open = (bytes: Uint8Array): mupdf.PDFDocument => {
 const readerRights = (doc: mupdf.PDFDocument): mupdf.PDFObject =>
   doc.getTrailer().get("Root", "Perms", "UR3")
 
+/** Whether something is a signature, or a field that has one written in it. */
+const holdsSignature = (object: mupdf.PDFObject): boolean =>
+  object.isDictionary() &&
+  (object.get("ByteRange").isArray() || object.get("V", "ByteRange").isArray())
+
+/** Whether a field that is written in a list, or a part of it, is signed. */
+const listsSignature = (list: mupdf.PDFObject): boolean => {
+  if (list.isIndirect() || !list.isArray()) return false
+  for (let index = 0; index < list.length; index += 1) {
+    const field = list.get(index)
+    if (field.isIndirect() || !field.isDictionary()) continue
+    if (holdsSignature(field) || listsSignature(field.get("Kids"))) return true
+  }
+  return false
+}
+
+/** Looks at every object by itself, and in it for what is written in place. */
 const isSigned = (doc: mupdf.PDFDocument): boolean => {
+  const root = doc.getTrailer().get("Root")
+  if (listsSignature(root.get("AcroForm", "Fields"))) return true
+  if (holdsSignature(root.get("Perms", "DocMDP"))) return true
   const rights = readerRights(doc)
   const ignored = rights.isIndirect() ? rights.asIndirect() : 0
   for (let number = 1; number < doc.countObjects(); number += 1) {
-    if (number !== ignored && doc.newIndirect(number).get("ByteRange").isArray()) return true
+    if (number === ignored) continue
+    const object = doc.newIndirect(number).resolve()
+    if (holdsSignature(object) || listsSignature(object)) return true
+    if (!object.isDictionary()) continue
+    if (["Fields", "Kids", "Annots"].some((key) => listsSignature(object.get(key)))) return true
   }
   return false
 }

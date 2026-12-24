@@ -1,5 +1,6 @@
 import {
   PDFArray,
+  PDFCatalog,
   PDFDict,
   PDFInvalidObject,
   PDFName,
@@ -13,6 +14,7 @@ import {
 
 import { createDraft, refsIn } from "./edit.ts"
 import { fieldsOf } from "./fields.ts"
+import { separateFields } from "./in-place.ts"
 import { labelsOf } from "./labels.ts"
 import { outlineOf } from "./outline.ts"
 import { createResources } from "./resources.ts"
@@ -40,8 +42,9 @@ export type Picked = {
 
 export type Picker = (pages: readonly number[], options: Options) => Picked
 
+/** What leads to all pages, or is one. */
 const isPageObject = (object: unknown) =>
-  object instanceof PDFPageLeaf || object instanceof PDFPageTree
+  object instanceof PDFPageLeaf || object instanceof PDFPageTree || object instanceof PDFCatalog
 
 const setOrDelete = (dict: PDFDict, key: string, value: PDFObject | undefined): void => {
   if (value === undefined) dict.delete(name(key))
@@ -57,6 +60,7 @@ const setOrDelete = (dict: PDFDict, key: string, value: PDFObject | undefined): 
  */
 export const createPicker = (doc: PDFDocument): Picker => {
   const { catalog, context } = doc
+  separateFields(doc)
   const sheets = doc.getPages().map(({ node, ref }) => ({ node, ref }))
   const targets = targetsOf(doc)
   const outline = outlineOf(doc, targets)
@@ -173,12 +177,16 @@ export const createPicker = (doc: PDFDocument): Picker => {
           : undefined
     if (startPage instanceof PDFRef && !keeps(startPage)) root.delete(name("OpenAction"))
 
+    // Asked for whatever leads there. Something on a page that stays, such as what a signature is
+    // for, may lead to the source's catalog, and so to every page.
     const isGone = (ref: PDFRef): boolean => {
       if (ref === groupRef || shown.has(ref)) return false
       if (cut.has(ref) || form.isGone(ref) || tags.isGone(ref)) return true
       const owner = owners.get(ref)
       if (owner !== undefined && !kept.has(owner)) return true
-      return !kept.has(ref) && isPageObject(context.lookup(ref))
+      return (
+        ref === context.trailerInfo.Root || (!kept.has(ref) && isPageObject(context.lookup(ref)))
+      )
     }
     const file = draft.finish(draft.add(root), isGone)
     return { file, mayHoldMore: isUnclear && picked.length < sheets.length }
