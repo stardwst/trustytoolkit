@@ -1,14 +1,20 @@
 /**
- * The languages whose rules differ, and `other` for the rest. Greek isn't there, as its rules touch only
- * Greek letters and so always apply.
+ * The languages whose rules differ, and `other` for the rest, which gets nothing that holds for one
+ * language only. Greek isn't there, as its rules touch only Greek letters and so always apply.
  */
-export const languages = ["other", "az", "nl", "lt", "tr"] as const
+export const languages = ["en", "az", "nl", "lt", "tr", "other"] as const
 
 export type Language = (typeof languages)[number]
 
+/** The one that a page in some language starts with. */
+export const languageOf = (locale: string): Language =>
+  languages.find((language) => language === locale.split("-")[0]) ?? "other"
+
 const localeOf = (language: Language): string => (language === "other" ? "en" : language)
 
-const greek = /[\p{Script=Greek}\u0300-\u036F]*\p{Script=Greek}[\p{Script=Greek}\u0300-\u036F]*/gu
+// A run of accents without a letter is long only in made-up text, but is looked at once and not from each.
+const greek =
+  /(?<![\p{Script=Greek}\u0300-\u036F])[\p{Script=Greek}\u0300-\u036F]*\p{Script=Greek}[\p{Script=Greek}\u0300-\u036F]*/gu
 
 /**
  * All in capitals, Greek loses its accents. Chromium and WebKit do that for the language Greek, and
@@ -17,7 +23,7 @@ const greek = /[\p{Script=Greek}\u0300-\u036F]*\p{Script=Greek}[\p{Script=Greek}
 const upperGreek = (word: string): string => {
   const parts = word.normalize("NFD")
   // The word for "or" keeps its accent, which tells it from the article.
-  if (parts === "\u03B7\u0301" || parts === "\u0397\u0301") return "\u0389"
+  if (/^[\u03B7\u0397][\u0313\u0314]?[\u0300\u0301]$/.test(parts)) return "\u0389"
   return (
     parts
       // Without its accent, the first vowel would seem to be one sound with the second.

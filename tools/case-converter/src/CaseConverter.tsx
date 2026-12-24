@@ -3,18 +3,20 @@ import { useCopy } from "@trustytoolkit/design-system/copy"
 import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { useLatest } from "@trustytoolkit/design-system/latest"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { useLongText } from "@trustytoolkit/design-system/long-text"
 import { Select } from "@trustytoolkit/design-system/select"
 import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
-import { useTyped } from "@trustytoolkit/design-system/typed"
+import { useResultArea } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { beginningOf } from "@trustytoolkit/utils/beginning"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
 import { connect } from "@trustytoolkit/utils/worker"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { adviceOn } from "./advice.ts"
-import { cases, isForCode, smallWords, type Case, type Input } from "./convert.ts"
-import { languages, type Language } from "./letters.ts"
+import { cases, smallWords, type Case, type Input } from "./convert.ts"
+import { languageOf, languages } from "./letters.ts"
 import type { Jobs } from "./protocol.ts"
 import type { Messages } from "./tool.ts"
 
@@ -23,9 +25,10 @@ type Props = { locale: string; messages: Messages }
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
 export const CaseConverter = ({ locale, messages }: Props) => {
-  const { area, text, setText, empty } = useTyped()
+  const { area, text, empty, isCut, typing } = useLongText()
+  const resultArea = useResultArea()
   const [to, setTo] = useState<Case>("upper")
-  const [language, setLanguage] = useState<Language>("other")
+  const [language, setLanguage] = useState(() => languageOf(locale))
 
   const client = useMemo(() => connect<Jobs>(start), [])
   useEffect(() => client.stop, [client])
@@ -33,6 +36,7 @@ export const CaseConverter = ({ locale, messages }: Props) => {
   const input = useMemo(() => ({ text, to, language }), [text, to, language])
   const { output, working, failed, retry } = useLatest(convert, input)
   const result = output?.text ?? ""
+  const shown = useMemo(() => beginningOf([result]), [result])
 
   const slow = useLasting(working)
   const { copy, outcome } = useCopy(result)
@@ -43,9 +47,20 @@ export const CaseConverter = ({ locale, messages }: Props) => {
   // While a person types, each letter would make another name.
   const guessed = useSettled(output === undefined ? "" : list(output.guessed))
   const notices = [
-    ...adviceOn(input).map((name) => format(messages.advice[name], { words: list(smallWords) })),
+    ...(output === undefined || text === "" ? [] : adviceOn(input, output)).map((name) =>
+      format(messages.advice[name], { words: list(smallWords) }),
+    ),
     ...(guessed === "" || text === "" ? [] : [format(messages.guessed, { names: guessed })]),
   ]
+  const number = new Intl.NumberFormat(locale)
+  const lines =
+    to === "sentence" && text !== "" && output !== undefined
+      ? format(messages.lines, {
+          caps: number.format(output.lines.caps),
+          headline: number.format(output.lines.headline),
+          ordinary: number.format(output.lines.ordinary),
+        })
+      : ""
 
   const clear = () => {
     empty()
@@ -60,13 +75,14 @@ export const CaseConverter = ({ locale, messages }: Props) => {
           <Textarea
             {...confidential}
             {...literal}
+            {...typing}
             ref={area}
             dir={directionOf(text)}
             placeholder={messages.placeholder}
             className="h-[clamp(8rem,24svh,16rem)]"
-            onChange={({ target }) => setText(target.value)}
           />
         </Field>
+        <Status>{isCut && messages.long}</Status>
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Select
             label={messages.to.label}
@@ -78,7 +94,6 @@ export const CaseConverter = ({ locale, messages }: Props) => {
           />
           <Select
             label={messages.language.label}
-            disabled={isForCode(to)}
             items={languages.map((value) => ({ value, label: messages.language[value] }))}
             value={[language]}
             onValueChange={({ value: [next] }) =>
@@ -86,18 +101,21 @@ export const CaseConverter = ({ locale, messages }: Props) => {
             }
           />
         </div>
+        {lines && <p className="text-center text-muted">{lines}</p>}
         <Notices messages={notices} />
         <Status>{failed ? messages.failed : slow && messages.working}</Status>
         <Field label={messages.result}>
           <Textarea
             {...confidential}
+            ref={resultArea}
             readOnly
-            dir={directionOf(result)}
+            dir={directionOf(shown)}
             placeholder={messages.empty}
-            value={result}
+            value={shown}
             className="h-[clamp(8rem,24svh,16rem)]"
           />
         </Field>
+        <Status>{shown.length < result.length && messages.beginning}</Status>
         <Actions>
           {failed && <Button onClick={retry}>{messages.retry}</Button>}
           <Button disabled={!ready} onClick={copy}>

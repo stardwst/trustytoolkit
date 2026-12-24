@@ -1,4 +1,18 @@
+import { isForm, isNumeral, styleForm } from "./forms.ts"
 import { alternate, capitalize, lower, upper, type Language } from "./letters.ts"
+import {
+  hasStarts,
+  isRest,
+  isSmall,
+  isSpecial,
+  readLine,
+  type Kind,
+  type Line,
+  type Word,
+} from "./lines.ts"
+import { fixedIn } from "./pieces.ts"
+
+export { smallWords } from "./lines.ts"
 
 export const cases = [
   "upper",
@@ -14,253 +28,196 @@ export const cases = [
 
 export type Case = (typeof cases)[number]
 
-/** Those that make a name for code of each line, where no language counts. */
+/** Those that make a name for code of each line. */
 export const isForCode = (to: Case): boolean => to === "camel" || to === "snake" || to === "kebab"
 
-/** The words that the APA's style leaves small, and the `n` of `Rock 'n' Roll`. */
-export const smallWords =
-  "a an the and as at but by for if in nor of off on or per so to up via yet 'n'".split(" ")
+type Styled = "sentence" | "title" | "each"
 
-const small = new Set(smallWords.map((text) => text.replaceAll("'", "")))
-
-/** After these, a period doesn't end a sentence. */
-const shortened = new Set(["mr", "mrs", "ms", "dr", "prof", "st", "vs", "cf"])
-
-/** Short forms that are small even where all the others are large, as in `U.S.` */
-const smallForms = new Set(["e.g", "i.e", "a.m", "p.m"])
-
-/** Dutch words that are only the rest of one, as in `'s avonds`. The next one gets the capital. */
-const remains = new Set(["s", "t", "n", "k", "m", "r"])
-
-const name = String.raw`[\p{L}\p{N}_-]+`
-
-/**
- * What a capital could break: links, e-mail addresses, handles, paths, and names of sites and files.
- * Those without a scheme have a slash after a dot, or small letters behind it, as in `node.js`.
- */
-const address = new RegExp(
-  [
-    String.raw`(?<!\S)\S*(?::\/\/|@)\S*`,
-    String.raw`(?<!\S)[^\s\p{L}\p{N}]*(?:www\.|(?:~|\.\.?|\p{L}:)[/\\])\S+`,
-    String.raw`(?<![\p{L}\p{N}_.-])${name}(?:\.${name})*\.\p{L}${name}\/\S*`,
-    // Two letters at least before the dot, as short forms such as `p.ex.` have one.
-    String.raw`(?<![\p{L}\p{N}_.-])(?=[\p{N}_-]*\p{L})(?=${name.replace("+", "{2}")})${name}(?:\.${name})*\.\p{Ll}[\p{Ll}\p{N}]+(?!['’]?[\p{L}\p{N}])`,
-  ].join("|"),
-  "gu",
-)
-
-const form = String.raw`(?<![\p{L}\p{N}.])\p{L}{1,2}(?:\.\p{L}{1,2})+(?![\p{L}\p{N}])`
-const word = new RegExp(
-  String.raw`${form}|[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’][\p{L}\p{M}]+)*`,
-  "gu",
-)
-
-/** Signs after a link belong to the sentence around it. A pattern would take long for many of them. */
-const withoutSigns = (text: string): string => {
-  let end = text.length
-  while (end > 0 && ".,;:!?…)]\"'”’»".includes(text.charAt(end - 1))) end -= 1
-  return text.slice(0, end)
-}
-
-type Piece = { text: string; start: number }
-
-const addressesIn = (line: string): Piece[] =>
-  Array.from(line.matchAll(address), ({ 0: found, index }) => ({
-    text: withoutSigns(found),
-    start: index,
-  }))
-
-/**
- * The first few names of sites and files in a text that stay as they are. Nothing marks them for sure:
- * a sentence without a space after its period looks the same.
- */
-export const guessedIn = ({ text, to }: Input): string[] => {
-  const found = new Set<string>()
-  if (to === "upper" || to === "lower" || isForCode(to)) return []
-  for (const { 0: match } of text.matchAll(address)) {
-    const own = withoutSigns(match)
-    if (own.length < 60 && !/:\/\/|@|www\.|^[^\p{L}\p{N}]*(?:~|\.\.?|\p{L}:)[/\\]/u.test(own))
-      found.add(own)
-    if (found.size === 3) break
-  }
-  return [...found]
-}
-
-type Word = Piece & {
-  /** Whether it starts a sentence. */
-  opens: boolean
-  /** Whether it comes after a colon or a dash. */
-  resumes: boolean
-  /** Whether an apostrophe stands before it, for letters left out. */
-  cut: boolean
-  /** A link or an address, which stays as it is. */
-  fixed: boolean
-}
-
-const isForm = (text: string): boolean => text.includes(".")
-
-const endsSentence = (between: string, before: Word): boolean => {
-  const { text, fixed } = before
-  // The question mark of Greek looks like a semicolon.
-  const greek = /^;\s/.test(between) && /\p{Script=Greek}\p{M}*$/u.test(text)
-  if (greek || /[!?…]["'”’»)\]]*\s/.test(between)) return true
-  if (!/\.["'”’»)\]]*\s/.test(between)) return false
-  const short = !fixed && (/^\p{L}$/u.test(text) || isForm(text))
-  return !between.startsWith(".") || !(short || shortened.has(text.toLowerCase()))
-}
-
-/** The words of a line. A link or an address counts as one. */
-const wordsIn = (line: string, language: Language): Word[] => {
-  const words: Word[] = []
-  let end = 0
-  const add = (text: string, start: number, fixed: boolean) => {
-    const between = line.slice(end, start)
-    const before = words.at(-1)
-    const cut = /(?<!\p{L})['’‘]$/u.test(line.slice(Math.max(0, start - 2), start))
-    const passes = before?.opens === true && isRest(before, language)
-    words.push({
-      text,
-      start,
-      opens: before === undefined || passes || endsSentence(between, before),
-      resumes: /:\s|[–—]|\s-+\s/.test(between),
-      cut,
-      fixed,
-    })
-    end = start + text.length
-  }
-  const addAll = (from: number, to: number) => {
-    for (const found of line.slice(from, to).matchAll(word))
-      add(found[0], from + found.index, false)
-  }
-  let from = 0
-  for (const { text, start } of addressesIn(line)) {
-    addAll(from, start)
-    add(text, start, true)
-    from = start + text.length
-  }
-  addAll(from, line.length)
-  return words
-}
-
-const isRest = ({ text, cut }: Word, language: Language): boolean =>
-  language === "nl" && cut && remains.has(text.toLowerCase())
-
-/** Whether a word has a capital that no rule explains, such as `NASA`, `iPhone`, `Ph.D` or `3D`. */
-const isSpecial = (text: string, language: Language): boolean =>
-  !(language === "nl" && /^IJ\P{Lu}*$/u.test(text)) &&
-  (/^\P{L}*\p{L}.*\p{Lu}/u.test(text) || /^\p{N}.*\p{Lu}/u.test(text))
-
-/** Typed with Caps Lock. A single letter can be a capital for another reason. */
-const isShouted = (line: string): boolean => !/\p{Ll}/u.test(line) && /\p{Lu}[^]*\p{Lu}/u.test(line)
-
-/** Roman numerals from 2 to 39, but for those that are words or names too: Vi, Xi and kisses. */
-const isNumeral = (text: string): boolean =>
-  /^(?=..)x{0,3}(?:ix|iv|v?i{0,3})$/i.test(text) && !/^(?:vi|xi|x+)$/i.test(text)
-
-type Options = {
-  /** What becomes of a word in small letters. */
-  to: (word: Word, small: string, isLast: boolean) => string
-  /** Whether numerals in small letters get capitals. */
-  numerals: boolean
-}
-
-const change = (line: string, language: Language, { to, numerals }: Options): string => {
-  const shouted = isShouted(line)
-  const words = wordsIn(line, language)
-
-  const changed = (found: Word, isLast: boolean): string => {
-    const { text, opens } = found
-    const inSmall = lower(text, language)
-    if (isForm(text)) {
-      if (shouted && !smallForms.has(inSmall)) {
-        return inSmall.replace(/[^.]+/g, (part) => capitalize(part, language))
-      }
-      const kept = shouted ? inSmall : text
-      return opens && kept === inSmall ? capitalize(kept, language) : kept
-    }
-    if (!shouted && isSpecial(text, language)) return text
-    if (isNumeral(text) && (numerals || !/\p{Ll}/u.test(text))) return text.toUpperCase()
-    // A capital behind digits would be another word: `21st`, `1990s`.
-    if (/^\p{N}/u.test(text) || isRest(found, language)) return inSmall
-    return to(found, inSmall, isLast)
-  }
-
-  let made = ""
-  let end = 0
-  for (const [index, found] of words.entries()) {
-    made += line.slice(end, found.start)
-    made += found.fixed ? found.text : changed(found, index === words.length - 1)
-    end = found.start + found.text.length
-  }
-  return made + line.slice(end)
-}
-
-const sentence = (line: string, language: Language): string =>
-  change(line, language, {
-    numerals: false,
-    to: ({ opens }, text) =>
-      opens || (language === "other" && /^i(?:['’](?:m|ve|ll|d))?$/.test(text))
-        ? capitalize(text, language)
-        : text,
-  })
-
-const title = (line: string, language: Language): string =>
-  change(line, language, {
-    numerals: true,
-    to: ({ opens, resumes, cut }, text, isLast) => {
-      const isSmall = small.has(text) && (text !== "n" || cut)
-      return language === "other" && isSmall && !opens && !resumes && !isLast
-        ? text
-        : capitalize(text, language)
-    },
-  })
-
-const each = (line: string, language: Language): string =>
-  change(line, language, { numerals: true, to: (_, text) => capitalize(text, language) })
-
-/** Changes all but the links and addresses. */
-const around = (line: string, to: (text: string) => string): string => {
-  let made = ""
-  let end = 0
-  for (const { text, start } of addressesIn(line)) {
-    made += to(line.slice(end, start)) + text
-    end = start + text.length
-  }
-  return made + to(line.slice(end))
-}
-
-const alternating = (line: string, language: Language): string =>
-  around(line, (text) =>
-    text.replace(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’][\p{L}\p{M}]+)*/gu, (found) =>
-      alternate(lower(found, language), language),
-    ),
-  )
-
-/** The parts of a name for code, in small letters. */
-const partsOf = (line: string): string[] =>
-  line
-    .replace(/['’]/g, "")
-    .replace(/(?<=[\p{Ll}\p{N}])(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/gu, " ")
-    .split(/[^\p{L}\p{N}\p{M}]+/u)
-    .filter((part) => part !== "")
-    .map((part) => lower(part, "other"))
-
-const byLine: Record<Case, (line: string, language: Language) => string> = {
-  upper,
-  lower,
-  sentence,
-  title,
-  each,
-  alternating,
-  camel: (line) =>
-    partsOf(line)
-      .map((part, index) => (index === 0 ? part : capitalize(part, "other")))
-      .join(""),
-  snake: (line) => partsOf(line).join("_"),
-  kebab: (line) => partsOf(line).join("-"),
-}
+const isStyled = (to: Case): to is Styled => to === "sentence" || to === "title" || to === "each"
 
 export type Input = { text: string; to: Case; language: Language }
 
-export const convert = ({ text, to, language }: Input): string =>
-  text.replace(/[^\r\n]+/g, (line) => byLine[to](line, language))
+export type Output = {
+  text: string
+  /** How many lines were typed in which way, where that counts. */
+  lines: Record<Kind, number>
+  /** Whether words after the end of a sentence stay small, as they were typed so. */
+  hesitant: boolean
+  /** The first few names of sites and files that stay as they are. Nothing marks them for sure. */
+  guessed: string[]
+}
+
+/** Words of one letter. A single capital that isn't one of them means something, as in `vitamin C`. */
+const single: Record<Language, string> = {
+  en: "aio",
+  az: "o",
+  nl: "u",
+  lt: "oįėuiaà",
+  tr: "o",
+  // Of any language that has them, but without those that are more often a letter of their own.
+  other: "aeiouyàèéêóôåöæøwzkv\u0430\u0432\u0438\u043A\u043E\u0441\u0443\u044F\u0456\u0454οηήὁἡὦ",
+}
+
+const isLetter = (text: string): boolean => /^\p{L}\p{M}*$/u.test(text)
+
+/** The English word for the person who speaks. */
+const isMe = (small: string, language: Language): boolean =>
+  language === "en" && /^i(?:['’´`]\p{L}+)*$/u.test(small)
+
+/** A single letter in capitals, or a few tied by a sign, as in `R&D` or `AT&T`. */
+const isSign = ({ text, tied }: Word, small: string, follows: string, language: Language) =>
+  (isLetter(text) && (tied || follows === "." || !single[language].includes(small))) ||
+  (tied && text.length < 3 && /&/.test(follows + text) && isLetter(text.slice(0, 1)))
+
+type Place = { line: Line; index: number }
+
+/** Changes a word in small letters or a mix. Rules that hold for each of the three cases come first. */
+const restyle = (found: Word, { line, index }: Place, to: Styled, language: Language): string => {
+  const { text, opens, resumes, cut, tied, hyphen, fixed } = found
+  const caps = line.kind === "caps"
+  if (fixed) return text
+  const small = lower(text, language)
+  const starts = opens === "line" || opens === "sure"
+  if (isForm(text)) {
+    const formed = styleForm(text, { caps, title: to !== "sentence", language })
+    return starts && formed === small ? capitalize(formed, language) : formed
+  }
+  // With Caps Lock on, only a mix of both means something.
+  if (caps ? /(?!ß)\p{Ll}/u.test(text) && /^\p{L}/u.test(text) : isSpecial(text, language)) {
+    return text
+  }
+  const written = text === text.toUpperCase()
+  if (isNumeral(text, line.words[index - 1]?.text, language) && (written || to !== "sentence")) {
+    return text.toUpperCase()
+  }
+  // A capital behind digits would be another word: `21st`, `1990s`.
+  if (/^\p{N}/u.test(text) || isRest(found, language)) return small
+  const follows = line.text.charAt(found.start + text.length)
+  const precedes = line.text.charAt(found.start - 1)
+  if (caps && (precedes === "&" || follows === "&") && text.length <= 3 && tied) return text
+
+  if (to === "sentence") {
+    const stays = written && isSign(found, small, follows, language)
+    return starts || stays || isMe(small, language) ? capitalize(small, language) : small
+  }
+  if (to === "each" || language !== "en" || (written && tied)) return capitalize(small, language)
+  const isLast = index === line.words.length - 1
+  const isLittle = isSmall(small) && (small !== "n" || cut)
+  // `In-House` and `Check-In`, but `State-of-the-Art`.
+  const isEdge = hyphen.behind !== hyphen.before
+  return isLittle && !starts && !resumes && !isLast && !isEdge ? small : capitalize(small, language)
+}
+
+/** An ordinary line keeps all its capitals. Only starts of sentences get one. */
+const amend = (found: Word, sentences: boolean, language: Language): string => {
+  const { text, opens, fixed } = found
+  if (fixed || /^\p{N}/u.test(text) || isRest(found, language)) return text
+  const starts = opens === "line" || (sentences && opens === "sure")
+  if (isSpecial(text, language)) return text
+  return starts || isMe(text, language) ? capitalize(text, language) : text
+}
+
+const put = (line: Line, to: (found: Word, index: number) => string): string => {
+  let made = ""
+  let end = 0
+  for (const [index, found] of line.words.entries()) {
+    made += line.text.slice(end, found.start) + to(found, index)
+    end = found.start + found.text.length
+  }
+  return made + line.text.slice(end)
+}
+
+/** The parts of a name for code, in small letters. */
+const partsOf = (line: string, language: Language): string[] =>
+  line
+    .normalize("NFC")
+    .replace(/['’´`·‧\u00AD\u200B\u2060\uFEFF]/g, "")
+    // Its dot would stay behind as a sign of its own that nobody sees.
+    .replace(/İ/g, language === "tr" || language === "az" ? "İ" : "I")
+    // `userIDs` are IDs, and not an I with Ds.
+    .replace(/(?<=[\p{Ll}\p{N}])(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}(?!s(?!\p{Ll}))\p{Ll})/gu, " ")
+    .split(/[^\p{L}\p{N}\p{M}\u200C\u200D]+/u)
+    .filter((part) => part !== "")
+    .map((part) => lower(part, language))
+
+const camel = (parts: readonly string[], language: Language): string =>
+  parts
+    .map((part, index) => {
+      if (index === 0) return part
+      // Two numbers would become one.
+      const isNumber = /^\p{N}/u.test(part) && /\p{N}$/u.test(parts[index - 1] ?? "")
+      return isNumber ? `_${part}` : capitalize(part, language)
+    })
+    .join("")
+
+const alternating = (line: string, language: Language): string => {
+  const change = (text: string) =>
+    text.replace(
+      /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:(?:\p{Cf}+|['’´`·‧])\p{L}[\p{L}\p{N}\p{M}]*)*/gu,
+      (found) => alternate(lower(found, language), language),
+    )
+  let made = ""
+  let end = 0
+  for (const { text, start } of fixedIn(line)) {
+    made += change(line.slice(end, start)) + text
+    end = start + text.length
+  }
+  return made + change(line.slice(end))
+}
+
+const plain: Record<Exclude<Case, Styled>, (line: string, language: Language) => string> = {
+  upper,
+  lower,
+  alternating,
+  camel: (line, language) => camel(partsOf(line, language), language),
+  snake: (line, language) => partsOf(line, language).join("_"),
+  kebab: (line, language) => partsOf(line, language).join("-"),
+}
+
+const byLine = (text: string, change: (line: string) => string): string =>
+  text.replace(/[^\r\n]+/g, change)
+
+const guessedIn = (text: string): string[] => {
+  const found = new Set<string>()
+  for (const [line] of text.matchAll(/[^\r\n]+/g)) {
+    for (const { text: name, guess } of fixedIn(line))
+      if (guess && name.length < 60) found.add(name)
+    if (found.size > 2) break
+  }
+  return [...found].slice(0, 3)
+}
+
+export const convert = ({ text, to, language }: Input): Output => {
+  const lines = { caps: 0, headline: 0, ordinary: 0 }
+  if (!isStyled(to)) {
+    const guessed = to === "alternating" ? guessedIn(text) : []
+    return {
+      text: byLine(text, (line) => plain[to](line, language)),
+      lines,
+      hesitant: false,
+      guessed,
+    }
+  }
+
+  const all = Array.from(text.matchAll(/[^\r\n]+/g), ([line]) => readLine(line, language))
+  const typed = to === "sentence" && hasStarts(all, language)
+  let hesitant = false
+  let count = 0
+  const made = byLine(text, () => {
+    const line = all[count]
+    if (line === undefined) return ""
+    count += 1
+    const { kind } = line
+    if (/\p{L}/u.test(line.text)) lines[kind] += 1
+    if (to !== "sentence" || kind !== "ordinary") {
+      return put(line, (found, index) => restyle(found, { line, index }, to, language))
+    }
+    return put(line, (found) => {
+      if (typed && found.opens === "sure" && !found.fixed && /^\p{Ll}/u.test(found.text)) {
+        hesitant ||= !isSpecial(found.text, language)
+      }
+      return amend(found, !typed, language)
+    })
+  })
+  return { text: made, lines, hesitant, guessed: guessedIn(text) }
+}
