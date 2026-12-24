@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
-import { secrets, tracesOf } from "./typing.ts"
+import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your text" })
 const result = (page: Page) => page.getByRole("textbox", { name: "Result" })
@@ -114,17 +114,7 @@ describe("Case Converter", () => {
     it("shows the beginning of both, and copies all", async ({ page, browserName }) => {
       await openTool(page, "/case-converter")
       const lines = 20_000
-      // A real paste needs the clipboard, which only Chromium lets a test fill.
-      await area(page).evaluate((element, text) => {
-        const clipboardData = new DataTransfer()
-        clipboardData.setData("text/plain", text)
-        const event = new ClipboardEvent("paste", {
-          clipboardData,
-          bubbles: true,
-          cancelable: true,
-        })
-        element.dispatchEvent(event)
-      }, "abc\n".repeat(lines))
+      await paste(area(page), "abc\n".repeat(lines))
       await expect(page.getByText("This text is too long to change here")).toBeVisible()
       await expect(page.getByText("Copy gives all of it.")).toBeVisible()
       await expect(area(page)).toHaveJSProperty("readOnly", true)
