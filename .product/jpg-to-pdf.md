@@ -22,8 +22,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
   others stay in the list. The reasons are that the file:
   - isn't a JPG, PNG or WebP image
   - is damaged
-  - has to be drawn anew, which the browser blocks or is too old to do. JPGs and most PNGs don't need
-    that
+  - has to be drawn anew, which the browser blocks or is too old to do. Every WebP
+    needs that, a JPG or PNG hardly ever
   - has the same name and size as one in the list
 - What is in a file decides what it is, not its name. A JPG, PNG or WebP is taken whatever its
   ending. For any other picture, a PDF or text, the page says what it is and what its ending should

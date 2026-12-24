@@ -77,7 +77,6 @@ const drawing: Case[] = [
   { tool: "crop-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
-  { tool: "png-to-pdf", file: logo },
   { tool: "webp-to-pdf", file: drawn("a.webp") },
   { tool: "compress-jpg", file: drawn("a.jpg") },
   { tool: "compress-png", file: drawn("a.png") },
@@ -121,6 +120,21 @@ describe("A tool in a browser that can't do its work", () => {
       await openTool(page, "/png-to-jpg")
       await page.locator('input[type="file"]').setInputFiles([upload])
       await expect(page.getByText("Your JPG is ready.")).toBeVisible()
+    })
+  })
+
+  context("when the browser has no canvas off the page, which PNG to PDF rarely needs", () => {
+    it("takes a see-through PNG, and says that it turns white", async ({ page }) => {
+      await openTool(page, "/png-to-pdf")
+      const upload = await logo(page)
+      await takeAway(page, "OffscreenCanvas")
+      await openTool(page, "/png-to-pdf")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(
+        page.getByText("See-through parts of an image are white in the PDF"),
+      ).toBeVisible()
+      await press("Create PDF")(page)
+      await expect(page.getByText("Your PDF is ready.")).toBeVisible()
     })
   })
 

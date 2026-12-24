@@ -175,5 +175,16 @@ describe("Resize Image", () => {
     expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
     expect(await during(await draw(page, "Звіт.png", size))).toEqual(first)
     expect(await during(fromPhone(await draw(page, "me.jpg", size)))).toEqual(first)
+    const refused = (file: Upload, reason: string) =>
+      requestsDuring(browser, "/resize-image", async (tab) => {
+        await add(tab, file)
+        await expect(tab.getByText(reason)).toBeVisible()
+      })
+    // One that turns out to be broken asks for all of it too, to the end.
+    const { buffer } = await draw(page, "a.jpg", size)
+    const cut = { name: "cut.jpg", mimeType: "image/jpeg", buffer: buffer.subarray(0, 300) }
+    expect(await refused(cut, "cut.jpg is damaged")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await refused({ ...cut, buffer: Buffer.from("?") }, "cut.jpg is text")).toEqual([])
   })
 })

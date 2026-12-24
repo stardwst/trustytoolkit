@@ -23,8 +23,8 @@ also ask people to upload what is on their screen.
   others stay in the list. The reasons are that the file:
   - isn't a PNG
   - is damaged, or has more than 100 million pixels
-  - has to be drawn anew, which the browser blocks or is too old to do. A PNG without transparency
-    rarely needs that
+  - can't be read, as the browser is too old. One that is slightly damaged, but that browsers show, also
+    needs a browser that lets the page draw it
   - has the same name and size as one in the list, or can't be read
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.

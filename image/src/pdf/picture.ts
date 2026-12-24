@@ -15,6 +15,8 @@ export type Picture = {
   /** `rows` is deflated, with each row filtered the way a PNG does it. */
   encoding: "jpeg" | "rows"
   data: Blob
+  /** Whether it had see-through parts, which lie on white now. */
+  clear?: boolean
 }
 
 export type Bytes = Uint8Array<ArrayBuffer>

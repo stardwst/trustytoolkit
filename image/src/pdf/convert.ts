@@ -69,7 +69,8 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
   if (refused !== undefined) return { problem: refused }
   const source = { file, bytes, format }
   const problem = canvasProblem()
-  if (problem !== undefined && (await readWhole(source)) === undefined) return { problem }
+  const whole = problem && (await readWhole(source))
+  if (problem && !whole) return { problem }
   try {
     const found: Notice[] = []
     if (isAnimated(bytes)) found.push("animated")
@@ -80,7 +81,7 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
     }
     // There is no small picture, or only noise, so the list gets the image itself.
     ;(await createImageBitmap(file)).close()
-    return { thumbnail: file, notices: found }
+    return { thumbnail: file, notices: whole?.clear ? ["clear", ...found] : found }
   } catch {
     return { problem: "damaged" }
   }

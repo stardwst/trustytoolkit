@@ -42,15 +42,16 @@ export const isWholePng = (bytes: Bytes): boolean => {
 
 const colorTypes = { gray: 0, rgb: 2, palette: 3 } as const
 
-/** Our own rows for a PDF, a strip at a time, from pixels that lie on white. */
-const rowsFrom = async (picture: Decoded): Promise<Blob> => {
+/** Our own rows for a PDF, a strip at a time, with what is see-through laid on white. */
+const rowsFrom = async (picture: Decoded): Promise<{ data: Blob; clear: boolean }> => {
   const { width, height } = picture
   let next = 0
   let above: Bytes | undefined
+  let clear = false
   const rows = new ReadableStream<Bytes>({
     pull: (controller) => {
       const pixels = rowsOf(picture, next, strip)
-      flatten(pixels)
+      clear = flatten(pixels) || clear
       const filtered = filterRows(pixels, width, above)
       above = filtered.last
       controller.enqueue(filtered.rows)
@@ -58,7 +59,8 @@ const rowsFrom = async (picture: Decoded): Promise<Blob> => {
       if (next >= height) controller.close()
     },
   })
-  return new Response(rows.pipeThrough(new CompressionStream("deflate"))).blob()
+  const data = await new Response(rows.pipeThrough(new CompressionStream("deflate"))).blob()
+  return { data, clear }
 }
 
 const profiled = (profile: Bytes | undefined) =>
@@ -76,7 +78,7 @@ const redrawn = async (bytes: Bytes): Promise<Picture> => {
     inverted: false,
     encoding: "rows",
     color: { space: "rgb", ...profiled(profile) },
-    data: await rowsFrom(picture),
+    ...(await rowsFrom(picture)),
   }
 }
 

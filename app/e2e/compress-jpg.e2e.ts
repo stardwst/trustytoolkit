@@ -170,7 +170,7 @@ describe("Compress JPG", () => {
       })
     const small = { width: 60, height: 40 }
     const first = await during(await draw(page, "photo.jpg", small), "Balanced")
-    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
+    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
     // Already under the limit, it is handed back without being written anew.
     expect(await during(await draw(page, "Звіт.jpg", small), "Size limit")).toEqual(first)
     const refused = (buffer: Buffer, reason: string) =>
