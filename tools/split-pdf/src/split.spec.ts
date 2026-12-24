@@ -1,4 +1,13 @@
-import { contentOf, load, pdf, sample, save, sign, widthsOf } from "@trustytoolkit/pdf/fixtures"
+import {
+  contentOf,
+  forTwo,
+  load,
+  pdf,
+  sample,
+  save,
+  sign,
+  widthsOf,
+} from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { pack, split } from "./split.ts"
@@ -36,6 +45,16 @@ describe("split", () => {
     const signed = await pdf(2, (doc, [page]) => page && sign(doc, page, "Ann"))
     const { blob: file } = await pack(await save(signed), [{ name: "a.pdf", pages: [1] }])
     expect(contentOf(await load(file))).not.toContain("(Ann)")
+  })
+
+  it("leaves the field of a person who still has to sign", async () => {
+    const files = ["a.pdf", "b.pdf"].map((name, index) => ({ name, pages: [index + 1] }))
+    const fields: string[][] = []
+    for await (const { blob } of split(await save(await forTwo()), files)) {
+      const form = (await load(blob)).getForm()
+      fields.push(form.getFields().map((field) => field.getName()))
+    }
+    expect(fields).toEqual([[], ["form1.Page2.signature"]])
   })
 
   it("says whether something of other pages may be left in one of them", async () => {

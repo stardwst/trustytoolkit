@@ -3,12 +3,14 @@ import { inflateSync } from "node:zlib"
 
 import {
   decodePDFRawStream,
+  PDFDict,
   PDFDocument,
   PDFName,
   PDFObjectStream,
   PDFRawStream,
   PDFString,
   type PDFPage,
+  type PDFRef,
 } from "@cantoo/pdf-lib"
 
 /** Small documents for specs. */
@@ -93,6 +95,27 @@ export const sign = (doc: PDFDocument, page: PDFPage, value?: string): void => {
   page.node.addAnnot(field)
   catalog.set(PDFName.of("AcroForm"), context.obj({ Fields: [field], SigFlags: 3 }))
 }
+
+/**
+ * A form for two people, with a field of the same name in the same place on each page, as Adobe's
+ * designer makes them. Only the first has signed.
+ */
+export const forTwo = (): Promise<PDFDocument> =>
+  pdf(2, (doc, pages) => {
+    const { context, catalog } = doc
+    const form = context.nextRef()
+    const groups = pages.map((page, index) => {
+      sign(doc, page, index === 0 ? "Ann" : undefined)
+      const annotations = page.node.Annots()
+      const Kids = [annotations?.get(0) as PDFRef]
+      const T = PDFString.of(`Page${index + 1}`)
+      const group = context.register(context.obj({ T, Parent: form, Kids }))
+      annotations?.lookup(0, PDFDict).set(PDFName.of("Parent"), group)
+      return group
+    })
+    context.assign(form, context.obj({ T: PDFString.of("form1"), Kids: groups }))
+    catalog.set(PDFName.of("AcroForm"), context.obj({ Fields: [form], SigFlags: 3 }))
+  })
 
 /** What a file's table of objects says, read without pdf-lib. */
 export type Table = {
