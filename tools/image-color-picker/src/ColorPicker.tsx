@@ -19,12 +19,17 @@ import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }
 
+/** What came of the last copying, and what to say about it. */
+type Copying = { text: string; from: "color" | "palette"; said: string | undefined }
+
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
 export const ColorPicker = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const { file, picture, stalled, refusal, point, patch, draft, aloud } = state
-  const [note, setNote] = useState("")
+  const [copying, setCopying] = useState<Copying>()
+  const copied = copying?.said === undefined ? undefined : copying.text
+  const failed = copying?.said === undefined ? copying?.from : undefined
   const active = file !== undefined
   const opening = active && picture === undefined && !stalled
   const color = patch && colorIn(patch)
@@ -55,7 +60,7 @@ export const ColorPicker = ({ locale, messages }: Props) => {
     // This also lets go of the picture that the worker holds.
     work().stop()
     wanted.current = undefined
-    setNote("")
+    setCopying(undefined)
     dispatch({ type: "picked", file: next })
     if (next !== undefined) await open(next)
   }
@@ -92,13 +97,11 @@ export const ColorPicker = ({ locale, messages }: Props) => {
     if (patch.left !== point.left || patch.top !== point.top) follow(file, point)
   }, [file, patch, point])
 
-  const move = (next: Point, spoken: boolean) => {
-    setNote("")
+  const move = (next: Point, spoken: boolean) =>
     dispatch({ type: "moved", point: next, aloud: spoken })
-  }
 
-  const save = async (text: string, done: string) =>
-    setNote((await copy(text)) ? done : messages.color.failed)
+  const save = async (text: string, from: Copying["from"], done: string) =>
+    setCopying({ text, from, said: (await copy(text)) ? done : undefined })
 
   const detail = () =>
     picture && (
@@ -109,7 +112,7 @@ export const ColorPicker = ({ locale, messages }: Props) => {
 
   const news = () => {
     if (opening) return messages.opening
-    return stalled ? messages.unloaded : note
+    return stalled && messages.unloaded
   }
 
   return (
@@ -140,7 +143,9 @@ export const ColorPicker = ({ locale, messages }: Props) => {
               messages={messages.color}
               patch={patch}
               color={color}
-              onCopy={(code) => void save(code, format(messages.color.copied, { code }))}
+              copied={copied}
+              failed={failed === "color"}
+              onCopy={(code) => void save(code, "color", format(messages.color.copied, { code }))}
             />
             <Picture
               messages={messages.picture}
@@ -163,9 +168,12 @@ export const ColorPicker = ({ locale, messages }: Props) => {
                 messages={messages.palette}
                 colors={picture.colors}
                 onPick={(next) => move(next, true)}
-                onCopy={(all) => void save(all, messages.palette.copied)}
+                copied={copied}
+                failure={failed === "palette" ? messages.color.failed : undefined}
+                onCopy={(all) => void save(all, "palette", messages.palette.copied)}
               />
             )}
+            <output className="sr-only">{copying?.said}</output>
             <output className="sr-only">
               {aloud &&
                 format(messages.picture.moved, {

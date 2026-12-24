@@ -1,4 +1,5 @@
 import { Button } from "@trustytoolkit/design-system/button"
+import { Status } from "@trustytoolkit/design-system/workspace"
 import { useId } from "react"
 
 import { codes } from "./color.ts"
@@ -9,6 +10,10 @@ import type { Messages } from "./tool.ts"
 type Props = {
   messages: Messages["palette"]
   colors: Spot[]
+  /** What was copied last. */
+  copied: string | undefined
+  /** Says so if the browser didn't let the colors be copied. */
+  failure: string | undefined
   onPick: (point: Point) => void
   onCopy: (codes: string) => void
 }
@@ -17,7 +22,8 @@ const hexOf = ({ color }: Spot): string =>
   codes.hex({ red: color >> 16, green: (color >> 8) & 255, blue: color & 255, alpha: 255 })
 
 /** The picture's main colors. Each leads to a pixel that has it. */
-export const Palette = ({ messages, colors, onPick, onCopy }: Props) => {
+export const Palette = ({ messages, colors, copied, failure, onPick, onCopy }: Props) => {
+  const all = colors.map(hexOf).join("\n")
   const label = useId()
   return (
     <section aria-labelledby={label} className="flex flex-col gap-3">
@@ -25,12 +31,8 @@ export const Palette = ({ messages, colors, onPick, onCopy }: Props) => {
         <h2 id={label} className="font-medium">
           {messages.label}
         </h2>
-        <Button
-          variant="outline"
-          className="px-4"
-          onClick={() => onCopy(colors.map(hexOf).join("\n"))}
-        >
-          {messages.copy}
+        <Button variant="outline" className="min-w-24 px-4" onClick={() => onCopy(all)}>
+          {all === copied ? messages.done : messages.copy}
         </Button>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -51,6 +53,7 @@ export const Palette = ({ messages, colors, onPick, onCopy }: Props) => {
           </li>
         ))}
       </ul>
+      <Status>{failure}</Status>
     </section>
   )
 }

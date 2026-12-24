@@ -143,7 +143,7 @@ describe("Image Color Picker", () => {
       await list.getByRole("button", { name: orange }).click()
       await expect(picked(page)).toContainText(orange)
       await button(page, "Copy all").click()
-      await expect(page.getByText("Copied all main colors")).toBeVisible()
+      await expect(page.getByText("Copied all main colors")).toBeAttached()
       expect(await page.evaluate(() => Reflect.get(globalThis, "texts"))).toEqual([
         `${green}\n${orange}`,
       ])
@@ -156,10 +156,14 @@ describe("Image Color Picker", () => {
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
       await button(page, "Copy RGB").click()
-      await expect(page.getByText("Copied rgb(0, 101, 95)")).toBeVisible()
+      await expect(page.getByText("Copied rgb(0, 101, 95)")).toBeAttached()
+      await expect(button(page, "Copied RGB")).toHaveText("Copied")
       expect(await page.evaluate(() => Reflect.get(globalThis, "texts"))).toEqual([
         "rgb(0, 101, 95)",
       ])
+      // Another color hasn't been copied yet.
+      await field(page, "left").fill("390")
+      await expect(button(page, "Copy RGB")).toHaveText("Copy")
     })
 
     it("says so when the browser doesn't allow it", async ({ page }) => {
@@ -167,7 +171,7 @@ describe("Image Color Picker", () => {
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
       await button(page, "Copy HEX").click()
-      await expect(page.getByText("The browser didn't allow copying.")).toBeVisible()
+      await expect(picked(page)).toContainText("The browser didn't allow copying.")
     })
   })
 

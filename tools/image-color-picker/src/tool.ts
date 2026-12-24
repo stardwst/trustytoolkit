@@ -42,6 +42,7 @@ const tool = defineTool({
         names: { hex: "HEX", rgb: "RGB", hsl: "HSL" },
         copy: "Copy",
         copyCode: "Copy {code}",
+        done: "Copied",
         copied: "Copied {code}",
         failed: "The browser didn't allow copying. Select the text and copy it yourself.",
       },
@@ -57,6 +58,7 @@ const tool = defineTool({
       palette: {
         label: "Main colors",
         copy: "Copy all",
+        done: "Copied",
         copied: "Copied all main colors",
       },
     },
