@@ -41,6 +41,15 @@ const held = (orientation: number): Upload => {
   return { ...phone, name: `held-${orientation}.jpg`, buffer }
 }
 
+/** Two EXIF blocks that disagree: the first says to turn the photo to the right, the other around. */
+const undecided = (): Upload => {
+  const [first, second] = [held(6), held(3)].map(({ buffer }) =>
+    buffer.subarray(2, 4 + buffer.readUInt16BE(4)),
+  )
+  const parts = [plain.buffer.subarray(0, 2), first!, second!, plain.buffer.subarray(2)]
+  return { ...phone, name: "undecided.jpg", buffer: Buffer.concat(parts) }
+}
+
 const cleanAll = async (page: Page) => {
   await button(page, "Remove hidden details").click()
   await expect(page.getByText(/^Your photos? (is|are) ready\.$/)).toBeVisible()
@@ -106,6 +115,7 @@ describe("Remove Photo Metadata", () => {
       const flat = { width: 48, height: 32 }
       const photos = [
         ...[1, 2, 3, 4, 5, 6, 7, 8].map(held),
+        undecided(),
         turnedPng(await draw(page, "side.png", flat)),
         turnedWebp(await draw(page, "side.webp", flat)),
       ]
