@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** A PDF whose pages have widths of 101, 102 and so on, which tell them apart. */
 const report = async (
@@ -55,7 +55,7 @@ describe("Delete PDF Pages", () => {
   })
 
   context("when every page is chosen", () => {
-    it("says that one has to stay", async ({ page }) => {
+    it("says that one has to stay", anyScreen, async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await report(3)])
       await button(page, "Choose all").click()
       await expect(page.getByText("At least one page has to stay.")).toBeVisible()
@@ -67,7 +67,7 @@ describe("Delete PDF Pages", () => {
   })
 
   context("when other files are attached to the PDF", () => {
-    it("says that they stay", async ({ page }) => {
+    it("says that they stay", anyScreen, async ({ page }) => {
       const file = await report(2, (doc) => doc.attach(new Uint8Array([1]), "invoice.xml"))
       await page.locator('input[type="file"]').setInputFiles([file])
       await expect(page.getByText("They stay in the new PDF.")).toBeVisible()

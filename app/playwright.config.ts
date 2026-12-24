@@ -32,7 +32,8 @@ export default defineConfig({
       },
     },
     { name: "safari", use: { ...devices["Desktop Safari"] } },
-    { name: "iphone", use: { ...devices["iPhone 15"] } },
+    // WebKit is the slowest on GitHub, so what doesn't depend on the screen runs in it only once.
+    { name: "iphone", use: { ...devices["iPhone 15"] }, grepInvert: /@any-screen/ },
   ],
   // The production build in the Workers runtime, with its routing, headers and API.
   webServer: {
