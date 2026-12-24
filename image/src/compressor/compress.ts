@@ -1,6 +1,7 @@
 import type { Made } from "../batch/protocol.ts"
 import type { Recipe } from "../encode.ts"
 import { types, type Kind } from "../inspect.ts"
+import { chromaOf } from "../jpeg.ts"
 import { paletteArea, type Pixels, type Size } from "../pixels.ts"
 import type { Loss } from "./colors.ts"
 import { fit } from "./search.ts"
@@ -42,6 +43,8 @@ export type Image = {
 
 /** Below this the loss in quality isn't worth it: the new file has to be 5% smaller at least. */
 const worthwhile = 0.95
+
+const strengths = ["light", "balanced", "strong"] as const satisfies Strength[]
 
 const quality: Record<Strength, number> = { light: 85, balanced: 75, strong: 55 }
 
@@ -100,11 +103,16 @@ const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<
   if (kind.format === "png") return squeezePng(image, strength, tools)
   const { format } = kind
   const { encode } = tools
+  const at = (wanted: Strength): Recipe =>
+    format === "jpeg" && wanted === "light"
+      ? // Red letters on a photo stay as sharp as they were. The stronger settings soften them.
+        { format, quality: quality.light, chroma: chromaOf(original) }
+      : { format, quality: quality[wanted] }
   const write = async (): Promise<Bytes | undefined> => {
-    const own = await encode(pixels, { format, quality: quality[strength] })
+    const own = await encode(pixels, at(strength))
     if (own === undefined || own.length >= tiny) return own
-    const lighter = Object.values(quality).filter((other) => other > quality[strength])
-    const others = lighter.map((other) => encode(pixels, { format, quality: other }))
+    const lighter = strengths.filter((other) => quality[other] > quality[strength])
+    const others = lighter.map((other) => encode(pixels, at(other)))
     return smallest([own, ...(await Promise.all(others))])
   }
   const lossy = async (): Promise<Bytes | undefined> => {

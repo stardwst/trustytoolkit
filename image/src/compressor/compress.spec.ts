@@ -2,7 +2,7 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Recipe } from "../encode.ts"
 import type { Kind } from "../inspect.ts"
-import { compress, type Image, type Tools } from "./compress.ts"
+import { compress, type Image, type Strength, type Tools } from "./compress.ts"
 
 const photo: Kind = { format: "jpeg", lossless: false, palette: false }
 const graphic: Kind = { format: "png", lossless: true, palette: false }
@@ -35,6 +35,51 @@ describe("compress", () => {
       }),
     )
     expect(sizes).toEqual([8500, 7500, 5500])
+  })
+
+  context("when each pixel of a JPG has its own color", () => {
+    it("keeps it that way at a light setting, and only there", async () => {
+      // Its size is all that is told, after how often brightness and the two colors are saved.
+      const frame = (light: number) =>
+        Uint8Array.from([
+          0xff,
+          0xd8,
+          0xff,
+          0xc0,
+          0,
+          17,
+          8,
+          0,
+          100,
+          0,
+          100,
+          3,
+          1,
+          light,
+          0,
+          2,
+          0x11,
+          1,
+          3,
+          0x11,
+          1,
+          ...new Uint8Array(20_000),
+        ])
+      const chromaFor = async (original: Uint8Array<ArrayBuffer>, strength: Strength) => {
+        const recipes: Recipe[] = []
+        const { encode, ...rest } = tools()
+        const noting: Tools["encode"] = (pixels, recipe) => {
+          recipes.push(recipe)
+          return encode(pixels, recipe)
+        }
+        await compress({ ...image(photo, 0), original }, { strength }, { ...rest, encode: noting })
+        const [recipe] = recipes
+        return recipe?.format === "jpeg" ? recipe.chroma : "none"
+      }
+      expect(await chromaFor(frame(0x11), "light")).toBe(1)
+      expect(await chromaFor(frame(0x22), "light")).toBe(2)
+      expect(await chromaFor(frame(0x11), "balanced")).toBeUndefined()
+    })
   })
 
   context("when a lower quality makes a tiny file larger", () => {
