@@ -14,6 +14,9 @@ export const terms: Record<string, Terms> = {
   "AGPL-3.0-or-later": { says: /AFFERO GENERAL PUBLIC/i, full: "AGPL-3.0" },
   "Apache-2.0": { says: /Apache License/, full: "Apache-2.0" },
   "Apache-2.0 WITH LLVM-exception": { says: /LLVM Exceptions to the Apache 2\.0 License/ },
+  // For texts, not for software. It asks for credit, and GNU's list of licenses calls version 4.0
+  // compatible with all versions of the GPL.
+  "CC-BY-4.0": { says: /Creative Commons Attribution 4\.0 International/, full: "CC-BY-4.0" },
   APAFML: { says: /AFM files it accompanies may be used/ },
   "BSD-2-Clause": { says: redistribution },
   "BSD-3-Clause": { says: redistribution },
@@ -43,6 +46,7 @@ export const fullTexts = {
   "GPL-3.0": "GNU General Public License, version 3",
   "LGPL-3.0": "GNU Lesser General Public License, version 3",
   "Apache-2.0": "Apache License, version 2.0",
+  "CC-BY-4.0": "Creative Commons Attribution 4.0 International",
   "Unicode-3.0": "Unicode License v3",
   emscripten: "Emscripten, musl and LLVM",
   rust: "Rust's standard library",

@@ -32,6 +32,11 @@ describe("note", () => {
     })
   })
 
+  it("keeps the names of text files that code loads", () => {
+    const list = `${root}tools/dice/words/list.txt?url&no-inline`
+    expect(noted(list).files).toEqual(["tools/dice/words/list.txt"])
+  })
+
   it("finds the package that a font was made from", () => {
     expect(noted(`${root}design-system/fonts/google-sans-latin.woff2`)).toEqual({
       packages: ["@fontsource-variable/google-sans"],
