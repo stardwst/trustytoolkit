@@ -1,4 +1,6 @@
-import { orientationOf, suits } from "./jpeg.ts"
+import { orientationOf, upright } from "@trustytoolkit/image/metadata"
+
+import { suits } from "./jpeg.ts"
 import type { Bytes, Picture } from "./picture.ts"
 
 type Chunk = { type: string; data: Bytes }
@@ -53,6 +55,7 @@ export const readPng = async (bytes: Bytes): Promise<Picture | undefined> => {
   const find = (type: string) => chunks.find((chunk) => chunk.type === type)
 
   const header = find("IHDR")?.data
+  const exif = find("eXIf")?.data
   const pixels = chunks.filter(({ type }) => type === "IDAT")
   if (header === undefined || header.length < 13 || pixels.length === 0) return undefined
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
@@ -62,7 +65,7 @@ export const readPng = async (bytes: Bytes): Promise<Picture | undefined> => {
   const picture = {
     width: view.getUint32(0),
     height: view.getUint32(4),
-    orientation: orientationOf(find("eXIf")?.data),
+    orientation: exif ? orientationOf(exif) : upright,
     bits,
     inverted: false,
     encoding: "rows",

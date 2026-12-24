@@ -1,12 +1,27 @@
+import { pngChunk } from "./chunk.ts"
 import { pngChunks, startsWith, webpChunks, type Format } from "./inspect.ts"
+
+/** How the camera was held, as EXIF counts it. 1 is upright. */
+export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 export const upright = 1
 
-/** How a camera says the picture is turned: a number from 1, upright, to 8. */
-const orientationOf = (exif: Uint8Array): number => {
+const isOrientation = (value: number): value is Orientation => value >= 1 && value <= 8
+
+/** How the entries of a TIFF file begin that says which way up it is: one number of 16 bits. */
+const orientationTag = 0x0112
+const short = 3
+
+/**
+ * Reads which way up a picture is from its EXIF data, which is laid out as a TIFF file. Data that is
+ * damaged or cut off counts as upright. Browsers see it that way too (Firefox forgives two missing
+ * bytes), and one of them shows people the picture before it is used here. Only a PNG whose data has
+ * the name in front that a JPG needs is turned here and not there: nothing is wrong with the rest.
+ */
+export const orientationOf = (exif: Uint8Array): Orientation => {
   const tiff = startsWith(exif, "Exif\0\0") ? exif.subarray(6) : exif
-  if (tiff.length < 8) return upright
-  const little = tiff[0] === 0x49
+  const little = startsWith(tiff, "II*\0")
+  if (tiff.length < 8 || (!little && !startsWith(tiff, "MM\0*"))) return upright
   const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
   const list = view.getUint32(4, little)
   if (list + 2 > tiff.length) return upright
@@ -14,16 +29,18 @@ const orientationOf = (exif: Uint8Array): number => {
   for (let index = 0; index < count; index += 1) {
     const entry = list + 2 + index * 12
     if (entry + 12 > tiff.length) return upright
-    if (view.getUint16(entry, little) === 0x0112) {
+    if (view.getUint16(entry, little) === orientationTag) {
+      const single =
+        view.getUint16(entry + 2, little) === short && view.getUint32(entry + 4, little) === 1
       const value = view.getUint16(entry + 8, little)
-      return value >= 1 && value <= 8 ? value : upright
+      return single && isOrientation(value) ? value : upright
     }
   }
   return upright
 }
 
 /** Metadata that says how the picture is turned, and nothing else. */
-const turned = (orientation: number): Uint8Array<ArrayBuffer> => {
+const turned = (orientation: Orientation): Uint8Array<ArrayBuffer> => {
   const tiff = new Uint8Array(26)
   const view = new DataView(tiff.buffer)
   view.setUint32(0, 0x4d4d002a)
@@ -70,7 +87,7 @@ const isColor = (marker: number, data: Uint8Array): boolean =>
 
 const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   const parts: Uint8Array[] = []
-  let orientation = upright
+  let orientation: Orientation = upright
   let index = 2
   for (;;) {
     if (bytes[index] !== 0xff) throw new RangeError("The JPG is damaged.")
@@ -100,23 +117,6 @@ const cleanJpeg = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => {
   ])
 }
 
-const checksum = (bytes: Uint8Array): number => {
-  let sum = -1
-  for (const byte of bytes) {
-    sum ^= byte
-    for (let bit = 0; bit < 8; bit += 1) sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0)
-  }
-  return ~sum
-}
-
-const pngChunk = (name: string, data: Uint8Array): Uint8Array => {
-  const chunk = join([new Uint8Array(4), latin(name), data, new Uint8Array(4)])
-  const view = new DataView(chunk.buffer)
-  view.setUint32(0, data.length)
-  view.setInt32(chunk.length - 4, checksum(chunk.subarray(4, -4)))
-  return chunk
-}
-
 /** The parts of a PNG that decide what it looks like. */
 const visible = new Set("IHDR PLTE tRNS IDAT IEND sRGB gAMA cHRM iCCP cICP sBIT".split(" "))
 
@@ -130,7 +130,7 @@ const notes = {
 type Noted = keyof typeof notes
 
 /** How a PNG or WebP says it is turned. */
-export const orientationIn = (bytes: Uint8Array, format: Noted): number => {
+export const orientationIn = (bytes: Uint8Array, format: Noted): Orientation => {
   const { name, chunksOf } = notes[format]
   try {
     const exif = [...chunksOf(bytes)].find((chunk) => chunk.name === name)

@@ -1,9 +1,9 @@
 import type { Format } from "./inspect.ts"
-import { leveled, orientationIn, upright } from "./metadata.ts"
+import { leveled, orientationIn, upright, type Orientation } from "./metadata.ts"
 import { turn } from "./pixels.ts"
 
 /** A decoded image. `orientation` says how it is still to be turned, as EXIF counts it. */
-export type Decoded = { bitmap: ImageBitmap; orientation: number }
+export type Decoded = { bitmap: ImageBitmap; orientation: Orientation }
 
 /**
  * Decodes an image without turning it, which takes a canvas as large as the image is. All
