@@ -1,0 +1,78 @@
+# Compress JPG
+
+Makes JPG photos smaller in file size, in the browser, at `/compress-jpg`.
+
+## Problem
+
+A form takes photos up to 200 KB, an email comes back because of its attachments, a phone's photos are
+5 MB each. People have a JPG and need the same photo in a smaller file, often below a number that
+somebody else has set. Many sites that do this ask them to upload private photos, or limit how many
+they can do.
+
+## Behavior
+
+### Adding Photos
+
+- People drop files that end in `.jpg`, `.jpeg` or `.jfif` on **Choose JPG photos** or pick several at
+  once, and can add more or remove some.
+- A file that can't be used is named, with the reason, and the others stay. The reasons are that it
+  isn't a JPG, is damaged or too big for the device, or is already in the list, or that the browser
+  blocks pages from reading images or is too old to work on them. Its content decides what a file is,
+  not its name.
+- For a picture of another kind the page says what it is and links to the tool that takes it, in a new
+  tab, so that the list stays: Compress PNG for a PNG, Compress Image for a WebP, and HEIC to JPG for a
+  HEIC photo.
+- If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
+  offers to try again.
+
+### Compressing
+
+- People choose how strongly to compress, for all photos at once. What goes is fine detail:
+  - **Light** looks the same.
+  - **Balanced**, the default, is hard to tell from the original.
+  - **Strong** gives the smallest file. Blur and blocks may show, around letters first.
+  - **Size limit** takes a number in KB, 200 to start with. The page finds the best quality that fits.
+    If that would look bad, the photo gets fewer pixels instead, and the page says how many are left.
+- Each photo shows its size before and after, and how much smaller it is.
+- A file never comes back larger. When compressing would save less than 5%, the picture is left as it
+  is, and the page says so if nothing could be saved.
+- A stronger setting never gives a larger file than a lighter one.
+- Results can be downloaded one by one, or all in one ZIP, `compressed-jpgs.zip`. `photo.jpg` becomes
+  `photo-compressed.jpg`.
+- The page shows progress and stays responsive. Changing the setting ends the work and takes old
+  results away. Adding or removing photos also ends it, but finished ones stay.
+- If a photo fails, the page says which one and why, the others are still there, and people can try
+  again.
+
+### The Compressed Photo
+
+- It is upright in every browser, also when the phone was held on its side.
+- What is noted in the file is left out: where and when a photo was taken, with which device, and a
+  video or second picture that a phone put in the same file.
+- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
+  handed back as it is, it fails instead, and the page says why.
+
+### Privacy
+
+- Photos never leave the device. They are gone from the page once it is closed or reloaded.
+- The page asks the server for the same files whatever photo is added and whatever setting is chosen.
+- There is no account, no watermark, and no limit on how many photos or how often.
+
+## Limits
+
+- A JPG gets a little worse each time it is saved, so it is best to start from the original. The
+  original on the device isn't changed.
+- A photo that was compressed well before hardly gets smaller. The page says when that is so.
+- Screenshots and drawings saved as JPG show the loss sooner than photos do.
+- Colors beyond the usual range of screens, and extra brightness for HDR screens, may be lost.
+- A very large photo can take a minute, longer with a size limit, and may be too much for a phone
+  with little memory. The page then says that it couldn't be compressed.
+
+## Out of Scope
+
+- **PNG and WebP.** Compress PNG and Compress Image take them.
+- **Making a JPG smaller without any loss.** It saves a few percent, which isn't what people come for.
+- **Choosing the new width and height.** Resize Image does that.
+- **A quality slider and a preview.** Four settings are easier to choose from than a hundred, and the
+  original is kept, so trying another one costs nothing.
+- **Keeping metadata.** Most people don't know that it is there, and it can give away their home.
