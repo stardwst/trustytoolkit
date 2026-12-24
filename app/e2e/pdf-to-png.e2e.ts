@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises"
 
-import { BlendMode, PDFDocument, rgb, StandardFonts } from "@cantoo/pdf-lib"
+import { BlendMode, PDFDocument, rgb } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { countColored } from "./pictures.ts"
+import { countColored, smallPrint } from "./pictures.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /**
@@ -133,16 +133,7 @@ describe("PDF to PNG", () => {
 
   context("when somebody looks at the images closely", anyScreen, () => {
     it("has no color at the edges of black letters", async ({ page }) => {
-      const doc = await PDFDocument.create()
-      const font = await doc.embedFont(StandardFonts.TimesRoman)
-      const sheet = doc.addPage([300, 200])
-      for (let line = 0; line < 12; line += 1) {
-        const text = "The quick brown fox jumps over the lazy dog"
-        sheet.drawText(text, { x: 10, y: 180 - 14 * line, size: 11, font })
-      }
-      const buffer = Buffer.from(await doc.save())
-      const file = { name: "text.pdf", mimeType: "application/pdf", buffer }
-      await page.locator('input[type="file"]').setInputFiles([file])
+      await page.locator('input[type="file"]').setInputFiles([await smallPrint()])
       await button(page, "Convert to PNG").click()
       const saved = await readFile(await (await download(page, "Download")).path())
       const { colored, dark } = await countColored(page, saved, "image/png")

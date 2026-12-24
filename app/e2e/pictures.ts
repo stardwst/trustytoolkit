@@ -1,5 +1,6 @@
 import { utimes, writeFile } from "node:fs/promises"
 
+import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib"
 import type { Page, TestInfo } from "@playwright/test"
 
 /** Files with the same content and a date, to add as a person would from their disk. */
@@ -101,6 +102,22 @@ export const limitCanvas = async (page: Page, pixels: number): Promise<void> => 
     const response = await route.fetch()
     await route.fulfill({ response, body: code + (await response.text()) })
   })
+}
+
+/** A PDF with small black letters, which a browser smooths in another way than large ones. */
+export const smallPrint = async () => {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.TimesRoman)
+  const sheet = doc.addPage([300, 200])
+  for (let line = 0; line < 12; line += 1) {
+    const text = "The quick brown fox jumps over the lazy dog"
+    sheet.drawText(text, { x: 10, y: 180 - 14 * line, size: 11, font })
+  }
+  return {
+    name: "text.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await doc.save()),
+  }
 }
 
 /**
