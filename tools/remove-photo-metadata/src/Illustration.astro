@@ -1,0 +1,20 @@
+---
+import Artwork from "@trustytoolkit/image/converter/Artwork"
+---
+
+<Artwork>
+  <path fill="#c9f7ec" d="M0 0h124v87H0z" />
+  <path fill="#4fcabd" d="M0 87V66l30-26 44 47z" />
+  <path fill="#79e9cf" d="M36 87l46-34 42 28v6z" />
+  <ellipse cx="66" cy="54" rx="11" ry="11" fill="#006962" opacity=".35" />
+  {/* Undoes the slant of the sheet, so that the pin stands on the photo. */}
+  <g transform="translate(66 54) matrix(.5325 .4675 -1.065 1.065 0 0)">
+    <path
+      fill="#006962"
+      fill-rule="evenodd"
+      d="M0 0C-11-14-16-21-16-29a16 16 0 0 1 32 0c0 8-5 15-16 29Zm0-36a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z"
+    />
+    <path d="M-19-10 19-46" stroke="#fff" stroke-width="8" />
+    <path d="M-19-10 19-46" stroke="#02ac9c" stroke-width="4" />
+  </g>
+</Artwork>
