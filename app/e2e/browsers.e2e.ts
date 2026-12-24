@@ -74,6 +74,7 @@ const tools: Record<string, Case[]> = {
 const drawing: Case[] = [
   { tool: "compress-image", file: drawn("a.png") },
   { tool: "resize-image", file: drawn("a.png") },
+  { tool: "image-color-picker", file: drawn("a.png") },
   { tool: "crop-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
