@@ -2,6 +2,7 @@ import { Button } from "@trustytoolkit/design-system/button"
 import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Select } from "@trustytoolkit/design-system/select"
+import { useSettled } from "@trustytoolkit/design-system/timing"
 import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { isLacking } from "@trustytoolkit/utils/browser"
@@ -83,6 +84,10 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           isDense(code) && messages.dense,
         ].filter((notice) => notice !== false)
 
+  // While a person types, notices would come and go, and a screen reader would read out each.
+  const settled = useSettled(notices.join("\n")).split("\n")
+  const summary = useSettled(code === undefined ? "" : about(code))
+
   const savePng = async () => {
     if (code === undefined) return
     setProblem(undefined)
@@ -151,8 +156,9 @@ export const QrCodeGenerator = ({ locale, messages }: Props) => {
           label={messages.code}
           empty={tooLong ? messages.none : messages.empty}
         />
-        <Status>{code && about(code)}</Status>
-        <Notices messages={notices} />
+        {code && <p className="text-center text-muted">{about(code)}</p>}
+        <output className="sr-only">{summary}</output>
+        <Notices messages={notices.filter((notice) => settled.includes(notice))} />
         <Actions>
           <Button disabled={code === undefined} onClick={savePng}>
             {messages.png}

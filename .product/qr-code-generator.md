@@ -42,6 +42,7 @@ account before the download.
 - A link without `https://`, a space or line break in or around a link, and invisible characters there are
   pointed out, as some phones don't open those, or open a page that doesn't exist. The code is still made
   as typed.
+- These notices wait for a pause in typing. A screen reader hears the code's size then too.
 - From about 100 squares on a side, the page says that some cameras can't read so many.
 - If the browser is too old to make a PNG, the page says that and still offers the SVG.
 

@@ -45,7 +45,9 @@ describe("QR Code Generator", () => {
       await expectAccessible()
 
       await area(page).pressSequentially(link)
-      await expect(page.getByText("In print, make it at least 2 cm (0.8 in) wide.")).toBeVisible()
+      await expect(
+        page.locator("p", { hasText: "In print, make it at least 2 cm (0.8 in) wide." }),
+      ).toBeVisible()
       await expectAccessible()
       expect(await read(await code(page).screenshot())).toEqual({ text: link, level: "M" })
 
