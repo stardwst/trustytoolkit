@@ -11,7 +11,7 @@ const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%
 const heic = {
   name: "a.heic",
   mimeType: "image/heic",
-  buffer: await readFile(new URL("../../tools/heic-to-jpg/fixtures/several.heic", import.meta.url)),
+  buffer: await readFile(new URL("../../image/fixtures/heic/several.heic", import.meta.url)),
 }
 
 const onePage = async () => {

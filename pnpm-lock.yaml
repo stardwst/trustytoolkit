@@ -372,6 +372,9 @@ importers:
       client-zip:
         specifier: 'catalog:'
         version: 2.6.0
+      libheif-js:
+        specifier: 'catalog:'
+        version: 1.23.7
       libimagequant-wasm:
         specifier: 'catalog:'
         version: 0.5.0
@@ -560,9 +563,6 @@ importers:
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
-      libheif-js:
-        specifier: 'catalog:'
-        version: 1.23.7
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -570,9 +570,6 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -585,9 +582,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   tools/jpg-to-pdf:
     dependencies:

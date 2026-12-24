@@ -28,7 +28,9 @@
     "./converter/picture": "./src/converter/picture.ts",
     "./converter/protocol": "./src/converter/protocol.ts",
     "./converter/serve": "./src/converter/serve.ts",
-    "./converter/webp": "./src/converter/webp.ts"
+    "./converter/webp": "./src/converter/webp.ts",
+    "./heic/heic": "./src/heic/heic.ts",
+    "./heic/load": "./src/heic/load.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",
@@ -41,6 +43,7 @@
     "@trustytoolkit/design-system": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
     "client-zip": "catalog:",
+    "libheif-js": "catalog:",
     "libimagequant-wasm": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

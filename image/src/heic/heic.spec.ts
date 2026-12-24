@@ -1,16 +1,16 @@
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 
-import { rowsOf } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import { rowsOf } from "../converter/picture.ts"
 import { decodeHeic, isHeic, startLibheif } from "./heic.ts"
 
 const wasm = createRequire(import.meta.url).resolve("libheif-js/libheif-wasm/libheif.wasm")
 const libheif = await startLibheif(await readFile(wasm))
 
 const fixture = async (name: string): Promise<Uint8Array<ArrayBuffer>> =>
-  new Uint8Array(await readFile(new URL(`../fixtures/${name}`, import.meta.url)))
+  new Uint8Array(await readFile(new URL(`../../fixtures/heic/${name}`, import.meta.url)))
 
 const arrow = await fixture("arrow.heic")
 

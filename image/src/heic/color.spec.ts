@@ -1,6 +1,6 @@
-import { rgbOnly } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import { rgbOnly } from "../converter/picture.ts"
 import { profileFor } from "./color.ts"
 
 /** The three numbers of a tag in an ICC profile. */
