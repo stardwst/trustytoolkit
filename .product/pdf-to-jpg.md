@@ -60,6 +60,9 @@ document to a site they don't know.
   different. The one for Arial and Helvetica has no non-breaking hyphen, so that is left blank.
 - Layers that are hidden in the PDF stay hidden.
 - There is no set limit on size, but a device with little memory may not manage very large files.
+- It hasn't been tried in Safari itself, only in a browser with the same engine. That one used to crash
+  the tab now and then when somebody left the page after converting a PDF. The tool now avoids what set
+  it off, but whether Safari ever crashed, or no longer does, is unproven.
 
 ## Out of Scope
 

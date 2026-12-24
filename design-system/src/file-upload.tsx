@@ -3,8 +3,10 @@ import {
   useFileUploadContext,
   type FileUploadFileError,
 } from "@ark-ui/react/file-upload"
+import { useLocaleContext } from "@ark-ui/react/locale"
 import { cn } from "@trustytoolkit/utils/cn"
 import { format } from "@trustytoolkit/utils/i18n"
+import { fileSize } from "@trustytoolkit/utils/size"
 import {
   useLayoutEffect,
   useRef,
@@ -123,6 +125,7 @@ type FileListProps = PickerProps & Pick<FileUploadProps, "thumbnail" | "detail">
 
 const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
   const { acceptedFiles: files, setFiles } = useFileUploadContext()
+  const { locale } = useLocaleContext()
   const removes = useRef<(HTMLButtonElement | null)[]>([])
   const orders = useRef<(HTMLDivElement | null)[]>([])
   const moving = useRef<{ file: File; step: Step }>(null)
@@ -192,7 +195,9 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
-                <Ark.ItemSizeText className="text-sm text-muted" />
+                <Ark.ItemSizeText className="text-sm text-muted">
+                  {fileSize(file.size, locale)}
+                </Ark.ItemSizeText>
                 {detail?.(file)}
               </div>
               <div className="flex shrink-0 justify-end">

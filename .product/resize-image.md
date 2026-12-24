@@ -68,6 +68,8 @@ Many sites that offer it want the photo uploaded first.
 - The resolution for printing (DPI) isn't kept. It changes no pixel, but some forms ask for it.
 - A very large photo takes several seconds and may be too much for a phone with little memory. The
   page then says that it couldn't be resized.
+- How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers
+  disagree, and the result is then the way this one shows it.
 
 ## Out of Scope
 

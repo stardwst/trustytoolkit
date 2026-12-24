@@ -157,7 +157,8 @@ describe("Compress Image", () => {
 
       await limit.fill("3")
       await button(page, "Compress images").click()
-      await expect(page.getByText(/pixels, to fit the limit/)).toBeVisible()
+      // It writes the picture about ten times to find the largest that fits.
+      await expect(page.getByText(/pixels, to fit the limit/)).toBeVisible({ timeout: 20_000 })
       const result = await download(page)
       expect(result.buffer.length).toBeLessThanOrEqual(3000)
       expect(result.buffer.length).toBeGreaterThan(1500)
