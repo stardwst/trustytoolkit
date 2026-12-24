@@ -32,6 +32,8 @@ export type Result = Size & {
   /** Whether extra brightness for HDR screens is gone. */
   dimmed: boolean
   renewed: boolean
+  /** Whether colors can still be under its see-through parts. */
+  veiled: boolean
 }
 
 export type Outcome =

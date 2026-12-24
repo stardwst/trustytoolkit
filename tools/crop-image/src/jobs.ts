@@ -26,5 +26,7 @@ export type Jobs = {
   crop: (order: {
     file: File
     area: Area
-  }) => Promise<(Cropped & { dimmed: boolean; renewed: boolean }) | { failed: Failure }>
+  }) => Promise<
+    (Cropped & { dimmed: boolean; renewed: boolean; veiled: boolean }) | { failed: Failure }
+  >
 }

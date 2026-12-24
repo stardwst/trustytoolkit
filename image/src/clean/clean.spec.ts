@@ -94,7 +94,7 @@ describe("the way a cleaned image is turned", () => {
 describe("an image that can't be cleaned", () => {
   context("when it is cut off", () => {
     it("gives nothing back, so that nobody takes it for clean", async () => {
-      expect(await clean(make.png().subarray(0, 40), "png")).toBeUndefined()
+      await expect(clean(make.png().subarray(0, 40), "png")).rejects.toThrow("metadata")
       expect(await clean(make.plainJpeg.subarray(0, -2), "jpeg")).toBeUndefined()
       expect(await clean(make.webp(0, [], []).subarray(0, 40), "webp")).toBeUndefined()
     })

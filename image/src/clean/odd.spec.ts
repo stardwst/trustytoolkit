@@ -4,6 +4,7 @@ import { isIn } from "./fixtures.ts"
 import {
   oddCompany,
   oddExifs,
+  oddHidden,
   oddParts,
   oddPngs,
   oddPrints,
@@ -19,14 +20,17 @@ import { cleanPhoto } from "./photo.ts"
  * picture as before. `app/e2e/looks.e2e.ts` checks that they do.
  */
 describe("a picture that browsers may not agree on", () => {
-  it.each([...oddPngs, ...oddTurns, ...oddWebps])("with %s", async (_, before, after) => {
-    const { bytes } = await cleanPhoto(before)
-    expect(bytes).toEqual(after)
-    const again = await cleanPhoto(bytes)
-    expect(again.removed).toEqual([])
-    expect(again.bytes).toEqual(bytes)
-    expect(isIn(bytes, "Zq7")).toBe(false)
-  })
+  it.each([...oddPngs, ...oddHidden, ...oddTurns, ...oddWebps])(
+    "with %s",
+    async (_, before, after) => {
+      const { bytes } = await cleanPhoto(before)
+      expect(bytes).toEqual(after)
+      const again = await cleanPhoto(bytes)
+      expect(again.removed).toEqual([])
+      expect(again.bytes).toEqual(bytes)
+      expect(isIn(bytes, "Zq7")).toBe(false)
+    },
+  )
 
   it.each(oddExifs)("with EXIF that has %s", async (_, before, alike) => {
     const { bytes } = await cleanPhoto(before)

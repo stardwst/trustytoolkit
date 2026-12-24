@@ -1,4 +1,6 @@
 import { clean } from "@trustytoolkit/image/clean"
+import { isWhole as hasPixels } from "@trustytoolkit/image/clean/png"
+import { MakeError } from "@trustytoolkit/image/failure"
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { createWriter } from "./document.ts"
@@ -44,7 +46,11 @@ export const readWhole = async ({
   const take = format === "jpeg" ? readJpeg : readPng
   const original = await take(bytes)
   if (original === undefined) return undefined
-  const cleaned = await clean(bytes, format)
+  const cleaned = await clean(bytes, format).catch((error: unknown) => {
+    // A PDF can only have one look, so it gets the one that this browser gives it.
+    if (error instanceof MakeError && error.reason === "metadata") return undefined
+    throw error
+  })
   const picture = cleaned && (await take(cleaned))
   if (!picture) return "damaged"
   // Cleaning leaves out a note about how it is turned that browsers don't follow, unlike the list, and
@@ -59,6 +65,7 @@ export const check = async (file: Blob): Promise<Check> => {
   if (format === undefined) return { problem: "format" }
   if (format === "heic") return { problem: "heic" }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
+  if (format === "png" && !(await hasPixels(bytes))) return { problem: "damaged" }
   const source = { file, bytes, format }
   const problem = canvasProblem()
   if (problem !== undefined && typeof (await readWhole(source)) !== "object") return { problem }

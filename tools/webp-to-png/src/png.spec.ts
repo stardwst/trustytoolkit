@@ -88,12 +88,16 @@ const expected = ({ width, height, pixels, stride }: Picture, size: number): num
 
 describe("writing a PNG", () => {
   context("when the picture is partly see-through", () => {
-    it("keeps every pixel exactly, colors under see-through ones too", async () => {
+    it("keeps every pixel exactly, but no color that is hidden under a see-through one", async () => {
       const source = picture((at) => at % 256)
       const png = await read((await encodePng(source)).output.blob)
       expect(png).toMatchObject({ width: 37, height: 150, size: 4 })
       expect(png.names).toEqual(["IHDR", "IDAT", "IEND"])
-      expect(png.rows).toEqual(expected(source, 4))
+      const shown = expected(source, 4).map((row) =>
+        row.map((value, at) => (row[at - (at % 4) + 3] === 0 ? 0 : value)),
+      )
+      expect(shown).not.toEqual(expected(source, 4))
+      expect(png.rows).toEqual(shown)
     })
   })
 

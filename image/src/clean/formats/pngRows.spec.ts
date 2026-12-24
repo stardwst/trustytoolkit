@@ -2,7 +2,8 @@ import { deflateSync } from "node:zlib"
 
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { noteColors, type Block } from "./pngColors.ts"
+import { colorsIn } from "./pngHidden.ts"
+import type { Block } from "./pngRows.ts"
 
 const guess = (filter: number, left: number, above: number, corner: number): number => {
   const near = [left, above, corner].map((value) => Math.abs(left + above - corner - value))
@@ -37,8 +38,8 @@ const save = (blocks: Block[], depth: number, colorAt: (index: number) => number
 }
 
 const used = async (blocks: Block[], depth: number, colorAt: (index: number) => number) => {
-  const colors = new Set<number>()
-  await noteColors(save(blocks, depth, colorAt), blocks, depth, 2 ** depth, colors)
+  const data = save(blocks, depth, colorAt)
+  const colors = await colorsIn([{ data, layout: { blocks, bits: depth } }], depth, 2 ** depth)
   return [...colors].toSorted((one, other) => one - other)
 }
 

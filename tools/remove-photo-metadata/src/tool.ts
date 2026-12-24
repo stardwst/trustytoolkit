@@ -62,6 +62,7 @@ const tool = defineTool({
         picture: "Another picture",
         video: "Video",
         depth: "Depth map or outlines",
+        hidden: "Colors hidden under see-through parts",
         gain: "Extra brightness for HDR screens",
         leftover: "Data after the end of the picture",
         other: "Other technical details",
@@ -76,6 +77,11 @@ const tool = defineTool({
       },
       cropped:
         "This picture was cropped, and the part outside the crop is still in the file. To drop it for good, use HEIC to JPG.",
+      veiled: {
+        webp: "This WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does if it doesn't move.",
+        heic: "This HEIC has see-through parts. The whole picture can still be under them. This tool doesn't take it out, but <link>HEIC to JPG</link> does, and makes these parts white.",
+      },
+      newTab: "opens in a new tab",
       named:
         "Some file names seem to contain a date. The names stay, so rename those files if you don't want to share it.",
       hdr: "Photos with extra brightness for HDR screens look like normal photos on those screens now.",

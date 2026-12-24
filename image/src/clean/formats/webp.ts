@@ -62,7 +62,7 @@ const pictureIn = (chunks: readonly Chunk[]): Picture => {
   if (size.width === 0 || size.height === 0) refuse()
   // The first byte says how it is packed, in all but two of its bits. If one of those is set, Chromium
   // shows the picture without anything see-through, and the others not at all.
-  if ((alpha?.data[0] ?? 0) > 0x3f) refuse()
+  if ((alpha?.data[0] ?? 0) > 0x3f) throw new Refusal("damaged", { unclear: true })
   return {
     ...size,
     chunks: [
@@ -72,6 +72,15 @@ const pictureIn = (chunks: readonly Chunk[]): Picture => {
     used: alpha ? [alpha, pixels] : [pixels],
   }
 }
+
+/** Whether it says anywhere that a part of it is see-through. */
+export const isVeiled = (bytes: Uint8Array): boolean =>
+  gather(webpChunks(bytes)).some(({ name, data }) => {
+    if (name === "VP8X") return ((data[0] ?? 0) & flags.alpha) !== 0
+    // The bit behind the width and height.
+    if (name === "VP8L") return ((data[4] ?? 0) & 0x10) !== 0
+    return name === "ALPH"
+  })
 
 type Canvas = { width: number; height: number }
 
@@ -199,6 +208,7 @@ export const splitWebp = (bytes: Uint8Array): Split => {
       colors: colors !== undefined,
       resolution: false,
       cropped: false,
+      veiled: isVeiled(bytes),
     },
   }
 }

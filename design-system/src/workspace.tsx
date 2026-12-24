@@ -18,13 +18,21 @@ export const Actions = ({ children }: { children: ReactNode }) => (
 )
 
 /** Consequences worth reading before continuing. */
-export const Notices = ({ messages }: { messages: readonly string[] }) => (
+export const Notices = ({
+  messages,
+  children,
+}: {
+  messages: readonly string[]
+  /** One more that is more than text, as it has a link in it. */
+  children?: ReactNode
+}) => (
   <output className="flex flex-col gap-2 empty:hidden">
     {messages.map((message) => (
       <span key={message} className="border-l-2 border-accent pl-3 text-muted">
         {message}
       </span>
     ))}
+    {children && <span className="border-l-2 border-accent pl-3 text-muted">{children}</span>}
   </output>
 )
 

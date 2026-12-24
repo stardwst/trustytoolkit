@@ -1,5 +1,5 @@
 import { serve } from "@trustytoolkit/image/batch/serve"
-import { clean, isBrighter } from "@trustytoolkit/image/clean"
+import { clean, isBrighter, isVeiled } from "@trustytoolkit/image/clean"
 import { encode, repack } from "@trustytoolkit/image/encode"
 import { MakeError } from "@trustytoolkit/image/failure"
 import { isSideways } from "@trustytoolkit/image/metadata"
@@ -35,5 +35,6 @@ serve(async (file: File, goal: Goal): Promise<Compressed> => {
     ...result,
     dimmed: isBrighter(bytes, kind.format),
     renewed: input.damaged && !input.sideways,
+    veiled: result.kept && isVeiled(bytes, kind.format),
   }
 })

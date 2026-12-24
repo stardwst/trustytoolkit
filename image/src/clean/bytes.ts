@@ -159,9 +159,8 @@ const mostLeft = 1_000_000
 
 /**
  * Packed pixels that hold so many bytes and nothing else. A few programs leave something behind them,
- * or no sum at their end, and browsers show the picture anyway. Then what is wrong gets taken out.
- * `undefined` if there are fewer bytes than that, or if the sum is wrong: Firefox leaves out the last
- * pixels then, and the others don't.
+ * and browsers show the picture anyway. Then that gets taken out. `undefined` if there are fewer bytes,
+ * or if the sum at their end is wrong or missing: browsers don't agree on what they show then.
  */
 export const packedOnly = async (
   packed: Uint8Array,
@@ -186,6 +185,6 @@ export const packedOnly = async (
     "deflate-raw",
   )
   const behind = packed.subarray(2 + end, 2 + end + 4)
-  if (!isWhole || (behind.length > 0 && !isSame(behind, four(sum)))) return undefined
+  if (!isWhole || !isSame(behind, four(sum))) return undefined
   return size > wanted ? deflate(join(...pieces)) : join(packed.subarray(0, 2), inside, four(sum))
 }

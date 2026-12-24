@@ -86,7 +86,6 @@ const grays: Odd[] = (
     [4, 0x3725, 0x00f5],
     [4, 0x3705, 0x0005],
     [8, 0x5a25, 0x0025],
-    [16, 0x2550, 0x2550],
   ] as const
 ).map(([depth, value, left]) => [
   `a see-through ${value.toString(16)} in gray with ${depth} bits`,
@@ -95,6 +94,17 @@ const grays: Odd[] = (
 ])
 
 const plain = png(colors)
+/** The same, but for one pixel, which is black. Its color was see-through. */
+const cleared = (left: number, top: number): Pixels => ({
+  ...colors,
+  data: rows(width * 3, (x, y) =>
+    Math.floor(x / 3) === left && y === top
+      ? 0
+      : ([Math.floor(x / 3) * 8, y * 16, 128][x % 3] ?? 0),
+  ),
+})
+/** The list without its red, which was see-through. */
+const redless = pngChunk("PLTE", bytes(0, 0, 0, 0, 255, 0, 0, 0, 255, 200, 200, 200))
 const withPixels = (data: Bytes, ...chunks: Bytes[]): Bytes => png({ ...colors, data }, chunks)
 const plainListed = png(listed, [list])
 
@@ -103,7 +113,7 @@ export const oddPngs: Odd[] = [
   [
     "a see-through color with more bits than a pixel",
     png(colors, [seeThrough(0x5a08, 0x7110, 0x3780)]),
-    png(colors, [seeThrough(8, 16, 128)]),
+    png(cleared(1, 1), [seeThrough(0, 0, 0)]),
   ],
   [
     "a see-through color that is too long",
@@ -143,7 +153,7 @@ export const oddPngs: Odd[] = [
   [
     "a see-through color that is too short, and then a right one",
     png(colors, [seeThrough(8, 16), seeThrough(16, 16, 128)]),
-    png(colors, [seeThrough(16, 16, 128)]),
+    png(cleared(2, 1), [seeThrough(0, 0, 0)]),
   ],
   [
     "something behind the packed pixels",
@@ -161,11 +171,6 @@ export const oddPngs: Odd[] = [
       brightness(100_000),
     ),
   ],
-  [
-    "no sum behind the packed pixels",
-    withPixels(colors.data.subarray(0, -4), brightness(100_000)),
-    withPixels(colors.data, brightness(100_000)),
-  ],
   ["a see-through color that is too short", png(colors, [seeThrough(8, 16)]), plain],
   ["a see-through color behind the pixels", png(colors, [], [seeThrough(8, 16, 128)]), plain],
   [
@@ -176,7 +181,7 @@ export const oddPngs: Odd[] = [
   [
     "see-through colors on both sides of the list",
     png(listed, [listedSeeThrough(9), list, listedSeeThrough(0, 99)]),
-    png(listed, [list, listedSeeThrough(0, 99)]),
+    png(listed, [redless, listedSeeThrough(0, 99)]),
   ],
   ...[1, 15, 16, 20_000, 100_000, 625_000_001, 0x7fffffff, 0xffffffff].map((value): Odd => {
     const picture = png(colors, [brightness(value)])
@@ -237,7 +242,7 @@ export const oddPngs: Odd[] = [
       listedSeeThrough(0, 99, 90, 113),
     ]),
     png(few, [
-      pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0)),
+      pngChunk("PLTE", bytes(0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0)),
       listedSeeThrough(0, 99, 255, 255),
     ]),
   ],
@@ -292,8 +297,77 @@ export const oddPngs: Odd[] = [
   [
     "a color for the background",
     png(colors, [seeThrough(8, 16, 128), pngChunk("bKGD", two(255), two(0), two(0))]),
-    png(colors, [seeThrough(8, 16, 128)]),
+    png(cleared(1, 1), [seeThrough(0, 0, 0)]),
   ],
+]
+
+/** Rows of pixels with numbers of 8 or 16 bits, of which the last says how see-through each is. */
+const veiled = (type: 4 | 6, depth: 8 | 16, isCleared: boolean): Pixels => {
+  const [numbers, size] = [type === 4 ? 2 : 4, depth / 8]
+  const step = numbers * size
+  return {
+    depth,
+    type,
+    data: rows(width * step, (at, y) => {
+      const x = Math.floor(at / step)
+      const clear = [0, 90, 255][Math.floor(x / 4) % 3] ?? 0
+      if (at % step >= step - size) return clear
+      if (clear > 0) return y * 16
+      return isCleared ? 0 : (token.codePointAt((at + y * width * step) % 16) ?? 0)
+    }),
+  }
+}
+
+/** The same rows with other numbers in place of some. */
+const instead = (depth: 8 | 16, type: 0 | 2, black: number, clear: number): Pixels => {
+  const step = (type === 0 ? 1 : 3) * (depth / 8)
+  return {
+    depth,
+    type,
+    data: rows(width * step, (at) => {
+      const [x, isLast] = [Math.floor(at / step), at % step === step - 1]
+      if (x % 4 === 1) return isLast ? black : 0
+      return x % 4 === 2 ? (clear < 0 ? 0x5a : isLast ? clear : 0) : 200
+    }),
+  }
+}
+
+/** Colors under parts that are see-through in every browser, which nobody sees. */
+export const oddHidden: Odd[] = [
+  ...([4, 6] as const).flatMap((type) =>
+    ([8, 16] as const).map((depth): Odd => [
+      `letters under see-through parts of ${type === 4 ? "a gray" : "colors"} with ${depth} bits`,
+      png(veiled(type, depth, false)),
+      png(veiled(type, depth, true)),
+    ]),
+  ),
+  [
+    "a color in its list that is see-through",
+    png(listed, [list, listedSeeThrough(0, 99)]),
+    png(listed, [redless, listedSeeThrough(0, 99)]),
+  ],
+  [
+    "several colors in its list that are see-through",
+    png(listed, [list, listedSeeThrough(255, 0, 99, 0)]),
+    png({ ...listed, data: rows(width / 4, () => 0b00011001) }, [
+      pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0)),
+      listedSeeThrough(255, 0, 99, 255),
+    ]),
+  ],
+  ...([8, 16] as const).flatMap((depth) =>
+    ([0, 2] as const).map((type): Odd => {
+      const clear = depth === 8 ? 0x5a : 0x5a5a
+      return [
+        `the letter Z as the see-through ${type === 0 ? "gray" : "color"} with ${depth} bits`,
+        png(instead(depth, type, 0, -1), [
+          seeThrough(...Array.from({ length: type === 0 ? 1 : 3 }, () => clear)),
+        ]),
+        png(instead(depth, type, 0, 1), [seeThrough(...(type === 0 ? [1] : [0, 0, 1]))]),
+      ]
+    }),
+  ),
+  ["a see-through color that no pixel has", png(colors, [seeThrough(0x5a, 0x71, 0x37)]), plain],
+  ["a see-through gray that no pixel has", png(gray(16), [seeThrough(0x5a71)]), png(gray(16))],
 ]
 
 export const profile = make.profile("Display P3")
@@ -799,6 +873,7 @@ export const oddPrints: Odd[] = [
 export const unclear: [what: string, bytes: Bytes][] = [
   ["a JPG with EXIF that is cut short, and more", withExif(inExif(cutShort), inExif(turned))],
   ["a PNG with a list that ends within a color", png(colors, [pngChunk("PLTE", bytes(1, 2))])],
+  ["a PNG without a sum behind its packed pixels", withPixels(colors.data.subarray(0, -4))],
   [
     "a PNG with a wrong sum behind its packed pixels",
     withPixels(join(colors.data.subarray(0, -4), latin("Zq7H"))),

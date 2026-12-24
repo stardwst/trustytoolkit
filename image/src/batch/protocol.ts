@@ -11,6 +11,10 @@ export type Made = Size & {
   dimmed?: boolean
   /** Whether the picture had to be saved anew because the file is damaged. */
   renewed?: boolean
+  /** Whether colors can still be under its see-through parts, as it is a WebP that stayed as it was. */
+  veiled?: boolean
+  /** Whether the original had more colors than this one can have. */
+  reduced?: boolean
 }
 
 /** What the page asks of the worker. A `File` is only a reference, so passing it copies nothing. */

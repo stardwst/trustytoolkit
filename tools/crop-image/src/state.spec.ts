@@ -21,6 +21,7 @@ const done: Outcome = {
     quality: 90,
     dimmed: false,
     renewed: false,
+    veiled: false,
     width: 1,
     height: 1,
   },

@@ -86,6 +86,9 @@ const tool = defineTool({
       larger: "The file is larger than the one you added, which was compressed more tightly.",
       dimmed:
         "The photo had extra brightness for HDR screens. It can look less bright on those screens now.",
+      veiled:
+        "This WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
+      newTab: "opens in a new tab",
       failures: {
         unread: "The image couldn't be cropped, as the file can't be read. Add it again.",
         changed: "The image couldn't be cropped, as the file has changed. Add it again.",

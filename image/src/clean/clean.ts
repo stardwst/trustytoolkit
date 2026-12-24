@@ -1,9 +1,11 @@
+import { MakeError } from "../failure.ts"
 import type { Format } from "../inspect.ts"
 import { find, type Bytes } from "./bytes.ts"
 import { splitJpeg } from "./formats/jpeg.ts"
 import { splitPng } from "./formats/png.ts"
-import { splitWebp } from "./formats/webp.ts"
+import { isVeiled as isVeiledWebp, splitWebp } from "./formats/webp.ts"
 import { rebuild } from "./rebuild.ts"
+import { Refusal } from "./split.ts"
 
 /**
  * The rule for all of this: a value that some browser reads to decide how the picture looks is kept in
@@ -40,15 +42,27 @@ const splitters = { jpeg: splitJpeg, png: splitPng, webp: splitWebp }
  * pass over isn't kept, such as a PNG's with a wrong checksum.
  *
  * `undefined` if not every byte can be accounted for, though the picture may still open. Such a file
- * can't be handed back, only what is made anew from its pixels.
+ * can't be handed back, only what is made anew from its pixels. That isn't done for one that browsers
+ * show in different ways, as nearly every damaged PNG is: it throws a `MakeError`, and so does one that
+ * is too big for this device.
  */
 export const clean = async (bytes: Uint8Array, format: Format): Promise<Bytes | undefined> => {
   try {
     return (await rebuild(bytes, splitters[format])).bytes
-  } catch {
+  } catch (error) {
+    const refusal = error instanceof Refusal ? error : undefined
+    if (refusal?.problem === "device") throw new MakeError("device")
+    if (format === "png" || refusal?.unclear) throw new MakeError("metadata")
     return undefined
   }
 }
+
+/**
+ * Whether colors can still be under parts of a clean picture that are see-through, where nobody sees
+ * them. They are taken out of a PNG, but not out of a WebP, which would have to be written anew.
+ */
+export const isVeiled = (bytes: Uint8Array, format: Format): boolean =>
+  format === "webp" && isVeiledWebp(bytes)
 
 /** Where the notes of a JPG end and its pixels start. */
 const pixelsAt = (bytes: Uint8Array): number => {

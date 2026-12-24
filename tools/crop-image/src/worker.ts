@@ -1,4 +1,4 @@
-import { clean, isBrighter } from "@trustytoolkit/image/clean"
+import { clean, isBrighter, isVeiled } from "@trustytoolkit/image/clean"
 import { encode } from "@trustytoolkit/image/encode"
 import { reasonOf } from "@trustytoolkit/image/failure"
 import { isHeic } from "@trustytoolkit/image/heic"
@@ -7,9 +7,9 @@ import { isSideways } from "@trustytoolkit/image/metadata"
 import { open, reopen } from "@trustytoolkit/image/open"
 import type { Pixels } from "@trustytoolkit/image/pixels"
 import { shrink } from "@trustytoolkit/image/preview"
+import { isRich } from "@trustytoolkit/image/rich"
 import { serve } from "@trustytoolkit/utils/worker"
 
-import { isRich } from "./colors.ts"
 import { crop } from "./crop.ts"
 import { cut } from "./cut.ts"
 import { isWhole } from "./frame.ts"
@@ -68,6 +68,7 @@ serve({
           ...cropped,
           dimmed: isBrighter(bytes, kind.format),
           renewed: isKept && original === undefined,
+          veiled: original !== undefined && isVeiled(bytes, kind.format),
         }
       } finally {
         bitmap.close()

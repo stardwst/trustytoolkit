@@ -2,7 +2,7 @@ import { deflateSync } from "node:zlib"
 
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { isRich } from "./colors.ts"
+import { isRich } from "./rich.ts"
 
 const latin = (text: string) => Buffer.from(text, "latin1")
 

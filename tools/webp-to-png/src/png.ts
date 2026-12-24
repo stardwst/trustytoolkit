@@ -51,6 +51,18 @@ const isOpaque = ({ width, height, pixels, stride }: Picture): boolean => {
   return true
 }
 
+/**
+ * Takes the colors out from under pixels that are fully see-through. Nobody sees them, but they can be
+ * a background that somebody erased.
+ */
+const clearHidden = (rows: Uint8ClampedArray<ArrayBuffer>): Uint8ClampedArray<ArrayBuffer> => {
+  const result = new Uint8ClampedArray(rows)
+  for (let at = 0; at < result.length; at += 4) {
+    if (result[at + 3] === 0) result.fill(0, at, at + 3)
+  }
+  return result
+}
+
 const withoutAlpha = (rows: Uint8ClampedArray<ArrayBuffer>): Uint8ClampedArray<ArrayBuffer> => {
   const result = new Uint8ClampedArray((rows.length / 4) * 3)
   for (let from = 0, to = 0; from < rows.length; from += 4, to += 3) {
@@ -108,7 +120,7 @@ const filterRow = (
   return best
 }
 
-/** Writes a picture as a PNG with the very same pixels, transparency and color profile. */
+/** Writes a picture as a PNG that looks the very same, with its transparency and color profile. */
 export const encodePng = async (picture: Picture): Promise<{ output: Output; losses: Loss[] }> => {
   const { width, height } = picture
   // The one of a screen can say whose it is.
@@ -130,7 +142,7 @@ export const encodePng = async (picture: Picture): Promise<{ output: Output; los
   let above: Uint8ClampedArray = new Uint8ClampedArray(width * size)
   const stream = compress((controller) => {
     const pixels = rowsOf(picture, next, strip)
-    const rows = opaque ? withoutAlpha(pixels) : pixels
+    const rows = opaque ? withoutAlpha(pixels) : clearHidden(pixels)
     const count = rows.length / (width * size)
     const filtered = new Uint8Array(count * (width * size + 1))
     for (let index = 0; index < count; index += 1) {

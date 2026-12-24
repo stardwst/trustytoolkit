@@ -304,7 +304,8 @@ const rewrite = ({ name, data, rest, long }: Found, space: string): Tag => {
   const size = data.length < 4 ? 0 : data.length < 8 ? 4 : 8
   const other = written(name, rest)
   if (other) return { name, data: other, size }
-  if (isTable(name) && text(data.subarray(0, 3)) === "mft") throw new Refusal("damaged")
+  if (isTable(name) && text(data.subarray(0, 3)) === "mft")
+    throw new Refusal("damaged", { unclear: true })
   return { name, data: new Uint8Array(8), size }
 }
 
@@ -425,7 +426,8 @@ const claimOf = (profile: Uint8Array, read: ReadonlyMap<string, number>): Claim 
   if (claim >= Math.max(least, ...ends.map(({ end }) => end))) return "right"
   if (claim >= Math.max(least, ...ends.map((one) => one.read))) return "nearly"
   // Firefox reads a part if its numbers are there, and WebKit only if all of it is.
-  if (claim >= Math.max(least, ...ends.map(({ needed }) => needed))) throw new Refusal("damaged")
+  if (claim >= Math.max(least, ...ends.map(({ needed }) => needed)))
+    throw new Refusal("damaged", { unclear: true })
   return "short"
 }
 
@@ -480,7 +482,7 @@ const hasTwice = (tags: readonly Found[]): boolean => {
   if (isDoubled(tags) && counted.length < tags.length) {
     const names = tags.filter((tag) => !counted.includes(tag)).map(({ name }) => name)
     if (names.some((name) => tags.filter((tag) => tag.name === name).length > 1)) {
-      throw new Refusal("damaged")
+      throw new Refusal("damaged", { unclear: true })
     }
   }
   return isDoubled(counted)
@@ -535,7 +537,7 @@ const standsFor = ({ name, data }: Tag, space: string): Uint8Array =>
  * its model and serial number. `undefined` if it is damaged, which browsers then ignore too.
  */
 export const plain = (profile: Uint8Array, use: Use = "read"): Plain | undefined => {
-  if (hasTooMany(profile)) throw new Refusal("damaged")
+  if (hasTooMany(profile)) throw new Refusal("damaged", { unclear: true })
   try {
     const header = headerOf(profile)
     if (header === undefined) return undefined
@@ -570,8 +572,9 @@ export const plain = (profile: Uint8Array, use: Use = "read"): Plain | undefined
     // One that is wrong in two ways can count in some browsers for one, and not for the other.
     const isBroken = isTwice || colors.some((tag) => tag.sound !== true)
     const isCut = claim === "nearly" || claim === "short"
-    if (isCut && (isFar || isShort || isLong || isBroken)) throw new Refusal("damaged")
-    if (isShort && (isFar || isLong)) throw new Refusal("damaged")
+    if (isCut && (isFar || isShort || isLong || isBroken))
+      throw new Refusal("damaged", { unclear: true })
+    if (isShort && (isFar || isLong)) throw new Refusal("damaged", { unclear: true })
     const first = isFar
       ? far
       : isShort

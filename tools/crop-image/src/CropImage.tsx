@@ -1,12 +1,13 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Select } from "@trustytoolkit/design-system/select"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { rename } from "@trustytoolkit/image/names"
 import { dimensions } from "@trustytoolkit/image/words"
-import { format } from "@trustytoolkit/utils/i18n"
+import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { fileSize } from "@trustytoolkit/utils/size"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useMemo, useReducer, useRef } from "react"
@@ -111,12 +112,12 @@ export const CropImage = ({ locale, messages }: Props) => {
         work().stop()
         return { step: "failed", reason: made.failed }
       }
-      const { blob, width, height, quality, dimmed, renewed, format: type } = made
+      const { blob, width, height, quality, dimmed, renewed, veiled, format: type } = made
       const name = rename(source.name, "cropped", type)
       const url = URL.createObjectURL(blob)
       return {
         step: "done",
-        result: { url, bytes: blob.size, name, quality, dimmed, renewed, width, height },
+        result: { url, bytes: blob.size, name, quality, dimmed, renewed, veiled, width, height },
       }
     } catch (error) {
       return { step: "failed", reason: error instanceof Unloaded ? "load" : "device" }
@@ -216,7 +217,16 @@ export const CropImage = ({ locale, messages }: Props) => {
                 ...(picture.lossy ? [messages.lossy] : []),
                 ...(picture.rich ? [messages.rich] : []),
               ]}
-            />
+            >
+              {outcome.step === "done" && outcome.result.veiled && (
+                <LinkedText
+                  message={messages.veiled}
+                  values={{}}
+                  href={localePath(locale, "webp-to-png")}
+                  newTab={messages.newTab}
+                />
+              )}
+            </Notices>
           </>
         )}
         {active && (

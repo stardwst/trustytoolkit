@@ -71,6 +71,9 @@ const tool = defineTool({
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",
         device: "Couldn't be compressed. It may be too big for this device.",
       },
+      veiled:
+        "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
+      newTab: "opens in a new tab",
       dimmed:
         "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",

@@ -1,5 +1,5 @@
-import { pngChunks, type Format } from "@trustytoolkit/image/inspect"
-import { isWide, profileIn } from "@trustytoolkit/image/profile"
+import { pngChunks, type Format } from "./inspect.ts"
+import { isWide, profileIn } from "./profile.ts"
 
 /**
  * Whether an image has more colors than a new file will: finer steps than 256 for each of red, green

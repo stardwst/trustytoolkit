@@ -57,9 +57,8 @@ describe("packedOnly", () => {
     expect(await packedOnly(packed, length)).toBe(packed)
   })
 
-  it("takes out what follows them, and gives them a sum", async () => {
+  it("takes out what follows them", async () => {
     expect(await packedOnly(join(packed, latin("hidden")), length)).toEqual(packed)
-    expect(await packedOnly(packed.subarray(0, -4), length)).toEqual(packed)
   })
 
   it("takes out what is packed with them", async () => {
@@ -68,9 +67,10 @@ describe("packedOnly", () => {
     expect(new Uint8Array(inflateSync(only ?? more))).toEqual(bytes)
   })
 
-  it("refuses fewer bytes, damaged ones, and a wrong sum", async () => {
+  it("refuses fewer bytes, damaged ones, and a wrong or missing sum", async () => {
     expect(await packedOnly(packed, length + 1)).toBeUndefined()
     expect(await packedOnly(packed.subarray(0, -1), length)).toBeUndefined()
+    expect(await packedOnly(packed.subarray(0, -4), length)).toBeUndefined()
     expect(await packedOnly(join(packed.subarray(0, -4), latin("Zq7H")), length)).toBeUndefined()
     expect(await packedOnly(packed.subarray(0, 5000), length)).toBeUndefined()
     expect(await packedOnly(join(latin("ab"), packed), length)).toBeUndefined()

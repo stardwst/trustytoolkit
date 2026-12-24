@@ -40,6 +40,7 @@ const kept = (own: Partial<Kept>): Kept => ({
   colors: false,
   resolution: false,
   cropped: false,
+  veiled: false,
   ...own,
 })
 

@@ -1,10 +1,11 @@
 import type { Made } from "@trustytoolkit/image/batch/protocol"
 import { serve } from "@trustytoolkit/image/batch/serve"
-import { clean, isBrighter } from "@trustytoolkit/image/clean"
+import { clean, isBrighter, isVeiled } from "@trustytoolkit/image/clean"
 import { encode } from "@trustytoolkit/image/encode"
 import { isSideways } from "@trustytoolkit/image/metadata"
 import { reopen } from "@trustytoolkit/image/open"
 import { strips, type Size } from "@trustytoolkit/image/pixels"
+import { isRich } from "@trustytoolkit/image/rich"
 import { scale } from "@trustytoolkit/image/scale"
 
 import { resize } from "./resize.ts"
@@ -25,6 +26,8 @@ serve(async (file: File, size: Size): Promise<Made> => {
       ...result,
       dimmed: isBrighter(bytes, kind.format),
       renewed: isKept && original === undefined,
+      veiled: original !== undefined && isVeiled(bytes, kind.format),
+      reduced: original === undefined && (await isRich(bytes, kind.format)),
     }
   } finally {
     bitmap.close()

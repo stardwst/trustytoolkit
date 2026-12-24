@@ -315,7 +315,7 @@ export const writeLook = (look: Look, size?: Size): Bytes[] => {
     writeBlock(own, shown, size),
     ...later.map((value) => writeBlock([value])),
   ]
-  if (!isAlike(lookOf(blocks, size), look)) throw new Refusal("damaged")
+  if (!isAlike(lookOf(blocks, size), look)) throw new Refusal("damaged", { unclear: true })
   return blocks
 }
 

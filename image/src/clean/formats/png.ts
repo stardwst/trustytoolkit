@@ -18,7 +18,16 @@ import { onlyLook } from "../exif.ts"
 import { isBlank, plain, spaceOf, type Plain } from "../profile.ts"
 import { usualResolution, type Resolution } from "../resolution.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
-import { noteColors, type Block } from "./pngColors.ts"
+import {
+  checkRows,
+  clearEnds,
+  clearHidden,
+  colorsIn,
+  moveClear,
+  moveColors,
+  type Pixels,
+} from "./pngHidden.ts"
+import type { Block, Layout } from "./pngRows.ts"
 
 const refuse = (): never => {
   throw new Refusal("damaged")
@@ -73,10 +82,15 @@ const blocksOf = ({ interlaced }: Header, width: number, height: number): Block[
       }))
     : [{ across: width, down: height }]
 
+const layoutOf = (header: Header, width: number, height: number): Layout => ({
+  blocks: blocksOf(header, width, height),
+  bits: header.depth * (kinds[header.type]?.numbers ?? 0),
+})
+
 /** How many bytes the pixels take up once they are unpacked. Each row starts with one of its own. */
 const sizeOf = (header: Header, width: number, height: number): number => {
-  const bits = header.depth * (kinds[header.type]?.numbers ?? 0)
-  return blocksOf(header, width, height).reduce(
+  const { blocks, bits } = layoutOf(header, width, height)
+  return blocks.reduce(
     (sum, { across, down }) => sum + (across > 0 ? down * (1 + Math.ceil((across * bits) / 8)) : 0),
     0,
   )
@@ -113,6 +127,21 @@ const transparency: Rule = (data, { type, depth }, colors) => {
   const colorsLeft = values.map((value) => two((value & counted) | (value & others ? others : 0)))
   return join(...colorsLeft, more)
 }
+
+/** A see-through color as one number, as the pixels have it, and back. */
+const numberOf = (content: Uint8Array, depth: number): number => {
+  const view = viewOf(content)
+  return Array.from({ length: content.length / 2 }, (_, index) => view.getUint16(index * 2)).reduce(
+    (all, value) => all * 2 ** depth + value,
+    0,
+  )
+}
+const contentOf = (value: number, count: number, depth: number): Uint8Array =>
+  join(
+    ...Array.from({ length: count }, (_, index) =>
+      two(Math.floor(value / 2 ** (depth * (count - 1 - index))) % 2 ** depth),
+    ),
+  )
 
 /** How the number one is written in these colors. */
 const one = 100_000
@@ -324,8 +353,8 @@ const describe = async ({ name, data }: Chunk, open: boolean): Promise<Piece> =>
 /** The pictures of an animation: where each goes and for how long, and its pixels. */
 type Frame = { control: Uint8Array; first: boolean; data: Uint8Array[] }
 
-/** Packed pixels, and how many there are. */
-type Pixels = { data: Uint8Array; width: number; height: number }
+/** A part of the file, or where the pixels of a picture go, behind a number. */
+type Place = Written | { number: Uint8Array; picture: number }
 
 /** The pixels of the main picture, and the animation, if there is one that moves. */
 const readFrames = (chunks: readonly Chunk[]) => {
@@ -357,14 +386,13 @@ const animate = async (
   header: Header,
 ): Promise<{
   start: Written[]
-  main: Written[]
-  rest: Written[]
+  rest: Place[]
+  /** The main picture, and then the others. */
   shown: Pixels[]
   isReset: boolean
 }> => {
-  const pixels = [{ name: "IDAT", content: main }]
-  const shown: Pixels[] = [{ data: main, width: header.width, height: header.height }]
-  if (plays === undefined) return { start: [], main: pixels, rest: [], shown, isReset: false }
+  const shown = [{ data: main, layout: layoutOf(header, header.width, header.height) }]
+  if (plays === undefined) return { start: [], rest: [], shown, isReset: false }
   if (plays.length !== 8 || viewOf(plays).getUint32(0) !== frames.length) return refuse()
   let count = 0
   let isReset = false
@@ -372,7 +400,8 @@ const animate = async (
     count += 1
     return four(count - 1)
   }
-  const [before, rest]: [Written[], Written[]] = [[], []]
+  const before: Written[] = []
+  const rest: Place[] = []
   for (const { control, first, data } of frames) {
     if (control.length !== 26) return refuse()
     const view = viewOf(control)
@@ -393,22 +422,91 @@ const animate = async (
       const packed = await packedOnly(content, sizeOf(header, width, height))
       if (packed === undefined) return refuse()
       isReset ||= packed !== content
-      shown.push({ data: packed, width, height })
-      list.push({ name: "fdAT", content: join(next(), packed) })
+      rest.push({ number: next(), picture: shown.length })
+      shown.push({ data: packed, layout: layoutOf(header, width, height) })
     }
   }
   return {
     start: [{ name: "acTL", content: plays }, ...before],
-    main: pixels,
     rest,
     shown,
     isReset,
   }
 }
 
+type Drawn = { pictures: readonly Pixels[]; colors: Uint8Array | undefined }
+
+/**
+ * The same picture without what is hidden under its see-through parts, unless there is nothing.
+ *
+ * @param seen The colors of the list that pixels have.
+ * @param clear Which colors are see-through, if all browsers go by that. If no pixel has the only one,
+ *   it isn't in the answer.
+ */
+const uncover = async (
+  { type, depth }: Header,
+  { pictures, colors }: Drawn,
+  seen: ReadonlySet<number>,
+  clear: Uint8Array | undefined,
+): Promise<(Drawn & { clear?: Uint8Array }) | undefined> => {
+  if (type === 4 || type === 6) {
+    const changed = await clearHidden(pictures, type === 4 ? 2 : 4)
+    return changed && { pictures: changed, colors }
+  }
+  if (clear === undefined) return undefined
+  if (type !== listed) {
+    const key = numberOf(clear, depth)
+    const moved = await moveClear(pictures, key)
+    if (moved.clear === key) return undefined
+    return {
+      pictures: moved.pictures ?? pictures,
+      colors,
+      ...(moved.clear !== undefined && {
+        clear: contentOf(moved.clear, clear.length / 2, depth),
+      }),
+    }
+  }
+  // Which of several a pixel has is hidden too, so they become one.
+  const hidden = [...seen].filter((color) => clear[color] === 0)
+  const kept = Math.min(...hidden)
+  const others = new Set(hidden.filter((color) => color !== kept))
+  const isHidden = (at: number) => hidden.includes(Math.floor(at / 3))
+  if (others.size === 0 && !colors?.some((value, at) => value > 0 && isHidden(at))) return undefined
+  return {
+    pictures:
+      others.size > 0
+        ? await moveColors(pictures, depth, (color) => (others.has(color) ? kept : color))
+        : pictures,
+    colors: colors?.map((value, at) => (isHidden(at) ? 0 : value)),
+    clear: clear.map((value, color) => (others.has(color) ? 255 : value)),
+  }
+}
+
 /** Whether a chunk is as it was written, by its checksum. */
 const isSound = (bytes: Uint8Array, { name, data, end }: Chunk): boolean =>
   isSame(pngChunk(name, data).subarray(-4), bytes.subarray(end - 4, end))
+
+/**
+ * Whether all pixels are there, and are packed and saved as they should be. If not, browsers show
+ * different parts of the picture, or none of it.
+ */
+export const isWhole = async (bytes: Uint8Array): Promise<boolean> => {
+  try {
+    const chunks = gather(pngChunks(bytes))
+    const [head] = chunks
+    if (head?.name !== "IHDR") return false
+    if (chunks.some((chunk) => /^[A-Z]/.test(chunk.name) && !isSound(bytes, chunk))) return false
+    const header = readHeader(head)
+    const size = sizeOf(header, header.width, header.height)
+    if (size > mostPixels) return false
+    const data = await packedOnly(join(...readFrames(chunks).main), size)
+    if (data === undefined) return false
+    await checkRows([{ data, layout: layoutOf(header, header.width, header.height) }])
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const every = gather(pngChunks(bytes))
@@ -424,14 +522,14 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const isTwice = chunks.filter(({ name }) => name === "IHDR").length > 1
   if (head?.name !== "IHDR" || isTwice) return refuse()
   const header = readHeader(head)
-  const pictures = readFrames(chunks)
-  const { plays, frames } = pictures
+  const saved = readFrames(chunks)
+  const { plays, frames } = saved
   const whole = sizeOf(header, header.width, header.height)
   // No picture of an animation is bigger than the whole.
   if (whole * Math.max(1, plays ? frames.length : 1) > mostPixels) return refuse()
-  const main = join(...pictures.main)
+  const main = join(...saved.main)
   const packed = (await packedOnly(main, whole)) ?? refuse()
-  const moving = await animate(pictures, packed, header)
+  const moving = await animate(saved, packed, header)
 
   // A second chunk of a kind doesn't count, and neither does one behind the pixels. What is
   // see-through is counted by the list of colors, so it has to come after that.
@@ -472,16 +570,10 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const list = by("PLTE", palette)
   if (header.type === listed && list === undefined) return refuse()
   const count = (list?.length ?? 0) / 3
+  await checkRows(moving.shown)
   // A color that no pixel has could be anything, such as a hidden text.
-  const seen = new Set<number>()
-  if (header.type === listed) {
-    for (const { data, width, height } of moving.shown) {
-      const blocks = blocksOf(header, width, height)
-      // oxlint-disable-next-line no-await-in-loop
-      await noteColors(data, blocks, header.depth, count, seen)
-    }
-  }
-  const colorsLeft = list?.map((value, index) => (seen.has(Math.floor(index / 3)) ? value : 0))
+  const seen =
+    header.type === listed ? await colorsIn(moving.shown, header.depth, count) : new Set<number>()
 
   const own = first("iCCP")
   // Next to a profile or a standard, each may be there once. If one is there twice, Firefox and WebKit
@@ -566,23 +658,52 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     .slice(header.type === listed && listing ? start.indexOf(listing) : 0)
     .filter(({ name, data }) => name === "tRNS" && data.length > 0)
   const seeThrough = new Set([lists.find(isEnough), lists.find(isRight)])
+  const clearing: { chunk: Chunk; content: Uint8Array }[] = []
   for (const chunk of seeThrough) {
     const content = chunk && transparency(chunk.data, header, count)
+    const isSeen = (index: number) => header.type !== listed || index >= count || seen.has(index)
     if (chunk && content) {
-      const isSeen = (index: number) => header.type !== listed || index >= count || seen.has(index)
-      add(
-        chunk,
-        content.map((value, index) => (isSeen(index) ? value : 255)),
-      )
+      clearing.push({ chunk, content: content.map((value, at) => (isSeen(at) ? value : 255)) })
     }
   }
+
+  // What is hidden under parts that are see-through in every browser goes. If one of them shows it, it
+  // is a part of the picture.
+  const [clear] = clearing
+  const [firstClear = 0, lastClear = 0] = clear?.content ?? []
+  const isAgreed =
+    seeThrough.size === 1 &&
+    clear !== undefined &&
+    isRight(clear.chunk) &&
+    (header.type === listed || listing === undefined || isBehind(clear.chunk)) &&
+    (header.type !== 0 || firstClear * 256 + lastClear < 2 ** header.depth)
+  const ended = await clearEnds(moving.shown)
+  isReset ||= ended !== undefined
+  // The colors as they were, but for those that no pixel has.
+  const colorsLeft = list?.map((value, index) => (seen.has(Math.floor(index / 3)) ? value : 0))
+  if (listing && colorsLeft) isReset ||= !isSame(listing.data, colorsLeft)
+  for (const { chunk, content } of clearing) isReset ||= !isSame(chunk.data, content)
+  const drawn = { pictures: ended ?? moving.shown, colors: colorsLeft }
+  const bare = await uncover(header, drawn, seen, isAgreed ? clear.content : undefined)
+  const { pictures, colors } = bare ?? drawn
+  if (bare && clear) {
+    if (bare.clear) clear.content = bare.clear
+    // No pixel has that color.
+    else if (isAgreed) clearing.pop()
+  }
+  if (bare && (bare.clear !== undefined || !isAgreed)) removed.push({ kind: "hidden" })
+  for (const { chunk, content } of clearing) {
+    used.add(chunk)
+    ;(isBehind(chunk) ? behind : front).push({ name: chunk.name, content })
+  }
+
   // A list that no pixel needs only stays, with a single black, to mark the sides.
   const isMark = behind.length > 0 || front.some(({ name }) => name === "tRNS")
-  const colors = colorsLeft ?? (isMark ? new Uint8Array(3) : undefined)
-  if (listing && colors) {
+  const suggested = isMark ? new Uint8Array(3) : undefined
+  if (listing && (colors ?? suggested)) {
     used.add(listing)
-    isReset ||= !isSame(listing.data, colors)
-    front.push({ name: "PLTE", content: colors })
+    if (!colors) isReset ||= !isSame(listing.data, suggested ?? listing.data)
+    front.push({ name: "PLTE", content: colors ?? suggested ?? listing.data })
   }
 
   // It stays where it was, as browsers pass over one that comes after the pixels.
@@ -609,8 +730,15 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     ...behind,
     ...(isLate ? [] : note),
     ...moving.start,
-    ...moving.main,
-    ...moving.rest,
+    { name: "IDAT", content: pictures[0]?.data ?? packed },
+    ...moving.rest.map((place) =>
+      "name" in place
+        ? place
+        : {
+            name: "fdAT",
+            content: join(place.number, pictures[place.picture]?.data ?? refuse()),
+          },
+    ),
     ...(isLate ? note : []),
     { name: "IEND", content: new Uint8Array() },
   ].map(({ name, content }) => pngChunk(name, content))
@@ -622,6 +750,7 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
       colors: [code, profile, curve].some((value) => value !== undefined),
       resolution: resolution !== undefined,
       cropped: false,
+      veiled: false,
     },
   }
 }

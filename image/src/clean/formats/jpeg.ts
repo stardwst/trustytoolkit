@@ -375,6 +375,7 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
       colors: colors !== undefined,
       resolution: density?.resolution === true || look.shown !== undefined,
       cropped: false,
+      veiled: false,
     },
   }
 }

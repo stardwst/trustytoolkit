@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import {
   oddCompany,
   oddExifs,
+  oddHidden,
   oddParts,
   oddPngs,
   oddPrints,
@@ -48,6 +49,7 @@ const tables: [format: string, type: string, rows: Odd[]][] = [
   ["PNG with odd EXIF", "image/png", oddTurns],
   ["JPG with odd EXIF", "image/jpeg", oddExifs],
   ["WebP", "image/webp", oddWebps],
+  ["PNG with something hidden", "image/png", oddHidden],
   ["JPG with an odd resolution", "image/jpeg", oddPrints.filter(([, one]) => one[0] === 0xff)],
   ["PNG with an odd resolution", "image/png", oddPrints.filter(([, one]) => one[0] !== 0xff)],
 ]
