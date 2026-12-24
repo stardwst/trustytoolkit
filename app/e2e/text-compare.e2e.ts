@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { secrets, tracesOf } from "./typing.ts"
 
 const path = "/text-compare"
@@ -81,7 +81,7 @@ describe("Text Compare", () => {
       )
     })
 
-    it("says so if they are the same", async ({ page }) => {
+    it("says so if they are the same", anyScreen, async ({ page }) => {
       await openTool(page, path)
       await compare(page, "a\nb", "a\nb")
       await expect(same(page)).toBeVisible()
@@ -102,7 +102,49 @@ describe("Text Compare", () => {
     })
   })
 
-  context("when two files differ only in how lines end", () => {
+  context("when something hard to see is next to another change", anyScreen, () => {
+    it("shows and names it too", async ({ page }) => {
+      await openTool(page, path)
+      await compare(page, "total \u200B100", "total 200")
+      await expect(page.locator("del").filter({ hasText: "U+200B" })).toBeVisible()
+      await expect(
+        rows(page).getByText("zero-width space (U+200B) in the first text, nothing in the second."),
+      ).toBeVisible()
+    })
+  })
+
+  context("when a long line has several changes", anyScreen, () => {
+    const settings = (values: Record<number, string>) =>
+      `{${Array.from({ length: 2500 }, (_, at) => `"setting${at}":"${values[at] ?? "off"}"`).join(",")}}`
+
+    it("shows each of them, and says how many equal characters are between", async ({ page }) => {
+      await openTool(page, path)
+      const values = { 0: "FIRST", 1250: "DELETE_EVERYTHING", 2499: "LAST" }
+      await upload(page, settings({}), settings(values))
+      await expect(page.locator("ins")).toHaveText(Object.values(values))
+      await expect(page.getByText(/^\[equal characters not shown: [\d,]+\]$/)).toHaveCount(4)
+    })
+
+    it("says how many there are more than it can show", async ({ page }) => {
+      await openTool(page, path)
+      const values = Object.fromEntries(Array.from({ length: 600 }, (_, at) => [4 * at, "NEW"]))
+      await upload(page, settings({}), settings(values))
+      await expect(page.locator("ins")).toHaveCount(500)
+      await expect(page.getByText("[more changes in this line: 100,").first()).toBeVisible()
+    })
+  })
+
+  context("when two files have the same text in other encodings", anyScreen, () => {
+    it("says that only these differ", async ({ page }) => {
+      await openTool(page, path)
+      await upload(page, "\uFEFFa\n", Buffer.from("\uFEFFa\n", "utf16le"))
+      const said = "Only the encoding of the files differs: UTF-8 and UTF-16 LE."
+      await expect(page.getByText(said).first()).toBeVisible()
+      await expect(button(page, "Download diff")).toBeDisabled()
+    })
+  })
+
+  context("when two files differ only in how lines end", anyScreen, () => {
     it("says so, and lets people ignore it", async ({ page }) => {
       await openTool(page, path)
       await upload(page, "a\r\nb\r\n", "a\nb\n")
@@ -120,7 +162,7 @@ describe("Text Compare", () => {
     })
   })
 
-  context("when a file can't be used", () => {
+  context("when a file can't be used", anyScreen, () => {
     it("says why, and gives the text back afterwards", async ({ page, expectAccessible }) => {
       await openTool(page, path)
       await area(page, "First").fill("typed")
@@ -164,7 +206,36 @@ describe("Text Compare", () => {
       await expect(rows(page).filter({ hasText: "Line 200:" }).first()).toBeAttached()
     })
 
-    it("lists a long pasted text like a file", async ({ page }) => {
+    it(
+      "keeps the focus on a line or a button, however many there are",
+      anyScreen,
+      async ({ page }) => {
+        await openTool(page, path)
+        const numbers = (changed: number[]) =>
+          lines(3000, (index) => (changed.includes(index) ? "x" : `${index}`))
+        await upload(page, numbers([]), numbers([0, 2000]))
+        // The header, two rows for each change, six equal lines and the first button, nine before the end.
+        await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "16")
+        await button(page, "Show equal lines (1,993)").press("Enter")
+        const row = rows(page).filter({ hasText: "Line 5:" })
+        await expect(row).toBeFocused()
+        await expect(row).toHaveAttribute("aria-rowindex", "6")
+
+        const next = button(page, "Show equal lines (996)")
+        const region = page.getByRole("region", { name: "Differences" })
+        const scroll = (share: number) =>
+          region.evaluate((element, to) => {
+            element.scrollTop = to * element.scrollHeight
+          }, share)
+        await scroll(1)
+        await next.focus()
+        await scroll(0)
+        await expect(rows(page).filter({ hasText: "Line 5:" })).toBeVisible()
+        await expect(next).toBeFocused()
+      },
+    )
+
+    it("lists a long pasted text like a file", anyScreen, async ({ page }) => {
       await openTool(page, path)
       await area(page, "First").fill("start ")
       await paste(page, "First", lines(6000, String).replaceAll("\n", "\r\n"))
@@ -178,7 +249,7 @@ describe("Text Compare", () => {
     })
   })
 
-  context("when a person drops files on the page", () => {
+  context("when a person drops files on the page", anyScreen, () => {
     it("takes two for both sides, and one for the side it is dropped on", async ({ page }) => {
       await openTool(page, path)
       const drop = (which: "First" | "Second", files: Record<string, string>) =>
@@ -214,11 +285,15 @@ describe("Text Compare", () => {
       const width = () => page.evaluate(() => document.documentElement.scrollWidth)
       expect(await width()).toBeLessThanOrEqual(320)
       await page.getByText("Side by side", { exact: true }).click()
+      await expect(page.getByText("Side by side doesn't fit here")).toBeVisible()
+      await expect(rows(page).filter({ hasText: "Before the change" }).first()).not.toContainText(
+        "After the change",
+      )
       expect(await width()).toBeLessThanOrEqual(320)
     })
   })
 
-  context("when a person goes to another page and back, or reloads", () => {
+  context("when a person goes to another page and back, or reloads", anyScreen, () => {
     it("has forgotten the texts and the result", async ({ page }) => {
       await openTool(page, path)
       const expectEmpty = async () => {
@@ -244,7 +319,7 @@ describe("Text Compare", () => {
     })
   })
 
-  context("when the part that does the work didn't load", () => {
+  context("when the part that does the work didn't load", anyScreen, () => {
     it("keeps the texts, and works with the next try", async ({ page, expectAccessible }) => {
       await page.route(/\/worker-/, (route) => route.abort())
       await openTool(page, path)
@@ -257,7 +332,7 @@ describe("Text Compare", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       ["", ...secrets].map(async (text, index) => {
         const page = await browser.newPage()

@@ -33,15 +33,21 @@ without saying why when the difference can't be seen, such as another kind of sp
 - The number of lines that differ is always as small as possible, however different the texts are.
 - The texts are shown side by side, or in one column, which is where a phone starts. In a changed line, the
   words or letters that changed are marked.
+- Of a long line, every change is shown with some of the text around it, up to 500 changes. The page says
+  how many more there are, and how many characters it leaves out, equal or changed ones.
+- On a screen that is too narrow for two columns, as with very large text, there is one, and the page says
+  why.
 - Signs, underlines and a text for screen readers say what was removed and added, and not only colors.
 - More than ten equal lines in a row are hidden behind a button, except for three at each end.
-- If nothing differs, the page says that the texts are the same.
+- If nothing differs, the page says that the texts are the same. Two files with the same text in UTF-8 and
+  UTF-16 are the same too, and the page says that only the encoding differs.
 
 ### What Can't Be Seen
 
 - Two lines that look the same and differ are shown as changed, and the page names what each text has in
   that place, with its number in Unicode: a no-break space, a zero-width character, a tab in place of
   spaces, another way to write `é`, a Cyrillic letter that looks like a Latin one, or another dash or quote.
+  It names them next to a change that everybody sees, too.
 - Lines that end in another way (CRLF or LF) differ, and so does a last line without a line break. Each
   such line says how it ends, and the page says once how each text ends its lines.
 - A character that turns the text around it, as used to disguise code, is always shown as its number and
@@ -51,7 +57,9 @@ without saying why when the difference can't be seen, such as another kind of sp
 
 - People can ignore capital letters, white space at line ends, all white space, and blank lines.
 - If that is all that differs, the page says that the texts are the same apart from it, and how many lines
-  it concerns.
+  it concerns. Such lines have a sign of their own, `≈`.
+- Capital letters are those with exactly one small letter: `ß` and `SS`, or the Turkish `İ` and `i`, still
+  differ, and the page says so if a text has such letters. All forms of the Greek sigma are the same.
 
 ### The Diff
 
@@ -72,10 +80,13 @@ without saying why when the difference can't be seen, such as another kind of sp
   when they are the same. Next to a file with CRLF, a pasted text is taken as if it had them too.
 - Half a character (a surrogate without its other half) can be compared here, but no file in UTF-8 can hold
   it. The diff has the replacement character `�` in its place, as any program would save it.
+- A carriage return alone, as at the line ends of old Macs, doesn't end a line, as in `patch` and Git. The
+  page says so if a file has one.
 - The diff is always UTF-8. For a UTF-16 file it doesn't fit, and the page says so.
 - In a changed line of a very long block, the page can miss that two lines belong together, and shows one
   removed and one added. The diff is right all the same.
-- A long line is shown around its changes. Of a very long result, 100,000 rows are shown, and the browser's
+- In a line with more than 40,000 characters between its first and last change, more can be marked than the
+  fewest possible changes. Of a very long result, 100,000 rows are shown, and the browser's
   own search finds only what is near the part in view. The diff has all of it.
 - Two texts of 50,000 lines take 1 to 3 seconds, and 200,000 changed lines 2 to 4. The worst case, 200,000 lines that are
   all repeated in another order, can take half a minute.

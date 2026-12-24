@@ -2,7 +2,7 @@ import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-sy
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { useReturn, useTyped } from "@trustytoolkit/design-system/typed"
 import { directionOf } from "@trustytoolkit/utils/direction"
-import { isLong } from "@trustytoolkit/utils/paste"
+import { isLong, joinedWith } from "@trustytoolkit/utils/paste"
 import { useCallback, useMemo, useState, type ClipboardEvent } from "react"
 
 import type { Side, Which } from "./comparison.ts"
@@ -10,6 +10,12 @@ import type { Messages } from "./tool.ts"
 
 /** A file, or a long pasted text that is listed like one. The text stays, as a file can't hold it all. */
 type Given = { file: File; text?: string }
+
+/**
+ * Every text gets a direction, also an empty one. In Chromium, a text area that gets its first one with
+ * thousands of lines in it stands still for seconds.
+ */
+const wayOf = (text: string): "ltr" | "rtl" => directionOf(text) ?? "ltr"
 
 /** Two text areas take twice as long as one, and Chromium is slow with many lines. */
 const mostLines = 5000
@@ -77,9 +83,7 @@ export const SourceField = ({ which, source, problem, limit, messages }: Props) 
   const { area, text, setText, file, take, takeText, refusal, setRefusal } = source
 
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const { value, selectionStart, selectionEnd } = event.currentTarget
-    const pasted = event.clipboardData.getData("text/plain")
-    const all = value.slice(0, selectionStart) + pasted + value.slice(selectionEnd)
+    const all = joinedWith(event.currentTarget, event.clipboardData.getData("text/plain"))
     if (!isLong(all, mostLines)) return
     event.preventDefault()
     takeText(all, messages.pasted)
@@ -94,7 +98,7 @@ export const SourceField = ({ which, source, problem, limit, messages }: Props) 
           {...confidential}
           {...literal}
           ref={area}
-          dir={directionOf(text)}
+          dir={wayOf(text)}
           placeholder={messages.placeholder}
           className="h-[clamp(8rem,26svh,16rem)] font-mono text-sm"
           onPaste={paste}
