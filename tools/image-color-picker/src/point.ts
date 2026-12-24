@@ -1,4 +1,5 @@
 import type { Size } from "@trustytoolkit/image/pixels"
+import { plainDigits } from "@trustytoolkit/utils/digits"
 
 /** A pixel of the picture, counted from 0. */
 export type Point = { left: number; top: number }
@@ -18,20 +19,30 @@ const arrows: Record<string, Point> = {
   ArrowDown: { left: 0, top: 1 },
 }
 
+type Press = {
+  key: string
+  shiftKey?: boolean
+  altKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
+}
+
 /** Where a key moves to: by one pixel, and with Shift by a twentieth of the picture's longer side. */
 export const step = (
   point: Point,
-  { key, shiftKey }: { key: string; shiftKey: boolean },
+  { key, shiftKey = false, altKey = false, ctrlKey = false, metaKey = false }: Press,
   picture: Size,
 ): Point | undefined => {
   const arrow = arrows[key]
-  if (arrow === undefined) return undefined
+  // With these, the arrows belong to the browser, which goes back a page for one.
+  if (arrow === undefined || altKey || ctrlKey || metaKey) return undefined
   const by = shiftKey ? Math.max(1, Math.round(Math.max(picture.width, picture.height) / 20)) : 1
   return pixelAt({ left: point.left + arrow.left * by, top: point.top + arrow.top * by }, picture)
 }
 
 /** What was typed, if it is the number of a pixel there. */
 export const numberIn = (text: string, length: number): number | undefined => {
-  const value = /^\s*\d+\s*$/.test(text) ? Number(text) : undefined
+  const plain = plainDigits(text)
+  const value = /^\s*\d+\s*$/.test(plain) ? Number(plain) : undefined
   return value !== undefined && value < length ? value : undefined
 }

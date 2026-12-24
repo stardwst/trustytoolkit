@@ -1,11 +1,13 @@
+import { isHeic } from "@trustytoolkit/image/heic"
 import { open } from "@trustytoolkit/image/open"
 import { strips } from "@trustytoolkit/image/pixels"
 import { shrink } from "@trustytoolkit/image/preview"
 import { serve } from "@trustytoolkit/utils/worker"
 
-import { reach, span, type Jobs, type Patch } from "./jobs.ts"
+import { colorIn, reach, span, type Jobs, type Patch } from "./jobs.ts"
 import { mainColors, shadesIn } from "./palette.ts"
 import type { Point } from "./point.ts"
+import { short } from "./shape.ts"
 
 /** The picture stays open, as opening a large one for each look would take seconds. */
 let picture: ImageBitmap | undefined
@@ -26,17 +28,26 @@ serve({
   open: async (file) => {
     picture?.close()
     picture = undefined
-    const source = await open(file)
-    if ("problem" in source) return source
-    const { bitmap } = source
+    const source = await open(file, { exact: true })
+    if ("problem" in source) {
+      const { problem } = source
+      return { problem: problem === "format" && (await isHeic(file)) ? "heic" : problem }
+    }
+    const { bitmap, adjusted } = source
     try {
       const { width, height } = bitmap
-      const colors = mainColors(shadesIn(strips(bitmap), bitmap))
+      const spots = mainColors(shadesIn(strips(bitmap), bitmap))
+      // Read again, so that each is what people get when they go there, also if it is partly see-through.
+      const colors = spots.map(({ left, top }) => {
+        const color = colorIn(look(bitmap, { left, top }))
+        return { left, top, color }
+      })
       const middle = { left: Math.floor(width / 2), top: Math.floor(height / 2) }
       const patch = look(bitmap, colors[0] ?? middle)
-      const preview = shrink(bitmap)
+      // Twice as many pixels as a long picture gets on the page, for a sharp screen.
+      const preview = shrink(bitmap, short * 2)
       picture = bitmap
-      return { width, height, preview, colors, patch }
+      return { width, height, preview, colors, patch, adjusted }
     } catch {
       // It could be decoded, so what is missing is memory.
       bitmap.close()

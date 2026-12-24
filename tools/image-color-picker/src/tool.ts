@@ -25,6 +25,7 @@ const tool = defineTool({
       },
       problems: {
         format: "{file} isn't a JPG, PNG or WebP image.",
+        heic: "{file} is a HEIC photo. Turn it into a JPG with HEIC to JPG first.",
         animated: "{file} is animated. Only still images can be used here.",
         damaged: "{file} is damaged, or too big for this device.",
         blocked:
@@ -34,6 +35,8 @@ const tool = defineTool({
         unread: "{file} can't be read. Try to add it again.",
       },
       now: "{dimensions} pixels",
+      adjusted:
+        "This browser fits the colors of this image to your screen, so the codes may be a little off.",
       opening: "Opening your image…",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",
       retry: "Try again",
@@ -50,6 +53,9 @@ const tool = defineTool({
         label: "The image {file}",
         point: "Pick a color from the image",
         hint: "Arrow keys move by one pixel, and much further with Shift.",
+        scroll: "This is only a part of the image. Scroll it to see the rest.",
+        move: "Move by one pixel",
+        steps: { left: "Left", up: "Up", down: "Down", right: "Right" },
         moved: "{color}, {left} from the left, {top} from the top",
         left: "Pixels from the left",
         top: "Pixels from the top",

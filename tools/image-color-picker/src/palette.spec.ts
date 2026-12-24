@@ -46,6 +46,63 @@ describe("the main colors", () => {
     })
   })
 
+  context("when two areas have colors that are close", () => {
+    const halves = (one: number, other: number) =>
+      colorsOf(200, 100, (left) => (left < 100 ? one : other)).map(({ color }) => hex(color))
+
+    it("lists both, as long as people can tell them apart", () => {
+      expect(halves(0x2563eb, 0x4f46e5)).toEqual(["2563eb", "4f46e5"])
+      expect(halves(0xffffff, 0xe5e5e5)).toEqual(["ffffff", "e5e5e5"])
+      expect(halves(0xffa500, 0xffc107)).toEqual(["ffa500", "ffc107"])
+      expect(halves(0x22c55e, 0x4ade80)).toEqual(["22c55e", "4ade80"])
+      expect(halves(0xff0000, 0xff4500)).toEqual(["ff0000", "ff4500"])
+      const cards = [0xfde2e2, 0xe0f2fe, 0xffffff]
+      const thirds = colorsOf(300, 100, (left) => cards[Math.floor(left / 100)])
+      expect(thirds.map(({ color }) => color)).toEqual(cards)
+    })
+
+    it("lists one if they can't", () => {
+      expect(halves(0x000080, 0x00008b)).toHaveLength(1)
+      // Next to black, a step is hard to see as well.
+      expect(halves(0x000000, 0x010101)).toHaveLength(1)
+    })
+  })
+
+  context("when there are more than eight", () => {
+    it("joins those that are closest, so that a rare one still has its place", () => {
+      const greys = Array.from({ length: 10 }, (_, index) => 0x101010 * (index + 4))
+      const colors = colorsOf(1100, 100, (left) => {
+        if (left >= 1000) return 0xc8102e
+        return greys[Math.floor(left / 100)]
+      })
+      expect(colors).toHaveLength(8)
+      expect(colors.map(({ color }) => hex(color))).toContain("c8102e")
+    })
+  })
+
+  context("when a logo has soft edges", () => {
+    it("leaves out the tints between its colors", () => {
+      // Thin slanted lines, like small letters: hardly a pixel of them is all red.
+      const logo: Paint = (left, top) => {
+        const place = (left + top * 0.37) % 23
+        const red = Math.min(1, Math.max(0, 2.2 - Math.abs(place - 11)))
+        const part = (from: number, to: number) => Math.round(from + (to - from) * red)
+        return (part(255, 200) << 16) | (part(255, 16) << 8) | part(255, 46)
+      }
+      expect(colorsOf(800, 300, logo).map(({ color }) => hex(color))).toEqual(["ffffff", "c8102e"])
+    })
+  })
+
+  context("when a pattern has the same rhythm as the pixels that are looked at", () => {
+    it("still finds each color", () => {
+      const [red, blue] = [0xd02020, 0x2020d0]
+      const board: Paint = (left, top) => (((left >> 1) + (top >> 1)) % 2 ? red : blue)
+      expect(colorsOf(1200, 800, board)).toHaveLength(2)
+      expect(colorsOf(1200, 800, (left) => (left % 4 ? blue : red))).toHaveLength(2)
+      expect(colorsOf(1200, 800, (_, top) => (top % 4 ? blue : red))).toHaveLength(2)
+    })
+  })
+
   context("when a large photo has grain and slow changes", () => {
     const photo: Paint = (left, top) => {
       const grain = (left * 7919 + top * 104_729) % 13

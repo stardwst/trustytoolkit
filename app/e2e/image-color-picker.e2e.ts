@@ -1,6 +1,17 @@
+import { writeFile } from "node:fs/promises"
+
 import type { Page } from "@playwright/test"
 
-import { add, button, draw, expectNothingSent, fromPhone, type Upload } from "./images.ts"
+import {
+  add,
+  button,
+  draw,
+  expectNothingSent,
+  fromPhone,
+  turnedPng,
+  type Upload,
+} from "./images.ts"
+import { displayP3, pngOf } from "./png.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 const green = "#00655f"
@@ -46,6 +57,37 @@ const placeOf = async (page: Page, x: number, y: number) => {
   return [box.x + box.width * x, box.y + box.height * y] as const
 }
 
+/** How far the image is below the top of the color's codes, wherever the page is scrolled to. */
+const dropOf = async (page: Page): Promise<number> =>
+  spot(page).evaluate(
+    (image, codes) => {
+      if (codes === null) throw new Error("There are no codes.")
+      return image.getBoundingClientRect().top - codes.getBoundingClientRect().top
+    },
+    await picked(page).elementHandle(),
+  )
+
+/** Collects all that a screen reader would say from here on. */
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    const said: string[] = []
+    Object.assign(globalThis, { said })
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const element = target instanceof Element ? target : target.parentElement
+        const text = element?.closest("output.sr-only")?.textContent
+        if (text) said.push(text)
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+
+const heard = (page: Page): Promise<string[]> =>
+  page.evaluate(() => Reflect.get(globalThis, "said"))
+
+/** Whether the page can be scrolled sideways, which it never should. */
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
 /** Keeps what the page copies, or doesn't let it. Playwright can't allow it in every browser. */
 const watchClipboard = (page: Page, allowed: boolean) =>
   page.addInitScript((lets) => {
@@ -86,8 +128,119 @@ describe("Image Color Picker", () => {
       await expect(picked(page)).toContainText(green)
       await page.mouse.up()
       await page.mouse.move(...(await placeOf(page, 0.9, 0.5)), { steps: 4 })
-      await expect(field(page, "left")).toHaveValue(/^(39|40|41)$/)
+      // Safari's engine rounds the pointer to whole pixels of the page, which are a little larger.
+      await expect(field(page, "left")).toHaveValue(/^(38|39|40|41)$/)
       await expect(picked(page)).toContainText(green)
+    })
+  })
+
+  context("when a person presses anywhere on the image", () => {
+    it("gives the pixel under the pointer", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      // Each pixel's color says where it is.
+      const file = pngOf("map.png", { width: 250, height: 190, at: (x, y) => [x, y, 99, 255] })
+      await open(page, file)
+      for (const [x, y] of [
+        [0.013, 0.021],
+        [0.27, 0.93],
+        [0.512, 0.488],
+        [0.99, 0.07],
+      ] as const) {
+        /* oxlint-disable no-await-in-loop */
+        const place = await placeOf(page, x, y)
+        await page.mouse.click(...place)
+        // A browser may round the pointer to whole pixels of the screen, so the fields can be one off.
+        await expect
+          .poll(async () => Number(await field(page, "left").inputValue()))
+          .toBeGreaterThan(x * 250 - 2.5)
+        const [left, top] = [
+          await field(page, "left").inputValue(),
+          await field(page, "top").inputValue(),
+        ]
+        expect(Math.abs(Number(left) + 0.5 - x * 250)).toBeLessThan(2)
+        expect(Math.abs(Number(top) + 0.5 - y * 190)).toBeLessThan(2)
+        await expect(picked(page)).toContainText(`rgb(${left}, ${top}, 99)`)
+        /* oxlint-enable no-await-in-loop */
+      }
+    })
+  })
+
+  context("when an image is tiny", () => {
+    it("shows its pixels with hard edges, as they are", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      const at = (x: number, y: number) =>
+        (x + y) % 2 ? ([255, 0, 0, 255] as const) : ([0, 0, 255, 255] as const)
+      await open(page, pngOf("icon.png", { width: 16, height: 16, at }))
+      const image = page.getByRole("img", { name: "The image icon.png" })
+      await expect(image).toHaveCSS("image-rendering", "pixelated")
+    })
+  })
+
+  context("when an image is much longer than wide", () => {
+    it("shows a part that is wide enough to press on, and scrolls", async ({
+      page,
+      expectAccessible,
+    }) => {
+      await openTool(page, "/image-color-picker")
+      const at = (x: number, y: number) => [x, y % 256, y >> 8, 255] as const
+      await open(page, pngOf("page.png", { width: 100, height: 3000, at }))
+      const box = await spot(page).boundingBox()
+      expect(box?.width).toBe(240)
+      expect(await overflow(page)).toBe(0)
+      await expect(page.getByText("Scroll it to see the rest.")).toBeVisible()
+      // The part that a number leads to comes into view.
+      await field(page, "top").fill("2000")
+      await expect(picked(page)).toContainText(", 208, 7)")
+      await spot(page)
+        .locator("xpath=../..")
+        .evaluate((stage) => stage.scrollIntoView())
+      const mark = await page.locator("[data-mark]").boundingBox()
+      const stage = await spot(page).locator("xpath=../..").boundingBox()
+      if (mark === null || stage === null) throw new Error("The image isn't there.")
+      expect(mark.y).toBeGreaterThan(stage.y)
+      expect(mark.y + mark.height).toBeLessThan(stage.y + stage.height)
+      await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2 + 24)
+      await expect(field(page, "top")).toHaveValue(/^20(09|10|11)$/)
+      await expectAccessible()
+    })
+  })
+
+  context("when a person has no arrow keys", () => {
+    it("has buttons for them", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, await flag(page))
+      const steps = page.getByRole("group", { name: "Move by one pixel" })
+      if (await page.evaluate(() => matchMedia("(hover: none)").matches)) {
+        await field(page, "left").fill("299")
+        await field(page, "top").fill("49")
+        await steps.getByRole("button", { name: "Right" }).click()
+        await steps.getByRole("button", { name: "Down" }).click()
+        await expect(picked(page)).toContainText("#ff0000")
+        await expect(page.getByText("Arrow keys move")).toBeHidden()
+      } else {
+        await expect(steps).toBeHidden()
+        await expect(page.getByText("Arrow keys move")).toBeVisible()
+      }
+    })
+  })
+
+  context("when a person has the letters twice as large", () => {
+    it("still shows whole codes, on a narrow screen", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 })
+      await openTool(page, "/image-color-picker")
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%"
+      })
+      await open(page, await flag(page))
+      const before = await dropOf(page)
+      await field(page, "top").fill("190")
+      await expect(picked(page)).toContainText("rgba(0, 0, 255, 0.4)")
+      expect(await dropOf(page)).toBeCloseTo(before)
+      expect(await overflow(page)).toBe(0)
+      const code = await picked(page).getByText("rgba(0, 0, 255, 0.4)").boundingBox()
+      const copy = await button(page, "Copy HSL").boundingBox()
+      expect(code?.width).toBeGreaterThan(200)
+      expect((code?.y ?? 0) + (code?.height ?? 0)).toBeLessThanOrEqual(copy?.y ?? 0)
     })
   })
 
@@ -108,6 +261,42 @@ describe("Image Color Picker", () => {
       await page.keyboard.press("Shift+ArrowLeft")
       await expect(field(page, "left")).toHaveValue("280")
     })
+
+    it("hears a color once the mark rests, also after typing a place", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, await flag(page))
+      await field(page, "top").fill("50")
+      await listen(page)
+      await field(page, "left").fill("290")
+      await expect.poll(() => heard(page)).toEqual(["#ff8000, 290 from the left, 50 from the top"])
+      await spot(page).focus()
+      for (let count = 0; count < 10; count += 1)
+        // oxlint-disable-next-line no-await-in-loop
+        await page.keyboard.press("ArrowRight")
+      await expect
+        .poll(async () => (await heard(page)).at(-1))
+        .toBe("#ff0000, 300 from the left, 50 from the top")
+      expect(await heard(page)).toHaveLength(2)
+    })
+
+    it("leaves the arrows to the browser when Alt is held", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, await flag(page))
+      const isFree = (altKey: boolean) =>
+        spot(page).evaluate(
+          (element, alt) =>
+            element.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "ArrowLeft",
+                altKey: alt,
+                bubbles: true,
+                cancelable: true,
+              }),
+            ),
+          altKey,
+        )
+      expect([await isFree(true), await isFree(false)]).toEqual([true, false])
+    })
   })
 
   context("when a person types a number that isn't in the image", () => {
@@ -127,11 +316,11 @@ describe("Image Color Picker", () => {
     it("says how much, in a longer code that doesn't push the image down", async ({ page }) => {
       await openTool(page, "/image-color-picker")
       await open(page, await flag(page))
-      const before = await placeOf(page, 0, 0)
+      const before = await dropOf(page)
       await field(page, "top").fill("190")
       await expect(picked(page)).toContainText("#0000ff66")
       await expect(picked(page)).toContainText("rgba(0, 0, 255, 0.4)")
-      expect(await placeOf(page, 0, 0)).toEqual(before)
+      expect(await dropOf(page)).toBeCloseTo(before)
     })
   })
 
@@ -152,6 +341,72 @@ describe("Image Color Picker", () => {
     })
   })
 
+  context("when the main colors are close to each other, or partly see-through", () => {
+    it("lists each as it is", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      const cards = [
+        [253, 226, 226, 255],
+        [224, 242, 254, 255],
+        [37, 99, 235, 200],
+      ] as const
+      const at = (x: number) => cards[Math.floor(x / 100)] ?? cards[0]
+      await open(page, pngOf("cards.png", { width: 300, height: 200, at }))
+      const list = page.getByRole("region", { name: "Main colors" })
+      await expect(list.getByRole("listitem")).toHaveCount(3)
+      await expect(list).toContainText("#fde2e2")
+      await expect(list).toContainText("#e0f2fe")
+      const clear = list.getByRole("listitem").filter({ hasText: /c8$/ })
+      const code = await clear.innerText()
+      await clear.getByRole("button").click()
+      await expect(picked(page)).toContainText(code)
+    })
+  })
+
+  context("when an image says which colors it has", () => {
+    const at = () => [200, 16, 46, 255] as const
+    const red = { width: 40, height: 30, at }
+
+    it("gives them in sRGB", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, pngOf("usual.png", { ...red, colors: "sRGB" }))
+      await expect(picked(page)).toContainText("#c8102e")
+      const wide = { ...red, at: () => [120, 160, 80, 255] as const, colors: displayP3() }
+      await open(page, pngOf("wide.png", wide))
+      await expect(page.getByText("wide.png")).toBeVisible()
+      // The same green in sRGB has less red and blue.
+      await expect(picked(page)).toContainText(/rgb\(10[789], 16[012], 6[678]\)/)
+      await expect(page.getByText("fits the colors of this image")).toHaveCount(0)
+    })
+
+    it("gives them in Firefox too if the screen has a profile, or says that it can't", async ({
+      baseURL,
+      browserName,
+      playwright,
+    }, info) => {
+      it.skip(browserName !== "firefox", "Only Firefox fits pictures to the screen.")
+      const profile = info.outputPath("screen.icc")
+      await writeFile(profile, displayP3())
+      for (const mode of [1, 2]) {
+        /* oxlint-disable no-await-in-loop */
+        const browser = await playwright.firefox.launch({
+          firefoxUserPrefs: {
+            "gfx.color_management.mode": mode,
+            "gfx.color_management.display_profile": profile,
+          },
+        })
+        const page = await browser.newPage({ baseURL: baseURL ?? "" })
+        await openTool(page, "/image-color-picker")
+        await open(page, pngOf("usual.png", { ...red, colors: "sRGB" }))
+        await expect(picked(page)).toContainText("#c8102e")
+        await expect(page.getByText("fits the colors of this image")).toHaveCount(0)
+        await open(page, pngOf("wide.png", { ...red, colors: displayP3() }))
+        await expect(page.getByText("so the codes may be a little off")).toBeVisible()
+        await browser.close()
+        /* oxlint-enable no-await-in-loop */
+      }
+    })
+  })
+
   context("when a person copies a code", () => {
     it("puts it on the clipboard, and says so", async ({ page }) => {
       await watchClipboard(page, true)
@@ -163,6 +418,13 @@ describe("Image Color Picker", () => {
       expect(await page.evaluate(() => Reflect.get(globalThis, "texts"))).toEqual([
         "rgb(0, 101, 95)",
       ])
+      await listen(page)
+      await button(page, "Copied RGB").click()
+      await expect.poll(() => heard(page)).toContain("Copied rgb(0, 101, 95)")
+      // By then, the clipboard may hold something else.
+      await expect(button(page, "Copy RGB")).toHaveText("Copy")
+      await button(page, "Copy RGB").click()
+      await expect(button(page, "Copied RGB")).toBeVisible()
       // Another color hasn't been copied yet.
       await field(page, "left").fill("390")
       await expect(button(page, "Copy RGB")).toHaveText("Copy")
@@ -178,6 +440,20 @@ describe("Image Color Picker", () => {
   })
 
   context("when a photo was taken with the phone on its side", () => {
+    it("finds each pixel where it is shown", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, turnedPng(await flag(page)))
+      await expect(page.getByText("200 × 400 pixels")).toBeVisible()
+      // What was 50 from the top is now as far from the right.
+      await field(page, "left").fill("149")
+      await field(page, "top").fill("300")
+      await expect(picked(page)).toContainText("#ff0000")
+      await field(page, "top").fill("219")
+      await expect(picked(page)).toContainText(green)
+      await field(page, "top").fill("220")
+      await expect(picked(page)).toContainText(orange)
+    })
+
     it("reads it the way it is shown", async ({ page }) => {
       await openTool(page, "/image-color-picker")
       const photo = await draw(page, "photo.jpg", { width: 300, height: 200 })
@@ -202,6 +478,18 @@ describe("Image Color Picker", () => {
       await expect(page.getByText("cut.png is damaged, or too big for this device.")).toBeVisible()
       await open(page, good)
       await expect(page.getByText("cut.png is damaged")).toHaveCount(0)
+    })
+
+    it("names the tool for a HEIC photo, and keeps the image", async ({ page }) => {
+      await openTool(page, "/image-color-picker")
+      await open(page, await flag(page))
+      const advice = page.getByText("Turn it into a JPG with HEIC to JPG first.")
+      await add(page, { name: "IMG_1.HEIC", mimeType: "image/heic", buffer: Buffer.from("photo") })
+      await expect(advice).toBeVisible()
+      await expect(picked(page)).toContainText(green)
+      const content = Buffer.from("\0\0\0\u0018ftypheic\0\0\0\0")
+      await add(page, { name: "renamed.jpg", mimeType: "image/jpeg", buffer: content })
+      await expect(page.getByText("renamed.jpg is a HEIC photo.")).toBeVisible()
     })
   })
 

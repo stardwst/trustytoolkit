@@ -30,8 +30,12 @@ describe("step", () => {
     expect(press("ArrowDown", true)).toEqual({ left: 100, top: 120 })
   })
 
-  it("has no use for other keys", () => {
+  it("has no use for other keys, or for arrows that the browser needs", () => {
     expect(press("Enter")).toBeUndefined()
+    for (const held of ["altKey", "ctrlKey", "metaKey"])
+      expect(
+        step({ left: 100, top: 100 }, { key: "ArrowLeft", [held]: true }, picture),
+      ).toBeUndefined()
   })
 })
 
@@ -39,6 +43,7 @@ describe("numberIn", () => {
   it("takes the number of a pixel", () => {
     expect(numberIn(" 0 ", 400)).toBe(0)
     expect(numberIn("399", 400)).toBe(399)
+    expect(numberIn("٣٩٩", 400)).toBe(399)
   })
 
   context("when there is no such pixel", () => {

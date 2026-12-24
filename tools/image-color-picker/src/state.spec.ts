@@ -1,7 +1,7 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { span, type Opened, type Patch } from "./jobs.ts"
-import { colorIn, initial, isUnclear, reduce, type Action, type State } from "./state.ts"
+import { colorIn, span, type Opened, type Patch } from "./jobs.ts"
+import { initial, isUnclear, reduce, type Action, type State } from "./state.ts"
 
 const file = new File(["photo"], "photo.jpg")
 const other = new File(["logo"], "logo.png")
@@ -19,6 +19,7 @@ const picture: Opened = {
   preview: {} as ImageBitmap,
   colors: [],
   patch: patch(30, 20),
+  adjusted: false,
 }
 
 const after = (...actions: Action[]): State => actions.reduce(reduce, initial)
@@ -46,6 +47,14 @@ describe("the state", () => {
     })
   })
 
+  context("when a file is turned away for its name", () => {
+    it("keeps the image, and knows a HEIC photo", () => {
+      const photo = new File(["photo"], "IMG_1.HEIC")
+      const state = after(picked, opened, { type: "rejected", file: photo })
+      expect(state).toMatchObject({ file, picture, heic: true })
+    })
+  })
+
   context("when another image was picked in the meantime", () => {
     it("passes over what is said about the first", () => {
       const state = after(picked, { type: "picked", file: other })
@@ -60,6 +69,7 @@ describe("the state", () => {
       const state = after(picked, opened, type("left", "399"))
       expect(state.point).toEqual({ left: 399, top: 20 })
       expect(isUnclear(state)).toBe(false)
+      expect(state.aloud).toBe("typed")
       expect(reduce(state, { type: "left" }).draft).toBeUndefined()
     })
 
@@ -67,6 +77,7 @@ describe("the state", () => {
       const state = after(picked, opened, type("top", "200"))
       expect(state.point).toEqual({ left: 30, top: 20 })
       expect(isUnclear(state)).toBe(true)
+      expect(state.aloud).toBeUndefined()
       expect(reduce(state, { type: "left" }).draft?.text).toBe("200")
     })
 

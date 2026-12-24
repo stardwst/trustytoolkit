@@ -1,15 +1,17 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Status } from "@trustytoolkit/design-system/workspace"
+import { cn } from "@trustytoolkit/utils/cn"
 import { useId } from "react"
 
+import { checkered } from "./checkered.ts"
 import { codes } from "./color.ts"
-import type { Spot } from "./palette.ts"
+import type { Swatch } from "./jobs.ts"
 import type { Point } from "./point.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = {
   messages: Messages["palette"]
-  colors: Spot[]
+  colors: Swatch[]
   /** What was copied last. */
   copied: string | undefined
   /** Says so if the browser didn't let the colors be copied. */
@@ -18,8 +20,7 @@ type Props = {
   onCopy: (codes: string) => void
 }
 
-const hexOf = ({ color }: Spot): string =>
-  codes.hex({ red: color >> 16, green: (color >> 8) & 255, blue: color & 255, alpha: 255 })
+const hexOf = ({ color }: Swatch): string => codes.hex(color)
 
 /** The picture's main colors. Each leads to a pixel that has it. */
 export const Palette = ({ messages, colors, copied, failure, onPick, onCopy }: Props) => {
@@ -35,20 +36,24 @@ export const Palette = ({ messages, colors, copied, failure, onPick, onCopy }: P
           {all === copied ? messages.done : messages.copy}
         </Button>
       </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3">
         {colors.map((spot) => (
-          <li key={spot.color}>
+          <li key={`${spot.left} ${spot.top}`}>
             <button
               type="button"
               onClick={() => onPick({ left: spot.left, top: spot.top })}
-              className="flex min-h-11 w-full cursor-pointer items-center gap-3 border border-line bg-surface pr-3 font-mono text-sm hover:border-accent"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2 border border-line bg-surface pr-2 text-left font-mono text-sm hover:border-accent"
             >
               <span
                 aria-hidden="true"
-                className="w-11 self-stretch border-r border-line forced-color-adjust-none"
-                style={{ backgroundColor: hexOf(spot) }}
-              />
-              {hexOf(spot)}
+                className={cn(checkered, "w-11 shrink-0 self-stretch border-r border-line")}
+              >
+                <span
+                  className="block size-full"
+                  style={{ backgroundColor: codes.rgb(spot.color) }}
+                />
+              </span>
+              <span className="min-w-0 wrap-anywhere">{hexOf(spot)}</span>
             </button>
           </li>
         ))}

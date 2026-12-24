@@ -1,7 +1,8 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
-import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { useSettled } from "@trustytoolkit/design-system/timing"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { dimensions } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
@@ -9,30 +10,42 @@ import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react"
 
 import { codes } from "./color.ts"
 import { copy } from "./copy.ts"
-import type { Jobs } from "./jobs.ts"
+import { colorIn, type Jobs } from "./jobs.ts"
 import { Palette } from "./Palette.tsx"
 import { Picked } from "./Picked.tsx"
 import { Picture, Place } from "./Picture.tsx"
 import type { Point } from "./point.ts"
-import { colorIn, initial, isUnclear, reduce } from "./state.ts"
+import { initial, isUnclear, reduce } from "./state.ts"
 import type { Messages } from "./tool.ts"
 
 type Props = { locale: string; messages: Messages }
 
 /** What came of the last copying, and what to say about it. */
-type Copying = { text: string; from: "color" | "palette"; said: string | undefined }
+type Copying = { text: string; from: "color" | "palette"; said: string | undefined; count: number }
+
+/** How long a button says that it copied, in milliseconds. By then the clipboard may hold something else. */
+const brief = 3000
+
+/** How long the mark has to rest until a screen reader says where it is. An arrow may be held down. */
+const rest = 500
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
 export const ColorPicker = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const { file, picture, stalled, refusal, point, patch, draft, aloud } = state
+  const { file, picture, stalled, refusal, heic, point, patch, draft, aloud } = state
   const [copying, setCopying] = useState<Copying>()
   const copied = copying?.said === undefined ? undefined : copying.text
   const failed = copying?.said === undefined ? copying?.from : undefined
   const active = file !== undefined
   const opening = active && picture === undefined && !stalled
   const color = patch && colorIn(patch)
+  const there = patch?.left === point.left && patch.top === point.top
+  const news =
+    aloud && color && there
+      ? format(messages.picture.moved, { color: codes.hex(color), ...point })
+      : ""
+  const spoken = useSettled(news, aloud === "typed" ? undefined : rest)
   const client = useRef<Client<Jobs>>(null)
   /** Where to look next. While the worker is busy, only the latest place counts. */
   const wanted = useRef<{ source: File; next: Point }>(undefined)
@@ -45,6 +58,13 @@ export const ColorPicker = ({ locale, messages }: Props) => {
 
   useEffect(() => () => client.current?.stop(), [])
   useEffect(() => () => picture?.preview.close(), [picture])
+
+  useEffect(() => {
+    // That it failed stays, as the image would jump under the finger.
+    if (copying?.said === undefined) return
+    const timer = setTimeout(() => setCopying(undefined), brief)
+    return () => clearTimeout(timer)
+  }, [copying])
 
   const open = async (next: File) => {
     try {
@@ -97,11 +117,13 @@ export const ColorPicker = ({ locale, messages }: Props) => {
     if (patch.left !== point.left || patch.top !== point.top) follow(file, point)
   }, [file, patch, point])
 
-  const move = (next: Point, spoken: boolean) =>
-    dispatch({ type: "moved", point: next, aloud: spoken })
+  const move = (next: Point, isAloud: boolean) =>
+    dispatch({ type: "moved", point: next, aloud: isAloud })
 
-  const save = async (text: string, from: Copying["from"], done: string) =>
-    setCopying({ text, from, said: (await copy(text)) ? done : undefined })
+  const save = async (text: string, from: Copying["from"], done: string) => {
+    const said = (await copy(text)) ? done : undefined
+    setCopying((last) => ({ text, from, said, count: (last?.count ?? 0) + 1 }))
+  }
 
   const detail = () =>
     picture && (
@@ -110,7 +132,7 @@ export const ColorPicker = ({ locale, messages }: Props) => {
       </p>
     )
 
-  const news = () => {
+  const status = () => {
     if (opening) return messages.opening
     return stalled && messages.unloaded
   }
@@ -127,10 +149,13 @@ export const ColorPicker = ({ locale, messages }: Props) => {
           maxFiles={1}
           acceptedFiles={file ? [file] : []}
           onFileAccept={({ files: [next] }) => void pick(next)}
+          onFileReject={({ files: [first] }) =>
+            first && dispatch({ type: "rejected", file: first.file })
+          }
           messages={{
             ...messages.files,
             reasons: {
-              FILE_INVALID_TYPE: messages.problems.format,
+              FILE_INVALID_TYPE: messages.problems[heic ? "heic" : "format"],
               TOO_MANY_FILES: messages.files.many,
             },
           }}
@@ -139,8 +164,10 @@ export const ColorPicker = ({ locale, messages }: Props) => {
         />
         {file && picture && patch && color && (
           <>
+            {picture.adjusted && <Notices messages={[messages.adjusted]} />}
             <Picked
               messages={messages.color}
+              picture={picture}
               patch={patch}
               color={color}
               copied={copied}
@@ -173,15 +200,11 @@ export const ColorPicker = ({ locale, messages }: Props) => {
                 onCopy={(all) => void save(all, "palette", messages.palette.copied)}
               />
             )}
-            <output className="sr-only">{copying?.said}</output>
             <output className="sr-only">
-              {aloud &&
-                format(messages.picture.moved, {
-                  color: codes.hex(color),
-                  left: patch.left,
-                  top: patch.top,
-                })}
+              {/* A new element each time, as the same words twice wouldn't be read again. */}
+              {copying?.said && <span key={copying.count}>{copying.said}</span>}
             </output>
+            <output className="sr-only">{spoken}</output>
           </>
         )}
         {stalled && (
@@ -189,7 +212,7 @@ export const ColorPicker = ({ locale, messages }: Props) => {
             <Button onClick={retry}>{messages.retry}</Button>
           </Actions>
         )}
-        <Status>{news()}</Status>
+        <Status>{status()}</Status>
       </Workspace>
     </LocaleProvider>
   )
