@@ -178,7 +178,8 @@ export const Picture = ({ messages, name, picture, point, onMove }: Props) => {
               follow(event)
             }}
             onPointerMove={(event) => {
-              const held = (event.buttons & 1) === 1
+              // The browser captures a finger by itself, also one that is about to scroll.
+              const held = (event.buttons & 1) === 1 && !waits.current
               if (held && event.currentTarget.hasPointerCapture(event.pointerId)) follow(event)
             }}
             onClick={(event) => {

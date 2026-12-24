@@ -205,6 +205,41 @@ describe("Image Color Picker", () => {
     })
   })
 
+  context("when a finger moves over a long image", () => {
+    it("scrolls it, and picks nothing until it taps", async ({ page }, info) => {
+      it.skip(info.project.name !== "mobile", "Playwright can only move a finger in Chromium.")
+      await openTool(page, "/image-color-picker")
+      const at = (x: number, y: number) => [x, y % 256, y >> 8, 255] as const
+      await open(page, pngOf("page.png", { width: 100, height: 3000, at }))
+      const stage = spot(page).locator("xpath=../..")
+      await stage.evaluate((element) => element.scrollIntoView({ block: "center" }))
+      const box = await stage.boundingBox()
+      if (box === null) throw new Error("The image isn't there.")
+      const [x, y] = [box.x + 120, box.y + box.height / 2]
+      const before = await field(page, "top").inputValue()
+      const start = await stage.evaluate((element) => element.scrollTop)
+      const session = await page.context().newCDPSession(page)
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", up?: number) =>
+        session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: up === undefined ? [] : [{ x, y: y - up }],
+        })
+      await touch("touchStart", 0)
+      // oxlint-disable-next-line no-await-in-loop
+      for (let up = 10; up <= 120; up += 10) await touch("touchMove", up)
+      await touch("touchEnd")
+      await expect
+        .poll(() => stage.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(start + 50)
+      expect(await field(page, "top").inputValue()).toBe(before)
+      // A tap while the image still glides only stops it.
+      await expect(async () => {
+        await page.touchscreen.tap(x, y)
+        await expect(field(page, "top")).not.toHaveValue(before, { timeout: 300 })
+      }).toPass()
+    })
+  })
+
   context("when a person has no arrow keys", () => {
     it("has buttons for them", async ({ page }) => {
       await openTool(page, "/image-color-picker")
