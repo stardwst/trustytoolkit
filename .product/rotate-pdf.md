@@ -50,6 +50,9 @@ Free tools online ask people to upload the scan, which is often a private docume
 - Digital signatures are no longer valid, because the document changes. The page says this when the
   PDF is signed. What a signature looks like stays on its page, but its details, such as the
   signer's certificate, aren't in the new PDF.
+- Some forms are in the PDF once more as XML, and that part stays as it is. If a program wrote the
+  signer's name there, it is still in the new PDF.
+- A damaged part of a PDF that can't be read stays as it is, along with what it leads to.
 - Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the
   new PDF. The page says this when the PDF has them.
 - There is no set limit on file size, but a device with little memory may not manage very large files.

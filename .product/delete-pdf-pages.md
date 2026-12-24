@@ -63,7 +63,11 @@ together with the very pages that they want to keep private.
 - The names of all layers stay, also of layers that only deleted pages used.
 - Links to deleted pages are taken out, but a table of contents still names them.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
-  PDF is signed. What a signature looks like stays on its page.
+  PDF is signed. What a signature looks like stays on its page, but its details, such as the
+  signer's certificate, aren't in the new PDF.
+- A field that waits for a digital signature stays, also if another one in the document is signed.
+- Some programs write a form field twice, in the form and on its page. If nothing tells which two
+  belong together, the field stays on its page as a picture, but can't be filled in anymore.
 - Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the
   new PDF. The page says this when the PDF has them.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
