@@ -1,4 +1,11 @@
-import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFDocument } from "@cantoo/pdf-lib"
+import {
+  PDFArray,
+  PDFDict,
+  PDFName,
+  PDFNumber,
+  type PDFDocument,
+  type PDFRef,
+} from "@cantoo/pdf-lib"
 import {
   addField,
   addLink,
@@ -12,6 +19,7 @@ import {
   tableOf,
   widthsOf,
 } from "@trustytoolkit/pdf/fixtures"
+import { treeOf, type Dict } from "@trustytoolkit/pdf/strict"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { reorder } from "./reorder.ts"
@@ -111,6 +119,56 @@ describe("reorder", () => {
       const saved = await reordered(doc, [2, 1, 3])
       expect(widthsOf(saved)).toEqual([102, 101, 103])
       expect(saved.getPages().map((page) => page.getRotation().angle)).toEqual([90, 0, 90])
+    })
+  })
+
+  context("when pages are in groups, in groups of their own", () => {
+    /** The root has what page 1 and the outer group don't, and each group what those in it don't. */
+    const grouped = () =>
+      pdf(5, (doc, pages) => {
+        const { context: file, catalog } = doc
+        const root = catalog.Pages()
+        const rootRef = catalog.get(name("Pages"))
+        const refs = pages.map(({ ref }) => ref)
+        const fonts = (font: string) => file.obj({ Font: { [font]: { Type: "Font" } } })
+        const group = (
+          parent: PDFRef,
+          own: Record<string, number | number[] | PDFDict>,
+          count: number,
+        ) => file.register(file.obj({ Type: "Pages", Parent: parent, Count: count, ...own }))
+        const outer = group(
+          rootRef as PDFRef,
+          { MediaBox: [0, 0, 300, 400], CropBox: [10, 10, 200, 300], Rotate: 90 },
+          4,
+        )
+        const inner = group(outer, { MediaBox: [0, 0, 500, 600], Resources: fonts("Inner") }, 2)
+        file.lookup(outer, PDFDict).set(name("Resources"), fonts("Outer"))
+        file.lookup(outer, PDFDict).set(name("Kids"), file.obj([refs[1], inner, refs[4]] as never))
+        file.lookup(inner, PDFDict).set(name("Kids"), file.obj([refs[2], refs[3]] as never))
+        root.set(name("Kids"), file.obj([refs[0], outer] as never))
+        root.set(name("Resources"), fonts("Root"))
+        root.set(name("MediaBox"), file.obj([0, 0, 100, 200]))
+        root.set(name("CropBox"), file.obj([5, 5, 90, 190]))
+        pages.forEach(({ node }, index) => {
+          if (index > 0) node.set(name("Parent"), index === 1 || index === 4 ? outer : inner)
+          for (const key of ["Resources", "MediaBox", "CropBox", "Rotate"]) node.delete(name(key))
+        })
+        // What a page says itself counts more than what its groups do.
+        pages[3]?.node.set(name("Rotate"), PDFNumber.of(180))
+      })
+
+    const look = (page: Dict | undefined) =>
+      ["/Resources", "/MediaBox", "/CropBox", "/Rotate"].map((key) => page?.[key])
+
+    it("gives each page what it had, in a tree that strict readers take", async () => {
+      const bytes = await save(await grouped())
+      const before = await treeOf(new Blob([new Uint8Array(bytes)]))
+      expect(before.faults).toEqual([])
+      expect(new Set(before.pages.map((page) => JSON.stringify(look(page)))).size).toBe(4)
+      const order = [4, 2, 5, 1, 3]
+      const after = await treeOf(await reorder(bytes, order))
+      expect(after.faults).toEqual([])
+      expect(after.pages.map(look)).toEqual(order.map((page) => look(before.pages[page - 1])))
     })
   })
 

@@ -14,6 +14,7 @@
     "./pages": "./src/document/pages.ts",
     "./pick": "./src/document/pick.ts",
     "./signature": "./src/document/signature.ts",
+    "./strict": "./src/document/strict.ts",
     "./targets": "./src/document/targets.ts",
     "./write": "./src/document/write.ts",
     "./images/Converter": "./src/images/Converter.tsx",
