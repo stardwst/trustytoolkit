@@ -137,6 +137,7 @@ describe("taking a signature out", () => {
       const signature = doc.context.register(
         of({
           Type: "Sig",
+          Filter: "Adobe.PPKLite",
           Name: PDFString.of("Ann"),
           ByteRange: [0, 1, 2, 3],
           Contents: PDFHexString.of("00"),
@@ -402,6 +403,40 @@ describe("taking a signature out", () => {
       const look = saved.getPage(0).node.Annots()?.lookup(0, PDFDict)
       expect(look?.has(name("AP"))).toBe(true)
     })
+  })
+
+  context("when something that isn't a signature has a part of what one has", () => {
+    const proof = PDFHexString.of("00")
+    const parts = {
+      "says that it is one": { Type: "Sig" },
+      "says that it is one, and which program checks it": { Type: "Sig", Filter: "Adobe.PPKLite" },
+      "says that it is one, and has a text": { Type: "Sig", Contents: proof },
+      "says which bytes it is for": { ByteRange: [0, 1, 2, 3] },
+      "says which bytes it is for, and has a text": { ByteRange: [0, 1, 2, 3], Contents: proof },
+    }
+
+    it.each(Object.entries(parts))("keeps what %s", async (_, part) => {
+      const doc = await pdf(1, (made, [page]) => {
+        const state = made.context.register(made.context.obj({ LW: 7, ...part } as never))
+        page?.node.newExtGState("State", state)
+      })
+      expect(isSigned(doc)).toBe(false)
+      unsign(doc)
+      expect(contentOf(await load(await write(doc.context)))).toContain("/LW 7")
+    })
+
+    it.each([{ Type: "Sig" }, { ByteRange: [0, 1, 2, 3] }])(
+      "keeps a compressed stream with everything that one has, and %j",
+      async (part) => {
+        const doc = await pdf(2, (made, [page]) => {
+          const kept = made.context.flateStream("(KEPT) Tj", { ...part, Contents: proof } as never)
+          page?.node.set(name("Contents"), made.context.register(kept))
+        })
+        expect(isSigned(doc)).toBe(false)
+        unsign(doc)
+        expect(contentOf(await load(await write(doc.context)))).toContain("(KEPT) Tj")
+      },
+    )
   })
 
   context("when what a signature allows leads to the document", () => {

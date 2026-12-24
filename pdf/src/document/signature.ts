@@ -133,29 +133,33 @@ export const signedFieldsOf = (doc: PDFDocument): ReadonlySet<PDFDict> =>
   )
 
 /**
- * Whether an object can't be anything but a signature. It says so, or has what only a signature has:
- * which bytes it is for, and the proof. A page of a damaged file may have the one, but not the other.
+ * Whether an object can't be anything but a signature. It has the proof, and says which program can
+ * check it, and it says that it is a signature or which bytes it is for. In a damaged file something
+ * else may have one of these, such as a page, which has to stay. A signature is never a stream.
  */
 const isProof = (object: unknown): object is PDFDict => {
   if (!(object instanceof PDFDict)) return false
   if (["FT", "Subtype", "Kids"].some((key) => object.has(name(key)))) return false
-  const type = object.lookup(name("Type"))
-  if (type instanceof PDFName) return type === name("Sig") || type === name("DocTimeStamp")
   const proof = object.lookup(name("Contents"))
-  return (
-    object.lookup(name("ByteRange")) instanceof PDFArray &&
-    (proof instanceof PDFHexString || proof instanceof PDFString)
-  )
+  if (!(proof instanceof PDFHexString || proof instanceof PDFString)) return false
+  if (!(object.lookup(name("Filter")) instanceof PDFName)) return false
+  const type = object.lookup(name("Type"))
+  return type instanceof PDFName
+    ? type === name("Sig") || type === name("DocTimeStamp")
+    : object.lookup(name("ByteRange")) instanceof PDFArray
 }
 
+type Visit = (object: PDFDict | PDFArray, isOfStream: boolean) => void
+
 /** Calls `visit` for everything in some objects that is written in place, and for themselves. */
-const visitAll = (objects: PDFObject[], visit: (object: PDFDict | PDFArray) => void): void => {
+const visitAll = (objects: PDFObject[], visit: Visit): void => {
   const open = [...objects]
   while (open.length > 0) {
-    const object = open.pop()
-    if (object instanceof PDFStream) open.push(object.dict)
+    const next = open.pop()
+    const isOfStream = next instanceof PDFStream
+    const object = isOfStream ? next.dict : next
     if (!(object instanceof PDFDict || object instanceof PDFArray)) continue
-    visit(object)
+    visit(object, isOfStream)
     const values = object instanceof PDFDict ? object.values() : object.asArray()
     values.forEach((value) => open.push(value))
   }
@@ -167,8 +171,8 @@ const holdsProof = (doc: PDFDocument): boolean => {
   const rights = new Set(["UR3", "UR"].map((key) => permissions?.lookup(name(key))))
   const isIn = (objects: PDFObject[]): boolean => {
     let isFound = false
-    visitAll(objects, (object) => {
-      isFound ||= isProof(object) && !rights.has(object)
+    visitAll(objects, (object, isOfStream) => {
+      isFound ||= !isOfStream && isProof(object) && !rights.has(object)
     })
     return isFound
   }
