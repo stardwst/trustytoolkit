@@ -38,7 +38,8 @@ export const CaseConverter = ({ locale, messages }: Props) => {
   const result = output?.text ?? ""
   const shown = useMemo(() => beginningOf([result]), [result])
 
-  const slow = useLasting(working)
+  // The worker also gets the empty text, as it loads with the page. Nobody waits for that.
+  const slow = useLasting(working && text !== "")
   const { copy, outcome } = useCopy(result)
   const ready = text !== "" && !working && !failed
 
