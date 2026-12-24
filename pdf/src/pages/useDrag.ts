@@ -14,8 +14,11 @@ const threshold = 6
 /** How near to an edge the pages start to scroll, and how far they do in a millisecond at most. */
 const edge = 56
 const fastest = 1.1
-/** The longest that counts in one go, so that pages don't jump after the browser was busy. */
-const longest = 100
+/**
+ * The longest that counts in one go, so that pages don't jump far after the browser was busy. A slow
+ * device may draw only a few times a second, and scrolls as fast as others.
+ */
+const longest = 250
 
 /** Marks what a finger can drag a page by. Anywhere else, it scrolls. */
 export const handle = { "data-handle": "" }
