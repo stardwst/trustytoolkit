@@ -22,6 +22,9 @@ the whole document to get that part, though it is often private.
   so long documents open quickly. They look the same on every device, also where a file leaves the
   fonts to the reader. A page whose preview can't be drawn, as in a browser that hides what a page
   draws, can still be chosen.
+- If a font or another part for a preview can't be loaded, the page says so instead of showing wrong
+  text, and the preview appears by itself once it is there. People can still choose pages and save the
+  new file meanwhile. A browser that is too old for such a part is named as the reason.
 - People choose pages by clicking or touching them, or by typing numbers and ranges, such as
   `1-3, 7`. `5-` means page 5 and all after it. Both ways always show the same choice.
 - Holding Shift chooses all pages in between. With a keyboard, the arrow keys move between pages,
@@ -52,6 +55,9 @@ the whole document to get that part, though it is often private.
 ### Privacy
 
 - The PDF never leaves the device. There is no account, and no limit on how often the tool is used.
+- What the page loads is the same for every PDF, so that the site learns nothing about what is in it.
+  The first PDF therefore also loads fonts, character maps and decoders that it may not need, about
+  1.5 MB. If that fails, the page tries again by itself for every PDF, and never because one needs it. After about ten minutes it stops, and offers everybody to try again. While a PDF waits for a part, the page says that fonts are loading.
 
 ## Limits
 

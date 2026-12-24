@@ -85,6 +85,8 @@ export type Client<Jobs> = {
     report?: Report,
     signal?: AbortSignal,
   ) => Promise<Output<Jobs[Name]>>
+  /** Resolves once the worker's code is there, before any job is done. Starts the worker if need be. */
+  loaded: () => Promise<void>
   /** Ends whatever is still going on. Its promises are rejected. */
   stop: () => void
 }
@@ -95,11 +97,14 @@ type Pending = { report: Report; resolve: (output: unknown) => void; fail: (erro
 export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
   const pending = new Map<number, Pending>()
   let worker: Worker | undefined
+  let ready = Promise.resolve()
+  let turnAway: ((error: Error) => void) | undefined
   let count = 0
 
   const end = (error: Error) => {
     worker?.terminate()
     worker = undefined
+    turnAway?.(error)
     const jobs = [...pending.values()]
     pending.clear()
     jobs.forEach(({ fail }) => fail(error))
@@ -119,6 +124,12 @@ export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
   const open = (): Worker => {
     const started = start()
     let loaded = false
+    ready = new Promise((resolve, reject) => {
+      started.addEventListener("message", () => resolve(), { once: true })
+      turnAway = reject
+    })
+    // Nobody may be waiting for it when it fails.
+    ready.catch(() => {})
     started.addEventListener("message", ({ data }: MessageEvent<Message>) => {
       loaded = true
       if (data.type !== "ready") receive(data)
@@ -149,6 +160,10 @@ export const connect = <Jobs>(start: () => Worker): Client<Jobs> => {
           reject(new Error("The job was stopped."))
         })
       }),
+    loaded: () => {
+      worker ??= open()
+      return ready
+    },
     stop: () => end(new Error("The worker stopped.")),
   }
 }

@@ -4,8 +4,10 @@ import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { LoadAgain } from "@trustytoolkit/pdf/pages/LoadAgain"
+import { assets } from "@trustytoolkit/pdf/reader/assets"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useEffect, useId, useReducer, useRef } from "react"
+import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react"
 
 import { createClient, Failure, type Client, type Reason } from "./client.ts"
 import { pageName, zipName } from "./names.ts"
@@ -47,10 +49,11 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
   const active = file !== undefined
   const converting = outcome.step === "converting"
   const client = useRef<Client>(null)
+  const [isWaiting, setIsWaiting] = useState(false)
   const hint = useId()
 
   const work = (): Client => {
-    client.current ??= createClient()
+    client.current ??= createClient(setIsWaiting)
     return client.current
   }
 
@@ -98,15 +101,33 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
     dispatch({ type: "went", outcome: result })
   }
 
+  // Goes on by itself once everything is there, like the pages in other tools.
+  const goOn = useEffectEvent(convert)
+  const isMissing = outcome.step === "failed" && outcome.reason === "missing"
+  useEffect(() => {
+    let isCurrent = isMissing
+    if (isCurrent) {
+      void assets.whole().then(() => {
+        if (isCurrent) void goOn()
+      })
+    }
+    return () => {
+      isCurrent = false
+    }
+  }, [isMissing])
+
   const failed = (reason: Reason) => {
     if (reason === undefined) return messages.failed
+    if (reason === "missing") return messages.missing
     if (reason === "unloaded") return messages.unloaded
+    if (reason === "unsupported") return messages.unsupported
     return format(messages.undrawable, { page: reason.page })
   }
 
   const status = () => {
     if (isChecking(state)) return messages.checking
     if (stalled) return messages.unloaded
+    if (converting && isWaiting) return messages.loading
     if (outcome.step === "done") return count(messages.done, outcome.pages.length)
     if (outcome.step === "failed") return failed(outcome.reason)
     return ""
@@ -170,6 +191,7 @@ export const PdfToJpg = ({ locale, messages }: Props) => {
           </>
         )}
         <Status id={hint}>{status()}</Status>
+        {active && <LoadAgain messages={messages} />}
         {converting && (
           <Progress label={messages.converting} value={Math.round(outcome.share * 100)} />
         )}

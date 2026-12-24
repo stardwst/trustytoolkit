@@ -217,6 +217,8 @@ be under a license that AGPL-3.0-only allows. `pnpm build` compares the site wit
 - When a described package gets a new version, look at what is in it again, and then change
   `reviewed`.
 - A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+- A file that a script makes from a package's files is under `made` in `contents.ts`. One that holds
+  several is in the folder `packed`, with a list of them next to it, and the build looks for each.
 - Describe other people's files that are in this repository under `vendored` in `contents.ts`. The
   build notices fonts, WebAssembly and data files, and in `app/public` also scripts and styles.
 
