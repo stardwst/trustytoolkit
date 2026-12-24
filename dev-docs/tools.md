@@ -154,6 +154,20 @@ Use `choose` for the main action, `prompt` for its drop hint and `add` for the s
 below the list. Pass the current files, the localized summary and any validation problems from
 the tool. The component has no knowledge of file formats or what processing will follow.
 
+For files, these rules hold in every image tool:
+
+- **What is in a file decides what it is, not its name.** Pictures saved from websites and chats often
+  have a wrong ending. `kindOf` in `@trustytoolkit/image/neighbors` looks at the first bytes on the
+  page. `refusal` says what a file is instead, that its ending is wrong, and which tool takes it. That
+  tool has to take it whatever its ending: pass `offers` to `FileUpload`, not `accept`, which would turn
+  a file away by its name. `app/e2e/file-kinds.e2e.ts` tries every kind with every ending.
+- **Requests begin when a file is accepted, and never depend on which.** A file of another kind causes
+  none, so the server can't tell it from a visitor who added nothing. With the first one that is
+  accepted, the worker loads all that it will ever load, to the end, before it says that anything is
+  wrong with the file. `load` and `loadAll` of the two `serve` functions in `image` see to that.
+  `requestsDuring` in `app/e2e/requests.ts` answers slowly, and marks a request that was cut off.
+  Compare a file that works with one that turns out to be broken.
+
 For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter` is an example:
 
 - Pass `active` to `Workspace` from the start. With the first letter, the page would jump.

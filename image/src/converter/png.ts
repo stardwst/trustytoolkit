@@ -3,9 +3,6 @@ import { rowsOf, type Picture } from "./picture.ts"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
-export const isPng = (bytes: Uint8Array): boolean =>
-  signature.every((byte, index) => bytes[index] === byte)
-
 /** Rows compressed at a time. The rest of the picture isn't copied until it is their turn. */
 const strip = 64
 

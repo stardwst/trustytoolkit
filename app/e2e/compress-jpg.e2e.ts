@@ -108,8 +108,8 @@ describe("Compress JPG", () => {
       await expect(page.getByText("renamed.jpg is a PNG.")).toBeVisible()
       await expect(page.getByText("web.jpg is a WebP image.")).toBeVisible()
       await expect(page.getByText("iphone.jpg is a HEIC photo.")).toBeVisible()
-      await expect(page.getByText("fake.jpg isn't a JPG.")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a JPG.")).toBeVisible()
+      await expect(page.getByText("fake.jpg is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
       await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
       for (const [name, address, count] of [
         ["Compress PNG", "/compress-png", 2],
@@ -126,6 +126,22 @@ describe("Compress JPG", () => {
       await expectAccessible()
       await compress(page)
       expect((await download(page)).name).toBe("good-compressed.jpg")
+    })
+  })
+
+  context("when two photos have the same name", () => {
+    it("numbers the new ones", async ({ page }) => {
+      const first = await draw(page, "same.jpg", { width: 300, height: 200 })
+      const second = await draw(page, "same.jpg", { width: 200, height: 300 })
+      await add(page, first, second)
+      await compress(page)
+      await expect(page.getByText("Your JPGs are ready.")).toBeVisible()
+      const numbered = await download(page, "Download same-compressed (2).jpg")
+      expect(numbered.name).toBe("same-compressed (2).jpg")
+      expect((await look(page, numbered)).height).toBe(300)
+      expect((await download(page, "Download same-compressed.jpg")).name).toBe(
+        "same-compressed.jpg",
+      )
     })
   })
 
@@ -157,10 +173,15 @@ describe("Compress JPG", () => {
     expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
     // Already under the limit, it is handed back without being written anew.
     expect(await during(await draw(page, "Звіт.jpg", small), "Size limit")).toEqual(first)
-    const refused = await requestsDuring(browser, "/compress-jpg", async (tab) => {
-      await add(tab, { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from("?") })
-      await expect(tab.getByText("a.jpg isn't a JPG.")).toBeVisible()
-    })
-    expect(refused).toEqual(first)
+    const refused = (buffer: Buffer, reason: string) =>
+      requestsDuring(browser, "/compress-jpg", async (tab) => {
+        await add(tab, { name: "a.jpg", mimeType: "image/jpeg", buffer })
+        await expect(tab.getByText(reason)).toBeVisible()
+      })
+    // One that turns out to be broken asks for all of it too, to the end.
+    const { buffer } = await draw(page, "a.jpg", small)
+    expect(await refused(buffer.subarray(0, 300), "a.jpg is damaged")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await refused(Buffer.from("?"), "a.jpg is text")).toEqual([])
   })
 })

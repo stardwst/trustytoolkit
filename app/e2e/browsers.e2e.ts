@@ -22,6 +22,9 @@ const onePage = async () => {
 
 const drawn = (name: string) => (page: Page) => draw(page, name, { width: 60, height: 40 })
 
+/** Has see-through parts, which a page can only put on white by drawing it. */
+const logo = (page: Page) => draw(page, "a.png", { width: 60, height: 40, look: "logo" })
+
 type Case = {
   tool: string
   file: (page: Page) => Promise<Upload>
@@ -52,14 +55,16 @@ const tools: Record<string, Case[]> = {
     { tool: "compress-jpg", file: drawn("a.jpg"), start: press("Compress JPGs") },
     { tool: "compress-png", file: drawn("a.png"), start: press("Compress PNGs") },
   ],
+  // It has a writer of its own, and gets by without a canvas.
+  DecompressionStream: [{ tool: "png-to-jpg", file: drawn("a.png") }],
   OffscreenCanvas: [
-    { tool: "png-to-jpg", file: drawn("a.png") },
     { tool: "heic-to-jpg", file: async () => heic },
     { tool: "webp-to-jpg", file: drawn("a.webp") },
   ],
   CompressionStream: [
     { tool: "webp-to-png", file: drawn("a.webp") },
     { tool: "jpg-to-pdf", file: drawn("a.png"), start: press("Create PDF") },
+    { tool: "png-to-pdf", file: logo, start: press("Create PDF") },
     { tool: "heic-to-png", file: async () => heic },
     { tool: "jpg-to-png", file: drawn("a.jpg") },
   ],
@@ -72,6 +77,7 @@ const drawing: Case[] = [
   { tool: "crop-image", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
+  { tool: "png-to-pdf", file: logo },
   { tool: "webp-to-pdf", file: drawn("a.webp") },
   { tool: "compress-jpg", file: drawn("a.jpg") },
   { tool: "compress-png", file: drawn("a.png") },
@@ -95,15 +101,26 @@ describe("A tool in a browser that can't do its work", () => {
     })
   }
 
-  context("when the browser is so old that it can't unpack either", () => {
-    it("says so in png-to-jpg, and blames nothing else", async ({ page }) => {
+  context("when the browser can't unpack a PNG", () => {
+    it("says so in png-to-pdf, and doesn't call the PNG damaged", async ({ page }) => {
+      await openTool(page, "/png-to-pdf")
+      const upload = await drawn("a.png")(page)
+      await takeAway(page, "DecompressionStream")
+      await openTool(page, "/png-to-pdf")
+      await page.locator('input[type="file"]').setInputFiles([upload])
+      await expect(page.getByText("This browser is too old to work on images")).toBeVisible()
+      await expect(page.getByText("damaged")).toHaveCount(0)
+    })
+  })
+
+  context("when the browser has no canvas off the page, which PNG to JPG doesn't need", () => {
+    it("converts the PNG", async ({ page }) => {
       await openTool(page, "/png-to-jpg")
       const upload = await drawn("a.png")(page)
-      await takeAway(page, "CompressionStream", "DecompressionStream")
+      await takeAway(page, "OffscreenCanvas")
       await openTool(page, "/png-to-jpg")
       await page.locator('input[type="file"]').setInputFiles([upload])
-      await expect(page.getByText("lacks something the page needs")).toBeVisible()
-      await expect(page.getByText("Check your connection")).toHaveCount(0)
+      await expect(page.getByText("Your JPG is ready.")).toBeVisible()
     })
   })
 

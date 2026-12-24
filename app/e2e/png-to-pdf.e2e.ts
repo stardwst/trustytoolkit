@@ -134,8 +134,8 @@ describe("PNG to PDF", () => {
         { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") },
       )
       await expect(page.getByText("cut.png is damaged.")).toBeVisible()
-      await expect(page.getByText("fake.png isn't a PNG image.")).toBeVisible()
-      await expect(page.getByText("notes.txt isn't a PNG image.")).toBeVisible()
+      await expect(page.getByText("fake.png is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("notes.txt is text, not a picture.")).toBeVisible()
       await expect(page.getByText("shared.png is a JPG.")).toBeVisible()
       await expect(page.getByText("card.webp is a WebP image.")).toBeVisible()
       await expect(page.getByText("iphone.png is a HEIC photo.")).toBeVisible()
@@ -163,7 +163,11 @@ describe("PNG to PDF", () => {
     const first = await during(await draw(page, "photo.png", size))
     expect(first).not.toEqual([])
     expect(await during(await draw(page, "Звіт.png", { ...size, look: "logo" }))).toEqual(first)
+    const { buffer } = await draw(page, "cut.png", size)
+    const cut = { name: "cut.png", mimeType: type, buffer: buffer.subarray(0, 100) }
+    expect(await during(cut, "cut.png is damaged.")).toEqual(first)
     const fake = { name: "fake.png", mimeType: type, buffer: jpeg }
-    expect(await during(fake, "fake.png is a JPG.")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await during(fake, "fake.png is a JPG.")).toEqual([])
   })
 })

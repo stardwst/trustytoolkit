@@ -9,6 +9,10 @@ export default defineTool<ImagesToPdfMessages>({
       description:
         "Turn PNG screenshots, scans and graphics into one PDF, as sharp as the originals.",
       activeDescription: "Each PNG gets a page. Arrange them in the order you want.",
+      about: {
+        text: "Hand in screenshots, receipts or scanned pages as one document. Letters and thin lines stay as crisp as in the PNGs, since nothing is blurred to save space, so the PDF is about as large as the PNGs together. If some of your pages are photos in JPG or WebP, <link>JPG to PDF</link> takes all three at once.",
+        tool: "jpg-to-pdf",
+      },
       privacy: {
         label: "Your images stay on this device.",
         explanation:
@@ -34,7 +38,6 @@ export default defineTool<ImagesToPdfMessages>({
       },
       problems: {
         format: "{file} isn't a PNG image.",
-        heic: "{file} is a HEIC photo, not a PNG image.",
         damaged: "{file} is damaged.",
         size: "{file} is too big. It has more than 100 million pixels.",
         blocked:
@@ -45,6 +48,7 @@ export default defineTool<ImagesToPdfMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         jpeg: {
           text: "{file} is a JPG. <link>JPG to PDF</link> can put it into one PDF with your PNGs.",
           tool: "jpg-to-pdf",
@@ -57,6 +61,14 @@ export default defineTool<ImagesToPdfMessages>({
           text: "{file} is a HEIC photo. Turn it into a PNG with <link>HEIC to PNG</link>, then add that here.",
           tool: "heic-to-png",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is already a PDF. <link>Merge PDF</link> puts several into one.",
+          tool: "merge-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       notices: {
         clear: "See-through parts of an image are white in the PDF, as paper is.",

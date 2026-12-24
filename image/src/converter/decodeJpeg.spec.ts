@@ -1,10 +1,8 @@
-import { readFile } from "node:fs/promises"
-import { createRequire } from "node:module"
-
-import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
+import { context, describe, expect, it } from "@trustytoolkit/utils/test"
+import { vi } from "vitest"
 
 import { concat, exif } from "../fixtures.ts"
-import { decodeJpeg, init } from "./decodeJpeg.ts"
+import { decodeJpeg } from "./decodeJpeg.ts"
 import type { Picture } from "./picture.ts"
 
 // The decoder answers with the browser's ImageData, which Node.js doesn't have.
@@ -19,8 +17,13 @@ vi.stubGlobal(
   },
 )
 
-const wasm = createRequire(import.meta.url).resolve("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm")
-await init(await WebAssembly.compile(await readFile(wasm)))
+// The real decoder. Only the address that the build gives its WebAssembly is swapped for it.
+vi.mock("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm?url", async () => {
+  const { readFileSync: read } = await import("node:fs")
+  const { createRequire: from } = await import("node:module")
+  const bytes = read(from(import.meta.url).resolve("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm"))
+  return { default: `data:application/wasm;base64,${bytes.toString("base64")}` }
+})
 
 const fromBase64 = (text: string) => Uint8Array.from(Buffer.from(text, "base64"))
 

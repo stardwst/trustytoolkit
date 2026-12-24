@@ -4,8 +4,6 @@ import type { Known } from "../neighbors.ts"
 export type Problem =
   /** It isn't what its tool converts. */
   | "format"
-  /** It already is what its tool converts to, under the wrong name. */
-  | "already"
   | "animated"
   | "damaged"
   /** It is of a kind that few programs read, such as a JPG for print. */

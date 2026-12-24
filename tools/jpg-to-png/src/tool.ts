@@ -10,6 +10,10 @@ export default defineTool<ConverterMessages>({
         "Convert JPG photos to PNGs for apps that ask for PNG, or for editing without further loss.",
       activeDescription:
         "Each photo becomes a PNG as soon as you add it. The PNG is larger, and looks no better than the JPG.",
+      about: {
+        text: "A PNG can't bring back what a JPG has lost, but it loses nothing more however often you save it. That helps when a photo goes through several rounds of editing, or a program asks for PNG. The file gets several times larger, so for sending a photo, <link>Compress JPG</link> is the better choice.",
+        tool: "compress-jpg",
+      },
       privacy: {
         label: "Your photos stay on this device.",
         explanation:
@@ -30,7 +34,6 @@ export default defineTool<ConverterMessages>({
       },
       problems: {
         format: "{file} isn't a JPG photo.",
-        already: "{file} is already a PNG. Change the end of its name to .png to use it.",
         animated: "{file} is animated. A PNG can only hold a still image.",
         damaged: "{file} is damaged.",
         kind: "{file} is a rare kind of JPG, such as one made for printing, which can't be read here.",
@@ -40,6 +43,7 @@ export default defineTool<ConverterMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         png: { text: "{file} is already a PNG, so there is nothing to convert." },
         webp: {
           text: "{file} is a WebP image. <link>WebP to PNG</link> converts it.",
@@ -49,6 +53,14 @@ export default defineTool<ConverterMessages>({
           text: "{file} is a HEIC photo. <link>HEIC to PNG</link> converts it.",
           tool: "heic-to-png",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>PDF to JPG</link> makes pictures of its pages.",
+          tool: "pdf-to-jpg",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       unsupported:
         "This browser can't convert {file}, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

@@ -98,9 +98,9 @@ describe("JPG to PNG", () => {
       )
       await expect(page.getByText("Your PNG is ready.")).toBeVisible()
       await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
-      await expect(page.getByText("notes.jpg isn't a JPG photo.")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a JPG photo.")).toBeVisible()
-      await expect(page.getByText("logo.jpg is already a PNG.")).toBeVisible()
+      await expect(page.getByText("notes.jpg is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
+      await expect(page.getByText("logo.jpg is already a PNG")).toBeVisible()
       await expect(page.getByText("card.png is already a PNG")).toBeVisible()
       await expect(page.getByRole("link", { name: "WebP to PNG" })).toHaveAttribute(
         "href",
@@ -127,6 +127,10 @@ describe("JPG to PNG", () => {
     expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
     const other = fromPhone(await draw(page, "Звіт.jpg", size))
     expect(await during(other, "Your PNG is ready.")).toEqual(first)
-    expect(await during(jpg("fake.jpg", webp), "fake.jpg is a WebP image.")).toEqual(first)
+    // One that turns out to be broken asks for all of it too, to the end.
+    const cut = jpg("cut.jpg", other.buffer.subarray(0, 300))
+    expect(await during(cut, "cut.jpg is damaged")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await during(jpg("fake.jpg", webp), "fake.jpg is a WebP image.")).toEqual([])
   })
 })

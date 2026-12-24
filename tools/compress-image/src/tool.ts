@@ -36,6 +36,22 @@ export default defineTool<CompressorMessages>({
           "This browser is too old to work on images, so {file} can't be compressed. Update it, or use another one.",
         unread: "{file} can't be read. Try to add it again.",
       },
+      neighbors: {
+        newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
+        heic: {
+          text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link>, then add that here.",
+          tool: "heic-to-jpg",
+        },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>Compress PDF</link> makes it smaller.",
+          tool: "compress-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
+      },
       strength: {
         label: "Compression",
         light: { label: "Light", hint: "Looks the same" },

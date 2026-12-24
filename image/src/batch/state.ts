@@ -1,5 +1,6 @@
 import type { Failure } from "../failure.ts"
 import type { Kind } from "../inspect.ts"
+import { distinct } from "../names.ts"
 import type { Known } from "../neighbors.ts"
 import type { Check, Problem } from "../open.ts"
 import type { Size } from "../pixels.ts"
@@ -12,6 +13,9 @@ import type { Made } from "./protocol.ts"
 export type Refusal = { file: string; problem: Problem | "unread"; found?: Known }
 
 export type Info = Kind & Size
+
+/** A file to save. */
+export type Download = { name: string; blob: Blob }
 
 export type Failed = { failed: Failure }
 
@@ -118,15 +122,27 @@ export const waiting = ({ files, results }: State<Made>): File[] =>
     return result === undefined || isFailed(result)
   })
 
-/** The new images, once there is an answer for every file. */
-export const finished = <Result extends Made>({
-  files,
-  results,
-  working,
-}: State<Result>): { file: File; result: Result }[] => {
-  if (working || files.some((file) => !results.has(file))) return []
-  return files.flatMap((file) => {
+/** Whether there is an answer for every file. */
+export const isFinished = ({ files, results, working }: State<Made>): boolean =>
+  !working && files.every((file) => results.has(file))
+
+/**
+ * What the new images are saved as, by the file they are from. No two have the same name, as they
+ * may end up in one folder.
+ */
+export const downloadsOf = <Result extends Made>(
+  { files, results }: State<Result>,
+  nameOf: (file: File, result: Result) => string,
+): Map<File, Download> => {
+  const made = files.flatMap((file) => {
     const result = results.get(file)
     return result === undefined || isFailed(result) ? [] : [{ file, result }]
   })
+  const names = distinct(made.map(({ file, result }) => nameOf(file, result)))
+  return new Map(
+    made.map(({ file, result }, index) => [
+      file,
+      { name: names[index] ?? file.name, blob: result.blob },
+    ]),
+  )
 }

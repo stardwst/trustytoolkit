@@ -222,10 +222,10 @@ describe("Compress Image", () => {
         { name: "cut.jpg", mimeType: "image/jpeg", buffer: sound.buffer.subarray(0, 300) },
         { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") },
       )
-      await expect(page.getByText("fake.png isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByText("fake.png is text, not a picture.")).toBeVisible()
       await expect(page.getByText("wave.png is animated.")).toBeVisible()
       await expect(page.getByText("cut.jpg is damaged")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
       await expectAccessible()
       await button(page, "Compress images").click()
       expect((await download(page)).name).toBe("sound-compressed.jpg")

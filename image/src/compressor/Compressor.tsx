@@ -7,12 +7,13 @@ import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { useId, useMemo, useState } from "react"
 
-import { DownloadLink, Downloads, type Download } from "../batch/Downloads.tsx"
-import { finished, isChecking, isFailed, waiting } from "../batch/state.ts"
+import { About } from "../About.tsx"
+import { DownloadLink, Downloads } from "../batch/Downloads.tsx"
+import { downloadsOf, isChecking, isFailed, isFinished, waiting } from "../batch/state.ts"
 import { useBatch } from "../batch/useBatch.ts"
 import type { Format } from "../inspect.ts"
 import { rename } from "../names.ts"
-import { knownBy } from "../neighbors.ts"
+import { offered } from "../neighbors.ts"
 import { refusal } from "../refusal.tsx"
 import type { Compressed, Goal } from "./compress.ts"
 import type { CompressorMessages } from "./messages.ts"
@@ -29,19 +30,11 @@ type Props = {
   start: () => Worker
 }
 
-const endings = {
-  jpeg: { "image/jpeg": [".jpg", ".jpeg", ".jfif"] },
-  png: { "image/png": [".png"] },
-  webp: { "image/webp": [".webp"] },
-}
-
-const downloadOf = (file: File, { blob, format: type }: Compressed): Download => ({
-  name: rename(file.name, "compressed", type),
-  blob,
-})
+const nameOf = (file: File, result: Compressed): string =>
+  rename(file.name, "compressed", result.format)
 
 export const Compressor = ({ locale, messages, formats, limit, start }: Props) => {
-  const { state, list, retry, change, make } = useBatch<Goal, Compressed>(start)
+  const { state, list, retry, change, make } = useBatch<Goal, Compressed>({ takes: formats, start })
   const [settings, setSettings] = useState<Settings>({ mode: "balanced", limit })
   const { files, checked, stalled, refusals, results, working } = state
   const goal = goalOf(settings)
@@ -50,10 +43,8 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
   const failed = !working && [...results.values()].some(isFailed)
   const hint = useId()
 
-  const downloads = useMemo(
-    () => finished(state).map(({ file, result }) => downloadOf(file, result)),
-    [state],
-  )
+  const made = useMemo(() => downloadsOf(state, nameOf), [state])
+  const downloads = useMemo(() => (isFinished(state) ? [...made.values()] : []), [state, made])
 
   const set = (next: Partial<Settings>) => {
     setSettings({ ...settings, ...next })
@@ -63,6 +54,7 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
   const detail = (file: File) => {
     const result = results.get(file)
     const before = checked.get(file)
+    const download = made.get(file)
     if (result === undefined || before === undefined) return null
     if (isFailed(result)) {
       return <p className="text-sm font-medium text-danger">{messages.failures[result.failed]}</p>
@@ -75,7 +67,7 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
             {line}
           </p>
         ))}
-        {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
+        {files.length > 1 && download && <DownloadLink file={download} messages={messages} />}
       </div>
     )
   }
@@ -92,29 +84,23 @@ export const Compressor = ({ locale, messages, formats, limit, start }: Props) =
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
         <FileUpload
-          accept={Object.assign({}, ...formats.map((name) => endings[name]))}
+          offers={offered(formats)}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
           messages={{
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
-            reasons: {
-              FILE_INVALID_TYPE: ({ name }) =>
-                refusal(
-                  { file: name, known: knownBy(name) },
-                  messages.neighbors,
-                  messages.problems.format,
-                  locale,
-                ),
-              FILE_EXISTS: messages.files.exists,
-            },
+            reasons: { FILE_EXISTS: messages.files.exists },
           }}
           problems={refusals.map(({ file, problem, found }) =>
             refusal({ file, known: found }, messages.neighbors, messages.problems[problem], locale),
           )}
           detail={detail}
         />
+        {!active && (
+          <About about={messages.about} newTab={messages.neighbors.newTab} locale={locale} />
+        )}
         {active && (
           <>
             <Choice

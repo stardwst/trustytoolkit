@@ -1,12 +1,20 @@
 import { useEffect, useReducer, useRef, type Reducer } from "react"
 
 import { MakeError, reasonOf } from "../failure.ts"
+import { kindOf, type Known } from "../neighbors.ts"
 import { createClient, type Client } from "./client.ts"
 import type { Made } from "./protocol.ts"
 import { initial, reduce, unchecked, waiting, type Action, type State } from "./state.ts"
 
-/** Files that each become a new one, in a tool's own worker. */
-export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
+type Tool = {
+  /** The kinds of file that it takes, whatever they are called. */
+  takes: readonly Known[]
+  /** Starts the tool's own worker. */
+  start: () => Worker
+}
+
+/** Files that each become a new one. */
+export const useBatch = <Goal, Result extends Made>({ takes, start }: Tool) => {
   const [state, dispatch] = useReducer<State<Result>, [Action<Result>]>(
     reduce as Reducer<State<Result>, Action<Result>>,
     initial,
@@ -30,7 +38,11 @@ export const useBatch = <Goal, Result extends Made>(start: () => Worker) => {
 
   const look = async (file: File) => {
     try {
-      dispatch({ type: "checked", file, check: await work().check(file) })
+      const found = await kindOf(file)
+      const check = takes.some((kind) => kind === found)
+        ? await work().check(file)
+        : ({ problem: "format", found } as const)
+      dispatch({ type: "checked", file, check })
     } catch (error) {
       // Nothing can be said about the file if the tool's own code didn't come.
       if (error instanceof MakeError && error.reason === "load") dispatch({ type: "stalled", file })

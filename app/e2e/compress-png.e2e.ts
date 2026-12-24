@@ -37,7 +37,7 @@ describe("Compress PNG", () => {
   })
 
   context("when a person wants no loss", () => {
-    it("packs the image, says that every pixel is kept, and keeps it", async ({
+    it("packs the image, says that all that shows is kept, and keeps it", async ({
       page,
       expectAccessible,
     }) => {
@@ -49,7 +49,9 @@ describe("Compress PNG", () => {
         await compress(page)
         await expect(page.getByText("Your PNG is ready.")).toBeVisible({ timeout: 20_000 })
         await expect(page.getByText(/^Now .+ smaller$/)).toBeVisible()
-        await expect(page.getByText("Every pixel is kept", { exact: true })).toBeVisible()
+        await expect(
+          page.getByText("Everything you can see is kept", { exact: true }),
+        ).toBeVisible()
         await expectAccessible()
       })
       const result = await download(page)
@@ -75,7 +77,7 @@ describe("Compress PNG", () => {
         if (strength === "Lossless") continue
         expect(colorType(result)).toBe(3)
         expect(colorsIn(result)).toBeLessThanOrEqual(256)
-        await expect(page.getByText("Every pixel is kept")).toHaveCount(0)
+        await expect(page.getByText("Everything you can see is kept")).toHaveCount(0)
         const picture = await look(page, result)
         expect(picture.at(0, 0)[3]).toBe(0)
         expect(picture.at(0.5, 0.5)[3]).toBe(255)
@@ -156,8 +158,8 @@ describe("Compress PNG", () => {
       await expect(page.getByText("web.png is a WebP image.")).toBeVisible()
       await expect(page.getByText("iphone.heic is a HEIC photo")).toBeVisible()
       await expect(page.getByText("wave.png is animated.")).toBeVisible()
-      await expect(page.getByText("fake.png isn't a PNG.")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a PNG.")).toBeVisible()
+      await expect(page.getByText("fake.png is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
       for (const [name, address, count] of [
         ["Compress JPG", "/compress-jpg", 2],
         ["Compress Image", "/compress-image", 1],
@@ -192,10 +194,15 @@ describe("Compress PNG", () => {
     expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
     expect(await during(await draw(page, "Звіт.png", small), "Lossless")).toEqual(first)
     expect(await during(await draw(page, "a.png", small), "Size limit")).toEqual(first)
-    const refused = await requestsDuring(browser, "/compress-png", async (tab) => {
-      await add(tab, { name: "a.png", mimeType: "image/png", buffer: Buffer.from("?") })
-      await expect(tab.getByText("a.png isn't a PNG.")).toBeVisible()
-    })
-    expect(refused).toEqual(first)
+    const refused = (buffer: Buffer, reason: string) =>
+      requestsDuring(browser, "/compress-png", async (tab) => {
+        await add(tab, { name: "a.png", mimeType: "image/png", buffer })
+        await expect(tab.getByText(reason)).toBeVisible()
+      })
+    // One that turns out to be broken asks for all of it too, to the end.
+    const { buffer } = await draw(page, "a.png", small)
+    expect(await refused(buffer.subarray(0, 200), "a.png is damaged")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await refused(Buffer.from("?"), "a.png is text")).toEqual([])
   })
 })

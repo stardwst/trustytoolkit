@@ -12,7 +12,7 @@ import startPalette, {
 } from "libimagequant-wasm/wasm/libimagequant_wasm.js"
 import paletteUrl from "libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url"
 
-import { MakeError } from "./failure.ts"
+import { once } from "./once.ts"
 import { paletteArea, type Pixels } from "./pixels.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -38,19 +38,6 @@ type Encoder<Options> = {
   ) => Bytes | null
 }
 
-/** Loads a codec when it is first asked for, and again after that has failed. */
-const once = <Loaded>(start: () => Promise<Loaded>): (() => Promise<Loaded>) => {
-  let loaded: Promise<Loaded> | undefined
-  // Without WebAssembly, some fail before they have a promise to say so with.
-  const begin = async () => start()
-  return () =>
-    (loaded ??= begin().catch((error: unknown) => {
-      loaded = undefined
-      // Running out of memory is no fault of the connection.
-      throw error instanceof RangeError ? error : new MakeError("load")
-    }))
-}
-
 const jpeg = once<Encoder<typeof jpegDefaults>>(() =>
   createJpeg({ noInitialRun: true, locateFile: () => jpegUrl }),
 )
@@ -68,10 +55,12 @@ export type Codec = keyof typeof codecs
 /**
  * Starts loading what a tool may need, in this order. Call it when the worker starts and before each
  * picture, so that what the page asks the server for says nothing about the files. One that doesn't
- * come is reported by the picture that needs it, and asked for again by the next call.
+ * come is reported by the picture that needs it, and asked for again by the next call. The promise
+ * never fails, and is kept once all of them have come or failed.
  */
-export const load = (names: readonly Codec[]): void =>
-  names.forEach((name) => void codecs[name]().catch(() => {}))
+export const load = async (names: readonly Codec[]): Promise<void> => {
+  await Promise.allSettled(names.map((name) => codecs[name]()))
+}
 
 /** Level 3 and up takes three times as long and saves nothing more on photos or screenshots. */
 const level = 2

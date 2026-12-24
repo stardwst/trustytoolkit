@@ -13,22 +13,24 @@ they can do.
 
 ### Adding Photos
 
-- People drop files that end in `.jpg`, `.jpeg` or `.jfif` on **Choose JPG photos** or pick several at
-  once, and can add more or remove some.
+- Before a file is added, the page says what each setting is good for, and links to Compress PNG for
+  when that suits better.
+- People drop JPGs on **Choose JPG photos** or pick several at once, and can add more or remove
+  some.
 - A file that can't be used is named, with the reason, and the others stay. The reasons are that it
   isn't a JPG, is damaged or too big for the device, or is already in the list, or that the browser
-  blocks pages from reading images or is too old to work on them. Its content decides what a file is,
-  not its name.
-- For a picture of another kind the page says what it is and links to the tool that takes it, in a new
-  tab, so that the list stays: Compress PNG for a PNG, Compress Image for a WebP, and HEIC to JPG for a
-  HEIC photo.
+  blocks pages from reading images or is too old to work on them.
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.
+- What is in a file decides what it is, not its name. A JPG is taken whatever its ending. For any
+  other picture, a PDF or text, the page says what it is and what its ending should be. It links to
+  Compress PNG, Compress Image for a WebP, HEIC to JPG, or Compress PDF. Links open a new tab, so
+  that the list stays.
 
 ### Compressing
 
 - People choose how strongly to compress, for all photos at once. What goes is fine detail:
-  - **Light** looks the same.
+  - **Light** looks the same. Where each pixel of a photo has a color of its own, it keeps it.
   - **Balanced**, the default, is hard to tell from the original. Colored edges get softer, such as those
     of red letters.
   - **Strong** gives the smallest file. Blur and blocks may show, around letters first.
@@ -38,8 +40,8 @@ they can do.
 - A file never comes back larger. When compressing would save less than 5%, the picture is left as it
   is, and the page says so if nothing could be saved.
 - A stronger setting never gives a larger file than a lighter one.
-- Results can be downloaded one by one, or all in one ZIP, `compressed-jpgs.zip`. `photo.jpg` becomes
-  `photo-compressed.jpg`.
+- Results can be downloaded one by one, or all in one ZIP, `compressed-jpgs.zip`. `photo.jpg`
+  becomes `photo-compressed.jpg`. Two that would have the same name are told apart by a number.
 - The page shows progress and stays responsive. Changing the setting ends the work and takes old
   results away. Adding or removing photos also ends it, but finished ones stay.
 - If a photo fails, the page says which one and why, the others are still there, and people can try
@@ -57,7 +59,8 @@ they can do.
 ### Privacy
 
 - Photos never leave the device. They are gone from the page once it is closed or reloaded.
-- The page asks the server for the same files whatever photo is added and whatever setting is chosen.
+- With the first photo that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever photo that is or which setting is chosen, and whether it can be used.
 - There is no account, no watermark, and no limit on how many photos or how often.
 
 ## Limits

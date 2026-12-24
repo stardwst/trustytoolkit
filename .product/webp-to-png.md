@@ -19,13 +19,17 @@ everywhere, is still see-through where it was, and doesn't get worse.
 - An image that is removed is no longer converted, and its PNG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:
-  - isn't a WebP, or already is a PNG with the wrong name
+  - isn't a WebP
   - has the same name and size as one in the list
   - is animated
   - is damaged
   - is too big for the device
   - can't be read, or the converter didn't load
   - needs something that the browser lacks, as an old one or one in Lockdown Mode may
+- What is in a file decides what it is, not its name. A WebP is taken whatever its ending. For any
+  other picture, a PDF or text, the page says what it is and what its ending should be. It links to
+  JPG to PNG, HEIC to PNG or PDF to JPG for what those take. Links open a new tab, so that the list
+  stays.
 
 ### The PNGs
 
@@ -40,6 +44,8 @@ everywhere, is still see-through where it was, and doesn't get worse.
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
+- With the first image that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever image that is, and whether it can be used.
 - There is no account, no watermark and no limit on how many images are converted.
 
 ## Limits

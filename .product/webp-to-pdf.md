@@ -12,20 +12,25 @@ out when they try to print or send the pictures, and most tools that help want t
 
 ### Adding Images
 
+- Before a file is added, the page says what a PDF is good for, and links to WebP to JPG for when
+  that suits better.
 - People drop WebP images on **Choose WebP images** or pick several at once, and add more with **Add
   more WebP images**.
 - Each image is listed with a small picture, its name and its size, in the order of the pages.
   People can move it up or down, with a mouse, by touch or with a keyboard, and can remove it.
-- Each file is checked as it is added, by its content and not its name. One that can't be used is
-  named, with the reason, and the others stay in the list. The reasons are that the file:
+- Each file is checked as it is added. One that can't be used is named, with the reason, and the
+  others stay in the list. The reasons are that the file:
   - isn't a WebP image
   - is damaged
   - can't be drawn, as the browser blocks that or is too old to do it. Every WebP needs it
   - has the same name and size as one in the list, or can't be read
-- For a JPG or PNG the page says what it is and links to JPG to PDF, which puts all three into one PDF.
-  For a HEIC photo it links to HEIC to JPG. The link opens a new tab, so that the list stays.
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the list and
   offers to try again.
+- What is in a file decides what it is, not its name. A WebP is taken whatever its ending. For any
+  other picture, a PDF or text, the page says what it is and what its ending should be. It links to
+  JPG to PDF for a JPG or PNG, which puts all three into one PDF, to HEIC to JPG for a HEIC photo,
+  whose JPG that tool takes, and to Merge PDF for a PDF. Links open a new tab, so that the list
+  stays.
 
 ### Choosing Pages
 
@@ -56,7 +61,8 @@ out when they try to print or send the pictures, and most tools that help want t
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
-- The page asks the server for the same files whatever image is added.
+- With the first image that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever image that is, and whether it can be used.
 - There is no account, no watermark, and no limit on how many images there are.
 
 ## Limits

@@ -2,9 +2,10 @@ import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Made } from "./protocol.ts"
 import {
-  finished,
+  downloadsOf,
   initial,
   isChecking,
+  isFinished,
   reduce,
   waiting,
   type Action,
@@ -31,15 +32,30 @@ const done = [...begun, made(a), made(b), { type: "finished" }] as const
 
 describe("a batch", () => {
   it("is finished once every file has a result", () => {
-    expect(finished(after(...begun, made(a)))).toEqual([])
-    expect(finished(after(...done)).map(({ file }) => file)).toEqual([a, b])
+    expect(isFinished(after(...begun, made(a)))).toBe(false)
+    expect(isFinished(after(...done))).toBe(true)
+  })
+
+  it("gives no two new images the same name", () => {
+    const same = [new File(["1"], "a.jpg"), new File(["22"], "a.jpeg"), new File(["3"], "b.jpg")]
+    const start = [listed(...same), ...same.map(checked), { type: "started" } as const]
+    const names = (state: State<Made>) =>
+      [...downloadsOf(state, ({ name }) => name.replace(/\..*/, "-new.jpg")).values()].map(
+        ({ name }) => name,
+      )
+    const [first, second, third] = same as [File, File, File]
+    // The name of the first stays the same while the others are made.
+    expect(names(after(...start, made(first)))).toEqual(["a-new.jpg"])
+    const all = after(...start, made(first), made(second), made(third), { type: "finished" })
+    expect(names(all)).toEqual(["a-new.jpg", "a-new (2).jpg", "b-new.jpg"])
   })
 
   context("when a file fails", () => {
     const state = after(...begun, made(a, { failed: "device" }), made(b), { type: "finished" })
 
     it("still gives the others, and tries that one again", () => {
-      expect(finished(state).map(({ file }) => file)).toEqual([b])
+      expect(isFinished(state)).toBe(true)
+      expect([...downloadsOf(state, ({ name }) => name).keys()]).toEqual([b])
       expect(waiting(state)).toEqual([a])
       expect(reduce(state, { type: "started" }).results.has(a)).toBe(false)
     })
@@ -77,7 +93,7 @@ describe("a batch", () => {
       const state = after(...done, listed(b, c), checked(c))
       expect([...state.results.keys()]).toEqual([b])
       expect(waiting(state)).toEqual([c])
-      expect(finished(state)).toEqual([])
+      expect(isFinished(state)).toBe(false)
     })
   })
 

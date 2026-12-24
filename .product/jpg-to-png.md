@@ -1,6 +1,6 @@
 # JPG to PNG
 
-Turns JPG photos into PNGs without changing a pixel, in the browser, at `/jpg-to-png`.
+Turns JPG photos into PNGs, in the browser, at `/jpg-to-png`.
 
 ## Problem
 
@@ -13,22 +13,26 @@ as well.
 
 ### Adding Photos
 
-- People drop files that end in `.jpg`, `.jpeg` or `.jfif` on **Choose JPG photos**, or pick several at
-  once. **Add more photos** takes more of them later.
+- Before a file is added, the page says what a PNG is good for, and links to Compress JPG for when
+  that suits better.
+- People drop JPGs on **Choose JPG photos**, or pick several at once. **Add more photos** takes more
+  of them later.
 - Each photo is converted as soon as it is added, one after another, in the order of the list. The
   page shows progress and stays responsive. Screen readers are told which one is being converted.
 - While people work, the page says that a PNG is larger and looks no better than the JPG.
 - A photo that is removed is no longer converted, and its PNG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:
-  - isn't a JPG, or already is a PNG with the wrong name
+  - isn't a JPG
   - has the same name and size as one in the list
   - is damaged, or only partly there, or is made for printing, with four inks (CMYK)
   - is too big for the device
   - can't be read, or the converter didn't load
   - needs something that the browser lacks, as an old one or one in Lockdown Mode may
-- For a WebP or a HEIC photo the page says what it is and links to WebP to PNG or HEIC to PNG, in a new
-  tab, so that the list stays.
+- What is in a file decides what it is, not its name. A JPG is taken whatever its ending. For any
+  other picture, a PDF or text, the page says what it is and what its ending should be. It links to
+  WebP to PNG, HEIC to PNG or PDF to JPG for what those take. Links open a new tab, so that the list
+  stays.
 
 ### The PNGs
 
@@ -44,7 +48,8 @@ as well.
 ### Privacy
 
 - Photos never leave the device. They are gone from the page once it is closed or reloaded.
-- The page asks the server for the same files whatever photo is added.
+- With the first photo that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever photo that is, and whether it can be used.
 - There is no account, no watermark and no limit on how many photos are converted.
 
 ## Limits

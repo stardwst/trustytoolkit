@@ -1,7 +1,3 @@
-import { readFile } from "node:fs/promises"
-import { createRequire } from "node:module"
-
-import { init as initDecoder } from "@jsquash/jpeg/decode.js"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 import sharp from "sharp"
 import { vi } from "vitest"
@@ -33,8 +29,10 @@ vi.mock("@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url", () =>
 vi.mock("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url", () =>
   wasm("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm"),
 )
-const decoder = createRequire(import.meta.url).resolve("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm")
-await initDecoder(await WebAssembly.compile(await readFile(decoder)))
+vi.mock("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm?url", async () => {
+  const { default: bytes } = await wasm("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm")
+  return { default: `data:application/wasm;base64,${bytes.toString("base64")}` }
+})
 
 const p3 = profileFor(12, 13, 0) as Bytes
 const adobe = screenProfile(

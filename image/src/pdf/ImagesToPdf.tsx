@@ -8,8 +8,9 @@ import { format } from "@trustytoolkit/utils/i18n"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useReducer, useRef } from "react"
 
+import { About } from "../About.tsx"
 import type { Format } from "../inspect.ts"
-import { knownBy } from "../neighbors.ts"
+import { kindOf, offered } from "../neighbors.ts"
 import { refusal } from "../refusal.tsx"
 import type { Settings } from "./layout.ts"
 import type { ImagesToPdfMessages } from "./messages.ts"
@@ -27,12 +28,6 @@ import {
 import type { Jobs } from "./worker.ts"
 
 type Props = { locale: string; messages: ImagesToPdfMessages; formats: readonly Format[] }
-
-const endings = {
-  jpeg: { "image/jpeg": [".jpg", ".jpeg", ".jfif"] },
-  png: { "image/png": [".png"] },
-  webp: { "image/webp": [".webp"] },
-}
 
 const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
 
@@ -55,6 +50,11 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
 
   const check = async (file: File) => {
     try {
+      const kind = await kindOf(file)
+      if (!formats.some((taken) => taken === kind)) {
+        dispatch({ type: "checked", file, check: { problem: "format", found: kind } })
+        return
+      }
       const result = await work().run("check", { file, formats })
       const found: Checked =
         "problem" in result
@@ -128,7 +128,7 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
     <LocaleProvider locale={locale}>
       <Workspace active={active}>
         <FileUpload
-          accept={Object.assign({}, ...formats.map((name) => endings[name]))}
+          offers={offered(formats)}
           maxFiles={Number.POSITIVE_INFINITY}
           acceptedFiles={files}
           onFileAccept={({ files: next }) => list(next)}
@@ -136,21 +136,15 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
           messages={{
             ...messages.files,
             summary: files.length === 1 ? messages.files.single : messages.files.multiple,
-            reasons: {
-              FILE_INVALID_TYPE: ({ name }) =>
-                refusal(
-                  { file: name, known: knownBy(name) },
-                  messages.neighbors,
-                  messages.problems.format,
-                  locale,
-                ),
-              FILE_EXISTS: messages.files.exists,
-            },
+            reasons: { FILE_EXISTS: messages.files.exists },
           }}
           problems={refusals.map(({ file, problem, found }) =>
             refusal({ file, known: found }, messages.neighbors, messages.problems[problem], locale),
           )}
         />
+        {!active && (
+          <About about={messages.about} newTab={messages.neighbors.newTab} locale={locale} />
+        )}
         <Notices messages={[...notices]} />
         {active && (
           <>

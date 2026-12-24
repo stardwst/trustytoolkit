@@ -3,7 +3,7 @@ import { canvasProblem } from "@trustytoolkit/utils/canvas"
 import { decode } from "./decode.ts"
 import { MakeError } from "./failure.ts"
 import { inspect, type Format, type Kind } from "./inspect.ts"
-import { knownIn, type Known } from "./neighbors.ts"
+import { knownIn } from "./neighbors.ts"
 import type { Size } from "./pixels.ts"
 
 /** Why a file can't be used. */
@@ -12,8 +12,7 @@ export type Problem = "format" | "animated" | "damaged" | "blocked" | "unsupport
 /** What a file turned out to be. Its size is that of the picture as people see it, turned upright. */
 export type Check = (Kind & Size) | Refused
 
-/** `found` is what a file is instead, if it is another kind of picture. */
-export type Refused = { problem: Problem; found?: Known }
+export type Refused = { problem: Problem }
 
 const every: readonly Format[] = ["jpeg", "png", "webp"]
 
@@ -24,7 +23,7 @@ export type Source = { bytes: Uint8Array<ArrayBuffer>; kind: Kind; bitmap: Image
 export const open = async (file: Blob, formats = every): Promise<Source | Refused> => {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const known = knownIn(bytes)
-  if (!formats.some((format) => format === known)) return { problem: "format", found: known }
+  if (!formats.some((format) => format === known)) return { problem: "format" }
   const kind = inspect(bytes)
   if ("problem" in kind) return kind
   const problem = canvasProblem()

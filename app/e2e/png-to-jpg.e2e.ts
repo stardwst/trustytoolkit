@@ -113,9 +113,9 @@ describe("PNG to JPG", () => {
       )
       await expect(page.getByText("Your JPG is ready.")).toBeVisible()
       await expect(page.getByText("cut.png is damaged.")).toBeVisible()
-      await expect(page.getByText("notes.png isn't a PNG image.")).toBeVisible()
-      await expect(page.getByText("scan.pdf isn't a PNG image.")).toBeVisible()
-      await expect(page.getByText("photo.png is already a JPG.")).toBeVisible()
+      await expect(page.getByText("notes.png is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("scan.pdf is a PDF.")).toBeVisible()
+      await expect(page.getByText("photo.png is already a JPG")).toBeVisible()
       await expect(page.getByText("beach.jpg is already a JPG")).toBeVisible()
       await expect(page.getByRole("link", { name: "WebP to JPG" })).toHaveAttribute(
         "href",
@@ -142,6 +142,9 @@ describe("PNG to JPG", () => {
     expect(first).not.toEqual([])
     const logo = await draw(page, "Звіт.png", { ...size, look: "logo" })
     expect(await during(logo, "Your JPG is ready.")).toEqual(first)
-    expect(await during(png("fake.png", webp), "fake.png is a WebP image.")).toEqual(first)
+    const cut = png("cut.png", logo.buffer.subarray(0, 100))
+    expect(await during(cut, "cut.png is damaged.")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await during(png("fake.png", webp), "fake.png is a WebP image.")).toEqual([])
   })
 })

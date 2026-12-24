@@ -12,6 +12,8 @@ now, and most sites that make one want the image uploaded.
 
 ### Adding Images
 
+- Before a file is added, the page says what a JPG is good for, and links to Compress PNG for when
+  that suits better.
 - People drop PNGs on **Choose PNG images**, or pick several at once. **Add more images** takes more of
   them later.
 - Each image is converted as soon as it is added, one after another, in the order of the list. The
@@ -19,15 +21,17 @@ now, and most sites that make one want the image uploaded.
 - An image that is removed is no longer converted, and its JPG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:
-  - isn't a PNG, or already is a JPG with the wrong name
+  - isn't a PNG
   - has the same name and size as one in the list
   - is animated
   - is damaged, or only partly there
   - is too big
   - can't be read, or the converter didn't load
   - needs something that the browser lacks, as an old one or one in Lockdown Mode may
-- For a WebP or a HEIC photo the page says what it is and links to WebP to JPG or HEIC to JPG, in a new
-  tab, so that the list stays.
+- What is in a file decides what it is, not its name. A PNG is taken whatever its ending. For any
+  other picture, a PDF or text, the page says what it is and what its ending should be. It links to
+  WebP to JPG, HEIC to JPG or PDF to JPG for what those take. Links open a new tab, so that the list
+  stays.
 
 ### The JPGs
 
@@ -51,7 +55,8 @@ now, and most sites that make one want the image uploaded.
 ### Privacy
 
 - Images never leave the device. They are gone from the page once it is closed or reloaded.
-- The page asks the server for the same files whatever image is added.
+- With the first image that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever image that is, and whether it can be used.
 - There is no account, no watermark and no limit on how many images are converted.
 
 ## Limits

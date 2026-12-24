@@ -9,6 +9,10 @@ export default defineTool<CompressorMessages>({
       description:
         "Make JPG and JPEG photos smaller in file size, or get them under a limit such as 200 KB.",
       activeDescription: "Choose how much quality to trade, or the size a form allows.",
+      about: {
+        text: "Email, job portals and official forms stop at a few MB, or at 200 KB. Choose the size limit if they name a number, and Light if you'll print or edit the photo. Each time a JPG is saved it loses a little, so start from the original. Screenshots with text blur as JPGs. Keep those as PNGs, for <link>Compress PNG</link>.",
+        tool: "compress-png",
+      },
       privacy: {
         label: "Your photos stay on this device.",
         explanation:
@@ -39,6 +43,7 @@ export default defineTool<CompressorMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         png: {
           text: "{file} is a PNG. <link>Compress PNG</link> makes it smaller.",
           tool: "compress-png",
@@ -51,6 +56,14 @@ export default defineTool<CompressorMessages>({
           text: "{file} is a HEIC photo. Turn it into a JPG with <link>HEIC to JPG</link>, then add that here.",
           tool: "heic-to-jpg",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>Compress PDF</link> makes it smaller.",
+          tool: "compress-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       strength: {
         label: "Compression",

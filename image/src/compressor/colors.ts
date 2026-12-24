@@ -1,4 +1,4 @@
-import { decodeJpeg, init } from "../converter/decodeJpeg.ts"
+import { decodeJpeg } from "../converter/decodeJpeg.ts"
 import { decodePng } from "../converter/decodePng.ts"
 import { dress } from "../converter/jpeg.ts"
 import { isUsual } from "../converter/onScreen.ts"
@@ -6,7 +6,6 @@ import type { Picture } from "../converter/picture.ts"
 import { profileChunk } from "../converter/png.ts"
 import { colorsOf } from "../converter/pngColors.ts"
 import { Refusal } from "../converter/protocol.ts"
-import { MakeError } from "../failure.ts"
 import { pngChunks, webpChunks, type Format } from "../inspect.ts"
 import { readJpeg } from "../pdf/jpeg.ts"
 import type { Pixels } from "../pixels.ts"
@@ -41,9 +40,6 @@ const stated = async (
   return { profile, loss: losses.find((loss) => loss === "hdr" || loss === "colors") }
 }
 
-/** Loads what reads a JPG. Call it when the worker starts, for the same reason as `load`. */
-export const loadDecoder = (): void => void init()
-
 const read = async (bytes: Bytes, format: Format): Promise<Picture | undefined> => {
   if (format === "webp") return undefined
   try {
@@ -52,10 +48,7 @@ const read = async (bytes: Bytes, format: Format): Promise<Picture | undefined> 
   } catch (error) {
     // The browser may well show what is refused here. Then its colors are those of the canvas.
     if (error instanceof Refusal) return undefined
-    if (format !== "jpeg" || error instanceof RangeError) throw error
-    // The next picture gets a new decoder: this one didn't arrive, or ran out of memory.
-    loadDecoder()
-    throw error instanceof WebAssembly.RuntimeError ? error : new MakeError("load")
+    throw error
   }
 }
 

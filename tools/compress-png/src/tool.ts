@@ -7,8 +7,12 @@ export default defineTool<CompressorMessages>({
     en: {
       title: "Compress PNG",
       description:
-        "Make PNG files smaller with their transparency kept, without loss or with fewer colors.",
+        "Make PNG files smaller with their transparency kept, looking the same or with fewer colors.",
       activeDescription: "Keep all that can be seen, or save much more with fewer colors.",
+      about: {
+        text: "Lossless packs the same picture more tightly: all you can see stays, and only colors hidden under fully see-through parts may change. Screenshots, logos and drawings get much smaller with 256 colors, which rarely shows. Photos saved as PNG stay large either way, and are better off with <link>PNG to JPG</link>.",
+        tool: "png-to-jpg",
+      },
       privacy: {
         label: "Your images stay on this device.",
         explanation:
@@ -39,6 +43,7 @@ export default defineTool<CompressorMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         jpeg: {
           text: "{file} is a JPG. <link>Compress JPG</link> makes it smaller.",
           tool: "compress-jpg",
@@ -51,6 +56,14 @@ export default defineTool<CompressorMessages>({
           text: "{file} is a HEIC photo, and would only get larger as a PNG. <link>HEIC to JPG</link> makes a JPG of it.",
           tool: "heic-to-jpg",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>Compress PDF</link> makes it smaller.",
+          tool: "compress-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       strength: {
         label: "Compression",

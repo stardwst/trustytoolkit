@@ -8,7 +8,7 @@ const start = () => new Worker(new URL("./worker.ts", import.meta.url), { type: 
 export const JpgToPng = (props: Props) => (
   <Converter
     {...props}
-    accept={{ "image/jpeg": [".jpg", ".jpeg", ".jfif"] }}
+    takes="jpeg"
     extension="png"
     needs={["WebAssembly", "CompressionStream"]}
     start={start}

@@ -10,6 +10,10 @@ export default defineTool<ConverterMessages>({
         "Convert HEIC photos from your iPhone to PNGs that lose nothing when you edit them.",
       activeDescription:
         "Each photo becomes a PNG as soon as you add it. Expect files several times larger, with at most 8 bits for each color.",
+      about: {
+        text: "Take PNG if you'll retouch an iPhone photo in a program that can't open HEIC, and save it many times on the way. It costs space: a photo of 2 MB often becomes 15 MB or more. The finer steps of color that some cameras save, with 10 bits, are rounded to 8. To send, print or post a photo, <link>HEIC to JPG</link> gives a far smaller file.",
+        tool: "heic-to-jpg",
+      },
       privacy: {
         label: "Your photos stay on this device.",
         explanation:
@@ -30,7 +34,6 @@ export default defineTool<ConverterMessages>({
       },
       problems: {
         format: "{file} isn't a HEIC photo.",
-        already: "{file} is already a PNG. Change the end of its name to .png to use it.",
         animated: "{file} is a moving picture. A PNG can only hold a still one.",
         damaged: "{file} is damaged, or uses a kind of HEIC that can't be read here.",
         size: "{file} is too big for this device.",
@@ -39,8 +42,9 @@ export default defineTool<ConverterMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         jpeg: {
-          text: "{file} is a JPG, not a HEIC photo. <link>JPG to PNG</link> converts it.",
+          text: "{file} is a JPG. <link>JPG to PNG</link> converts it.",
           tool: "jpg-to-png",
         },
         png: { text: "{file} is already a PNG, so there is nothing to convert." },
@@ -48,6 +52,14 @@ export default defineTool<ConverterMessages>({
           text: "{file} is a WebP image. <link>WebP to PNG</link> converts it.",
           tool: "webp-to-png",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>PDF to JPG</link> makes pictures of its pages.",
+          tool: "pdf-to-jpg",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       unsupported:
         "This browser can't convert {file}, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

@@ -123,13 +123,19 @@ describe("WebP to PDF", () => {
         { name: "iphone.heic", mimeType: "image/heic", buffer: heic },
         { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") },
       )
-      await expect(page.getByText("fake.webp isn't a WebP image.")).toBeVisible()
-      await expect(page.getByText("notes.txt isn't a WebP image.")).toBeVisible()
+      await expect(page.getByText("fake.webp is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("notes.txt is text, not a picture.")).toBeVisible()
       await expect(page.getByText("shared.webp is a JPG.")).toBeVisible()
       await expect(page.getByText("card.png is a PNG.")).toBeVisible()
       await expect(page.getByText("iphone.heic is a HEIC photo.")).toBeVisible()
       const all = page.getByRole("link", { name: "JPG to PDF" })
-      await expect(all).toHaveCount(2)
+      // For the JPG, for the PNG, and for what HEIC to JPG makes of the HEIC photo.
+      await expect(all).toHaveCount(3)
+      await expect(
+        page.getByText(
+          /^iphone\.heic .*HEIC to JPG.* makes a JPG of it, which .*JPG to PDF.* takes\./,
+        ),
+      ).toBeVisible()
       await expect(all.first()).toHaveAttribute("href", "/jpg-to-pdf")
       await expect(all.first()).toHaveAttribute("target", "_blank")
       const converter = page.getByRole("link", { name: "HEIC to JPG" })
@@ -152,7 +158,11 @@ describe("WebP to PDF", () => {
     const first = await during(await draw(page, "photo.webp", size))
     expect(first).not.toEqual([])
     expect(await during(await draw(page, "Звіт.webp", { ...size, look: "logo" }))).toEqual(first)
+    const { buffer } = await draw(page, "cut.webp", size)
+    const cut = { name: "cut.webp", mimeType: type, buffer: buffer.subarray(0, 60) }
+    expect(await during(cut, "cut.webp is damaged.")).toEqual(first)
     const fake = { name: "fake.webp", mimeType: type, buffer: jpeg }
-    expect(await during(fake, "fake.webp is a JPG.")).toEqual(first)
+    // What isn't taken asks for nothing, as if nothing had been added.
+    expect(await during(fake, "fake.webp is a JPG.")).toEqual([])
   })
 })

@@ -6,9 +6,13 @@ export default defineTool<ConverterMessages>({
   messages: {
     en: {
       title: "PNG to JPG",
-      description: "Convert PNG images to JPGs that any form, website or app accepts.",
+      description: "Convert PNG images to JPGs, which nearly every form, website and app accepts.",
       activeDescription:
         "Each image becomes a JPG as soon as you add it. Photos get much smaller, plain graphics may not.",
+      about: {
+        text: "Many forms, shops and older programs take only JPG. A photo saved as PNG also gets many times smaller as a JPG. A screenshot or logo may not: its edges lose some sharpness, and see-through parts turn white. If it only has to be smaller, <link>Compress PNG</link> keeps it a PNG.",
+        tool: "compress-png",
+      },
       privacy: {
         label: "Your images stay on this device.",
         explanation:
@@ -29,7 +33,6 @@ export default defineTool<ConverterMessages>({
       },
       problems: {
         format: "{file} isn't a PNG image.",
-        already: "{file} is already a JPG. Change the end of its name to .jpg to use it.",
         animated: "{file} is animated. A JPG can only hold a still image.",
         damaged: "{file} is damaged.",
         size: "{file} is too big. It has more than 100 million pixels, or more than this device can hold.",
@@ -38,6 +41,7 @@ export default defineTool<ConverterMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         jpeg: { text: "{file} is already a JPG, so there is nothing to convert." },
         webp: {
           text: "{file} is a WebP image. <link>WebP to JPG</link> converts it.",
@@ -47,6 +51,14 @@ export default defineTool<ConverterMessages>({
           text: "{file} is a HEIC photo. <link>HEIC to JPG</link> converts it.",
           tool: "heic-to-jpg",
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is a PDF. <link>PDF to JPG</link> makes pictures of its pages.",
+          tool: "pdf-to-jpg",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       unsupported:
         "This browser can't convert {file}, as it lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

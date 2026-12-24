@@ -1,9 +1,10 @@
+import { isLacking } from "@trustytoolkit/utils/browser"
 import { canvasProblem } from "@trustytoolkit/utils/canvas"
 
 import { checkPng, isWholeStill } from "../converter/decodePng.ts"
 import { Refusal } from "../converter/protocol.ts"
 import type { Format } from "../inspect.ts"
-import { knownIn, type Known } from "../neighbors.ts"
+import { knownIn } from "../neighbors.ts"
 import { createWriter } from "./document.ts"
 import { redraw, shrink, type Source } from "./draw.ts"
 import { isWholeJpeg, readJpeg } from "./jpeg.ts"
@@ -13,10 +14,11 @@ import { uprightSize, type Bytes, type Picture } from "./picture.ts"
 import { isHdr, isWholePng, readPng } from "./png.ts"
 
 /** Why an image can't be used. */
-export type Problem = "format" | "heic" | "damaged" | "size" | "blocked" | "unsupported"
+export type Problem = "format" | "damaged" | "size" | "blocked" | "unsupported"
 
-/** `found` is what a file is instead, if it is another kind of picture. */
-export type Check = { problem: Problem; found?: Known } | { thumbnail: Blob; notices: Notice[] }
+export type Check = { problem: Problem } | { thumbnail: Blob; notices: Notice[] }
+
+const every: readonly Format[] = ["jpeg", "png", "webp"]
 
 const read = async (file: Blob): Promise<Bytes> => new Uint8Array(await file.arrayBuffer())
 
@@ -59,8 +61,10 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
   const bytes = await read(file)
   const known = knownIn(bytes)
   const format = formats.find((taken) => taken === known)
-  if (format === undefined) return { problem: known === "heic" ? "heic" : "format", found: known }
+  if (format === undefined) return { problem: "format" }
   if (!isWhole(bytes, format)) return { problem: "damaged" }
+  // Every PNG is packed, so without this there is no telling what is in it.
+  if (format === "png" && isLacking("DecompressionStream")) return { problem: "unsupported" }
   const refused = format === "png" ? await problemOf(bytes) : undefined
   if (refused !== undefined) return { problem: refused }
   const source = { file, bytes, format }
@@ -84,8 +88,9 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
 
 const pictureOf = async (file: Blob): Promise<Picture> => {
   const bytes = await read(file)
-  const format = knownIn(bytes)
-  if (format === undefined || format === "heic") throw new Error("The file has changed.")
+  const known = knownIn(bytes)
+  const format = every.find((name) => name === known)
+  if (format === undefined) throw new Error("The file has changed.")
   const source = { file, bytes, format }
   const lossy = format === "jpeg" || (format === "webp" && !keepsPixels(bytes))
   return (await readWhole(source)) ?? redraw(source, { lossy })

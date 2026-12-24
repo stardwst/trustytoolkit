@@ -2,12 +2,14 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
 import type { Refusal } from "../batch/state.ts"
 import type { Failure } from "../failure.ts"
-import type { Neighbors } from "../neighbors.ts"
+import type { Neighbors, Pointer } from "../neighbors.ts"
 import type { Loss } from "./colors.ts"
 import type { Settings } from "./settings.ts"
 
 /** The texts of a tool that makes images smaller in file size. */
 export type CompressorMessages = ToolMessages & {
+  /** What the tool is good for, and which other one may suit better. Shown until there are files. */
+  about?: Pointer
   files: {
     label: string
     choose: string
@@ -21,8 +23,8 @@ export type CompressorMessages = ToolMessages & {
     exists: string
   }
   problems: Record<Refusal["problem"], string>
-  /** Said instead of the `format` problem about another kind of picture. */
-  neighbors?: Neighbors
+  /** Said instead of the `format` problem if it is known what a file is. */
+  neighbors: Neighbors
   strength: { label: string } & Record<Settings["mode"], { label: string; hint: string }>
   limit: { label: string; hint: string; error: string }
   compress: string

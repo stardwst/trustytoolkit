@@ -17,6 +17,7 @@
     "./neighbors": "./src/neighbors.ts",
     "./open": "./src/open.ts",
     "./pixels": "./src/pixels.ts",
+    "./refusal": "./src/refusal.tsx",
     "./scale": "./src/scale.ts",
     "./words": "./src/words.ts",
     "./batch/Downloads": "./src/batch/Downloads.tsx",

@@ -2,8 +2,9 @@ import { crc32, inflateSync } from "node:zlib"
 
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import { knownIn } from "../neighbors.ts"
 import type { Picture } from "./picture.ts"
-import { encodePng, isPng } from "./png.ts"
+import { encodePng } from "./png.ts"
 
 type Chunk = { name: string; content: Buffer }
 
@@ -48,7 +49,7 @@ const pixelsOf = (data: Buffer, width: number, size: number): number[][] => {
 
 const read = async (blob: Blob) => {
   const png = Buffer.from(await blob.arrayBuffer())
-  expect(isPng(png)).toBe(true)
+  expect(knownIn(png)).toBe("png")
   const chunks = chunksOf(png)
   const header = chunks[0]?.content ?? Buffer.alloc(13)
   const width = header.readUInt32BE(0)

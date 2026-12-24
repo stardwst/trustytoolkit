@@ -1,12 +1,14 @@
 import type { ToolMessages } from "@trustytoolkit/utils/tool"
 
-import type { Neighbors } from "../neighbors.ts"
+import type { Neighbors, Pointer } from "../neighbors.ts"
 import type { Settings } from "./layout.ts"
 import type { Notice } from "./notices.ts"
 import type { Refusal } from "./state.ts"
 
 /** The texts of a tool that puts images into a PDF. */
 export type ImagesToPdfMessages = ToolMessages & {
+  /** What the tool is good for, and which other one may suit better. Shown until there are files. */
+  about?: Pointer
   files: {
     label: string
     choose: string
@@ -21,8 +23,8 @@ export type ImagesToPdfMessages = ToolMessages & {
     order: { up: string; down: string; moved: string }
   }
   problems: Record<Refusal["problem"], string>
-  /** Said instead of the `format` and `heic` problems about another kind of picture. */
-  neighbors?: Neighbors
+  /** Said instead of the `format` problem if it is known what a file is. */
+  neighbors: Neighbors
   /**
    * Said while the list has such an image. One without a text is left unsaid. With `{file}` in it,
    * it is said for each file.

@@ -262,8 +262,12 @@ describe("JPG to PDF", () => {
       )
       await expect(page.getByText("cut.jpg is damaged.")).toBeVisible()
       await expect(page.getByText("iphone.jpg is a HEIC photo.")).toBeVisible()
-      await expect(page.getByText("fake.jpg isn't a JPG, PNG or WebP image.")).toBeVisible()
-      await expect(page.getByText("notes.txt isn't a JPG, PNG or WebP image.")).toBeVisible()
+      await expect(page.getByRole("link", { name: "HEIC to JPG" })).toHaveAttribute(
+        "href",
+        "/heic-to-jpg",
+      )
+      await expect(page.getByText("fake.jpg is text, not a picture.")).toBeVisible()
+      await expect(page.getByText("notes.txt is text, not a picture.")).toBeVisible()
       await expectAccessible()
       await button(page, "Create PDF").click()
       expect(sizes((await downloaded(page, "good.pdf")).doc)).toEqual([[300, 150]])

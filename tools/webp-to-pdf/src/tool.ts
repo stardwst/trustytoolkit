@@ -9,6 +9,10 @@ export default defineTool<ImagesToPdfMessages>({
       description:
         "Turn WebP images saved from websites into one PDF that opens and prints anywhere.",
       activeDescription: "Each WebP gets a page. Arrange them in the order you want.",
+      about: {
+        text: "Pictures saved from a website often end in .webp, which many office programs and print shops can't open. In a PDF, they print one to a page. Photos are saved once more on the way, in high quality, and graphics that were saved without loss stay exact. For separate pictures instead of pages, use <link>WebP to JPG</link>.",
+        tool: "webp-to-jpg",
+      },
       privacy: {
         label: "Your images stay on this device.",
         explanation:
@@ -34,7 +38,6 @@ export default defineTool<ImagesToPdfMessages>({
       },
       problems: {
         format: "{file} isn't a WebP image.",
-        heic: "{file} is a HEIC photo, not a WebP image.",
         damaged: "{file} is damaged.",
         size: "{file} is too big for this device.",
         blocked:
@@ -45,6 +48,7 @@ export default defineTool<ImagesToPdfMessages>({
       },
       neighbors: {
         newTab: "opens in a new tab",
+        misnamed: "Its name should end in .{right}, not .{wrong}.",
         jpeg: {
           text: "{file} is a JPG. <link>JPG to PDF</link> can put it into one PDF with your WebP images.",
           tool: "jpg-to-pdf",
@@ -54,9 +58,17 @@ export default defineTool<ImagesToPdfMessages>({
           tool: "jpg-to-pdf",
         },
         heic: {
-          text: "{file} is a HEIC photo. <link>HEIC to JPG</link> makes a JPG of it, which JPG to PDF takes.",
-          tool: "heic-to-jpg",
+          text: "{file} is a HEIC photo. <link>HEIC to JPG</link> makes a JPG of it, which <link>JPG to PDF</link> takes.",
+          tool: ["heic-to-jpg", "jpg-to-pdf"],
         },
+        avif: { text: "{file} is an AVIF image, which this page can't use." },
+        gif: { text: "{file} is a GIF, which this page can't use." },
+        svg: { text: "{file} is an SVG drawing, which this page can't use." },
+        pdf: {
+          text: "{file} is already a PDF. <link>Merge PDF</link> puts several into one.",
+          tool: "merge-pdf",
+        },
+        text: { text: "{file} is text, not a picture." },
       },
       notices: {
         clear: "See-through parts of an image are white in the PDF, as paper is.",

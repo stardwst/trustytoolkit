@@ -12,21 +12,25 @@ photos uploaded, although they are private and often say where they were taken.
 
 ### Adding Photos
 
-- People drop files that end in `.heic`, `.heif` or `.hif` on **Choose HEIC photos**, or pick several
-  at once. **Add more photos** takes more of them later.
+- People drop HEIC or HEIF files on **Choose HEIC photos**, or pick several at once. **Add more
+  photos** takes more of them later.
 - Each photo is converted as soon as it is added, one after another, in the order of the list. The
   page says which one is being converted, to screen readers too, shows progress and stays
   responsive.
 - A photo that is removed is no longer converted, and its JPG is gone. The others stay.
 - A file that can't be converted is named, with the reason, and the others stay. The reasons are
   that the file:
-  - isn't a HEIC, or already is a JPG with the wrong name
+  - isn't a HEIC
   - has the same name and size as one in the list
   - is damaged, or only partly there, such as after a download that broke off
   - is a moving picture
   - is too big for the device
   - can't be read, or the converter didn't load
   - needs something that the browser lacks, as an old one or one in Lockdown Mode may
+- What is in a file decides what it is, not its name. A HEIC photo is taken whatever its ending. For
+  any other picture, a PDF or text, the page says what it is and what its ending should be. It links
+  to PNG to JPG, WebP to JPG or PDF to JPG for what those take. Links open a new tab, so that the
+  list stays.
 
 ### The JPGs
 
@@ -54,6 +58,8 @@ photos uploaded, although they are private and often say where they were taken.
 ### Privacy
 
 - Photos never leave the device. They are gone from the page once it is closed or reloaded.
+- With the first photo that it takes, the page loads all that it needs. What it asks the server for
+  is the same whichever photo that is, and whether it can be used.
 - There is no account, no watermark and no limit on how many photos are converted.
 
 ## Limits
