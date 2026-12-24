@@ -1,8 +1,8 @@
 import { crc32, inflateSync } from "node:zlib"
 
-import type { Picture } from "@trustytoolkit/image/converter/picture"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import type { Picture } from "./picture.ts"
 import { encodePng, isPng } from "./png.ts"
 
 type Chunk = { name: string; content: Buffer }

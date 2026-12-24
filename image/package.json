@@ -26,6 +26,7 @@
     "./converter/jpeg": "./src/converter/jpeg.ts",
     "./converter/messages": "./src/converter/messages.ts",
     "./converter/picture": "./src/converter/picture.ts",
+    "./converter/png": "./src/converter/png.ts",
     "./converter/protocol": "./src/converter/protocol.ts",
     "./converter/serve": "./src/converter/serve.ts",
     "./converter/webp": "./src/converter/webp.ts",

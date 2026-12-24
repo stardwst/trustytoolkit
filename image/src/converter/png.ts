@@ -1,5 +1,5 @@
-import { pngChunk } from "@trustytoolkit/image/chunk"
-import { rowsOf, type Picture } from "@trustytoolkit/image/converter/picture"
+import { pngChunk } from "../chunk.ts"
+import { rowsOf, type Picture } from "./picture.ts"
 
 const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
