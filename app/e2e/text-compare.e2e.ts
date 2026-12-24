@@ -13,6 +13,10 @@ const area = (page: Page, which: "First" | "Second") =>
 const rows = (page: Page) => page.getByRole("table").getByRole("row")
 const same = (page: Page) => page.getByText("The texts are the same.").first()
 const option = (page: Page, name: string) => page.getByRole("checkbox", { name, exact: true })
+const choose = async (page: Page, name: string) => {
+  await page.getByText(name, { exact: true }).click()
+  await expect(option(page, name)).toBeChecked()
+}
 
 const compare = async (page: Page, first: string, second: string) => {
   await area(page, "First").fill(first)
@@ -25,7 +29,7 @@ const file = (name: string, content: string | Buffer) => ({
   buffer: Buffer.from(content),
 })
 
-const choose = async (page: Page, first: string | Buffer, second: string | Buffer) => {
+const upload = async (page: Page, first: string | Buffer, second: string | Buffer) => {
   await page.getByLabel("First file").setInputFiles(file("old.txt", first))
   await page.getByLabel("Second file").setInputFiles(file("new.txt", second))
 }
@@ -101,10 +105,10 @@ describe("Text Compare", () => {
   context("when two files differ only in how lines end", () => {
     it("says so, and lets people ignore it", async ({ page }) => {
       await openTool(page, path)
-      await choose(page, "a\r\nb\r\n", "a\nb\n")
+      await upload(page, "a\r\nb\r\n", "a\nb\n")
       await expect(page.getByText("The first text ends its lines with CRLF").first()).toBeVisible()
       await expect(page.getByText("Changed: 2").first()).toBeVisible()
-      await option(page, "White space at line ends").check({ force: true })
+      await choose(page, "White space at line ends")
       await expect(
         page.getByText("The texts are the same, apart from what you chose to ignore.").first(),
       ).toBeVisible()
@@ -120,7 +124,7 @@ describe("Text Compare", () => {
     it("says why, and gives the text back afterwards", async ({ page, expectAccessible }) => {
       await openTool(page, path)
       await area(page, "First").fill("typed")
-      await choose(page, Buffer.from([0xe9, 0x21]), "a")
+      await upload(page, Buffer.from([0xe9, 0x21]), "a")
       await expect(page.getByText("old.txt isn't text in UTF-8 or UTF-16.")).toBeVisible()
       await expectAccessible()
       await button(page, "Remove old.txt").click()
@@ -135,7 +139,7 @@ describe("Text Compare", () => {
     it("draws what is in view, and saves all of it", async ({ page }) => {
       it.slow()
       await openTool(page, path)
-      await choose(page, first, second)
+      await upload(page, first, second)
       const patient = { timeout: 30_000 }
       await expect(rows(page).filter({ hasText: "other 0" }).first()).toBeVisible(patient)
       expect(await rows(page).count()).toBeLessThan(1500)
@@ -232,7 +236,7 @@ describe("Text Compare", () => {
       await expectEmpty()
       await compare(page, "hunter1", "hunter2")
       await expect(page.getByRole("table")).toBeVisible()
-      await option(page, "Capital letters").check({ force: true })
+      await choose(page, "Capital letters")
       await page.reload()
       await expectEmpty()
       // Firefox brings back what was chosen in a form, which must not differ from what the page does.
@@ -259,7 +263,7 @@ describe("Text Compare", () => {
         const page = await browser.newPage()
         const traces = await tracesOf(page, path, async () => {
           if (index % 2 === 0) await compare(page, text, text && `${text}!`)
-          else await choose(page, text, `${text}!`)
+          else await upload(page, text, `${text}!`)
           if (text !== "") {
             await expect(page.getByRole("table")).toBeVisible()
             await download(page)
