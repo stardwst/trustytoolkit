@@ -1,6 +1,7 @@
 import {
   decodePDFRawStream,
   degrees,
+  PDFArray,
   PDFBool,
   PDFDict,
   PDFDocument,
@@ -11,7 +12,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "@cantoo/pdf-lib"
-import { sample } from "@trustytoolkit/pdf/fixtures"
+import { bytesOf, contentOf, sample, sign } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { check, merge } from "./pdf.ts"
@@ -34,7 +35,7 @@ const withField = (value: string) =>
 const reading = (bytes: Uint8Array) => async () => bytes
 
 const merged = async (...files: Uint8Array[]) =>
-  PDFDocument.load(await merge(files.map((file) => reading(file))))
+  PDFDocument.load(await bytesOf(await merge(files.map((file) => reading(file)))))
 
 /** Everything a document draws, with text as pdf-lib writes it. */
 const drawn = (doc: PDFDocument): string =>
@@ -315,7 +316,8 @@ describe("merge", () => {
       const source = await sample("indirect-length.pdf")
       const stream = streamsIn(source).find((text) => text.endsWith("\r"))
       expect(stream).toBeDefined()
-      expect(streamsIn(await merge([reading(source), reading(source)]))).toContain(stream)
+      const file = await merge([reading(source), reading(source)])
+      expect(streamsIn(await bytesOf(file))).toContain(stream)
     })
 
     it("finds its end, also if its text says that it is a stream", async () => {
@@ -352,7 +354,7 @@ describe("merge", () => {
 
     it("keeps the numbers that readers don't agree on as they are", async () => {
       const file = await merge([async () => sample("odd-numbers.pdf")])
-      const text = Buffer.from(file).toString("latin1")
+      const text = Buffer.from(await bytesOf(file)).toString("latin1")
       expect(text).toContain("/MediaBox [ 0 0 3-00 200 ]")
       expect(text).toContain("/BBox [ 0 0 60.5.5 --60 ]")
     })
@@ -391,6 +393,19 @@ describe("merge", () => {
         .getForm()
         .getFields()
         .map((field) => [field.getName(), doc.getForm().getTextField(field.getName()).getText()])
+
+    it("keeps the place of a signature, but not what it said about who signed", async () => {
+      const doc = await withField("Καλημέρα")
+      const field = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray).get(0)
+      sign(doc, doc.getPage(0), "Ann")
+      const signature = doc.getPage(0).node.Annots()?.lookup(1, PDFDict)
+      const said = signature?.lookup(name("V"))
+      if (said) signature?.set(name("V"), doc.context.register(said))
+      if (field) doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray).push(field)
+      const file = await merged(await leftToReader(doc))
+      expect(contentOf(file)).toContain("/FT /Sig")
+      expect(contentOf(file)).not.toContain("(Ann)")
+    })
 
     it.each([
       ["Polish", "Zażółć gęślą jaźń"],

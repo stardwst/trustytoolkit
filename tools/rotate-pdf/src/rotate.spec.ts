@@ -1,4 +1,4 @@
-import { degrees, PDFName } from "@cantoo/pdf-lib"
+import { degrees, PDFDict, PDFName } from "@cantoo/pdf-lib"
 import {
   addField,
   addLink,
@@ -120,5 +120,32 @@ describe("turn", () => {
     const doc = await pdf(1, (built, [page]) => page && sign(built, page, "Ann"))
     const turned = await load(await turn(await save(doc), new Map([[1, 90]])))
     expect(turned.getForm().getFields()).toEqual([])
+  })
+
+  context("when a file has something that nothing leads to", () => {
+    it("leaves out what a signature said about who signed", async () => {
+      const doc = await pdf(1, (built, [page]) => page && sign(built, page, "Ann"))
+      const field = doc.getPage(0).node.Annots()?.lookup(0, PDFDict)
+      const said = field?.lookup(PDFName.of("V"))
+      if (said) field?.set(PDFName.of("V"), doc.context.register(said))
+      const bytes = await save(doc)
+      expect(contentOf(await load(new Blob([bytes as BlobPart])))).toContain("(Ann)")
+      expect(contentOf(await load(await turn(bytes, new Map([[1, 90]]))))).not.toContain("(Ann)")
+    })
+
+    it("leaves out a picture that no page shows", async () => {
+      const doc = await pdf(1)
+      doc.context.register(doc.context.stream("a cat", { Type: "XObject", Subtype: "Image" }))
+      const turned = await load(await turn(await save(doc), new Map([[1, 90]])))
+      expect(contentOf(turned)).not.toContain("/Image")
+    })
+
+    it("leaves out what the file says is deleted", async () => {
+      const bytes = await sample("deleted-bookmark.pdf")
+      expect(new TextDecoder().decode(bytes)).toContain("Salaries")
+      const turned = contentOf(await load(await turn(bytes, new Map([[1, 90]]))))
+      expect(turned).toContain("Hello")
+      expect(turned).not.toContain("Salaries")
+    })
   })
 })

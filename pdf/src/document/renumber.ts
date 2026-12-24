@@ -32,22 +32,21 @@ const collect = (object: PDFObject, refs: Set<PDFRef>): void => {
 }
 
 /**
- * The objects to write. A number that was freed and used again has a higher generation then.
- * pdf-lib keeps what had the number before as well, which stays only if something still leads to it.
+ * The objects to write: those that something leads to from where a document starts. A file may have
+ * others, such as what it says is deleted, and what a signature that was taken out said.
  */
 const liveOf = (context: PDFContext): [PDFRef, PDFObject][] => {
-  const objects = context.enumerateIndirectObjects()
-  const latest = new Map<number, number>()
   const wanted = new Set<PDFRef>()
-  objects.forEach(([{ objectNumber, generationNumber }, object]) => {
-    latest.set(objectNumber, Math.max(latest.get(objectNumber) ?? 0, generationNumber))
-    collect(object, wanted)
-  })
-  return objects.filter(
-    ([ref, object]) =>
-      (ref.generationNumber === latest.get(ref.objectNumber) || wanted.has(ref)) &&
-      !isIndex(object),
-  )
+  const { Root, Info, ID } = context.trailerInfo
+  ;[Root, Info, ID].forEach((start) => start && collect(start, wanted))
+  // What is added on the way is looked at as well.
+  for (const ref of wanted) {
+    const object = context.lookup(ref)
+    if (object !== undefined) collect(object, wanted)
+  }
+  return context
+    .enumerateIndirectObjects()
+    .filter(([ref, object]) => wanted.has(ref) && !isIndex(object))
 }
 
 export type Numbered = {

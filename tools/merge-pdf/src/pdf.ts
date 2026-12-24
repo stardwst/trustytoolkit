@@ -6,8 +6,8 @@ import {
   type Problem as Unopened,
 } from "@trustytoolkit/pdf/document"
 import { refsIn } from "@trustytoolkit/pdf/edit"
-import { holdsUnread } from "@trustytoolkit/pdf/lenient"
 import { isSigned } from "@trustytoolkit/pdf/signature"
+import { write } from "@trustytoolkit/pdf/write"
 
 import { flatten } from "./form.ts"
 import { hasHiddenLayers } from "./layers.ts"
@@ -84,7 +84,7 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
 export const merge = async (
   sources: (() => Promise<Uint8Array>)[],
   report: (share: number) => void = () => {},
-): Promise<Uint8Array<ArrayBuffer>> => {
+): Promise<Blob> => {
   const merged = await PDFDocument.create()
   // Writing the result is a step of its own.
   const steps = sources.length + 1
@@ -97,15 +97,9 @@ export const merge = async (
     report((index + 1) / steps)
   }
 
-  // pdf-lib would draw the forms that were kept, with "?" for the letters it doesn't have.
-  const bytes = await merged.save({
-    objectsPerTick: Number.POSITIVE_INFINITY,
-    updateFieldAppearances: false,
-    // What is kept as a file has it would make a group of compressed objects unreadable.
-    useObjectStreams: !merged.context
-      .enumerateIndirectObjects()
-      .some(([, object]) => holdsUnread(object)),
-  })
+  // The fonts and pictures that pdf-lib only adds once a document is saved.
+  await merged.flush()
+  const blob = await write(merged.context)
   report(1)
-  return new Uint8Array(bytes)
+  return blob
 }

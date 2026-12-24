@@ -48,7 +48,8 @@ Free tools online ask people to upload the scan, which is often a private docume
 
 - Pages turn by quarters only. A scan that is slightly crooked stays that way.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
-  PDF is signed. What a signature looks like stays on its page.
+  PDF is signed. What a signature looks like stays on its page, but its details, such as the
+  signer's certificate, aren't in the new file.
 - There is no set limit on file size, but a device with little memory may not manage very large files.
 
 ## Out of Scope
