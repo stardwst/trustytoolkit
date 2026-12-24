@@ -1,6 +1,10 @@
+import { assets } from "@trustytoolkit/pdf/reader/assets"
+import { Missing } from "@trustytoolkit/pdf/reader/library"
+import { cn } from "@trustytoolkit/utils/cn"
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Sheet } from "./placement.ts"
+import type { Messages } from "./tool.ts"
 import type { Viewer } from "./viewer.ts"
 
 type Props = {
@@ -9,8 +13,10 @@ type Props = {
   /** Counted from 0. */
   page: number
   sheet: Sheet | undefined
+  /** The page has waited a while for something, such as a font. */
+  isWaiting: boolean
   name: string
-  failure: string
+  messages: Messages["page"]
   onLeave: () => void
   children: ReactNode
 }
@@ -19,17 +25,47 @@ type Props = {
 const usual = { width: 210, height: 297 }
 
 /** One page, as it is in the PDF, with what is added to it on top. */
-export const PageView = ({ ref, viewer, page, sheet, name, failure, onLeave, children }: Props) => {
+export const PageView = ({
+  ref,
+  viewer,
+  page,
+  sheet,
+  isWaiting,
+  name,
+  messages,
+  onLeave,
+  children,
+}: Props) => {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<{ viewer: Viewer; error: unknown }>()
+  const error = failure?.viewer === viewer ? failure.error : undefined
 
   useEffect(() => {
     if (canvas.current === null) return undefined
     const controller = new AbortController()
     const { signal } = controller
-    viewer.draw(page, canvas.current, signal).catch(() => signal.aborted || setFailed(true))
+    const draw = async (target: HTMLCanvasElement): Promise<void> => {
+      try {
+        await viewer.draw(page, target, signal)
+        if (!signal.aborted) setFailure(undefined)
+      } catch (reason) {
+        if (signal.aborted) return
+        setFailure({ viewer, error: reason })
+        if (!(reason instanceof Missing) || reason.isUnsupported) return
+        await assets.whole()
+        if (!signal.aborted) await draw(target)
+      }
+    }
+    void draw(canvas.current)
     return () => controller.abort()
   }, [viewer, page])
+
+  const problem = () => {
+    if (error === undefined) return isWaiting ? messages.loading : ""
+    if (!(error instanceof Missing)) return messages.failed
+    // No button, as pressing it would tell the server that this page needs something.
+    return error.isUnsupported ? messages.unsupported : messages.missing
+  }
 
   const { width, height } = sheet ?? usual
 
@@ -37,7 +73,7 @@ export const PageView = ({ ref, viewer, page, sheet, name, failure, onLeave, chi
     <div
       ref={ref}
       onPointerDown={({ target }) => {
-        if (target === canvas.current) onLeave()
+        if (target === canvas.current || target === ref.current) onLeave()
       }}
       className="relative w-full border border-line bg-surface"
       style={{ aspectRatio: `${width} / ${height}` }}
@@ -48,13 +84,13 @@ export const PageView = ({ ref, viewer, page, sheet, name, failure, onLeave, chi
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="img"
         aria-label={name}
-        className="absolute inset-0 size-full"
+        // Some browsers show an empty canvas as a black page.
+        className={cn("absolute inset-0 size-full", error !== undefined && "invisible")}
       />
-      {failed && (
-        <p className="absolute inset-0 flex items-center justify-center p-5 text-muted">
-          {failure}
-        </p>
-      )}
+      {/* At the top, as the end of a page is often further down than the screen shows. */}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center gap-4 px-5 py-8 text-center text-muted">
+        <output className="empty:hidden">{problem()}</output>
+      </div>
       {children}
     </div>
   )

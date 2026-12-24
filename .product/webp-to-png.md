@@ -36,6 +36,7 @@ everywhere, is still see-through where it was, and doesn't get worse.
 - In the ZIP, a PNG is dated when the ZIP is made, so it doesn't say when the image was saved.
 - Every pixel is exactly as in the WebP, with its transparency, also where it is only partly
   see-through. A color profile is kept.
+- Colors under parts that are fully see-through are left out, as they can be what somebody erased.
 
 ### Privacy
 
@@ -45,9 +46,13 @@ everywhere, is still see-through where it was, and doesn't get worse.
 ## Limits
 
 - A PNG is usually much larger than its WebP. It can't bring back what the WebP had already lost.
+- Chromium can show some pixels of a WebP one level of 255 apart from a PNG with the very same colors. It
+  is how it reads a WebP. Nobody can see it, and the PNG has the right ones.
 - Animated WebPs aren't converted, as a PNG holds one still image. The page says so rather than give
   the first one without a word.
 - Hidden details, such as a date or location, aren't copied. The page says so when an image has them.
+  A color profile is kept without the name or serial number of the screen that it was made for.
+  The page says so if one is damaged, as the image may then look different.
 - An image that only its hidden details turn upright stays as browsers show it.
 - There is no set limit on size, but a device with little memory may not manage very large images.
 

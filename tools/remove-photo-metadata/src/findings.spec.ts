@@ -1,7 +1,7 @@
+import { four, join, latin, two } from "@trustytoolkit/image/clean/bytes"
+import * as make from "@trustytoolkit/image/clean/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { four, join, latin, two } from "./bytes.ts"
-import * as make from "./fixtures.ts"
 import { inspect } from "./photo.ts"
 
 const { secret, segment, exifWith } = make

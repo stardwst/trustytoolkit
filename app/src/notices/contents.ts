@@ -478,8 +478,22 @@ export const made: Record<string, string> = {
   "tools/sign-pdf/fonts/": "@fontsource/caveat/files/",
 }
 
+/**
+ * Files that hold several others. Next to each, `pnpm fonts` leaves a list of their paths in the
+ * repository, with the same name and `.sources.json`.
+ */
+export const packed = "pdf/data/"
+
 /** Other people's files that are in this repository, by folder. */
 export const vendored: Record<string, Work> = {
+  "tools/password-generator/words": {
+    name: "EFF's large word list",
+    license: "CC-BY-4.0",
+    copyright: ["Joseph Bonneau and the Electronic Frontier Foundation, 2016"],
+    source: "https://www.eff.org/dice",
+    text: "./NOTICE",
+    files: ["*.txt"],
+  },
   "utils/fonts/liberation-sans": {
     name: "Liberation Sans",
     version: "2.1.5",

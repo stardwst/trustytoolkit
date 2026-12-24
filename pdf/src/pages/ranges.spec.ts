@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { change, pagesOf, parse, write } from "./ranges.ts"
+import { change, pagesOf, parse, rangesOf, write } from "./ranges.ts"
 
 const read = (text: string, count = 12) => {
   const parsed = parse(text, count)
@@ -76,6 +76,11 @@ describe("choosing pages", () => {
   it("takes pages out of the middle of a range", () => {
     expect(write(change(ranges("1-9"), { from: 4, to: 6 }, false))).toBe("1-3, 7-9")
     expect(write(change(ranges("4"), page(4), false))).toBe("")
+  })
+
+  it("joins only pages that follow each other as they are listed", () => {
+    expect(write(rangesOf([1, 2, 3, 7, 6, 5, 9]))).toBe("1-3, 7, 6, 5, 9")
+    expect(rangesOf([])).toEqual([])
   })
 
   it("counts a page once that is in two ranges", () => {

@@ -3,6 +3,7 @@ import { Checkbox } from "@trustytoolkit/design-system/checkbox"
 import { Choice } from "@trustytoolkit/design-system/choice"
 import { Field, Input } from "@trustytoolkit/design-system/field"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
+import { LinkedText } from "@trustytoolkit/design-system/linked-text"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
@@ -13,7 +14,7 @@ import { useBatch } from "@trustytoolkit/image/batch/useBatch"
 import { rename } from "@trustytoolkit/image/names"
 import type { Size } from "@trustytoolkit/image/pixels"
 import { dimensions } from "@trustytoolkit/image/words"
-import { format } from "@trustytoolkit/utils/i18n"
+import { format, localePath } from "@trustytoolkit/utils/i18n"
 import { fileSize } from "@trustytoolkit/utils/size"
 import { useId, useMemo, useState } from "react"
 
@@ -79,7 +80,11 @@ export const ResizeImage = ({ locale, messages }: Props) => {
   const notices = [
     plans.some(({ before, after }) => after && isEnlarged(before, after)) && messages.enlarged,
     plans.some(({ before, after }) => after && isStretched(before, after)) && messages.stretched,
+    finished(state).some(({ result }) => result.dimmed) && messages.dimmed,
+    finished(state).some(({ result }) => result.reduced) && messages.reduced,
   ].filter((notice) => notice !== false)
+
+  const isVeiled = finished(state).some(({ result }) => result.veiled)
 
   const detail = (file: File) => {
     const plan = plans.find((other) => other.file === file)
@@ -103,6 +108,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
             size: fileSize(result.blob.size, locale),
           })}
         </p>
+        {result.renewed && <p>{messages.renewed}</p>}
         {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
       </div>
     )
@@ -212,7 +218,16 @@ export const ResizeImage = ({ locale, messages }: Props) => {
                 </Checkbox>
               </div>
             )}
-            <Notices messages={notices} />
+            <Notices messages={notices}>
+              {isVeiled && (
+                <LinkedText
+                  message={messages.veiled}
+                  values={{}}
+                  href={localePath(locale, "webp-to-png")}
+                  newTab={messages.newTab}
+                />
+              )}
+            </Notices>
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

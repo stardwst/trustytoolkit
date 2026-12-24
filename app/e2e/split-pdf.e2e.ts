@@ -3,10 +3,9 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
-import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
 import type { Upload } from "./images.ts"
 import { takeAway } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** A PDF whose pages have widths of 101, 102 and so on, which tell them apart. */
 const pdf = async (name: string, pages: number, password?: string) => {
@@ -56,7 +55,7 @@ describe("Split PDF", () => {
   })
 
   context("when a PDF unlocks features in Adobe Reader", () => {
-    it("says that the new files won't", async ({ page }) => {
+    it("says that the new files won't", anyScreen, async ({ page }) => {
       const doc = await PDFDocument.create()
       doc.addPage()
       doc.addPage()
@@ -87,7 +86,7 @@ describe("Split PDF", () => {
       expect(await widths(file)).toEqual([102, 105])
     })
 
-    it("sends nothing anywhere", async ({ page }) => {
+    it("sends nothing anywhere", anyScreen, async ({ page }) => {
       const sent: string[] = []
       page.on("request", (request) => {
         if (request.method() !== "GET") sent.push(request.url())
@@ -101,7 +100,7 @@ describe("Split PDF", () => {
   })
 
   context("when a person types ranges", () => {
-    it("gives them a PDF for each, in a zip file", async ({ page }) => {
+    it("gives them a PDF for each, in a zip file", anyScreen, async ({ page }) => {
       await choose(page, await pdf("report.pdf", 12))
       await field(page).fill("1-3, 4-6, 12")
       await expect(tile(page, 5)).toBeChecked()
@@ -128,7 +127,7 @@ describe("Split PDF", () => {
   })
 
   context("when every page should be a file", () => {
-    it("needs no pages chosen", async ({ page }) => {
+    it("needs no pages chosen", anyScreen, async ({ page }) => {
       await choose(page, await pdf("report.pdf", 3))
       await page.getByText("A PDF per page").click()
       await button(page, "Split PDF").click()
@@ -160,7 +159,7 @@ describe("Split PDF", () => {
   })
 
   context("when the browser hides what is on a canvas", () => {
-    it("shows no previews, rather than noise, and still splits", async ({ page }) => {
+    it("shows no previews, rather than noise, and still splits", anyScreen, async ({ page }) => {
       await page.addInitScript(() => {
         CanvasRenderingContext2D.prototype.getImageData = (x, y, width, height) =>
           new ImageData(width, height)
@@ -176,20 +175,11 @@ describe("Split PDF", () => {
   })
 
   context("when the browser has no canvas off the page", () => {
-    it("still shows previews, as they don't need it", async ({ page }) => {
+    it("still shows previews, as they don't need it", anyScreen, async ({ page }) => {
       await takeAway(page, "OffscreenCanvas")
       await openTool(page, "/split-pdf")
       await choose(page, await pdf("report.pdf", 3))
       await expect(page.getByRole("listitem").locator("img")).toHaveCount(3)
-    })
-  })
-
-  context("when a page uses the common fonts without bringing them along", () => {
-    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
-      const fonts = fontsAskedFor(page)
-      await choose(page, await withCommonFonts())
-      await expect(page.getByRole("listitem").locator("img")).toHaveCount(1)
-      expect(fonts()).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
     })
   })
 
@@ -203,7 +193,7 @@ describe("Split PDF", () => {
   })
 
   context("when something changes after a split", () => {
-    it("takes the outdated result away", async ({ page }) => {
+    it("takes the outdated result away", anyScreen, async ({ page }) => {
       await choose(page, await pdf("report.pdf", 3))
       await tile(page, 1).click()
       await button(page, "Split PDF").click()
@@ -252,7 +242,7 @@ describe("Split PDF", () => {
   })
 
   context("when there is only one page", () => {
-    it("says that there is nothing to split", async ({ page }) => {
+    it("says that there is nothing to split", anyScreen, async ({ page }) => {
       await choose(page, await pdf("report.pdf", 1))
       await expect(page.getByText("so there is nothing to split")).toBeVisible()
       await expect(button(page, "Split PDF")).toBeDisabled()

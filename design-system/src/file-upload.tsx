@@ -53,6 +53,8 @@ export type FileUploadProps = Omit<Ark.RootProps, "children" | "translations"> &
   thumbnail?: (file: File) => string | undefined
   /** What a file's row says or offers under its name and size, such as its result. */
   detail?: (file: File) => ReactNode
+  /** Shows the empty picker as small as the one for more files, next to something that matters more. */
+  isQuiet?: boolean
 }
 
 /** A held key would go on to press whatever gets focus next. */
@@ -183,7 +185,7 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
               onBlur={() => {
                 focused.current = null
               }}
-              className="flex items-center gap-1 border-b border-line py-3"
+              className="flex flex-wrap items-center gap-1 border-b border-line py-3"
             >
               <span aria-hidden="true" className="shrink-0 pr-2 text-sm text-accent tabular-nums">
                 {String(index + 1).padStart(2, "0")}
@@ -193,14 +195,15 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
               ) : (
                 <FileIcon className="mr-2 hidden sm:block" />
               )}
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {/* With large text or little room, the buttons move below it. */}
+              <div className="flex min-w-0 flex-1 basis-24 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
                 <Ark.ItemSizeText className="text-sm text-muted">
                   {fileSize(file.size, locale)}
                 </Ark.ItemSizeText>
                 {detail?.(file)}
               </div>
-              <div className="flex shrink-0 justify-end">
+              <div className="ms-auto flex shrink-0 justify-end">
                 {messages.order && (
                   <div
                     ref={(buttons) => {
@@ -273,9 +276,10 @@ const Folder = () => (
   </svg>
 )
 
-const Picker = ({ messages, dropzone }: PickerProps) => {
+const Picker = ({ messages, dropzone, isQuiet }: PickerProps & { isQuiet: boolean }) => {
   const { acceptedFiles } = useFileUploadContext()
   const populated = acceptedFiles.length > 0
+  const small = populated || isQuiet
   const label = populated
     ? (messages.add ?? messages.choose ?? messages.prompt)
     : (messages.choose ?? messages.prompt)
@@ -286,10 +290,10 @@ const Picker = ({ messages, dropzone }: PickerProps) => {
       aria-label={!populated && messages.choose ? `${label} ${messages.prompt}` : label}
       className={cn(
         "group flex cursor-pointer flex-col items-center justify-center gap-[18px] text-center outline-offset-4 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-dragging:outline-2 data-dragging:outline-accent",
-        populated ? "order-2 min-h-11 py-2" : "order-0 py-2",
+        small ? "order-2 min-h-11 py-2" : "order-0 py-2",
       )}
     >
-      {populated ? (
+      {small ? (
         <span className="inline-flex items-center gap-2 text-accent group-hover:underline">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
             <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="1.7" />
@@ -317,6 +321,7 @@ export const FileUpload = ({
   problems,
   thumbnail,
   detail,
+  isQuiet = false,
   className,
   ...props
 }: FileUploadProps) => {
@@ -337,7 +342,7 @@ export const FileUpload = ({
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
       {single && <Replacer onReplace={replace} />}
       <FileList messages={messages} dropzone={dropzone} thumbnail={thumbnail} detail={detail} />
-      <Picker messages={messages} dropzone={dropzone} />
+      <Picker messages={messages} dropzone={dropzone} isQuiet={isQuiet} />
       <Ark.Context>
         {({ rejectedFiles }) => (
           <output className="order-3 flex flex-col gap-2 empty:hidden">
@@ -354,7 +359,8 @@ export const FileUpload = ({
           </output>
         )}
       </Ark.Context>
-      <Ark.HiddenInput />
+      {/* Firefox would give it the last file back, for somebody who comes back or reloads. */}
+      <Ark.HiddenInput autoComplete="off" />
     </Ark.Root>
   )
 }

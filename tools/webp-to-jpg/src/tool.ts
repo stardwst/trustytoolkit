@@ -42,6 +42,7 @@ export default defineTool<ConverterMessages>({
           "An image has see-through areas. They are white now, as JPGs can't have them.",
         details:
           "An image has hidden details, such as a date or location. They aren't copied to the JPG.",
+        colors: "{file} states its colors in a way that can't be kept. Its JPG may look different.",
       },
       converting: "Converting",
       convertingFile: "Converting {file}",

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
 
@@ -110,22 +110,26 @@ describe("Compress PDF", () => {
       expect((await PDFDocument.load(result)).getPageCount()).toBe(1)
     })
 
-    it("sends nothing, and downloads the engine only once a file is added", async ({ page }) => {
-      const sent: string[] = []
-      const engine: string[] = []
-      page.context().on("request", (request) => {
-        if (request.method() !== "GET") sent.push(request.url())
-        if (request.url().endsWith(".wasm")) engine.push(request.url())
-      })
-      await openTool(page, "/compress-pdf")
-      expect(engine).toEqual([])
-      await add(page, await scan("scan.pdf"))
-      await compress(page)
-      await expect(download(page)).toBeVisible()
-      expect(engine).toHaveLength(1)
-      expect(new URL(engine[0] ?? "").origin).toBe(new URL(page.url()).origin)
-      expect(sent).toEqual([])
-    })
+    it(
+      "sends nothing, and downloads the engine only once a file is added",
+      anyScreen,
+      async ({ page }) => {
+        const sent: string[] = []
+        const engine: string[] = []
+        page.context().on("request", (request) => {
+          if (request.method() !== "GET") sent.push(request.url())
+          if (request.url().endsWith(".wasm")) engine.push(request.url())
+        })
+        await openTool(page, "/compress-pdf")
+        expect(engine).toEqual([])
+        await add(page, await scan("scan.pdf"))
+        await compress(page)
+        await expect(download(page)).toBeVisible()
+        expect(engine).toHaveLength(1)
+        expect(new URL(engine[0] ?? "").origin).toBe(new URL(page.url()).origin)
+        expect(sent).toEqual([])
+      },
+    )
   })
 
   context("when another strength is chosen, with the keyboard", () => {
@@ -180,7 +184,7 @@ describe("Compress PDF", () => {
   })
 
   context("when a file is signed", () => {
-    it("warns that the signature won't be valid", async ({ page }) => {
+    it("warns that the signature won't be valid", anyScreen, async ({ page }) => {
       await add(page, await signed("contract.pdf"))
       await expect(page.getByText("This file is signed.")).toBeVisible(patient)
       await expect(button(page, "Compress PDF")).toBeEnabled()
@@ -198,13 +202,13 @@ describe("Compress PDF", () => {
       await page.context().unroute(isEngine)
     }
 
-    it("says so, keeps the file, and can try again", async ({ page }) => {
+    it("says so, keeps the file, and can try again", anyScreen, async ({ page }) => {
       await addWithout(page, await scan("scan.pdf"))
       await compress(page)
       await expect(download(page)).toBeVisible(patient)
     })
 
-    it("still warns about a signature before it compresses", async ({ page }) => {
+    it("still warns about a signature before it compresses", anyScreen, async ({ page }) => {
       await addWithout(page, await scan("contract.pdf", { isSigned: true }))
       await compress(page)
       await expect(page.getByText("This file is signed.")).toBeVisible(patient)

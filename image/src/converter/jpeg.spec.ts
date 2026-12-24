@@ -5,6 +5,8 @@ import decode, { init as initDecoder } from "@jsquash/jpeg/decode.js"
 import { init as initEncoder } from "@jsquash/jpeg/encode.js"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
+import { isIn, profile as screenProfile, secret } from "../clean/fixtures.ts"
+import { plain as cleaned } from "../clean/profile.ts"
 import { dress, encodeJpeg, flatten } from "./jpeg.ts"
 
 // Node.js has neither of these. Only the plain parts of ImageData are used.
@@ -148,6 +150,28 @@ describe("making a JPG", () => {
       const { data } = await decode(await output.blob.arrayBuffer())
       expect([data[0], data[1], data[2]]).toEqual([255, 255, 255])
       expect(losses).toEqual(["transparency"])
+    })
+  })
+
+  context("when the picture has the color profile of a screen", () => {
+    it("keeps the colors, and not whose screen it is", async () => {
+      const own = screenProfile()
+      const picture = { ...plainly([1, 2, 3, 255]), profile: own, details: Uint8Array.of(1) }
+      const { output } = await encodeJpeg(picture)
+      for (const blob of [output.blob, output.detailed]) {
+        // oxlint-disable-next-line no-await-in-loop
+        const bytes = new Uint8Array((await blob?.arrayBuffer()) ?? own)
+        expect(isIn(bytes, secret)).toBe(false)
+        expect(Buffer.from(bytes).includes(cleaned(own)?.profile ?? own)).toBe(true)
+      }
+    })
+  })
+
+  context("when the color profile can't be read", () => {
+    it("says that the colors may look different", async () => {
+      const picture = { ...plainly([1, 2, 3, 255]), profile: new Uint8Array(200) }
+      const { losses } = await encodeJpeg(picture)
+      expect(losses).toEqual(["colors"])
     })
   })
 

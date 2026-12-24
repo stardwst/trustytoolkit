@@ -1,0 +1,66 @@
+<svg viewBox="0 0 400 230" aria-hidden="true" fill="none">
+  <defs>
+    <filter id="cp-cast" x="-50%" y="-90%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="cp-blur" x="-40%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+    <path id="cp-face" d="M72 74 220 9l108 54-148 65z" />
+    <clipPath id="cp-clip">
+      <path d="M0 0h100v100H0z" />
+    </clipPath>
+    <clipPath id="cp-lens">
+      <circle r="38" />
+    </clipPath>
+    <pattern id="cp-grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#248c87" d="M0 0h1.4v1.4H0z" />
+    </pattern>
+  </defs>
+  <path d="M8 115 205 28l187 89-198 87Z" fill="url(#cp-grid)" />
+  <use href="#cp-face" y="81" x="8" fill="#046862" opacity=".28" filter="url(#cp-cast)" />
+  <g transform="translate(0 65)">
+    <path fill="#048281" d="M72 74v11l108 54v-11z" />
+    <path fill="#024949" d="M180 128v11l148-65V63z" />
+    <g transform="matrix(1.48 -.65 1.08 .54 72 74)">
+      <g clip-path="url(#cp-clip)">
+        <path d="M0 0h100v100H0z" fill="#75e8d1" />
+        <circle cx="70" cy="28" r="10" fill="#fcffff" />
+        <path d="M-5 100 34 42l30 40 14-18 32 36z" fill="#007771" />
+        <path d="M-5 100 34 42l12 58z" fill="#005451" />
+      </g>
+    </g>
+    <path d="M73 74l107 54 148-65M180 128v11" stroke="#80ffee" stroke-width="1.4" />
+  </g>
+  <g data-layer="middle">
+    <ellipse cx="222" cy="136" rx="46" ry="20" fill="#024949" opacity=".3" filter="url(#cp-blur)" />
+    <g transform="translate(58 34)">
+      <path d="M0 14 32 0l24 12-32 14z" fill="#75e8d1" />
+      <path d="M0 14v7l24 12v-7z" fill="#36b5a4" />
+      <path d="M24 26v7l32-14v-7z" fill="#1f978a" />
+      <path d="M46 34 78 20l24 12-32 14z" fill="#007771" transform="translate(-4 -4)" />
+      <path d="M42 30v7l24 12v-7z" fill="#005451" />
+      <path d="M66 42v7l32-14v-7z" fill="#024949" />
+    </g>
+  </g>
+  <g data-layer="top">
+    <g transform="translate(222 76)">
+      <path d="m27 27 34 34" stroke="#024949" stroke-width="13" />
+      <path d="m27 27 33 33" stroke="#048281" stroke-width="8" />
+      <circle r="42" fill="#024949" />
+      <g clip-path="url(#cp-lens)">
+        <path d="M-40-40h80v80h-80z" fill="#75e8d1" />
+        <path d="M-40 8h16V-8h16v-16H8v16h16V8h16v32h-80z" fill="#007771" />
+        <path d="M-40 24h16V8h16v32h-32z" fill="#005451" />
+        <path d="M24-40h16v16H24z" fill="#fcffff" />
+        <path
+          d="M-24-40v80M-8-40v80M8-40v80M24-40v80M-40-24h80M-40-8h80M-40 8h80M-40 24h80"
+          stroke="#fcffff"
+          stroke-opacity=".45"
+        />
+        <path d="M-8-8H8V8H-8z" stroke="#fcffff" stroke-width="3" />
+      </g>
+      <circle r="39" stroke="#80ffee" stroke-width="2.5" />
+    </g>
+  </g>
+</svg>

@@ -29,8 +29,9 @@ document to a site they don't know.
 - The page shows progress and stays responsive while it works, also with hundreds of pages.
 - Changing the file or the quality ends work that is going on and takes old images away.
 - If it fails, the page says so and keeps the file, so that people can try again. That includes a lost
-  connection: some files need a font, a decoder or the converter for color profiles from the site, and
-  an image never comes out with something missing or with the wrong colors because of that.
+  connection: some files need a font, a character map or a decoder from the site, and an image never
+  comes out with something missing because of that. A browser that is too old for such a part is named
+  as the reason.
 - If a page can't be drawn, the page says which one, and no images are made.
 - If the tool itself can't be loaded, as without a connection, it says that, keeps the file and offers
   to try again.
@@ -49,6 +50,9 @@ document to a site they don't know.
 
 - The file never leaves the device, and neither do the images. They are gone from the page once it is
   closed or reloaded.
+- What the page loads is the same for every PDF, so that the site learns nothing about what is in it.
+  The first PDF therefore also loads fonts, character maps and decoders that it may not need, about
+  1.5 MB. If that fails, the page tries again by itself for every PDF, and never because one needs it. After about ten minutes it stops, and offers everybody to try again. While a PDF waits for a part, the page says that fonts are loading.
 - There is no account, no watermark, and no limit on how often the tool is used.
 
 ## Limits

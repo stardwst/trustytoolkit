@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 
 import { draw, type Upload } from "./images.ts"
 import { refuseWebAssembly, takeAway } from "./pictures.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n") }
 const heic = {
@@ -45,6 +45,7 @@ const tools: Record<string, Case[]> = {
         await press("Resize images")(page)
       },
     },
+    { tool: "crop-image", file: drawn("a.png"), start: press("Crop image") },
     { tool: "compress-pdf", file: async () => pdf },
   ],
   OffscreenCanvas: [
@@ -61,11 +62,14 @@ const tools: Record<string, Case[]> = {
 const drawing: Case[] = [
   { tool: "compress-image", file: drawn("a.png") },
   { tool: "resize-image", file: drawn("a.png") },
+  { tool: "image-color-picker", file: drawn("a.png") },
+  { tool: "crop-image", file: drawn("a.png") },
+  { tool: "gif-maker", file: drawn("a.png") },
   { tool: "jpg-to-pdf", file: drawn("a.webp") },
   { tool: "pdf-to-jpg", file: onePage },
 ]
 
-describe("A tool in a browser that can't do its work", () => {
+describe("A tool in a browser that can't do its work", anyScreen, () => {
   for (const [part, cases] of Object.entries(tools)) {
     context(`when the browser has no ${part}`, () => {
       for (const { tool, file, start } of cases) {

@@ -10,9 +10,16 @@
     "./fixtures": "./src/document/fixtures.ts",
     "./form": "./src/document/form.ts",
     "./header": "./src/document/header.ts",
+    "./labels": "./src/document/labels.ts",
+    "./pages": "./src/document/pages.ts",
     "./pick": "./src/document/pick.ts",
     "./signature": "./src/document/signature.ts",
+    "./strict": "./src/document/strict.ts",
+    "./targets": "./src/document/targets.ts",
     "./write": "./src/document/write.ts",
+    "./images/Converter": "./src/images/Converter.tsx",
+    "./images/messages": "./src/images/messages.ts",
+    "./pages/LoadAgain": "./src/pages/LoadAgain.tsx",
     "./pages/PagePicker": "./src/pages/PagePicker.tsx",
     "./pages/PdfUpload": "./src/pages/PdfUpload.tsx",
     "./pages/Result": "./src/pages/Result.tsx",
@@ -20,7 +27,11 @@
     "./pages/ranges": "./src/pages/ranges.ts",
     "./pages/session": "./src/pages/session.ts",
     "./pages/usePdf": "./src/pages/usePdf.ts",
-    "./pages/useRanges": "./src/pages/useRanges.ts"
+    "./pages/useRanges": "./src/pages/useRanges.ts",
+    "./reader/assets": "./src/reader/assets.ts",
+    "./reader/lending": "./src/reader/lending.ts",
+    "./reader/open": "./src/reader/open.ts",
+    "./reader/library": "./src/reader/library.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",
@@ -29,7 +40,9 @@
   "dependencies": {
     "@cantoo/pdf-lib": "catalog:",
     "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/image": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
+    "client-zip": "catalog:",
     "pdfjs-dist": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

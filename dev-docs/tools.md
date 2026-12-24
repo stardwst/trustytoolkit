@@ -154,6 +154,37 @@ Use `choose` for the main action, `prompt` for its drop hint and `add` for the s
 below the list. Pass the current files, the localized summary and any validation problems from
 the tool. The component has no knowledge of file formats or what processing will follow.
 
+For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter` is an example:
+
+- Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
+- Take the text from `useTyped`, in `@trustytoolkit/design-system/typed`. It has what people type before
+  React runs, and is empty for somebody who comes back to the page. `useResultArea` and `useReturn` do that
+  for a text area with a result and for what else the page holds, such as a chosen file.
+- Chromium needs seconds for many lines in a text area: 0.3 s for 5,000, and four times that for twice as
+  many. A second text area on the page takes about 1 s, and Hebrew or Arabic several times as long. A
+  first `dir` for 5,000 lines that are already there takes 1 to 5 s, so give it one from the start.
+  `useLongText` from `@trustytoolkit/design-system/long-text` is `useTyped` with only the beginning of
+  a long text in the text area; the word counter and the case converter use it. For a long result,
+  `beginningOf` from `@trustytoolkit/utils/beginning` does the same. Say so on the page, and let Copy give
+  all of it. Where a text has to stay whole, list a long paste like a file (`isLong` in
+  `@trustytoolkit/utils/paste`), and draw a long table only where it is in view; `tools/text-compare` is an
+  example.
+- A text area turns every line break into a line feed. Say so where that matters.
+- Take files that are dropped next to the picker with `useDrop`, from `@trustytoolkit/design-system/drop`.
+  The browser would open them in place of the page otherwise, and the text would be gone.
+- Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
+  what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
+  translate it. Add `literal` for a link or code, which a phone would correct otherwise.
+- For work in a worker, `useLatest` from `@trustytoolkit/design-system/latest` skips to the newest text, and
+  `@trustytoolkit/design-system/timing` tells when a person has paused or the work takes long.
+- `useCopy`, from `@trustytoolkit/design-system/copy`, copies a result and tells how that went.
+- Set `dir={directionOf(text) ?? "ltr"}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
+  seconds on a very long line.
+- Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
+  `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
+- Make what has to be random or secret in the browser, in an effect. What is made while the site is
+  built is the same for everyone; `tools/password-generator` is an example.
+
 ## Processing and checks
 
 A page can only send data to this site, so that people's files stay in their browser. A tool that
@@ -162,7 +193,9 @@ needs another address, such as a model to download, adds it to `connect-src` in
 
 Do long work in a Web Worker, which also keeps a heavy library out of the page: it loads when the
 worker starts. `@trustytoolkit/utils/worker` runs the jobs on both sides: `serve` in the worker, and
-`connect` on the page. `src/worker.ts` and `src/MergePdf.tsx` in `tools/merge-pdf` show how.
+`connect` on the page. `src/worker.ts` and `src/MergePdf.tsx` in `tools/merge-pdf` show how. To end a job that nobody waits for,
+give `run` a signal, and call `breathe` in the job now and then. Ending the worker would do it too, but the
+next one may ask the server for its file, which tells when somebody uses the tool.
 
 The E2E and Lighthouse checks cover the new page by themselves. Add an E2E test for what the tool
 does, and open the page with `openTool`, which waits until the page reacts to people.
@@ -190,6 +223,8 @@ be under a license that AGPL-3.0-only allows. `pnpm build` compares the site wit
 - When a described package gets a new version, look at what is in it again, and then change
   `reviewed`.
 - A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+- A file that a script makes from a package's files is under `made` in `contents.ts`. One that holds
+  several is in the folder `packed`, with a list of them next to it, and the build looks for each.
 - Describe other people's files that are in this repository under `vendored` in `contents.ts`. The
   build notices fonts, WebAssembly and data files, and in `app/public` also scripts and styles.
 

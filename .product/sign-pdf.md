@@ -20,6 +20,9 @@ the signature are among the most private things they have, so an upload is the w
   printing to a new PDF first.
 - If the tool itself can't be loaded, as without a connection, the page says that, keeps the file and
   offers to try again.
+- If a font or another part of a page can't be loaded, the page says so instead of showing wrong text,
+  and appears by itself once it is there. Signatures and dates stay where they are. A browser that is
+  too old for such a part is named as the reason.
 - People go from page to page, or type a page's number. Screen readers hear which page they are on.
 
 ### Making a Signature
@@ -59,6 +62,9 @@ the signature are among the most private things they have, so an upload is the w
 
 - The file and the signature never leave the device. The signature isn't remembered: it is there for
   the next PDF, and gone once the page is closed or reloaded.
+- What the page loads is the same for every PDF, so that the site learns nothing about what is in it.
+  The first PDF therefore also loads fonts, character maps and decoders that it may not need, about
+  1.5 MB. If that fails, the page tries again by itself for every PDF, and never because one needs it. After about ten minutes it stops, and offers everybody to try again. While a PDF waits for a part, the page says that fonts are loading.
 - What people type stays on the device too. The first letter of a name, or a date, loads the whole
   handwriting font at once, whichever letters it has, so that the site learns nothing about the name.
   People who draw load none of it.

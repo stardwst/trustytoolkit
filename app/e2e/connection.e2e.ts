@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { add, button, draw, type Upload } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const pdf = async (): Promise<Upload> => {
   const doc = await PDFDocument.create()
@@ -19,7 +19,9 @@ type Case = {
   ready: (page: Page) => Promise<void>
 }
 
-const enabled = (name: string) => (page: Page) => expect(button(page, name)).toBeEnabled()
+/** The tool's code, which can be large, only comes now, and WebKit on a busy computer takes its time. */
+const enabled = (name: string) => (page: Page) =>
+  expect(button(page, name)).toBeEnabled({ timeout: 15_000 })
 const shown = (text: string) => (page: Page) => expect(page.getByText(text)).toBeVisible()
 
 const hasPages = (page: Page) => expect(page.getByRole("checkbox")).toHaveCount(2)
@@ -27,6 +29,9 @@ const hasPages = (page: Page) => expect(page.getByRole("checkbox")).toHaveCount(
 const tools: Case[] = [
   { tool: "compress-image", file: photo, ready: enabled("Compress images") },
   { tool: "resize-image", file: photo, ready: shown("60 × 40 pixels") },
+  { tool: "image-color-picker", file: photo, ready: shown("60 × 40 pixels") },
+  { tool: "crop-image", file: photo, ready: shown("60 × 40 pixels") },
+  { tool: "gif-maker", file: photo, ready: shown("60 × 40 pixels") },
   { tool: "jpg-to-pdf", file: photo, ready: enabled("Create PDF") },
   { tool: "split-pdf", file: pdf, ready: shown("0 of 2 chosen") },
   { tool: "rotate-pdf", file: pdf, ready: hasPages },
@@ -35,7 +40,7 @@ const tools: Case[] = [
   { tool: "sign-pdf", file: pdf, ready: enabled("Add signature") },
 ]
 
-describe("A tool whose own code can't be loaded", () => {
+describe("A tool whose own code can't be loaded", anyScreen, () => {
   for (const { tool, file, ready } of tools) {
     context(`when the connection drops before a file is added to ${tool}`, () => {
       it("keeps the file, blames the connection, and goes on with the next try", async ({

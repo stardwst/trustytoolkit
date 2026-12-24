@@ -2,6 +2,7 @@ import { describe, expect, it } from "@trustytoolkit/utils/test"
 import { vi } from "vitest"
 
 import { encode } from "./encode.ts"
+import { chromaOf } from "./jpeg.ts"
 import type { Pixels } from "./pixels.ts"
 
 // The real codecs. Only the addresses that the build gives their WebAssembly are swapped for it.
@@ -13,6 +14,10 @@ const wasm = vi.hoisted(() => async (path: string) => {
 vi.mock("@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url", () =>
   wasm("@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm"),
 )
+vi.mock("@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url", async () => {
+  const { default: bytes } = await wasm("@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm")
+  return { default: `data:application/wasm;base64,${bytes.toString("base64")}` }
+})
 vi.mock("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm?url", () =>
   wasm("libimagequant-wasm/wasm/libimagequant_wasm_bg.wasm"),
 )
@@ -35,4 +40,15 @@ describe("a PNG with more pixels than a list of colors can be made for", () => {
     await expect(encode(bands(4097, 4096), { format: "png", colors })).resolves.toBeUndefined()
     await expect(encode(bands(4096, 4096), { format: "png", colors })).resolves.toBeDefined()
   }, 30_000)
+})
+
+describe("a JPG", () => {
+  it("gives each pixel its color at a high quality, and at any if asked", async () => {
+    const chroma = async (quality: number, wanted?: 1 | 2) => {
+      const recipe = { format: "jpeg", quality, ...(wanted && { chroma: wanted }) } as const
+      return chromaOf((await encode(bands(16, 16), recipe)) ?? new Uint8Array())
+    }
+    expect([await chroma(90), await chroma(90, 2)]).toEqual([1, 2])
+    expect([await chroma(70), await chroma(70, 1)]).toEqual([2, 1])
+  })
 })
