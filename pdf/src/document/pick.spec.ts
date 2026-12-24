@@ -5,9 +5,9 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  PDFRef,
   PDFStream,
   PDFString,
-  type PDFRef,
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
@@ -393,6 +393,19 @@ describe("an optional entry that isn't what it should be", () => {
   })
 })
 
+describe("a reference to an object that isn't there", () => {
+  it("doesn't lead to one that is added, which would take its number", async () => {
+    const doc = await pdf(2, (built, [page]) => {
+      page?.node.set(name("Missing"), PDFRef.of(built.context.largestObjectNumber + 1))
+    })
+    // Without object streams, which would have that number.
+    const source = await open(await doc.save({ useObjectStreams: false }))
+    const picked = createPicker(source)([0], { attachments: false })
+    const [page] = (await load(await write(picked.file))).getPages()
+    expect(page?.node.lookup(name("Missing"))).toBeUndefined()
+  })
+})
+
 describe("a reference that gets the generation wrong", () => {
   it.each(["generation-in-reference.pdf", "generation-in-object.pdf", "generation-left-over.pdf"])(
     "still leads to the object with its number, in %s",
@@ -544,6 +557,44 @@ describe("forms", () => {
     const content = contentOf(picked)
     expect(content).toContain(hex("Ann"))
     expect(content).not.toMatch(new RegExp(`Secret|${hex("Secret")}|salary`))
+  })
+
+  context("when fields are written in place, and not as objects of their own", () => {
+    /** Such a field is there twice: in the form, or in a field of it, and on its page. */
+    const inPlace = (isGrouped: boolean) =>
+      pdf(2, (built, pages) => {
+        const fields = pages.map((page, index) => {
+          const field = built.context.obj({
+            Type: "Annot",
+            Subtype: "Widget",
+            Rect: [10, 50, 90, 70],
+            FT: "Tx",
+            T: PDFString.of(`name${index + 1}`),
+            V: PDFString.of(`Text ${index + 1}`),
+          })
+          page.node.set(name("Annots"), built.context.obj([field.clone()]))
+          return field
+        })
+        const group = { T: PDFString.of("group"), Kids: fields }
+        built.catalog
+          .getOrCreateAcroForm()
+          .dict.set(name("Fields"), built.context.obj(isGrouped ? [group] : fields))
+      })
+
+    it.each([
+      [false, "name2"],
+      [true, "group.name2"],
+    ])("keeps those of the pages that are there (in a group: %s)", async (isGrouped, expected) => {
+      const picked = await pick(await inPlace(isGrouped), [2])
+      const fields = picked.getForm().getFields()
+      expect(fields.map((field) => field.getName())).toEqual([expected])
+      expect(picked.getForm().getTextField(expected).getText()).toBe("Text 2")
+      const shown = picked.getPage(0).node.Annots()?.get(0)
+      expect(fields[0]?.acroField.getWidgets()[0]?.dict).toBe(
+        picked.context.lookup(shown as PDFRef),
+      )
+      expect(contentOf(picked)).not.toMatch(/name1|Text 1/)
+    })
   })
 
   context("when a field is shown on several pages", () => {

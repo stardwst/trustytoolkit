@@ -13,6 +13,7 @@ import {
 
 import { createDraft, refsIn } from "./edit.ts"
 import { fieldsOf } from "./fields.ts"
+import { separateFields } from "./in-place.ts"
 import { labelsOf } from "./labels.ts"
 import { outlineOf } from "./outline.ts"
 import { createResources } from "./resources.ts"
@@ -57,6 +58,7 @@ const setOrDelete = (dict: PDFDict, key: string, value: PDFObject | undefined): 
  */
 export const createPicker = (doc: PDFDocument): Picker => {
   const { catalog, context } = doc
+  separateFields(doc)
   const sheets = doc.getPages().map(({ node, ref }) => ({ node, ref }))
   const targets = targetsOf(doc)
   const outline = outlineOf(doc, targets)
