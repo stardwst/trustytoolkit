@@ -1,12 +1,14 @@
 import { ark, type HTMLArkProps } from "@ark-ui/react/factory"
 import { cn } from "@trustytoolkit/utils/cn"
+import type { RefAttributes } from "react"
 
 const variants = {
   solid: "action-primary",
   outline: "min-h-11 gap-2 border border-accent px-5 font-semibold text-accent hover:bg-surface",
 }
 
-export type ButtonProps = HTMLArkProps<"button"> & { variant?: keyof typeof variants }
+export type ButtonProps = HTMLArkProps<"button"> &
+  RefAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }
 
 /** A button, or with `asChild` a link that looks like one. */
 export const Button = ({ variant = "solid", asChild, className, ...props }: ButtonProps) => (
