@@ -54,6 +54,8 @@ save the text, or send it away to check its grammar.
   word. A form can count an emoji as two characters or more.
 - Browsers have different dictionaries, so words in Chinese or Thai can differ between them. For a
   Chinese text, people often mean the characters when they ask for words.
+- A period before a small letter doesn't end a sentence, as it mostly stands after an abbreviation there. A chat
+  without any capitals has too few sentences because of that.
 - An abbreviation before a name, as in `Dr. Smith`, looks like the end of a sentence, and so does a German date,
   as in `am 3. Oktober`. In Chinese, `“好。”他走了。` counts as one, although it can be two. Thai has no mark
   for the end of one, so there each line counts as one.
