@@ -77,6 +77,7 @@ describe("A PNG with a wrong sum behind its pixels, or none", () => {
   for (const slug of [
     "compress-image",
     "crop-image",
+    "gif-maker",
     "image-color-picker",
     "jpg-to-pdf",
     "remove-photo-metadata",
