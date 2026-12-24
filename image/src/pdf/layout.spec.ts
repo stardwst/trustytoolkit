@@ -1,6 +1,6 @@
-import type { Orientation } from "@trustytoolkit/image/metadata"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
+import type { Orientation } from "../metadata.ts"
 import { defaults, layOut, placement, type Settings } from "./layout.ts"
 
 const photo = { width: 4000, height: 3000 }

@@ -1,4 +1,4 @@
-import type { Orientation } from "@trustytoolkit/image/metadata"
+import type { Orientation } from "../metadata.ts"
 
 type Size = { width: number; height: number }
 

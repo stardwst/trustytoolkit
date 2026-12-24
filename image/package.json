@@ -31,7 +31,9 @@
     "./converter/serve": "./src/converter/serve.ts",
     "./converter/webp": "./src/converter/webp.ts",
     "./heic/heic": "./src/heic/heic.ts",
-    "./heic/load": "./src/heic/load.ts"
+    "./heic/load": "./src/heic/load.ts",
+    "./pdf/ImagesToPdf": "./src/pdf/ImagesToPdf.tsx",
+    "./pdf/messages": "./src/pdf/messages.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --runExternalCode",
@@ -50,6 +52,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@cantoo/pdf-lib": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

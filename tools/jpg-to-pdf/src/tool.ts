@@ -1,6 +1,7 @@
+import type { ImagesToPdfMessages } from "@trustytoolkit/image/pdf/messages"
 import { defineTool } from "@trustytoolkit/utils/tool"
 
-const tool = defineTool({
+export default defineTool<ImagesToPdfMessages>({
   slug: "jpg-to-pdf",
   messages: {
     en: {
@@ -66,7 +67,3 @@ const tool = defineTool({
     },
   },
 })
-
-export type Messages = typeof tool.messages.en
-
-export default tool

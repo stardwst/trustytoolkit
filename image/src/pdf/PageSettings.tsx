@@ -2,7 +2,7 @@ import { Checkbox } from "@trustytoolkit/design-system/checkbox"
 import { Select } from "@trustytoolkit/design-system/select"
 
 import type { Settings } from "./layout.ts"
-import type { Messages } from "./tool.ts"
+import type { ImagesToPdfMessages } from "./messages.ts"
 
 const papers = ["fit", "a4", "letter"] as const
 const directions = ["auto", "portrait", "landscape"] as const
@@ -12,7 +12,7 @@ const picked = <Value extends string>(values: readonly Value[], [value]: string[
   values.find((other) => other === value)
 
 type Props = {
-  messages: Messages
+  messages: ImagesToPdfMessages
   settings: Settings
   onChange: (changed: Partial<Settings>) => void
 }

@@ -1,4 +1,4 @@
-import type { Orientation } from "@trustytoolkit/image/metadata"
+import type { Orientation } from "../metadata.ts"
 
 /** An image as a PDF can hold it: its own compressed data, and what is needed to read it. */
 export type Picture = {

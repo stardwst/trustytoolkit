@@ -1,5 +1,4 @@
-import { orientationOf, upright } from "@trustytoolkit/image/metadata"
-
+import { orientationOf, upright } from "../metadata.ts"
 import { suits } from "./jpeg.ts"
 import type { Bytes, Picture } from "./picture.ts"
 
