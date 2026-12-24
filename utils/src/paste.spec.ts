@@ -13,6 +13,11 @@ describe("isLong", () => {
   ])("knows %s", (_, text, long) => {
     expect(isLong(text)).toBe(long)
   })
+
+  it("takes fewer lines for a page with several text areas", () => {
+    expect(isLong("a\n".repeat(4999), 5000)).toBe(false)
+    expect(isLong("a\n".repeat(5000), 5000)).toBe(true)
+  })
 })
 
 describe("joinedWith", () => {

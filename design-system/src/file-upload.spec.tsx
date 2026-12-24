@@ -50,6 +50,16 @@ describe("FileUpload", () => {
     })
   })
 
+  context("when it is quiet, next to something that matters more", () => {
+    it("still says what to do, and takes a file", async () => {
+      render(<FileUpload messages={messages} isQuiet />)
+      const picker = screen.getByRole("button", { name: messages.prompt })
+      expect(picker.querySelector(".action-primary")).toBeNull()
+      await pick(cat)
+      expect(await screen.findByText("cat.png")).toBeTruthy()
+    })
+  })
+
   context("when a person picks a file", () => {
     it("lists the file", async () => {
       render(<FileUpload messages={messages} />)

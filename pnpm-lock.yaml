@@ -421,9 +421,15 @@ importers:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../design-system
+      '@trustytoolkit/image':
+        specifier: workspace:*
+        version: link:../image
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../utils
+      client-zip:
+        specifier: 'catalog:'
+        version: 2.6.0
       pdfjs-dist:
         specifier: 'catalog:'
         version: 6.5.438
@@ -918,12 +924,6 @@ importers:
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
-      client-zip:
-        specifier: 'catalog:'
-        version: 2.6.0
-      pdfjs-dist:
-        specifier: 'catalog:'
-        version: 6.5.438
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -934,6 +934,74 @@ importers:
       '@cantoo/pdf-lib':
         specifier: 'catalog:'
         version: 2.11.1(html-entities@2.6.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+
+  tools/pdf-to-png:
+    dependencies:
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/pdf':
+        specifier: workspace:*
+        version: link:../../pdf
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@cantoo/pdf-lib':
+        specifier: 'catalog:'
+        version: 2.11.1(html-entities@2.6.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+
+  tools/reorder-pdf-pages:
+    dependencies:
+      '@cantoo/pdf-lib':
+        specifier: 'catalog:'
+        version: 2.11.1(html-entities@2.6.1)
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/pdf':
+        specifier: workspace:*
+        version: link:../../pdf
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -1161,6 +1229,37 @@ importers:
       client-zip:
         specifier: 'catalog:'
         version: 2.6.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      astro:
+        specifier: 'catalog:'
+        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/text-compare:
+    dependencies:
+      '@trustytoolkit/design-system':
+        specifier: workspace:*
+        version: link:../../design-system
+      '@trustytoolkit/utils':
+        specifier: workspace:*
+        version: link:../../utils
       react:
         specifier: 'catalog:'
         version: 19.3.1

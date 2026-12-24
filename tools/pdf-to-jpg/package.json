@@ -5,15 +5,12 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit --runExternalCode",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit --runExternalCode"
   },
   "dependencies": {
     "@trustytoolkit/design-system": "workspace:*",
     "@trustytoolkit/pdf": "workspace:*",
     "@trustytoolkit/utils": "workspace:*",
-    "client-zip": "catalog:",
-    "pdfjs-dist": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
@@ -22,7 +19,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "astro": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   }
 }

@@ -30,4 +30,9 @@ describe("Button", () => {
       expect(link.hasAttribute("type")).toBe(false)
     })
   })
+
+  it("doesn't let Firefox bring back whether it was disabled", () => {
+    render(<Button disabled>Clear</Button>)
+    expect(screen.getByRole("button").getAttribute("autocomplete")).toBe("off")
+  })
 })

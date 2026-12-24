@@ -1,6 +1,6 @@
 # Reading PDFs
 
-PDF to JPG, Sign PDF and the page picker in `pdf/` (Split, Rotate and Delete PDF Pages) draw pages with
+PDF to JPG, PDF to PNG, Sign PDF and the page picker in `pdf/` (Split and Rotate PDF, Delete and Reorder PDF Pages) draw pages with
 pdf.js. For some PDFs, pdf.js needs more than its own code: a font for text that brings none, a character
 map for Chinese, Japanese or Korean, or a decoder for JPEG 2000 or JBIG2.
 
@@ -30,10 +30,10 @@ Keep to this when you change it or add a tool:
   that page alone, and rejects with `Missing` if that doesn't help. Wait for `whole` then, and draw again.
 - Have one document at a time in a worker of pdf.js. As long as one is open, pdf.js remembers a decoder
   that didn't come, and draws the next document without it.
-- Don't let the number of requests depend on what became of a PDF. PDF to JPG takes a new worker after ten
-  conversions, and counts those that failed too.
-- The color engine is part of PDF to JPG's own worker instead, as pdf.js can't wait for it. The other
-  tools don't use color profiles.
+- Don't let the number of requests depend on what became of a PDF. PDF to JPG and PDF to PNG take a new worker
+  after ten conversions, and count those that failed too.
+- The color engine is part of the worker in `pdf/src/images/` instead, as pdf.js can't wait for it. It
+  makes the images of PDF to JPG and PDF to PNG. The other tools don't use color profiles.
 - Open every file that somebody adds with pdf.js, also one that the tool then turns away as damaged or
   protected. Start once the tool's own worker has loaded, before it says anything about the file.
 
