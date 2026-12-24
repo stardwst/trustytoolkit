@@ -161,7 +161,10 @@ For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter
   React runs, and is empty for somebody who comes back to the page. `useResultArea` and `useReturn` do that
   for a text area with a result and for what else the page holds, such as a chosen file.
 - Chromium needs seconds for many lines in a text area: 0.2 s for 5,000, and four times that for twice as
-  many. Show only the beginning of a long result; `tools/json-formatter` is an example.
+  many. `useLongText` from `@trustytoolkit/design-system/long-text` is `useTyped` with only the beginning of
+  a long text in the text area; the word counter and the case converter use it. For a long result,
+  `beginningOf` from `@trustytoolkit/utils/beginning` does the same. Say so on the page, and let Copy give
+  all of it.
 - Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
   what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
   translate it. Add `literal` for a link or code, which a phone would correct otherwise.

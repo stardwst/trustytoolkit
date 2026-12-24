@@ -22,6 +22,7 @@
     "./latest": "./src/latest.ts",
     "./linked-text": "./src/linked-text.tsx",
     "./locale": "./src/locale.tsx",
+    "./long-text": "./src/long-text.ts",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx",
     "./timing": "./src/timing.ts",
