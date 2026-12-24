@@ -68,9 +68,11 @@ export const CropImage = ({ locale, messages }: Props) => {
     [outcome],
   )
 
-  // The button is off while it works, and a button that is off loses the focus.
+  // The button is off while it works, and a button that is off loses the focus. Browsers only take it
+  // when they draw the page again, which can be after a small picture is cropped.
   useEffect(() => {
-    if (document.activeElement !== document.body) return
+    const { activeElement, body } = document
+    if (activeElement !== body && activeElement !== cropButton.current) return
     if (outcome.step === "done") downloadLink.current?.focus()
     if (outcome.step === "failed") cropButton.current?.focus()
   }, [outcome])

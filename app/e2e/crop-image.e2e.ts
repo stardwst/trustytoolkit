@@ -36,8 +36,22 @@ const numbers = async (page: Page): Promise<number[]> =>
 
 const open = async (page: Page, file: Upload) => {
   await add(page, file)
+  // The one before stays on the page, frame and numbers included, until this one can be shown.
+  await expect(page.getByRole("img", { name: `The image ${file.name}` })).toBeVisible()
   await expect(frame(page)).toBeVisible()
 }
+
+/** Resolves once the page shows what the last move of a pointer did. It does so in a task of its own. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    const { port1, port2 } = new MessageChannel()
+    await new Promise((resolve) => {
+      port1.addEventListener("message", resolve)
+      port1.start()
+      port2.postMessage(undefined)
+    })
+  })
 
 /** Drags as far as asked, but not out of the window. */
 const drag = async (page: Page, handle: Locator, x: number, y: number) => {
@@ -54,6 +68,7 @@ const drag = async (page: Page, handle: Locator, x: number, y: number) => {
   await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2)
   await page.mouse.move(end.x, end.y)
   await page.mouse.up()
+  await settled(page)
 }
 
 /** A picture without loss whose pixels all differ, as each says where it is. */
@@ -180,8 +195,8 @@ describe("Crop Image", () => {
       await open(page, await draw(page, "a.png", { width: 300, height: 200 }))
       const start = await numbers(page)
       const finger = { pointerType: "touch", pointerId: 1, isPrimary: true, buttons: 1 }
-      const send = (type: string, x: number, more: Partial<typeof finger>) =>
-        frame(page).evaluate(
+      const send = async (type: string, x: number, more: Partial<typeof finger>) => {
+        await frame(page).evaluate(
           (element, { type: name, ...init }) => {
             // Only a real pointer can be captured.
             element.setPointerCapture = () => {}
@@ -189,6 +204,8 @@ describe("Crop Image", () => {
           },
           { type, clientX: x, clientY: 0, ...finger, ...more },
         )
+        await settled(page)
+      }
       await send("pointerdown", 0, {})
       await send("pointermove", 10, {})
       const moved = await numbers(page)
@@ -199,10 +216,10 @@ describe("Crop Image", () => {
 
       await send("pointerdown", 0, {})
       await send("pointermove", 10, {})
-      await expect.poll(() => numbers(page)).not.toEqual(moved)
+      expect(await numbers(page)).not.toEqual(moved)
       await send("pointerdown", 80, { pointerId: 2, isPrimary: false })
       await send("pointermove", 25, {})
-      await expect.poll(() => numbers(page)).toEqual(moved)
+      expect(await numbers(page)).toEqual(moved)
     })
   })
 
@@ -239,6 +256,39 @@ describe("Crop Image", () => {
 
       await button(page, "Crop image").press("Enter")
       const link = page.getByRole("link", { name: "Download", exact: true })
+      await expect(link).toBeFocused()
+    })
+
+    it("is taken to the result, also if that is there before the page is drawn again", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        // Gives the last result again, and at once, for each part that is cropped after the first.
+        let last: { output?: { blob?: Blob } } = {}
+        window.Worker = class extends Worker {
+          constructor(...given: ConstructorParameters<typeof Worker>) {
+            super(...given)
+            this.addEventListener("message", ({ data }) => {
+              if (data.output?.blob) last = data
+            })
+          }
+
+          override postMessage(message: { id: number; name?: string }) {
+            if (message.name !== "crop" || last.output === undefined) super.postMessage(message)
+            else {
+              const data = { ...last, id: message.id }
+              this.dispatchEvent(new MessageEvent("message", { data }))
+            }
+          }
+        }
+      })
+      await openTool(page, "/crop-image")
+      await open(page, await draw(page, "a.png", { width: 300, height: 200 }))
+      await crop(page)
+      const link = page.getByRole("link", { name: "Download", exact: true })
+      await edge(page, "Left edge").press("ArrowRight")
+      await expect(link).toHaveCount(0)
+      await button(page, "Crop image").press("Enter")
       await expect(link).toBeFocused()
     })
   })
@@ -334,7 +384,7 @@ describe("Crop Image", () => {
       }
       await keepAll(photo)
       await expect(notice).toHaveCount(0)
-      await keepAll(broken(photo))
+      await keepAll({ ...broken(photo), name: "broken.jpg" })
       await expect(notice).toBeVisible()
       await expectAccessible()
     })
