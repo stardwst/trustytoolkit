@@ -1,7 +1,7 @@
-import { describe, expect, it } from "@trustytoolkit/utils/test"
+import { afterEach, describe, expect, it } from "@trustytoolkit/utils/test"
 import { vi } from "vitest"
 
-import { encode } from "./encode.ts"
+import { encode, load } from "./encode.ts"
 import type { Pixels } from "./pixels.ts"
 
 // The real codecs. Only the addresses that the build gives their WebAssembly are swapped for it.
@@ -27,6 +27,21 @@ const bands = (width: number, height: number): Pixels => {
   }
   return { width, height, data }
 }
+
+describe("a browser without WebAssembly", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("doesn't stop the worker, but fails the picture that needs a codec", async () => {
+    vi.stubGlobal("WebAssembly", undefined)
+    expect(() => load(["jpeg", "webp", "png", "palette"])).not.toThrow()
+    for (const format of ["jpeg", "webp"] as const) {
+      // oxlint-disable-next-line no-await-in-loop
+      await expect(encode(bands(8, 8), { format, quality: 75 })).rejects.toMatchObject({
+        reason: "load",
+      })
+    }
+  })
+})
 
 describe("a PNG with more pixels than a list of colors can be made for", () => {
   const colors = { count: 256, quality: 90, least: 50 }

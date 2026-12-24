@@ -37,8 +37,10 @@ type Encoder<Options> = {
 /** Loads a codec when it is first asked for, and again after that has failed. */
 const once = <Loaded>(start: () => Promise<Loaded>): (() => Promise<Loaded>) => {
   let loaded: Promise<Loaded> | undefined
+  // Without WebAssembly, some fail before they have a promise to say so with.
+  const begin = async () => start()
   return () =>
-    (loaded ??= start().catch((error: unknown) => {
+    (loaded ??= begin().catch((error: unknown) => {
       loaded = undefined
       // Running out of memory is no fault of the connection.
       throw error instanceof RangeError ? error : new MakeError("load")
