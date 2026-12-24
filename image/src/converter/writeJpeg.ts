@@ -278,9 +278,11 @@ export const createWriter = ({ width, height }: Size): Taker & { finish: () => B
         const r = band[at]!
         const g = band[at + 1]!
         const b = band[at + 2]!
-        light.block[to] = 0.299 * r + 0.587 * g + 0.114 * b - 128
-        blue.block[to] = 0.5 * b - 0.168_735_892 * r - 0.331_264_108 * g
-        red.block[to] = 0.5 * r - 0.418_687_589 * g - 0.081_312_411 * b
+        // Whole numbers, as what opens the file makes such of them again. Areas of one color would come
+        // out one step off more often. Half a blue or red goes down, as libjpeg has it.
+        light.block[to] = Math.round(0.299 * r + 0.587 * g + 0.114 * b) - 128
+        blue.block[to] = Math.ceil(0.5 * b - 0.168_735_892 * r - 0.331_264_108 * g - 0.5)
+        red.block[to] = Math.ceil(0.5 * r - 0.418_687_589 * g - 0.081_312_411 * b - 0.5)
       }
       noteBlock(light)
       noteBlock(blue)

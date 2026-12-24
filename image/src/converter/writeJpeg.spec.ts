@@ -155,6 +155,23 @@ describe("the codes for symbols", () => {
   })
 })
 
+describe("areas of one color", () => {
+  it("come out as libjpeg would have them", async () => {
+    // Eight by eight colors, each a block of its own. The first is yellow, whose blue is half a step.
+    const size = { width: 64, height: 64 }
+    const colors = Array.from({ length: 64 }, (_, at): [number, number, number] =>
+      at === 0 ? [255, 255, 0] : [(at * 73) % 256, (at * 151) % 256, (at * 199) % 256],
+    )
+    const pixels = drawn(size, (x, y) => colors[(y >> 3) * 8 + (x >> 3)]!)
+    const theirs = await sharp(pixels, { raw: { ...size, channels: 4 } })
+      .removeAlpha()
+      .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+      .toBuffer()
+    const [ours, expected] = [await opened(written(size, pixels)), await opened(theirs)]
+    expect(Buffer.compare(ours.pixels, expected.pixels)).toBe(0)
+  })
+})
+
 describe("making a JPG of strips", () => {
   const size = { width: 16, height: 16 }
 
