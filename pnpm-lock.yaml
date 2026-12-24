@@ -511,6 +511,9 @@ importers:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
+      '@trustytoolkit/pdf':
+        specifier: workspace:*
+        version: link:../../pdf
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
@@ -953,6 +956,9 @@ importers:
       '@trustytoolkit/design-system':
         specifier: workspace:*
         version: link:../../design-system
+      '@trustytoolkit/pdf':
+        specifier: workspace:*
+        version: link:../../pdf
       '@trustytoolkit/utils':
         specifier: workspace:*
         version: link:../../utils
