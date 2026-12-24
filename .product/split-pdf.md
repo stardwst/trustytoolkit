@@ -59,7 +59,13 @@ the whole document to get that part, though it is often private.
 - Links to pages that aren't in the same file are taken out. A bookmark of such a page goes too,
   unless it has others below it that stay.
 - Digital signatures are no longer valid, because the document changes. The page says this when the
-  PDF is signed. What a signature looks like stays on its page.
+  PDF is signed. What a signature looks like stays on its page, but its details, such as the
+  signer's certificate, aren't in the new files.
+- A field that waits for a digital signature stays, also if another one in the document is signed.
+- Some programs write a form field twice, in the form and on its page. If nothing tells which two
+  belong together, the field stays on its page as a picture, but can't be filled in anymore.
+- Extra features that a PDF unlocks in Adobe Reader, such as saving a filled-in form, aren't in the
+  new files. The page says this when the PDF has them.
 - What design programs, such as Illustrator, keep to edit the file again isn't in the new files,
   as it can hold every page. Neither are the small pictures of pages in the file's details.
 - The names of all layers are in every new file, also of layers that only pages in other files

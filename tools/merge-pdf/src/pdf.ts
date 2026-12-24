@@ -6,8 +6,8 @@ import {
   type Problem as Unopened,
 } from "@trustytoolkit/pdf/document"
 import { refsIn } from "@trustytoolkit/pdf/edit"
-import { holdsUnread } from "@trustytoolkit/pdf/lenient"
-import { isSigned } from "@trustytoolkit/pdf/signature"
+import { isSigned, unsign } from "@trustytoolkit/pdf/signature"
+import { write } from "@trustytoolkit/pdf/write"
 
 import { flatten } from "./form.ts"
 import { hasHiddenLayers } from "./layers.ts"
@@ -56,9 +56,12 @@ const copy = async (
   if (isSigned(doc)) losses.push("signature")
   if (hasAttachments(doc)) losses.push("attachments")
 
+  // Before the fields become a part of their pages, as a signature may be shown and not printed.
+  unsign(doc)
   const flat = canFlatten(doc)
   // Trying has changed the document, so a form that has to stay one is read again.
   const source = flat ? doc : await open(bytes, left)
+  if (!flat) unsign(source)
   unlink(source)
   const pages = await target.copyPages(source, source.getPageIndices())
   if (!flat) keepForm(source, target, pages)
@@ -84,7 +87,7 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
 export const merge = async (
   sources: (() => Promise<Uint8Array>)[],
   report: (share: number) => void = () => {},
-): Promise<Uint8Array<ArrayBuffer>> => {
+): Promise<Blob> => {
   const merged = await PDFDocument.create()
   // Writing the result is a step of its own.
   const steps = sources.length + 1
@@ -97,15 +100,9 @@ export const merge = async (
     report((index + 1) / steps)
   }
 
-  // pdf-lib would draw the forms that were kept, with "?" for the letters it doesn't have.
-  const bytes = await merged.save({
-    objectsPerTick: Number.POSITIVE_INFINITY,
-    updateFieldAppearances: false,
-    // What is kept as a file has it would make a group of compressed objects unreadable.
-    useObjectStreams: !merged.context
-      .enumerateIndirectObjects()
-      .some(([, object]) => holdsUnread(object)),
-  })
+  // The fonts and pictures that pdf-lib only adds once a document is saved.
+  await merged.flush()
+  const blob = await write(merged.context)
   report(1)
-  return new Uint8Array(bytes)
+  return blob
 }

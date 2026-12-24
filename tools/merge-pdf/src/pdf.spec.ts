@@ -1,6 +1,7 @@
 import {
   decodePDFRawStream,
   degrees,
+  PDFArray,
   PDFBool,
   PDFDict,
   PDFDocument,
@@ -10,8 +11,9 @@ import {
   PDFString,
   type PDFObject,
   type PDFPage,
+  type PDFRef,
 } from "@cantoo/pdf-lib"
-import { sample } from "@trustytoolkit/pdf/fixtures"
+import { bytesOf, contentOf, sample, sign } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
 
 import { check, merge } from "./pdf.ts"
@@ -34,7 +36,7 @@ const withField = (value: string) =>
 const reading = (bytes: Uint8Array) => async () => bytes
 
 const merged = async (...files: Uint8Array[]) =>
-  PDFDocument.load(await merge(files.map((file) => reading(file))))
+  PDFDocument.load(await bytesOf(await merge(files.map((file) => reading(file)))))
 
 /** Everything a document draws, with text as pdf-lib writes it. */
 const drawn = (doc: PDFDocument): string =>
@@ -315,7 +317,8 @@ describe("merge", () => {
       const source = await sample("indirect-length.pdf")
       const stream = streamsIn(source).find((text) => text.endsWith("\r"))
       expect(stream).toBeDefined()
-      expect(streamsIn(await merge([reading(source), reading(source)]))).toContain(stream)
+      const file = await merge([reading(source), reading(source)])
+      expect(streamsIn(await bytesOf(file))).toContain(stream)
     })
 
     it("finds its end, also if its text says that it is a stream", async () => {
@@ -352,7 +355,7 @@ describe("merge", () => {
 
     it("keeps the numbers that readers don't agree on as they are", async () => {
       const file = await merge([async () => sample("odd-numbers.pdf")])
-      const text = Buffer.from(file).toString("latin1")
+      const text = Buffer.from(await bytesOf(file)).toString("latin1")
       expect(text).toContain("/MediaBox [ 0 0 3-00 200 ]")
       expect(text).toContain("/BBox [ 0 0 60.5.5 --60 ]")
     })
@@ -391,6 +394,26 @@ describe("merge", () => {
         .getForm()
         .getFields()
         .map((field) => [field.getName(), doc.getForm().getTextField(field.getName()).getText()])
+
+    it("keeps what a signature looks like, but not what it said about who signed", async () => {
+      const doc = await withField("Καλημέρα")
+      const [text] = doc.getForm().getFields()
+      sign(doc, doc.getPage(0), "Ann")
+      // As many programs write it: what it is in a field, and who signed in the part on the page.
+      const part = doc.getPage(0).node.Annots()?.get(1) as PDFRef
+      const field = doc.context.register(doc.context.obj({ FT: "Sig", Kids: [part] }))
+      const shown = doc.context.lookup(part, PDFDict)
+      shown.set(name("V"), doc.context.register(shown.lookup(name("V"), PDFDict)))
+      shown.delete(name("FT"))
+      shown.set(name("Parent"), field)
+      const fields = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray)
+      fields?.set(0, field)
+      if (text) fields?.push(text.ref)
+      const file = await merged(await leftToReader(doc))
+      expect(texts(file)).toEqual([["File 1.name", "Καλημέρα"]])
+      expect(subtypes(file.getPage(0))).toEqual(["Widget", "Stamp"])
+      expect(contentOf(file)).not.toContain("(Ann)")
+    })
 
     it.each([
       ["Polish", "Zażółć gęślą jaźń"],
@@ -449,6 +472,56 @@ describe("merge", () => {
       const doc = await merged(live, flat)
       expect(doc.getPages().map(subtypes)).toEqual([["Widget"], []])
       expect(drawn(doc)).toContain(hex("Ann"))
+    })
+  })
+
+  context("when a field lies over something that readers show above the page", () => {
+    type Below = (doc: PDFDocument, page: PDFPage) => void
+    const annotation = (Subtype: string, x: number): Below => {
+      return (doc, { node }) => {
+        const Rect = [x, 40, x + 60, 80]
+        const added = doc.context.obj({ Type: "Annot", Subtype, Rect, F: 4 })
+        node.addAnnot(doc.context.register(added))
+      }
+    }
+    const signature: Below = (doc, page) => {
+      sign(doc, page, "Ann")
+      const field = page.node.Annots()?.lookup(0, PDFDict)
+      field?.set(name("Rect"), doc.context.obj([20, 40, 80, 80]))
+    }
+    /** A field with the text "on top", over something that is there before it. */
+    const withBelow = async (put: Below) => {
+      const doc = await withField("on top")
+      const page = doc.getPage(0)
+      const field = page.node.Annots()?.get(0) as PDFRef
+      page.node.set(name("Annots"), doc.context.obj([]))
+      put(doc, page)
+      page.node.addAnnot(field)
+      return merged(await doc.save())
+    }
+
+    it.each<[string, Below]>([
+      ["a signature", signature],
+      ["a stamp", annotation("Stamp", 20)],
+      ["a highlight", annotation("Highlight", 20)],
+    ])("keeps it above %s, but only as a picture", async (_, put) => {
+      const page = (await withBelow(put)).getPage(0)
+      const shown = page.node.Annots()?.lookup(1, PDFDict)
+      expect(subtypes(page)).toHaveLength(2)
+      expect(shown?.lookup(name("Subtype"))).toBe(name("Stamp"))
+      expect(["FT", "T", "V", "DA", "Parent"].filter((key) => shown?.has(name(key)))).toEqual([])
+      const look = shown?.lookup(name("AP"), PDFDict).lookup(name("N")) as PDFRawStream
+      const code = new TextDecoder("latin1").decode(decodePDFRawStream(look).decode())
+      expect(code).toContain(hex("on top"))
+    })
+
+    it.each<[string, Below]>([
+      ["a link", annotation("Link", 20)],
+      ["a stamp next to it", annotation("Stamp", 200)],
+    ])("makes it a part of the page where there is only %s", async (_, put) => {
+      const page = (await withBelow(put)).getPage(0)
+      expect(subtypes(page)).toHaveLength(1)
+      expect(page.node.Resources()?.lookup(name("XObject"), PDFDict).keys()).toHaveLength(1)
     })
   })
 

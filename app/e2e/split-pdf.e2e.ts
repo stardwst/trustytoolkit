@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { PDFDocument } from "@cantoo/pdf-lib"
+import { PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import type { Download, Page } from "@playwright/test"
 
 import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
@@ -53,6 +53,18 @@ const namesIn = async (file: Download): Promise<string[]> => {
 describe("Split PDF", () => {
   it.beforeEach(async ({ page }) => {
     await openTool(page, "/split-pdf")
+  })
+
+  context("when a PDF unlocks features in Adobe Reader", () => {
+    it("says that the new files won't", async ({ page }) => {
+      const doc = await PDFDocument.create()
+      doc.addPage()
+      doc.addPage()
+      doc.catalog.set(PDFName.of("Perms"), doc.context.obj({ UR3: { Type: "Sig" } }))
+      const buffer = Buffer.from(await doc.save())
+      await choose(page, { name: "form.pdf", mimeType: "application/pdf", buffer })
+      await expect(page.getByText("This PDF unlocks extra features in Adobe Reader")).toBeVisible()
+    })
   })
 
   context("when a person takes pages out", () => {
