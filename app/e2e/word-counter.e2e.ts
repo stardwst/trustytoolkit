@@ -79,6 +79,19 @@ describe("Word Counter", () => {
     })
   })
 
+  context("when a text has very many lines", () => {
+    it("shows the beginning, and counts all", async ({ page }) => {
+      await openTool(page, "/word-counter")
+      await area(page).fill("one two\n".repeat(20_000))
+      await expect(figure(page, "Words")).toHaveText("40,000")
+      await expect(page.getByText("This text is too long to change here")).toBeVisible()
+      expect((await area(page).inputValue()).split("\n")).toHaveLength(5000)
+      await button(page, "Clear text").click()
+      await area(page).fill("one")
+      await expect(figure(page, "Words")).toHaveText("1")
+    })
+  })
+
   context("when a person pastes a book", () => {
     it("counts it and stays quick for the next letter", async ({ page }) => {
       await openTool(page, "/word-counter")
