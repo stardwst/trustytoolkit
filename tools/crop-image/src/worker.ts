@@ -1,0 +1,59 @@
+import { encode } from "@trustytoolkit/image/encode"
+import { reasonOf } from "@trustytoolkit/image/failure"
+import { clean, isSideways } from "@trustytoolkit/image/metadata"
+import { open, reopen } from "@trustytoolkit/image/open"
+import type { Pixels } from "@trustytoolkit/image/pixels"
+import { serve } from "@trustytoolkit/utils/worker"
+
+import { crop } from "./crop.ts"
+import { cut, shrink } from "./cut.ts"
+import type { Jobs } from "./jobs.ts"
+
+/**
+ * Loads what writes each format, always all of it and in this order. If only the one that a file
+ * needs were loaded, the requests would tell the server what kind of file it is.
+ */
+const load = async (): Promise<void> => {
+  const dot: Pixels = { width: 1, height: 1, data: new Uint8ClampedArray(4) }
+  await encode(dot, { format: "jpeg", quality: 90 })
+  await encode(dot, { format: "webp", quality: 90 })
+  await encode(dot, { format: "png" })
+}
+
+// It is ready by the time the frame is set. What didn't come is asked for again when it is needed.
+const loading = load().catch(() => {})
+
+serve({
+  open: async (file) => {
+    const source = await open(file)
+    if ("problem" in source) return source
+    const { bitmap, kind } = source
+    try {
+      const { width, height } = bitmap
+      return { width, height, preview: shrink(bitmap), lossy: !kind.lossless }
+    } finally {
+      bitmap.close()
+    }
+  },
+  crop: async ({ file, area }) => {
+    try {
+      await loading
+      await load()
+      const { bytes, kind, bitmap } = await reopen(file)
+      const { width, height } = bitmap
+      try {
+        const original = isSideways(bytes, kind.format)
+          ? undefined
+          : await clean(bytes, kind.format)
+        return await crop({ kind, width, height, bytes: bytes.length, original }, area, {
+          encode,
+          cut: (part) => cut(bitmap, part),
+        })
+      } finally {
+        bitmap.close()
+      }
+    } catch (error) {
+      return { failed: reasonOf(error) }
+    }
+  },
+} satisfies Jobs)
