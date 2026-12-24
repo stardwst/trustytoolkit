@@ -47,6 +47,14 @@ const picker = {
   reader: "**/_astro/pdf.worker*",
   unloaded: "The pages couldn't be shown. Check your connection and try again.",
 }
+const converter = {
+  drawn: "a[download]",
+  missing:
+    "This PDF can't be converted yet, as its fonts couldn't be loaded. Check your connection.",
+  unsupported: "This PDF can't be converted, as this browser lacks something it needs.",
+  reader: "**/_astro/worker-*",
+  unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+}
 const choosePage = (page: Page) =>
   page.getByRole("checkbox", { name: "Page 1", exact: true }).click()
 
@@ -54,13 +62,14 @@ const tools: Tool[] = [
   {
     path: "/pdf-to-jpg",
     start: (page) => button(page, "Convert to JPG").click(),
-    drawn: "a[download]",
-    missing:
-      "This PDF can't be converted yet, as its fonts couldn't be loaded. Check your connection.",
-    unsupported: "This PDF can't be converted, as this browser lacks something it needs.",
-    reader: "**/_astro/worker-*",
-    unloaded: "The tool couldn't be loaded. Check your connection and try again.",
+    ...converter,
     samples: [...needy, ...colorful],
+  },
+  {
+    path: "/pdf-to-png",
+    start: (page) => button(page, "Convert to PNG").click(),
+    ...converter,
+    samples: few,
   },
   {
     path: "/sign-pdf",
@@ -81,7 +90,7 @@ const tools: Tool[] = [
     },
     samples: [...needy, ...colorful],
   },
-  // These two share the page picker with Split PDF.
+  // These share the page picker with Split PDF.
   {
     path: "/rotate-pdf",
     ...picker,
@@ -97,6 +106,15 @@ const tools: Tool[] = [
     save: async (page) => {
       await choosePage(page)
       await button(page, "Delete pages").click()
+    },
+    samples: few,
+  },
+  {
+    path: "/reorder-pdf-pages",
+    ...picker,
+    save: async (page) => {
+      await button(page, "Reverse order").click()
+      await button(page, "Save PDF").click()
     },
     samples: few,
   },
@@ -203,6 +221,21 @@ const requestsForPdf = (browser: Browser, tool: Tool, file: Upload) =>
 
 // The snapshots of a trace stop Firefox for up to a second each while pdf.js draws.
 it.use({ trace: { mode: "retain-on-failure", snapshots: false } })
+
+/** Keeps the page from its second try, which would come by itself after 2 to 2.5 seconds. */
+const holdFirstPause = (page: Page) =>
+  page.addInitScript(() => {
+    const own = globalThis.setTimeout
+    const held = (run: TimerHandler, time?: number, ...rest: unknown[]) => {
+      const isFirst = !Reflect.has(globalThis, "isPausing")
+      if (!isFirst || time === undefined || time < 2_000 || time > 2_500) {
+        return own(run, time, ...rest)
+      }
+      Object.assign(globalThis, { isPausing: true })
+      return 0
+    }
+    Object.assign(globalThis, { setTimeout: held })
+  })
 
 describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
@@ -318,7 +351,7 @@ describe("What a tool loads for a PDF", () => {
           await openTool(page, tool.path)
           await add(page, tool, plain)
           await expectDrawn(page, tool, "plain")
-          expect(asked).toBe(1)
+          await expect.poll(() => asked).toBe(1)
           // Another PDF takes its place, and later one more, and the download goes on.
           await add(page, tool, named("arial"))
           await add(page, tool, named("japanese"))
@@ -337,13 +370,16 @@ describe("What a tool loads for a PDF", () => {
             asked += 1
             await (isOffline ? route.abort() : route.continue())
           })
+          await holdFirstPause(page)
           await openTool(page, tool.path)
           await add(page, tool, plain)
           await expectDrawn(page, tool, "plain")
-          const before = asked
+          // Before that, the try isn't over, and the next PDF has no reason for another.
+          await page.waitForFunction(() => Reflect.get(globalThis, "isPausing") === true)
+          expect(asked).toBe(1)
           await add(page, tool, { ...plain, name: "again.pdf" })
           await expectDrawn(page, tool, "again")
-          expect(asked).toBeGreaterThan(before)
+          await expect.poll(() => asked).toBeGreaterThan(1)
 
           isOffline = false
           await add(page, tool, named("japanese"))
@@ -596,6 +632,55 @@ describe("What a tool loads for a PDF", () => {
     await expectDrawn(page, tool, "japanese")
     expect(asked).toBe(2)
   })
+
+  for (const file of [plain, named("japanese")]) {
+    it(`is asked for eight times, and then by a button for everybody (${file.name})`, async ({
+      page,
+      context: visit,
+      isMobile,
+    }) => {
+      it.skip(isMobile, "It doesn't depend on the screen.")
+      let asked = 0
+      await visit.route(data, async (route) => {
+        asked += 1
+        await route.abort()
+      })
+      // The last pause alone takes five minutes.
+      await page.clock.install()
+      const tool = tools.find(({ path }) => path === "/split-pdf")!
+      await openTool(page, tool.path)
+      await add(page, tool, file)
+      const triedAgain = button(page, "Try again")
+      for (const [index, pause] of [2, 5, 15, 30, 60, 120, 300].entries()) {
+        const tries = index + 1
+        // One pause after the other.
+        /* oxlint-disable no-await-in-loop */
+        await expect.poll(() => asked, patient).toBe(tries)
+        await expect(triedAgain).toHaveCount(0)
+        // It begins only once the page knows that the try has failed, so this may come too early.
+        await expect
+          .poll(
+            async () => {
+              // Each pause is up to a quarter longer, by chance.
+              await page.clock.fastForward(pause * 1_250)
+              return asked
+            },
+            { ...patient, intervals: [500] },
+          )
+          .toBeGreaterThan(tries)
+        /* oxlint-enable no-await-in-loop */
+      }
+      await expect(page.getByText(stopped)).toBeVisible(patient)
+      await page.clock.fastForward("30:00")
+      // Time for a request that must not come.
+      await page.waitForTimeout(500)
+      expect(asked).toBe(8)
+      await visit.unroute(data)
+      await triedAgain.click()
+      await expect(page.getByText(stopped)).toHaveCount(0)
+      await expectDrawn(page, tool, file.name)
+    })
+  }
 
   it("isn't asked for by a page that nobody sees, until somebody does", async ({
     page,

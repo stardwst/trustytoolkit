@@ -1,3 +1,7 @@
+import { pngChunk } from "@trustytoolkit/image/chunk"
+
+import type { Format } from "./settings.ts"
+
 export type Quality = "normal" | "high"
 
 /** Dots per inch. Text is easy to read at 150, and 300 is what print shops ask for. */
@@ -31,11 +35,7 @@ export const scaleFor = (
 const unitAt = 13
 const perInch = 1
 
-/** Notes the resolution in a JPEG, so that it prints at the size of its page. */
-export const withResolution = (
-  jpeg: Uint8Array<ArrayBuffer>,
-  resolution: number,
-): Uint8Array<ArrayBuffer> => {
+const inJpeg = (jpeg: Uint8Array<ArrayBuffer>, resolution: number): Uint8Array<ArrayBuffer> => {
   const isJfif = String.fromCharCode(...jpeg.subarray(6, 10)) === "JFIF"
   if (!isJfif) return jpeg
   const noted = jpeg.slice()
@@ -43,3 +43,29 @@ export const withResolution = (
   noted.set([perInch, ...density, ...density], unitAt)
   return noted
 }
+
+/** Where a PNG's first part ends, which says how large the image is. */
+const headerEnd = 33
+const inchesPerMeter = 1 / 0.0254
+
+const inPng = (png: Uint8Array<ArrayBuffer>, resolution: number): Uint8Array<ArrayBuffer> => {
+  const density = new DataView(new ArrayBuffer(9))
+  const perMeter = Math.round(resolution * inchesPerMeter)
+  density.setUint32(0, perMeter)
+  density.setUint32(4, perMeter)
+  // Meters, and not only the shape of a dot.
+  density.setUint8(8, 1)
+  const part = pngChunk("pHYs", new Uint8Array(density.buffer))
+  const noted = new Uint8Array(png.length + part.length)
+  noted.set(png.subarray(0, headerEnd))
+  noted.set(part, headerEnd)
+  noted.set(png.subarray(headerEnd), headerEnd + part.length)
+  return noted
+}
+
+/** Notes the resolution in an image, so that it prints at the size of its page. */
+export const withResolution = (
+  image: Uint8Array<ArrayBuffer>,
+  format: Format,
+  resolution: number,
+): Uint8Array<ArrayBuffer> => (format === "jpg" ? inJpeg : inPng)(image, resolution)

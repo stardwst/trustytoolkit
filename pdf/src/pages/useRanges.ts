@@ -11,7 +11,7 @@ export type Ranges = Typed & {
   type: (text: string) => void
   set: (ranges: Range[]) => void
   /** Chooses pages, or takes them out again. */
-  choose: (pages: Range, chosen: boolean) => void
+  choose: (pages: readonly Range[], chosen: boolean) => void
 }
 
 export const useRanges = (count: number, onChange: () => void): Ranges => {
@@ -34,6 +34,7 @@ export const useRanges = (count: number, onChange: () => void): Ranges => {
       else update({ text, ranges: parsed.ranges })
     },
     set,
-    choose: (pages, chosen) => set(change(typed.ranges, pages, chosen)),
+    choose: (pages, chosen) =>
+      set(pages.reduce((ranges, range) => change(ranges, range, chosen), typed.ranges)),
   }
 }

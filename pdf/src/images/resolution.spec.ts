@@ -32,7 +32,7 @@ describe("withResolution", () => {
 
   it("notes the dots per inch and changes nothing else", () => {
     const jpeg = new Uint8Array([...start, ...letters("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0, 7])
-    expect([...withResolution(jpeg, 300)]).toEqual([
+    expect([...withResolution(jpeg, "jpg", 300)]).toEqual([
       ...start,
       ...letters("JFIF\0"),
       1,
@@ -50,6 +50,18 @@ describe("withResolution", () => {
 
   it("leaves a JPEG alone that has no place for it", () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0, 4, 1, 2, 3, 4, 5, 6])
-    expect(withResolution(jpeg, 300)).toBe(jpeg)
+    expect(withResolution(jpeg, "jpg", 300)).toBe(jpeg)
+  })
+
+  it("notes them in a PNG too, right behind its header", () => {
+    const png = Uint8Array.from({ length: 50 }, (_, index) => index)
+    const noted = withResolution(png, "png", 300)
+    expect([...noted.subarray(0, 33)]).toEqual([...png.subarray(0, 33)])
+    expect([...noted.subarray(33 + 21)]).toEqual([...png.subarray(33)])
+    const part = new DataView(noted.buffer, 33, 21)
+    expect(part.getUint32(0)).toBe(9)
+    expect(new TextDecoder().decode(noted.subarray(37, 41))).toBe("pHYs")
+    // Dots per meter, across and down.
+    expect([part.getUint32(8), part.getUint32(12), part.getUint8(16)]).toEqual([11_811, 11_811, 1])
   })
 })

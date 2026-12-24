@@ -4,6 +4,7 @@ import { pageName } from "./names.ts"
 import { Unloaded } from "./parser.ts"
 import { check, convert, Lacking, Undrawable, useLibrary, type Picture } from "./pdf.ts"
 import type { Job, Lending, Message, Request, Response } from "./protocol.ts"
+import type { Format } from "./settings.ts"
 
 const reply = (message: Message) => postMessage(message)
 
@@ -13,9 +14,9 @@ const failure = (id: number, error: unknown): Response => {
   return { id, type: "failed", ...(error instanceof Undrawable && { page: error.page }) }
 }
 
-const zip = (file: File, pictures: Picture[]): Promise<Blob> => {
+const zip = (file: File, pictures: Picture[], format: Format): Promise<Blob> => {
   const entries = pictures.map(({ image }, index) => ({
-    name: pageName(file.name, index + 1, pictures.length),
+    name: pageName(file.name, { page: index + 1, count: pictures.length, format }),
     input: image,
     size: image.size,
     lastModified: new Date(),
@@ -27,11 +28,12 @@ const zip = (file: File, pictures: Picture[]): Promise<Blob> => {
 
 const run = async (id: number, job: Job): Promise<Response> => {
   if (job.type === "check") return { id, type: "checked", check: await check(job.file) }
-  const pictures = await convert(job.file, job.quality, (share) =>
+  const { file, format, settings } = job
+  const pictures = await convert(file, { format, settings }, (share) =>
     reply({ id, type: "progress", share }),
   )
   const several = pictures.length > 1
-  const result = { pictures, ...(several && { zip: await zip(job.file, pictures) }) }
+  const result = { pictures, ...(several && { zip: await zip(file, pictures, format) }) }
   return { id, type: "converted", result }
 }
 
