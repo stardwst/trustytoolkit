@@ -15,6 +15,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
+import { flushSync } from "react-dom"
 
 export type OrderMessages = {
   /** Names the button for screen readers: `Move {file} up`. */
@@ -328,6 +329,9 @@ export const FileUpload = ({
   const dropzone = useRef<HTMLDivElement>(null)
   const single = (props.maxFiles ?? 1) === 1
   const replace = (file: File) => props.onFileAccept?.({ files: [file] })
+  /** Ark adds files to the list that is on the page, so each has to be there before the next ones come. */
+  const accept: FileUploadProps["onFileAccept"] = (details) =>
+    flushSync(() => props.onFileAccept?.(details))
 
   return (
     <Ark.Root
@@ -338,6 +342,7 @@ export const FileUpload = ({
         deleteFile: (file) => format(messages.removeFile, { file: file.name }),
       }}
       {...props}
+      onFileAccept={accept}
     >
       <Ark.Label className="sr-only">{messages.label}</Ark.Label>
       {single && <Replacer onReplace={replace} />}
