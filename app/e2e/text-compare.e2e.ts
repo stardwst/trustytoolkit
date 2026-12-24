@@ -214,8 +214,9 @@ describe("Text Compare", () => {
         const numbers = (changed: number[]) =>
           lines(3000, (index) => (changed.includes(index) ? "x" : `${index}`))
         await upload(page, numbers([]), numbers([0, 2000]))
-        // The header, two rows for each change, six equal lines and the first button, nine before the end.
-        await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "16")
+        await page.getByText("Side by side", { exact: true }).click()
+        // The header, both changes, nine equal lines around them, and the two buttons.
+        await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "14")
         await button(page, "Show equal lines (1,993)").press("Enter")
         const row = rows(page).filter({ hasText: "Line 5:" })
         await expect(row).toBeFocused()
