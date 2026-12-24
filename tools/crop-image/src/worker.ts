@@ -1,16 +1,17 @@
 import { clean, isBrighter } from "@trustytoolkit/image/clean"
 import { encode } from "@trustytoolkit/image/encode"
 import { reasonOf } from "@trustytoolkit/image/failure"
+import { isHeic } from "@trustytoolkit/image/heic"
 import { chromaOf } from "@trustytoolkit/image/jpeg"
 import { isSideways } from "@trustytoolkit/image/metadata"
 import { open, reopen } from "@trustytoolkit/image/open"
 import type { Pixels } from "@trustytoolkit/image/pixels"
+import { shrink } from "@trustytoolkit/image/preview"
 import { serve } from "@trustytoolkit/utils/worker"
 
 import { isRich } from "./colors.ts"
 import { crop } from "./crop.ts"
-import { cut, shrink } from "./cut.ts"
-import { isHeic } from "./heic.ts"
+import { cut } from "./cut.ts"
 import type { Jobs } from "./jobs.ts"
 
 /**

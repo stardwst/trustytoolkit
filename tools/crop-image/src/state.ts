@@ -1,9 +1,9 @@
 import type { Failure } from "@trustytoolkit/image/failure"
+import { isNamedHeic } from "@trustytoolkit/image/heic"
 import type { Size } from "@trustytoolkit/image/pixels"
 import { plainDigits } from "@trustytoolkit/utils/digits"
 
 import { begin, fit, rangeOf, set, type Area, type Side } from "./frame.ts"
-import { isNamedHeic } from "./heic.ts"
 import type { Opened, Refused } from "./jobs.ts"
 
 /** The proportions on offer, wide ones first and then the same upright. */
