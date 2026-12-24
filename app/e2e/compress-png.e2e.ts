@@ -11,7 +11,7 @@ import {
   turnedPng,
   type Upload,
 } from "./images.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const compress = (page: Page) => button(page, "Compress PNGs").click()
@@ -182,39 +182,28 @@ describe("Compress PNG", () => {
     "asks the server for the same, whatever is added and chosen",
     anyScreen,
     async ({ page, browser }) => {
-      // It opens the page once for each file, for two at a time.
+      // It opens the page once for each file.
       it.slow()
-      const during = (file: Upload, strength: string) =>
-        requestsDuring(browser, "/compress-png", async (tab) => {
-          await add(tab, file)
-          await choose(tab, strength)
-          await compress(tab)
-          await expect(tab.getByText("Your PNG is ready.")).toBeVisible()
-        })
-      const small = { width: 60, height: 40 }
-      const photo = await draw(page, "photo.png", small)
-      const other = await draw(page, "Звіт.png", small)
-      const [first, second] = await Promise.all([
-        // Only this one needs the part that reduces colors.
-        during(photo, "Balanced"),
-        during(other, "Lossless"),
+      const compressed = (file: Upload, strength: string) => async (tab: Page) => {
+        await add(tab, file)
+        await choose(tab, strength)
+        await compress(tab)
+        await expect(tab.getByText("Your PNG is ready.")).toBeVisible()
+      }
+      const size = { width: 60, height: 40 }
+      const photo = await draw(page, "photo.png", size)
+      const other = await draw(page, "Звіт.png", size)
+      const stranger = await draw(page, "a.webp", size)
+      const [first, ...others] = await requestsInEach(browser, "/compress-png", [
+        compressed(photo, "Balanced"),
+        // Only the first of these needs the part that reduces colors.
+        compressed(other, "Lossless"),
+        compressed(other, "Size limit"),
+        refuse({ ...photo, buffer: photo.buffer.subarray(0, 200) }),
+        ...strangers("fake.png", stranger.buffer).map(refuse),
       ])
-      expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
-      expect(second).toEqual(first)
-      const refused = (buffer: Buffer, reason: string) =>
-        requestsDuring(browser, "/compress-png", async (tab) => {
-          await add(tab, { name: "a.png", mimeType: "image/png", buffer })
-          await expect(tab.getByText(reason)).toBeVisible()
-        })
-      const [limited, cut] = await Promise.all([
-        during(photo, "Size limit"),
-        refused(photo.buffer.subarray(0, 200), "a.png is damaged"),
-      ])
-      expect(limited).toEqual(first)
-      // One that turns out to be broken asks for all of it too, to the end.
-      expect(cut).toEqual(first)
-      // What isn't taken asks for nothing, as if nothing had been added.
-      expect(await refused(Buffer.from("?"), "a.png is text")).toEqual([])
+      expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
+      for (const requests of others) expect(requests).toEqual(first)
     },
   )
 })

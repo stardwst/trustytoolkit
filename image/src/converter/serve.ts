@@ -29,10 +29,7 @@ type Tool = {
   convert: (bytes: Uint8Array<ArrayBuffer>) => Promise<Converted>
 }
 
-const conversionOf = async (file: File, { load, convert }: Tool): Promise<Conversion> => {
-  // First, and whatever is wrong with the file. The worker ends with the last one, and a request that
-  // is cut off, or never made, would tell the server that a file was refused.
-  await load?.()
+const conversionOf = async (file: File, convert: Tool["convert"]): Promise<Conversion> => {
   try {
     return await convert(await read(file))
   } catch (error) {
@@ -42,22 +39,34 @@ const conversionOf = async (file: File, { load, convert }: Tool): Promise<Conver
   }
 }
 
-const run = async (job: Job, tool: Tool): Promise<Response> => {
-  if (job.type === "zip") {
-    const files = job.entries.map(({ name, blob, modified }) => ({
-      name,
-      input: blob,
-      lastModified: modified === undefined ? new Date() : new Date(modified),
-    }))
-    return { type: "zipped", blob: await downloadZip(files).blob() }
-  }
-  return { type: "converted", conversion: await conversionOf(job.file, tool) }
-}
-
 /** Makes a Web Worker out of what turns one file into pictures. The page sends one job at a time. */
-export const serve = (tool: Tool) =>
+export const serve = ({ load, convert }: Tool) => {
+  let loading: Promise<unknown> | undefined
+
+  const run = async (job: Job): Promise<Response> => {
+    if (job.type === "load") {
+      loading = load?.()
+      // The file that needs it says what is wrong.
+      await loading?.catch(() => {})
+      return { type: "loaded" }
+    }
+    if (job.type === "zip") {
+      const files = job.entries.map(({ name, blob, modified }) => ({
+        name,
+        input: blob,
+        lastModified: modified === undefined ? new Date() : new Date(modified),
+      }))
+      return { type: "zipped", blob: await downloadZip(files).blob() }
+    }
+    // A worker that takes over from one that broke down has loaded nothing yet.
+    loading ??= load?.()
+    await loading
+    return { type: "converted", conversion: await conversionOf(job.file, convert) }
+  }
+
   addEventListener("message", ({ data }: MessageEvent<Job>) => {
-    run(data, tool)
+    run(data)
       .catch((): Response => ({ type: "failed" }))
       .then(reply)
   })
+}

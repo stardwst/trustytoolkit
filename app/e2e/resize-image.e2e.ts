@@ -16,7 +16,7 @@ import {
   turnedWebp,
   type Upload,
 } from "./images.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
@@ -161,35 +161,24 @@ describe("Resize Image", () => {
   })
 
   it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
-    // It opens the page once for each file, for two at a time.
+    // It opens the page once for each file.
     it.slow()
-    const during = (file: Upload) =>
-      requestsDuring(browser, "/resize-image", async (tab) => {
-        await add(tab, file)
-        await field(tab, "Width").fill("30")
-        await button(tab, "Resize images").click()
-        await expect(tab.getByText("Your image is ready.")).toBeVisible()
-      })
+    const resized = (file: Upload) => async (tab: Page) => {
+      await add(tab, file)
+      await field(tab, "Width").fill("30")
+      await button(tab, "Resize images").click()
+      await expect(tab.getByText("Your image is ready.")).toBeVisible()
+    }
     const size = { width: 60, height: 40 }
     const photo = await draw(page, "photo.jpg", size)
-    const other = await draw(page, "Звіт.png", size)
-    const [first, second] = await Promise.all([during(photo), during(other)])
-    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
-    expect(second).toEqual(first)
-    const refused = (file: Upload, reason: string) =>
-      requestsDuring(browser, "/resize-image", async (tab) => {
-        await add(tab, file)
-        await expect(tab.getByText(reason)).toBeVisible()
-      })
-    const cut = { ...photo, name: "cut.jpg", buffer: photo.buffer.subarray(0, 300) }
-    const [turned, broken] = await Promise.all([
-      during(fromPhone(photo)),
-      refused(cut, "cut.jpg is damaged"),
+    const [first, ...others] = await requestsInEach(browser, "/resize-image", [
+      resized(photo),
+      resized(await draw(page, "Звіт.png", size)),
+      resized(fromPhone(photo)),
+      refuse({ ...photo, buffer: photo.buffer.subarray(0, 300) }),
+      ...strangers("fake.jpg", Buffer.from("GIF89a")).map(refuse),
     ])
-    expect(turned).toEqual(first)
-    // One that turns out to be broken asks for all of it too, to the end.
-    expect(broken).toEqual(first)
-    // What isn't taken asks for nothing, as if nothing had been added.
-    expect(await refused({ ...cut, buffer: Buffer.from("?") }, "cut.jpg is text")).toEqual([])
+    expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(4)
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })

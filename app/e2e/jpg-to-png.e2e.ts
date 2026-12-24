@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+
 import {
   add,
   download,
@@ -10,7 +12,7 @@ import {
   saved,
   type Upload,
 } from "./images.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const jpg = (name: string, buffer: Buffer): Upload => ({ name, mimeType: "image/jpeg", buffer })
@@ -115,29 +117,23 @@ describe("JPG to PNG", () => {
   })
 
   it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
-    // It opens the page once for each file, for two at a time.
+    // It opens the page once for each file.
     it.slow()
-    const during = (file: Upload, outcome: string) =>
-      requestsDuring(browser, "/jpg-to-png", async (tab) => {
+    const converted =
+      (file: Upload, outcome = "Your PNG is ready.") =>
+      async (tab: Page) => {
         await add(tab, file)
         await expect(tab.getByText(outcome)).toBeVisible()
-      })
+      }
     const size = { width: 60, height: 40 }
     const photo = await draw(page, "photo.jpg", size)
-    const other = fromPhone(await draw(page, "Звіт.jpg", size))
-    const [first, second] = await Promise.all([
-      during(photo, "Your PNG is ready."),
-      during(other, "Your PNG is ready."),
+    const [first, ...others] = await requestsInEach(browser, "/jpg-to-png", [
+      converted(photo),
+      converted(fromPhone(await draw(page, "Звіт.jpg", size))),
+      refuse(jpg("cut.jpg", photo.buffer.subarray(0, 300))),
+      ...strangers("fake.jpg", webp).map(refuse),
     ])
-    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
-    expect(second).toEqual(first)
-    const [cut, fake] = await Promise.all([
-      during(jpg("cut.jpg", other.buffer.subarray(0, 300)), "cut.jpg is damaged"),
-      during(jpg("fake.jpg", webp), "fake.jpg is a WebP image."),
-    ])
-    // One that turns out to be broken asks for all of it too, to the end.
-    expect(cut).toEqual(first)
-    // What isn't taken asks for nothing, as if nothing had been added.
-    expect(fake).toEqual([])
+    expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })

@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+
 import {
   add,
   download,
@@ -10,7 +12,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { hideCanvas } from "./pictures.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const png = (name: string, buffer: Buffer): Upload => ({ name, mimeType: "image/png", buffer })
@@ -130,28 +132,23 @@ describe("PNG to JPG", () => {
   })
 
   it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
-    // It opens the page once for each file, for two at a time.
+    // It opens the page once for each file.
     it.slow()
-    const during = (file: Upload, outcome: string) =>
-      requestsDuring(browser, "/png-to-jpg", async (tab) => {
+    const converted =
+      (file: Upload, outcome = "Your JPG is ready.") =>
+      async (tab: Page) => {
         await add(tab, file)
         await expect(tab.getByText(outcome)).toBeVisible()
-      })
+      }
     const size = { width: 60, height: 40 }
     const photo = await draw(page, "photo.png", size)
-    const logo = await draw(page, "Звіт.png", { ...size, look: "logo" })
-    const [first, second] = await Promise.all([
-      during(photo, "Your JPG is ready."),
-      during(logo, "Your JPG is ready."),
+    const [first, ...others] = await requestsInEach(browser, "/png-to-jpg", [
+      converted(photo),
+      converted(await draw(page, "Звіт.png", { ...size, look: "logo" })),
+      refuse(png("cut.png", photo.buffer.subarray(0, 100))),
+      ...strangers("fake.png", webp).map(refuse),
     ])
     expect(first).not.toEqual([])
-    expect(second).toEqual(first)
-    const [cut, fake] = await Promise.all([
-      during(png("cut.png", logo.buffer.subarray(0, 100)), "cut.png is damaged."),
-      during(png("fake.png", webp), "fake.png is a WebP image."),
-    ])
-    expect(cut).toEqual(first)
-    // What isn't taken asks for nothing, as if nothing had been added.
-    expect(fake).toEqual([])
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })

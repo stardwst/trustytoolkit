@@ -12,7 +12,7 @@ import {
   place,
   type Upload,
 } from "./images.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const compress = (page: Page) => button(page, "Compress JPGs").click()
@@ -171,38 +171,27 @@ describe("Compress JPG", () => {
     "asks the server for the same, whatever is added and chosen",
     anyScreen,
     async ({ page, browser }) => {
-      // It opens the page once for each file, for two at a time.
+      // It opens the page once for each file.
       it.slow()
-      const during = (file: Upload, strength: string) =>
-        requestsDuring(browser, "/compress-jpg", async (tab) => {
-          await add(tab, file)
-          await choose(tab, strength)
-          await compress(tab)
-          await expect(tab.getByText("Your JPG is ready.")).toBeVisible()
-        })
-      const small = { width: 60, height: 40 }
-      const photo = await draw(page, "photo.jpg", small)
-      const other = await draw(page, "Звіт.jpg", small)
-      const [first, second] = await Promise.all([
-        during(photo, "Balanced"),
+      const compressed = (file: Upload, strength: string) => async (tab: Page) => {
+        await add(tab, file)
+        await choose(tab, strength)
+        await compress(tab)
+        await expect(tab.getByText("Your JPG is ready.")).toBeVisible()
+      }
+      const size = { width: 60, height: 40 }
+      const photo = await draw(page, "photo.jpg", size)
+      const other = await draw(page, "Звіт.jpg", size)
+      const stranger = await draw(page, "a.webp", size)
+      const [first, ...others] = await requestsInEach(browser, "/compress-jpg", [
+        compressed(photo, "Balanced"),
         // Already under the limit, it is handed back without being written anew.
-        during(other, "Size limit"),
+        compressed(other, "Size limit"),
+        refuse({ ...photo, buffer: photo.buffer.subarray(0, 300) }),
+        ...strangers("fake.jpg", stranger.buffer).map(refuse),
       ])
-      expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
-      expect(second).toEqual(first)
-      const refused = (buffer: Buffer, reason: string) =>
-        requestsDuring(browser, "/compress-jpg", async (tab) => {
-          await add(tab, { name: "a.jpg", mimeType: "image/jpeg", buffer })
-          await expect(tab.getByText(reason)).toBeVisible()
-        })
-      const [cut, text] = await Promise.all([
-        refused(photo.buffer.subarray(0, 300), "a.jpg is damaged"),
-        refused(Buffer.from("?"), "a.jpg is text"),
-      ])
-      // One that turns out to be broken asks for all of it too, to the end.
-      expect(cut).toEqual(first)
-      // What isn't taken asks for nothing, as if nothing had been added.
-      expect(text).toEqual([])
+      expect(first?.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
+      for (const requests of others) expect(requests).toEqual(first)
     },
   )
 })

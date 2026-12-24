@@ -71,6 +71,12 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
   }
 
   const checkAll = async (added: File[]) => {
+    if (added.length === 0) return
+    // For any file, as a missing request would tell the server that it was refused. The check of a file
+    // that isn't says when the worker didn't come.
+    work()
+      .loaded()
+      .catch(() => {})
     const kinds = await kindsOf(added)
     added.forEach((file, index) => void check(file, kinds[index]))
   }

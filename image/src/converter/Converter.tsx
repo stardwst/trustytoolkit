@@ -83,9 +83,12 @@ export const Converter = ({ locale, messages, takes, extension, needs, start }: 
   }
 
   const begin = async (added: File[]) => {
+    if (added.length === 0) return
     added.forEach((file) => jobs.current.set(file, new AbortController()))
+    const close = work().open()
     const kinds = await kindsOf(added)
     added.forEach((file, index) => void convert(file, refusedAs(kinds[index])))
+    close()
   }
 
   const list = (next: File[]) => {

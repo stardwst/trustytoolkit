@@ -76,9 +76,9 @@ const kindOf = async (file: Blob): Promise<Known | undefined> =>
   knownIn(new Uint8Array(await file.slice(0, start).arrayBuffer()))
 
 /**
- * Looks at the start of each file on the page itself, so that nothing has to be loaded for one that
- * the tool doesn't take. All together, so that work on them goes in the order of the list, and not in
- * the order in which they happened to be read.
+ * Looks at the start of each file on the page itself, so that one that the tool doesn't take is turned
+ * down at once, also without a connection. All together, so that work on them goes in the order of the
+ * list, and not in the order in which they happened to be read.
  */
 export const kindsOf = (files: readonly Blob[]): Promise<(Known | "unread" | undefined)[]> =>
   Promise.all(files.map((file) => kindOf(file).catch(() => "unread" as const)))

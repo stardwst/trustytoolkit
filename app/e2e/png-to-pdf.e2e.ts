@@ -4,7 +4,7 @@ import { PDFDocument, PDFRawStream } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { add, button, download, draw, expectNothingSent, turnedPng, type Upload } from "./images.ts"
-import { requestsDuring } from "./requests.ts"
+import { refuse, requestsInEach, strangers } from "./requests.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const type = "image/png"
@@ -151,27 +151,21 @@ describe("PNG to PDF", () => {
   })
 
   it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
-    // It opens the page once for each file, for two at a time.
+    // It opens the page once for each file.
     it.slow()
-    const during = (file: Upload, outcome?: string) =>
-      requestsDuring(browser, "/png-to-pdf", async (tab) => {
-        await add(tab, file)
-        if (outcome === undefined) await made(tab, file.name.replace(".png", ".pdf"))
-        else await expect(tab.getByText(outcome)).toBeVisible()
-      })
+    const converted = (file: Upload) => async (tab: Page) => {
+      await add(tab, file)
+      await made(tab, file.name.replace(".png", ".pdf"))
+    }
     const size = { width: 60, height: 40 }
     const photo = await draw(page, "photo.png", size)
-    const logo = await draw(page, "Звіт.png", { ...size, look: "logo" })
-    const [first, second] = await Promise.all([during(photo), during(logo)])
-    expect(first).not.toEqual([])
-    expect(second).toEqual(first)
-    const start = photo.buffer.subarray(0, 100)
-    const [cut, fake] = await Promise.all([
-      during({ name: "cut.png", mimeType: type, buffer: start }, "cut.png is damaged."),
-      during({ name: "fake.png", mimeType: type, buffer: jpeg }, "fake.png is a JPG."),
+    const [first, ...others] = await requestsInEach(browser, "/png-to-pdf", [
+      converted(photo),
+      converted(await draw(page, "Звіт.png", { ...size, look: "logo" })),
+      refuse({ ...photo, name: "cut.png", buffer: photo.buffer.subarray(0, 100) }),
+      ...strangers("fake.png", jpeg).map(refuse),
     ])
-    expect(cut).toEqual(first)
-    // What isn't taken asks for nothing, as if nothing had been added.
-    expect(fake).toEqual([])
+    expect(first).not.toEqual([])
+    for (const requests of others) expect(requests).toEqual(first)
   })
 })

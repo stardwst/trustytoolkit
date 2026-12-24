@@ -48,8 +48,8 @@ as well.
 ### Privacy
 
 - Photos never leave the device. They are gone from the page once it is closed or reloaded.
-- With the first photo that it takes, the page loads all that it needs. What it asks the server for
-  is the same whichever photo that is, and whether it can be used.
+- With the first file that is added, the page loads all that it needs. What it asks the server for
+  is the same whatever that file is, and whether it can be used.
 - There is no account, no watermark and no limit on how many photos are converted.
 
 ## Limits

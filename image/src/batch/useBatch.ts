@@ -55,6 +55,8 @@ export const useBatch = <Goal, Result extends Made>({ takes, start }: Tool) => {
   }
 
   const lookAt = async (files: File[]) => {
+    if (files.length === 0) return
+    work().open()
     const kinds = await kindsOf(files)
     files.forEach((file, index) => void look(file, kinds[index]))
   }

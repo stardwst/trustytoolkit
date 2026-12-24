@@ -42,9 +42,13 @@ export type Conversion = Converted | { problem: Problem; found?: Known }
 export type Entry = { name: string; blob: Blob; modified?: number }
 
 /** What the page asks of the worker. Blobs are only references, so passing them copies nothing. */
-export type Job = { type: "convert"; file: File } | { type: "zip"; entries: Entry[] }
+export type Job =
+  /** Only loads what the tool needs. */
+  { type: "load" } | { type: "convert"; file: File } | { type: "zip"; entries: Entry[] }
 
 export type Response =
+  /** Everything has come, or won't. */
+  | { type: "loaded" }
   | { type: "converted"; conversion: Conversion }
   | { type: "zipped"; blob: Blob }
   /** The worker may be in any state now, so it isn't used again. */
