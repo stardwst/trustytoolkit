@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
-import { secrets, tracesOf } from "./typing.ts"
+import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your text" })
 
@@ -76,6 +76,19 @@ describe("Word Counter", () => {
       await expect(figure(page, "Sentences")).toHaveText("2")
       await area(page).fill("Hello")
       await expect(area(page)).toHaveCSS("direction", "ltr")
+    })
+  })
+
+  context("when a text has very many lines", () => {
+    it("shows the beginning, and counts all", async ({ page }) => {
+      await openTool(page, "/word-counter")
+      await paste(area(page), "one two\n".repeat(20_000))
+      await expect(figure(page, "Words")).toHaveText("40,000")
+      await expect(page.getByText("This text is too long to change here")).toBeVisible()
+      expect((await area(page).inputValue()).split("\n")).toHaveLength(5000)
+      await button(page, "Clear text").click()
+      await area(page).fill("one")
+      await expect(figure(page, "Words")).toHaveText("1")
     })
   })
 
