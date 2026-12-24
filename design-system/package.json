@@ -19,7 +19,9 @@
     "./fonts": "./src/fonts.ts",
     "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
-    "./select": "./src/select.tsx"
+    "./select": "./src/select.tsx",
+    "./timing": "./src/timing.ts",
+    "./typed": "./src/typed.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
