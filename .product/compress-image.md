@@ -50,9 +50,14 @@ private photos, limit how many they can do, or give little control over what is 
 - What is noted in the file is left out: where and when a photo was taken, with which device, and a
   video or second picture that a phone put in the same file. Colors stay, but not the name or serial
   number of the screen that they were made for.
-- A PNG with something in it that can't be accounted for is written anew, pixel for pixel.
-- A damaged file that still opens may be one whose notes can't be taken out. If it would have to be
-  handed back as it is, it fails instead, and the page says why.
+- Data that a program left behind the pixels of a PNG is left out, and nothing else changes.
+- A damaged file that still opens may be one whose notes can't be taken out, so it isn't handed back as
+  it is. A PNG is written anew without loss, but with 8 bits for each color and without its color
+  profile, and the page says that the file was damaged if it gets no smaller. For a JPG or WebP, any
+  smaller file is taken, if need be with a stronger setting than the one chosen. If there is none, it
+  fails, and the page says why.
+- A few PNGs say something about their colors or what is see-through that browsers don't agree on.
+  Packing them more tightly would change the picture in one of them, so they aren't packed.
 
 ### Privacy
 

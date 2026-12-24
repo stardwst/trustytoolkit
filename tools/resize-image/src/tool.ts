@@ -60,6 +60,7 @@ const tool = defineTool({
       now: "{dimensions} pixels",
       planned: "{before} → {after} pixels",
       result: "Now {dimensions} pixels, {size}",
+      renewed: "The file was damaged, so the picture was saved anew.",
       failures: {
         unread: "Couldn't be resized, as the file can't be read. Remove it and add it again.",
         changed: "Couldn't be resized, as the file has changed. Remove it and add it again.",

@@ -1,5 +1,6 @@
 import { webpChunks, type Chunk } from "@trustytoolkit/image/inspect"
 
+import { webpChunk } from "../../chunk.ts"
 import { find, isSame, join, latin, viewOf } from "../bytes.ts"
 import { onlyLook } from "../exif.ts"
 import { plain } from "../profile.ts"
@@ -18,9 +19,6 @@ const little = (value: number, size: number): Uint8Array =>
 
 const readLittle = (data: Uint8Array, start: number, size: number): number =>
   data.subarray(start, start + size).reduceRight((sum, byte) => sum * 256 + byte, 0)
-
-const webpChunk = (name: string, data: Uint8Array): Uint8Array =>
-  join(latin(name), little(data.length, 4), data, new Uint8Array(data.length % 2))
 
 const describe = ({ name, data }: Chunk): Piece => {
   if (name === "EXIF") return { kind: "exif", data }
@@ -150,6 +148,9 @@ export const splitWebp = (bytes: Uint8Array): Split => {
   const turned = exif && onlyLook(exif.data)
   const isMarked = ((header?.data[0] ?? 0) & flags.profile) !== 0
   const own = isMarked ? chunks.find(({ name }) => name === "ICCP") : undefined
+  // Chromium passes over one behind the pixels, and Firefox doesn't, so it stays there.
+  const pixelsAt = chunks.findIndex((chunk) => isPixels(chunk) || chunk.name === "ANMF")
+  const isLate = own !== undefined && chunks.indexOf(own) > pixelsAt
   const colors = own && plain(own.data)
   const about = join(
     Uint8Array.of(
@@ -181,11 +182,13 @@ export const splitWebp = (bytes: Uint8Array): Split => {
   if (rest.some((byte) => byte !== 0)) {
     removed.push({ kind: find(rest, "ftyp") === -1 ? "leftover" : "video" })
   }
+  const profile = colors ? [webpChunk("ICCP", colors.profile)] : []
   const body = join(
     latin("WEBP"),
     ...(header ? [webpChunk("VP8X", about)] : []),
-    ...(colors ? [webpChunk("ICCP", colors.profile)] : []),
+    ...(isLate ? [] : profile),
     ...picture.chunks,
+    ...(isLate ? profile : []),
     ...(turned ? [webpChunk("EXIF", turned)] : []),
   )
   return {

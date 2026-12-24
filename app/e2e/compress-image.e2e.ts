@@ -1,6 +1,8 @@
+import { oddPngs } from "../../image/src/clean/odd.ts"
 import {
   add,
   bright,
+  broken,
   button,
   damaged,
   download,
@@ -218,9 +220,42 @@ describe("Compress Image", () => {
       // Already under the limit, it would be handed back as it is.
       await page.getByText("Size limit", { exact: true }).click()
       await button(page, "Compress images").click()
-      await expect(page.getByText("can't be taken out, so it isn't handed back")).toBeVisible()
+      await expect(page.getByText("can't be taken out safely. It isn't handed back.")).toBeVisible()
       await expect(page.getByText("too big for this device")).toHaveCount(0)
       await expectAccessible()
+    })
+  })
+
+  context("when a damaged photo can get smaller", () => {
+    it("hands over what it made of its pixels", async ({ page }) => {
+      const photo = broken(await draw(page, "a.jpg", { width: 600, height: 400 }))
+      await add(page, photo)
+      await page.getByText("Light", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      const { buffer } = await download(page)
+      expect(buffer.length).toBeLessThan(photo.buffer.length)
+    })
+  })
+
+  context("when browsers don't agree on what is see-through in a PNG", () => {
+    it("leaves it as this one shows it", async ({ page }) => {
+      const files = oddPngs
+        .filter(([what]) => what.includes("see-through"))
+        .map(([, before], index) => ({
+          name: `${index}.png`,
+          mimeType: "image/png",
+          buffer: Buffer.from(before),
+        }))
+      await add(page, ...files)
+      await page.getByText("Light", { exact: true }).click()
+      await button(page, "Compress images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      for (const file of files) {
+        const name = `Download ${file.name.replace(".", "-compressed.")}`
+        // oxlint-disable-next-line no-await-in-loop
+        await expectSamePicture(page, file, await download(page, name))
+      }
     })
   })
 

@@ -1,6 +1,5 @@
-import { statedOrientation, upright } from "../../metadata.ts"
-import { find, isSame, join, latin, text, two } from "../bytes.ts"
-import { lookIn, onlyLook } from "../exif.ts"
+import { find, isSame, join, latin, text, two, viewOf } from "../bytes.ts"
+import { isTurned, lookOf, writeLook } from "../exif.ts"
 import { plain } from "../profile.ts"
 import { Refusal, type Piece, type Split } from "../split.ts"
 import { createPicture, segment, type Picture, type Scan } from "./jpegPicture.ts"
@@ -177,36 +176,100 @@ const adobeOf = (data: Uint8Array, count: number): Uint8Array => {
 /** Long XMP is spread over several segments, each with 40 bytes about its place in the whole. */
 const moreStart = marks.more.length + 40
 
-/** The color profile, which may be spread over several segments. `undefined` if one is missing. */
-const profileIn = (segments: readonly Segment[]): Uint8Array | undefined => {
+/** A piece of a color profile, which says of how many it is the which. The first is 1. */
+type Part = { index: number; count: number; data: Uint8Array }
+
+const partsIn = (segments: readonly Segment[]): Part[] => {
   const start = marks.profile.length
-  const parts = segments
-    .filter((part) => isMark(part, "profile"))
-    .toSorted((one, other) => (one.data[start] ?? 0) - (other.data[start] ?? 0))
-  const isWhole = parts.every(
-    ({ data }, index) => data[start] === index + 1 && data[start + 1] === parts.length,
-  )
-  return isWhole && parts.length > 0
-    ? join(...parts.map(({ data }) => data.subarray(start + 2)))
-    : undefined
+  return segments
+    .filter((part) => isMark(part, "profile") && part.data.length >= start + 2)
+    .map(({ data }) => ({
+      index: data[start] ?? 0,
+      count: data[start + 1] ?? 0,
+      data: data.subarray(start + 2),
+    }))
+}
+
+const isPlaced = ({ index, count }: Part): boolean => index >= 1 && index <= count
+
+const inOrder = (found: ReadonlyMap<number, Uint8Array>): Uint8Array =>
+  join(...[...found].toSorted(([one], [other]) => one - other).map(([, data]) => data))
+
+/** Chromium passes over empty parts, and stops as soon as it has them all. */
+const byChromium = (parts: readonly Part[]): Uint8Array | undefined => {
+  const found = new Map<number, Uint8Array>()
+  const filled = parts.filter(({ data }) => data.length > 0)
+  const total = filled[0]?.count
+  for (const part of filled) {
+    if (!isPlaced(part) || part.count !== total || found.has(part.index)) return undefined
+    found.set(part.index, part.data)
+    if (found.size === total) return inOrder(found)
+  }
+  return undefined
+}
+
+/** Firefox needs each part once, and no other. */
+const byFirefox = (parts: readonly Part[]): Uint8Array | undefined => {
+  const found = new Map(parts.map(({ index, data }) => [index, data]))
+  const isWhole = parts.every((part) => isPlaced(part) && part.count === parts.length)
+  return isWhole && parts.length > 0 && found.size === parts.length ? inOrder(found) : undefined
+}
+
+/** WebKit takes all parts as they come, however many there should be. */
+const byWebkit = (parts: readonly Part[]): Uint8Array | undefined => {
+  const whole =
+    parts.length > 0 && parts.every(isPlaced) ? join(...parts.map(({ data }) => data)) : undefined
+  // If they come in another order, it starts with something else than a profile.
+  return whole && text(whole.subarray(36, 40)) === "acsp" ? whole : undefined
+}
+
+/** Which browsers find a color profile in its parts. */
+type Finders = { chromium: boolean; firefox: boolean; webkit: boolean }
+
+/** The color profile, and who finds it. They mostly all do, unless its parts are miscounted. */
+const profileIn = (segments: readonly Segment[]): { data: Uint8Array; by: Finders } | undefined => {
+  const parts = partsIn(segments)
+  const usual = byFirefox(parts)
+  const [chromium, webkit] = [byChromium(parts), byWebkit(parts)]
+  const data = chromium ?? usual ?? webkit
+  if (data === undefined) return undefined
+  // What comes behind its end doesn't matter.
+  const isEnd = webkit && data.length >= 4 && viewOf(data).getUint32(0) === data.length
+  const other = isEnd ? webkit.subarray(0, data.length) : webkit
+  if (other && !isSame(other, data)) throw new Refusal("damaged")
+  return {
+    data,
+    by: {
+      chromium: chromium !== undefined,
+      firefox: usual !== undefined,
+      webkit: webkit !== undefined,
+    },
+  }
 }
 
 /** As much of a profile as fits into a segment next to its name and place. */
 const room = 65_533 - marks.profile.length - 2
 
-const profileSegments = (profile: Uint8Array): Uint8Array[] => {
-  const count = Math.ceil(profile.length / room)
-  if (count > 255) throw new Refusal("damaged")
-  return Array.from({ length: count }, (_, index) =>
-    segment(
-      markers.profile,
-      join(
-        latin(marks.profile),
-        Uint8Array.of(index + 1, count),
-        profile.subarray(index * room, (index + 1) * room),
-      ),
-    ),
+/** Parts of a color profile that are miscounted in a way that only these browsers find it. */
+const writeProfile = (profile: Uint8Array, by: Finders): Uint8Array[] => {
+  // WebKit doesn't put them in order. The others do.
+  const isTurnedAround = !by.webkit && by.firefox
+  const count = Math.max(isTurnedAround ? 2 : 1, Math.ceil(profile.length / room))
+  const size = isTurnedAround ? Math.ceil(profile.length / count) : room
+  // Chromium passes over an empty part, so it waits for the last one if that is empty.
+  const total = by.chromium ? count : count + 1
+  if (total > 255) throw new Refusal("damaged")
+  const part = (index: number, data: Uint8Array) =>
+    join(latin(marks.profile), Uint8Array.of(index, total), data)
+  const parts = Array.from({ length: count }, (_, index) =>
+    part(index + 1, profile.subarray(index * size, (index + 1) * size)),
   )
+  const none = new Uint8Array()
+  if (isTurnedAround) parts.reverse()
+  if (!by.chromium && by.firefox) parts.push(part(total, none))
+  // Firefox takes none of them if there is one twice, and WebKit if one has a number too high.
+  if (by.chromium && !by.firefox) parts.push(part(by.webkit ? 1 : total + 1, none))
+  return parts
 }
 
 const isEmpty = (bytes: Uint8Array): boolean => bytes.every((byte) => byte === 0)
@@ -237,23 +300,23 @@ const describe = (part: Segment): Piece => {
 
 export const splitJpeg = (bytes: Uint8Array): Split => {
   const { heads, notes, picture, loose, rest } = read(bytes)
-  const { parts, count, size, changed } = picture.finish()
+  const { parts: pixels, count, size, changed } = picture.finish()
 
   // Decoders go by the last one of these two.
   const jfif = heads.findLast((part) => isMark(part, "jfif") && part.data.length >= 14)
   const adobe = heads.findLast((part) => isMark(part, "adobe") && part.data.length >= 12)
-  // Of several, the first that says how the picture is turned counts, as an empty one may be before it.
-  const exifs = heads.filter((part) => isMark(part, "exif"))
-  const exif =
-    exifs.find(({ data }) => statedOrientation(data) !== undefined) ??
-    exifs.find(({ data }) => onlyLook(data, size) !== undefined)
+  const noted = heads.filter(({ marker }) => marker === markers.exif)
+  const look = lookOf(
+    noted.map(({ data }) => data),
+    size,
+  )
+  const blocks = writeLook(look, size)
   const density = jfif && jfifOf(jfif.data)
   // Without a color there is nothing to say about how it was stored.
   const stored = adobe && count > 1 ? adobeOf(adobe.data, count) : undefined
-  const turned = exif && onlyLook(exif.data, size)
-  const look = exif && lookIn(exif.data, size)
   const own = profileIn(heads)
-  const colors = own && plain(own)
+  const colors = own && plain(own.data)
+  const profiles = own && colors ? writeProfile(colors.profile, own.by) : []
 
   const removed: Piece[] = notes.flatMap((part): Piece[] => {
     if (part === jfif && density) {
@@ -261,7 +324,8 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
       return [{ kind: part.data.length > 14 ? "thumbnail" : "other" }]
     }
     if (part === adobe && stored && isSame(part.data, stored)) return []
-    if (part === exif && turned && isSame(part.data, turned)) return []
+    const block = blocks[noted.indexOf(part)]
+    if (block && isSame(part.data, block)) return []
     if (isMark(part, "profile") && heads.includes(part) && colors) return []
     return isMark(part, "more") ? [] : [describe(part)]
   })
@@ -270,8 +334,10 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
     const data = join(...more.map((part) => part.data.subarray(moreStart)))
     removed.push({ kind: "xmp", data })
   }
+  const parts = partsIn(heads)
+  const isMore = own && parts.reduce((sum, { data }) => sum + data.length, 0) > own.data.length
   if (colors?.device !== undefined) removed.push({ kind: "profile", name: colors.device })
-  else if (colors?.changed) removed.push({ kind: "other" })
+  else if (colors?.changed || (colors && isMore)) removed.push({ kind: "other" })
   if (loose || changed) removed.push({ kind: "other" })
   removed.push(...describeRest(rest))
 
@@ -279,17 +345,17 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
     parts: [
       Uint8Array.of(0xff, 0xd8),
       ...(density ? [segment(markers.jfif, density.data)] : []),
-      ...(turned ? [segment(markers.exif, turned)] : []),
-      ...(colors ? profileSegments(colors.profile) : []),
+      ...blocks.map((block) => segment(markers.exif, block)),
+      ...profiles.map((part) => segment(markers.profile, part)),
       ...(stored ? [segment(markers.adobe, stored)] : []),
-      ...parts,
+      ...pixels,
       Uint8Array.of(0xff, 0xd9),
     ],
     removed,
     kept: {
-      turned: look !== undefined && look.orientation !== upright,
+      turned: isTurned(look),
       colors: colors !== undefined,
-      resolution: density?.resolution === true || look?.shown !== undefined,
+      resolution: density?.resolution === true || look.shown !== undefined,
       cropped: false,
     },
   }

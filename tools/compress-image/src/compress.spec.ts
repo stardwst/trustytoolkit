@@ -147,6 +147,40 @@ describe("compress", () => {
     })
   })
 
+  context("when the original is damaged and can't be handed back", () => {
+    const damaged = (size: number, kind = photo) => ({ ...image(kind, size), damaged: true })
+
+    it("takes any smaller file, if need be with a stronger setting", async () => {
+      const results = await Promise.all(
+        [8600, 8000, 6000].flatMap((size) =>
+          [{ strength: "light" } as const, { limit: 50_000 }].map((goal) =>
+            compress(damaged(size), goal, tools()),
+          ),
+        ),
+      )
+      expect(results.map(({ blob, kept }) => [blob.size, kept])).toEqual([
+        [8500, false],
+        [8500, false],
+        [7500, false],
+        [7500, false],
+        [5500, false],
+        [5500, false],
+      ])
+    })
+
+    it("tells if there is none", async () => {
+      for (const goal of [{ strength: "light" }, { limit: 50_000 }] as const) {
+        // oxlint-disable-next-line no-await-in-loop
+        expect((await compress(damaged(5000), goal, tools())).kept).toBe(true)
+      }
+    })
+
+    it("writes a PNG anew, which costs it nothing", async () => {
+      const result = await compress(damaged(3000, graphic), { strength: "light" }, tools())
+      expect(result.kept).toBe(false)
+    })
+  })
+
   context("when the original shows sideways", () => {
     const turned: Kind = { format: "webp", lossless: false, palette: false }
     const sideways = { ...image(turned, 3000), sideways: true }

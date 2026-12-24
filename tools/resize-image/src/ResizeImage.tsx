@@ -104,6 +104,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
             size: fileSize(result.blob.size, locale),
           })}
         </p>
+        {result.renewed && <p>{messages.renewed}</p>}
         {files.length > 1 && <DownloadLink file={downloadOf(file, result)} messages={messages} />}
       </div>
     )

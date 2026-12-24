@@ -54,7 +54,7 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   | Everything around the pixels, in all formats     | Written anew. Only values that make sense are taken over, each once, and only if the picture needs them.              |
   | Color profile                                    | Written anew from the numbers for the colors.                                                                         |
   | Pixels of a JPG                                  | Copied up to their last code. All codes are read for that, and have to give as many pixels as there are.              |
-  | Pixels of a PNG                                  | Copied. They are unpacked, and have to give exactly as many rows as there are. One that has more is refused.          |
+  | Pixels of a PNG                                  | Copied. They are unpacked, and have to give as many rows as there are. What is behind them is left out.               |
   | Pixels of a WebP or HEIC                         | Copied. Their start is checked, and everything that isn't a part of the picture is left out. Their end isn't checked. |
   | What a HEIC says about how its pixels are packed | Copied, as the pixels can't be read without it.                                                                       |
 
@@ -72,19 +72,23 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   | Value                                                                                       | What stays                                                                                                  |
   | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
   | Unused bits next to the see-through color of a gray PNG                                     | Whether any is set                                                                                          |
-  | A see-through color or list in a PNG that is too long                                       | That it is                                                                                                  |
-  | The brightness (gamma) of a PNG, and its basic colors next to that, a profile or a standard | The numbers. If the brightness is zero, the next one too                                                    |
+  | A see-through color or list in a PNG that is too long                                       | That it is, and the next one that isn't                                                                     |
+  | The brightness (gamma) of a PNG, and its basic colors next to that, a profile or a standard | The numbers, or zeros for basic colors that can't be. If the brightness is zero, the next one too           |
   | A standard for colors in a PNG that doesn't exist                                           | That it doesn't                                                                                             |
   | The order of what a PNG says about its colors                                               | The order of its profile, standard, brightness and basic colors, and what is in front of the list of colors |
-  | The byte that fills up the name of the EXIF in a JPG                                        | Whether it is zero                                                                                          |
+  | EXIF in a JPG or PNG that is wrong, there twice, or behind other data                       | Which way up each browser shows the photo                                                                   |
   | More pixels to the inch in the EXIF of a JPG                                                | The size that it is shown at, if browsers go by it                                                          |
+  | A color profile in a JPG that is there twice, or in parts that are miscounted               | Which browsers find it                                                                                      |
+  | A color profile in a WebP                                                                   | Whether it is in front of the pixels                                                                        |
   | Wrong values at the start of a color profile                                                | That the length, version, mark, use, white, or kind is wrong                                                |
   | A part of a color profile that can't be read, has a wrong size, or is out of reach          | That it can't be read, and whether the size is too small or too big                                         |
 
   What is said about colors behind the pixels of a PNG counts in no browser, so it goes. A WebP that
   sets bits without a meaning next to its see-through parts is refused, as browsers show it in
   different ways. So are a PNG that has a color profile or standard and says something about its colors
-  twice, and a photo whose color profile has more than 100 parts. Real ones have about 40 at most. The
+  twice, one with a wrong checksum behind its pixels, one whose list of colors ends within a color, a JPG
+  with EXIF that ends within the way up and more EXIF behind it, and a photo whose color profile has more
+  than 100 parts. Real ones have about 40 at most. The
   specs have a table of such files, and an E2E test compares each in Chromium, Firefox and WebKit
   before and after.
 
@@ -115,6 +119,8 @@ photo uploaded first, place included, and many save the picture anew in lower qu
   that is in parts of a color profile that are broken. Somebody who breaks a file on purpose could mark
   a photo that way. The brightness and basic colors of a PNG are up to ten numbers, 40 bytes in all, and
   the size in the EXIF of a JPG is two.
+- A photo that browsers turned in different ways, because its EXIF is wrong or there twice, is still
+  turned that way in each of them. Another program can take it either way.
 - Some broken files that a browser doesn't open can be seen in it once they are clean. In a PNG, that is
   a code for its colors that can't be, which only Chromium minds. In a WebP, it is a header with bits
   set that have to be zero.

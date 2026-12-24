@@ -14,12 +14,18 @@ serve(async (file: File, size: Size): Promise<Made> => {
   const { bytes, kind, bitmap } = source
   const { width, height } = bitmap
   try {
-    const original = isSideways(bytes, kind.format) ? undefined : await clean(bytes, kind.format)
+    // Only a file that keeps its size can be handed back, and cleaning a large one takes seconds.
+    const isKept = size.width === width && size.height === height && !isSideways(bytes, kind.format)
+    const original = isKept ? await clean(bytes, kind.format) : undefined
     const result = await resize({ kind, width, height, bytes: bytes.length, original }, size, {
       encode,
       scale: (to) => scale({ width, height }, strips(bitmap), to),
     })
-    return { ...result, dimmed: isBrighter(bytes, kind.format) }
+    return {
+      ...result,
+      dimmed: isBrighter(bytes, kind.format),
+      renewed: isKept && original === undefined,
+    }
   } finally {
     bitmap.close()
   }

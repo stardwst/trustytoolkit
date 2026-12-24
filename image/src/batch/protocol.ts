@@ -9,6 +9,8 @@ export type Made = Size & {
   format: Format
   /** Whether the original could get brighter on an HDR screen than this one. */
   dimmed?: boolean
+  /** Whether the picture had to be saved anew because the file is damaged. */
+  renewed?: boolean
 }
 
 /** What the page asks of the worker. A `File` is only a reference, so passing it copies nothing. */

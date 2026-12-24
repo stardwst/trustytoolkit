@@ -57,6 +57,7 @@ const tool = defineTool({
       under: "Already under the limit: {size}",
       shrunk: "{dimensions} pixels, to fit the limit",
       turned: "Turned upright, now {size}",
+      renewed: "The file was damaged, so the picture was saved anew. Now {size}",
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {
         unread: "Couldn't be compressed, as the file can't be read. Remove it and add it again.",
@@ -64,7 +65,7 @@ const tool = defineTool({
         blocked:
           "Couldn't be compressed, as this browser blocks pages from reading images. Allow canvas access for this site, or use another browser.",
         metadata:
-          "Couldn't be compressed. The notes in the file, such as where it was taken, can't be taken out, so it isn't handed back.",
+          "This file is damaged, so its hidden notes can't be taken out safely. It isn't handed back.",
         load: "Couldn't be compressed, as part of the page didn't load. Check your connection and try again.",
         unsupported:
           "Couldn't be compressed, as this browser lacks something the page needs. Update it, or use another one. In Lockdown Mode, you can also turn that off for this site.",

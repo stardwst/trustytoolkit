@@ -92,15 +92,8 @@ describe("the way a cleaned image is turned", () => {
 })
 
 describe("an image that can't be cleaned", () => {
-  context("when it is cut off or has more pixels than it says", () => {
+  context("when it is cut off", () => {
     it("gives nothing back, so that nobody takes it for clean", async () => {
-      const more = join(
-        make.pngStart,
-        make.pngHeader,
-        pngChunk("IDAT", make.pixels, secret),
-        pngChunk("IEND"),
-      )
-      expect(await clean(more, "png")).toBeUndefined()
       expect(await clean(make.png().subarray(0, 40), "png")).toBeUndefined()
       expect(await clean(make.plainJpeg.subarray(0, -2), "jpeg")).toBeUndefined()
       expect(await clean(make.webp(0, [], []).subarray(0, 40), "webp")).toBeUndefined()

@@ -173,13 +173,8 @@ const pngs: Case[] = [
   [
     "rows below the last one",
     pngWith(head(), pngChunk("IDAT", deflateSync(join(row, latin(secret)))), end),
-    "refused",
   ],
-  [
-    "bytes behind the packed pixels",
-    pngWith(head(), pngChunk("IDAT", make.pixels, secret), end),
-    "refused",
-  ],
+  ["bytes behind the packed pixels", pngWith(head(), pngChunk("IDAT", make.pixels, secret), end)],
   [
     "a text between two parts of the pixels",
     pngWith(
@@ -259,7 +254,6 @@ const pngs: Case[] = [
       [pngChunk("acTL", four(2), four(0)), control(0)],
       [control(1), pngChunk("fdAT", four(2), deflateSync(join(row, latin(secret))))],
     ),
-    "refused",
   ],
   [
     "the end of what says when a picture shows",

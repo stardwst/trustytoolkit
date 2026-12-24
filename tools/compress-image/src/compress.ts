@@ -33,6 +33,8 @@ export type Image = {
   original: Bytes
   /** Whether the original shows sideways, so that the picture is always written anew. */
   sideways?: boolean
+  /** Whether metadata couldn't be taken out, so that the original can't be handed back. */
+  damaged?: boolean
 }
 
 /** Below this the loss in quality isn't worth it: the new file has to be 5% smaller at least. */
@@ -56,14 +58,18 @@ const smallest = (files: (Bytes | undefined)[]): Bytes | undefined =>
 /** Below this many bytes, a lower quality can make a JPG or WebP larger: 1 × 1 pixel does. */
 const tiny = 16_000
 
+/** From here on, only stronger ones. */
+const strengths: readonly Strength[] = ["light", "balanced", "strong"]
+
 type Squeezed = { bytes: Bytes; kept: boolean }
 
-/** A PNG without loss: the original packed more tightly, or the picture that was turned upright. */
-const pack = async (
-  { pixels, original, sideways }: Image,
-  { encode, repack }: Tools,
-): Promise<Bytes> => {
-  if (!sideways) return repack(original)
+/** Writing a PNG anew costs nothing, so a damaged one is treated like one on its side. */
+const isAnew = ({ sideways = false, damaged = false }: Image): boolean => sideways || damaged
+
+/** A PNG without loss: the original packed more tightly, or its picture written anew. */
+const pack = async (image: Image, { encode, repack }: Tools): Promise<Bytes> => {
+  const { pixels, original } = image
+  if (!isAnew(image)) return repack(original)
   const bytes = await encode(pixels, { format: "png" })
   if (bytes === undefined) throw new Error("The picture couldn't be written.")
   return bytes
@@ -75,10 +81,11 @@ const pack = async (
  * setting tries both.
  */
 const squeezePng = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
-  const { pixels, original, sideways = false } = image
+  const { pixels, original } = image
   const { encode } = tools
   const packed = await pack(image, tools)
-  const exact = sideways || packed.length < original.length ? packed : original
+  const anew = isAnew(image)
+  const exact = anew || packed.length < original.length ? packed : original
   const lists = { light: [], balanced: [colors.balanced], strong: [colors.balanced, colors.strong] }
   const reduced = smallest(
     await Promise.all(
@@ -87,11 +94,11 @@ const squeezePng = async (image: Image, strength: Strength, tools: Tools): Promi
   )
   return reduced && reduced.length < exact.length * worthwhile
     ? { bytes: reduced, kept: false }
-    : { bytes: exact, kept: !sideways }
+    : { bytes: exact, kept: !anew }
 }
 
 const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<Squeezed> => {
-  const { kind, pixels, original, sideways } = image
+  const { kind, pixels, original, sideways, damaged } = image
   if (kind.format === "png") return squeezePng(image, strength, tools)
   const { format } = kind
   const { encode } = tools
@@ -113,9 +120,12 @@ const squeeze = async (image: Image, strength: Strength, tools: Tools): Promise<
   }
 
   const result = await lossy()
-  return result && (sideways || result.length < original.length * worthwhile)
-    ? { bytes: result, kept: false }
-    : { bytes: original, kept: true }
+  // There is no original to keep if it is damaged, so anything that is smaller will do.
+  const most = damaged ? original.length : original.length * worthwhile
+  if (result && (sideways || result.length < most)) return { bytes: result, kept: false }
+  const stronger = strengths[strengths.indexOf(strength) + 1]
+  if (damaged && stronger) return squeeze(image, stronger, tools)
+  return { bytes: original, kept: true }
 }
 
 type Try = { size: number; bytes: Bytes } & Size
@@ -129,7 +139,7 @@ const fitLimit = async (
   limit: number,
   tools: Tools,
 ): Promise<Try & { kept: boolean }> => {
-  const { kind, pixels, original, sideways = false } = image
+  const { kind, pixels, original, sideways = false, damaged = false } = image
   const { encode, scale } = tools
   const { width, height } = pixels
   const sized = (bytes: Bytes, size: Size = pixels): Try => ({
@@ -138,10 +148,16 @@ const fitLimit = async (
     width: size.width,
     height: size.height,
   })
-  if (original.length <= limit && !sideways) return { ...sized(original), kept: true }
+  if (original.length <= limit && !sideways) {
+    if (!damaged) return { ...sized(original), kept: true }
+    if (kind.format !== "png") {
+      const { bytes, kept } = await squeeze(image, "light", tools)
+      return { ...sized(bytes), kept }
+    }
+  }
   if (kind.format === "png") {
     const packed = await pack(image, tools)
-    if (packed.length <= limit) return { ...sized(packed), kept: !sideways }
+    if (packed.length <= limit) return { ...sized(packed), kept: !isAnew(image) }
   }
 
   const write = async (part: Pixels, setting: number): Promise<Try> => {

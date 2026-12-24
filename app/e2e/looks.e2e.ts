@@ -3,8 +3,10 @@ import type { Page } from "@playwright/test"
 import {
   oddCompany,
   oddExifs,
+  oddParts,
   oddPngs,
   oddProfiles,
+  oddTurns,
   oddWebps,
   type Odd,
 } from "../../image/src/clean/odd.ts"
@@ -41,6 +43,8 @@ const tables: [format: string, type: string, rows: Odd[]][] = [
   ["PNG", "image/png", oddPngs],
   ["PNG with a color profile and more", "image/png", oddCompany],
   ["JPG with an odd color profile", "image/jpeg", oddProfiles],
+  ["JPG with a color profile in odd parts", "image/jpeg", oddParts],
+  ["PNG with odd EXIF", "image/png", oddTurns],
   ["JPG with odd EXIF", "image/jpeg", oddExifs],
   ["WebP", "image/webp", oddWebps],
 ]

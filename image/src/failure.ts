@@ -6,7 +6,8 @@ import { isLacking } from "@trustytoolkit/utils/browser"
  * - `unread`: the file can't be read, such as one deleted since it was added.
  * - `changed`: it is no longer the image that was checked.
  * - `blocked`: the browser doesn't let the page read pictures.
- * - `metadata`: it would be handed back as it is, but what is noted in it can't be taken out.
+ * - `metadata`: the file is damaged, so what is noted in it can't be taken out, and saving the picture
+ *   anew is of no use.
  * - `load`: a part of the page didn't arrive, such as a codec while there is no connection.
  * - `unsupported`: the browser lacks something that the page needs.
  * - `device`: anything else, which in practice is a lack of memory.

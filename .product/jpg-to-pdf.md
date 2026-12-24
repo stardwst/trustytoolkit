@@ -53,7 +53,8 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - Where and with which camera a photo was taken stays out of the PDF. So does the short video that
   some phones add to a photo, and the name or serial number of the screen that its colors are for.
 - A JPG or PNG with something in it that can't be accounted for is drawn anew, so that nothing hidden
-  gets into the PDF. A JPG then loses a little quality.
+  gets into the PDF. A JPG then loses a little quality, and the page names the file and says that it is
+  damaged. Data that a program left behind the pixels of a PNG is only left out.
 
 ### Privacy
 

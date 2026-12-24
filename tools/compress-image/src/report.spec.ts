@@ -48,6 +48,14 @@ describe("report", () => {
     })
   })
 
+  context("when the file was damaged and got larger", () => {
+    it("says that, and nothing about turning it", () => {
+      expect(say(made(2_500_000, { renewed: true }))).toEqual([
+        "The file was damaged, so the picture was saved anew. Now 2.5 MB",
+      ])
+    })
+  })
+
   context("when the image had to lose pixels", () => {
     it("says how many are left", () => {
       expect(say(made(190_000, { width: 1200, height: 900 }), 200_000)).toEqual([

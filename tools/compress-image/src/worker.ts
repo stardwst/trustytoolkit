@@ -8,6 +8,7 @@ import { pixelsOf } from "@trustytoolkit/image/pixels"
 import { scale } from "@trustytoolkit/image/scale"
 
 import { compress, type Compressed, type Goal } from "./compress.ts"
+import { isPackable } from "./packable.ts"
 
 serve(async (file: File, goal: Goal): Promise<Compressed> => {
   const source = await reopen(file)
@@ -15,15 +16,23 @@ serve(async (file: File, goal: Goal): Promise<Compressed> => {
   const pixels = pixelsOf(bitmap)
   bitmap.close()
   const original = await clean(bytes, kind.format)
-  // Writing a PNG anew costs nothing, so one that can't be cleaned is treated like one on its side.
-  const sideways =
-    isSideways(bytes, kind.format) || (original === undefined && kind.format === "png")
-  const result = await compress({ kind, pixels, original: original ?? bytes, sideways }, goal, {
+  const input = {
+    kind,
+    pixels,
+    original: original ?? bytes,
+    sideways: isSideways(bytes, kind.format),
+    damaged: original === undefined,
+  }
+  const result = await compress(input, goal, {
     encode,
-    repack,
+    repack: async (png) => (isPackable(png) ? repack(png) : png),
     scale: (image, size) => scale(image, [{ ...image, top: 0 }], size),
   })
   // The page says that metadata is gone, so a file that still has it isn't handed back.
-  if (original === undefined && result.kept) throw new MakeError("metadata")
-  return { ...result, dimmed: isBrighter(bytes, kind.format) }
+  if (input.damaged && result.kept) throw new MakeError("metadata")
+  return {
+    ...result,
+    dimmed: isBrighter(bytes, kind.format),
+    renewed: input.damaged && !input.sideways,
+  }
 })

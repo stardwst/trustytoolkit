@@ -144,6 +144,12 @@ export const damaged = async (): Promise<Upload> => {
   return { name: "damaged.jpg", mimeType: "image/jpeg", buffer }
 }
 
+/** The same JPG with a mark behind its pixels that has no place there. Browsers still show it. */
+export const broken = ({ buffer, ...file }: Upload): Upload => ({
+  ...file,
+  buffer: Buffer.concat([buffer.subarray(0, -2), Buffer.from([0xff, 1]), buffer.subarray(-2)]),
+})
+
 export const add = (page: Page, ...files: Upload[]) =>
   page.locator('input[type="file"]').setInputFiles(files)
 

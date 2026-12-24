@@ -1,7 +1,16 @@
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { isIn } from "./fixtures.ts"
-import { oddCompany, oddExifs, oddPngs, oddProfiles, oddWebps, unclear } from "./odd.ts"
+import {
+  oddCompany,
+  oddExifs,
+  oddParts,
+  oddPngs,
+  oddProfiles,
+  oddTurns,
+  oddWebps,
+  unclear,
+} from "./odd.ts"
 import { cleanPhoto } from "./photo.ts"
 
 /**
@@ -9,7 +18,7 @@ import { cleanPhoto } from "./photo.ts"
  * picture as before. `app/e2e/looks.e2e.ts` checks that they do.
  */
 describe("a picture that browsers may not agree on", () => {
-  it.each([...oddPngs, ...oddWebps])("with %s", async (_, before, after) => {
+  it.each([...oddPngs, ...oddTurns, ...oddWebps])("with %s", async (_, before, after) => {
     const { bytes } = await cleanPhoto(before)
     expect(bytes).toEqual(after)
     const again = await cleanPhoto(bytes)
@@ -35,7 +44,14 @@ describe("a picture that browsers may not agree on", () => {
     expect((await cleanPhoto(bytes)).removed).toEqual([])
   })
 
-  it.each(oddCompany)("with a PNG's color profile and %s", async (_, before, alike) => {
+  it.each([
+    ...oddCompany.map(
+      ([what, before, alike]) => [`a PNG's color profile and ${what}`, before, alike] as const,
+    ),
+    ...oddParts.map(
+      ([what, before, alike]) => [`a JPG's color profile ${what}`, before, alike] as const,
+    ),
+  ])("with %s", async (_, before, alike) => {
     const { bytes } = await cleanPhoto(before)
     expect(bytes).toEqual((await cleanPhoto(alike)).bytes)
     expect(isIn(bytes, "Zq7")).toBe(false)

@@ -1,3 +1,5 @@
+import { measure } from "./measure.ts"
+
 export type Bytes = Uint8Array<ArrayBuffer>
 
 export const latin = (value: string): Bytes => Uint8Array.from(value, (char) => char.charCodeAt(0))
@@ -57,10 +59,11 @@ export const deflate = async (bytes: Uint8Array): Promise<Bytes> => {
 const unpack = async (
   packed: Uint8Array,
   use: (piece: Uint8Array) => boolean,
+  type: CompressionFormat = "deflate",
 ): Promise<boolean> => {
   const stream = new Blob([new Uint8Array(packed)])
     .stream()
-    .pipeThrough(new DecompressionStream("deflate"))
+    .pipeThrough(new DecompressionStream(type))
   const pieces = stream.getReader()
   try {
     for (;;) {
@@ -102,4 +105,55 @@ export const unpacksTo = async (packed: Uint8Array, wanted: number): Promise<boo
     return size <= wanted
   })
   return whole && size === wanted
+}
+
+/** The sum that ends packed data, over what was packed. Goes on from the one of what came before. */
+const sumOf = (bytes: Uint8Array, before: number): number => {
+  let [low, high] = [before & 0xffff, before >>> 16]
+  // So many bytes can be added before a number gets too big.
+  for (let start = 0; start < bytes.length; start += 4096) {
+    for (const byte of bytes.subarray(start, start + 4096)) {
+      low += byte
+      high += low
+    }
+    low %= 65_521
+    high %= 65_521
+  }
+  return high * 65_536 + low
+}
+
+/**
+ * Packed pixels that hold so many bytes and nothing else. A few programs leave something behind them,
+ * or no sum at their end, and browsers show the picture anyway. Then what is wrong gets taken out.
+ * `undefined` if there are fewer bytes than that, or if the sum is wrong: Firefox leaves out the last
+ * pixels then, and the others don't.
+ */
+export const packedOnly = async (
+  packed: Uint8Array,
+  wanted: number,
+): Promise<Uint8Array | undefined> => {
+  if (await unpacksTo(packed, wanted)) return packed
+  const [method = 0, marks = 0] = packed
+  if ((method & 15) !== 8 || method > 0x7f || marks & 32 || (method * 256 + marks) % 31 !== 0) {
+    return undefined
+  }
+  const { size, end } = measure(packed.subarray(2)) ?? { size: 0, end: 0 }
+  if (size < wanted) return undefined
+  const inside = packed.subarray(2, 2 + end)
+  let count = 0
+  let sum = 1
+  const pieces: Uint8Array[] = []
+  const isWhole = await unpack(
+    inside,
+    (piece) => {
+      if (size > wanted) pieces.push(piece.subarray(0, Math.max(0, wanted - count)))
+      count += piece.length
+      sum = sumOf(piece, sum)
+      return true
+    },
+    "deflate-raw",
+  )
+  const behind = packed.subarray(2 + end, 2 + end + 4)
+  if (!isWhole || (behind.length > 0 && !isSame(behind, four(sum)))) return undefined
+  return size > wanted ? deflate(join(...pieces)) : join(packed.subarray(0, 2), inside, four(sum))
 }

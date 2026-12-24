@@ -57,6 +57,7 @@ const tool = defineTool({
       checking: "Checking your images…",
       converting: "Creating the PDF",
       done: "Your PDF is ready.",
+      renewed: "{file} is damaged, so its picture was saved anew. It may look a little different.",
       download: "Download",
       retry: "Try again",
       unloaded: "The tool couldn't be loaded. Check your connection and try again.",

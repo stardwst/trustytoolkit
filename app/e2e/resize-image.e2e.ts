@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test"
 import {
   add,
   bright,
+  broken,
   button,
   download,
   draw,
@@ -112,6 +113,23 @@ describe("Resize Image", () => {
       expect([picture.width, picture.height]).toEqual([100, 160])
       expect(picture.at(0.9, 0.5)[1]).toBeGreaterThan(150)
       expect(picture.at(0.1, 0.5)[1]).toBeLessThan(90)
+    })
+  })
+
+  context("when a damaged photo keeps its size", () => {
+    it("says that it was saved anew", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("The file was damaged, so the picture was saved anew.")
+      const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
+      await add(page, photo)
+      await field(page, "Width").fill("320")
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your image is ready.")).toBeVisible()
+      await expect(notice).toHaveCount(0)
+      await add(page, { ...broken(photo), name: "b.jpg" })
+      await button(page, "Resize images").click()
+      await expect(page.getByText("Your images are ready.")).toBeVisible()
+      await expect(notice).toBeVisible()
+      await expectAccessible()
     })
   })
 

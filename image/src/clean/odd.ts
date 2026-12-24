@@ -2,6 +2,7 @@ import { deflateSync } from "node:zlib"
 
 import { four, join, latin, text, two, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
+import { plain as plainProfile } from "./profile.ts"
 
 /**
  * Pictures with values that are wrong, rare, or in the wrong place, of which some browser may go by
@@ -17,11 +18,11 @@ const bytes = (...values: number[]): Bytes => Uint8Array.of(...values)
 const [width, height] = [32, 16]
 
 /** Rows of pixels, each with the byte in front that says it is stored as it is. */
-const rows = (size: number, value: (x: number, y: number) => number): Bytes =>
+const rows = (size: number, value: (x: number, y: number) => number, count = height): Bytes =>
   new Uint8Array(
     deflateSync(
       join(
-        ...Array.from({ length: height }, (_, y) =>
+        ...Array.from({ length: count }, (_, y) =>
           bytes(0, ...Array.from({ length: size }, (__, x) => value(x, y) & 255)),
         ),
       ),
@@ -90,6 +91,7 @@ const grays: Odd[] = (
 ])
 
 const plain = png(colors)
+const withPixels = (data: Bytes, ...chunks: Bytes[]): Bytes => png({ ...colors, data }, chunks)
 const plainListed = png(listed, [list])
 
 export const oddPngs: Odd[] = [
@@ -113,6 +115,52 @@ export const oddPngs: Odd[] = [
     "more see-through colors than there are",
     png(listed, [list, listedSeeThrough(0, 99, 200, 255, 7, 7)]),
     png(listed, [list, listedSeeThrough(0, 99, 200, 255, 0)]),
+  ],
+  [
+    "more see-through colors than there can be",
+    png(listed, [list, pngChunk("tRNS", new Uint8Array(257))]),
+    plainListed,
+  ],
+  [
+    "more see-through colors than there are, and then as many",
+    png(listed, [
+      list,
+      listedSeeThrough(0, 99, 200, 255, 7),
+      listedSeeThrough(9),
+      listedSeeThrough(8),
+    ]),
+    png(listed, [list, listedSeeThrough(0, 99, 200, 255, 0), listedSeeThrough(9)]),
+  ],
+  [
+    "a see-through color that is too long, and then a right one",
+    png(colors, [seeThrough(8, 16, 128, 0x5a71), seeThrough(16, 16, 128)]),
+    png(colors, [pngChunk("tRNS", two(8), two(16), two(128), "\0"), seeThrough(16, 16, 128)]),
+  ],
+  [
+    "a see-through color that is too short, and then a right one",
+    png(colors, [seeThrough(8, 16), seeThrough(16, 16, 128)]),
+    png(colors, [seeThrough(16, 16, 128)]),
+  ],
+  [
+    "something behind the packed pixels",
+    withPixels(join(colors.data, latin("Zq7Hidden")), brightness(100_000)),
+    withPixels(colors.data, brightness(100_000)),
+  ],
+  [
+    "rows below the last one",
+    withPixels(
+      rows(width * 3, (x, y) => x * y, height + 3),
+      brightness(100_000),
+    ),
+    withPixels(
+      rows(width * 3, (x, y) => x * y),
+      brightness(100_000),
+    ),
+  ],
+  [
+    "no sum behind the packed pixels",
+    withPixels(colors.data.subarray(0, -4), brightness(100_000)),
+    withPixels(colors.data, brightness(100_000)),
   ],
   ["a see-through color that is too short", png(colors, [seeThrough(8, 16)]), plain],
   ["a see-through color behind the pixels", png(colors, [], [seeThrough(8, 16, 128)]), plain],
@@ -155,10 +203,21 @@ export const oddPngs: Odd[] = [
     png(colors, [brightness(usual), mixture(...white, 80_000, ...wide.slice(3))]),
   ],
   [
-    "wide colors that are all zero",
-    png(colors, [brightness(usual), mixture(...wide.map(() => 0))]),
-    png(colors, [brightness(usual)]),
+    "wide colors that divide by zero",
+    png(colors, [brightness(220_000), mixture(...wide.slice(0, 7), 0)]),
+    png(colors, [brightness(220_000), mixture(...wide.map(() => 0))]),
   ],
+  [
+    "a brightness of the wrong length in front of another",
+    png(colors, [pngChunk("gAMA", two(1)), brightness(100_000)]),
+    png(colors, [brightness(100_000)]),
+  ],
+  [
+    "an empty standard, and a brightness",
+    png(colors, [brightness(100_000), pngChunk("sRGB")]),
+    png(colors, [brightness(100_000)]),
+  ],
+  ["a code for the colors that is too short", png(colors, [code(9, 16, 0)]), plain],
   [
     "a standard and a brightness",
     png(colors, [intent(0), brightness(100_000)]),
@@ -261,15 +320,67 @@ export const oddProfiles: Odd[] = (
   ] as const
 ).map(([what, at, value, left]) => [what, profileWith(at, value), profileWith(at, left)])
 
+/** Pieces of a color profile, each with its number and how many there are. */
+const inParts = (...parts: [index: number, count: number, data: Uint8Array][]): Bytes =>
+  make.withSegments(
+    ...parts.map(([index, count, data]) =>
+      segment(0xe2, "ICC_PROFILE\0", bytes(index, count), data),
+    ),
+  )
+const [one, other] = [profile.subarray(0, profile.length / 2), profile.subarray(profile.length / 2)]
+const none = new Uint8Array()
+
+/** Color profiles whose parts are miscounted, which only some browsers put together. */
+export const oddParts: Odd[] = [
+  ["twice", inParts([1, 1, profile], [1, 1, profile]), inParts([1, 1, profile], [1, 1, none])],
+  [
+    "twice, in two parts each",
+    inParts([1, 2, one], [2, 2, other], [1, 2, one], [2, 2, other]),
+    inParts([1, 1, profile], [1, 1, none]),
+  ],
+  [
+    "with the last part first",
+    inParts([2, 2, other], [1, 2, one]),
+    inParts([2, 2, other], [1, 2, one]),
+  ],
+  ["without one of its parts", inParts([1, 2, profile]), inParts([1, 2, profile])],
+  [
+    "with parts that are counted wrong",
+    inParts([1, 9, one], [2, 9, other]),
+    inParts([1, 2, profile]),
+  ],
+  ["with numbers that start at zero", inParts([0, 2, one], [1, 2, other]), inParts()],
+  [
+    "with an empty part at the end",
+    inParts([1, 2, profile], [2, 2, none]),
+    inParts([1, 2, profile], [2, 2, none]),
+  ],
+  [
+    "with a part more than there are",
+    inParts([1, 1, profile], [2, 1, latin("Zq7")]),
+    inParts([1, 1, profile], [2, 1, none]),
+  ],
+  [
+    "with an empty part, and the last one first",
+    inParts([2, 3, other], [1, 3, one], [3, 3, none]),
+    inParts([2, 3, other], [1, 3, one], [3, 3, none]),
+  ],
+]
+
 const withExif = make.withSegments
 const inExif = (data: Uint8Array, name = "Exif\0\0"): Bytes => segment(0xe1, name, data)
 const oddName = "Exif\0Z"
-const oddNameLeft = "Exif\0\u00ff"
 
-/** The way up alone, as the cleaner writes it. */
-const wayUp = (value: number): Bytes =>
-  join(latin("MM\0*"), four(8), two(1), two(0x0112), two(3), four(1), two(value), two(0), four(0))
+const row = (value: number, type = 3): Bytes =>
+  join(two(0x0112), two(type), four(1), type === 3 ? join(two(value), two(0)) : four(value))
+const listOf = (...all: Bytes[]): Bytes =>
+  join(latin("MM\0*"), four(8), two(all.length), ...all, four(0))
+/** The way up alone, as the cleaner writes it. Of two, browsers take one or the other. */
+const wayUp = (...values: number[]): Bytes => listOf(...values.map((value) => row(value)))
 const turned = make.exif({ orientation: 6 })
+const inXmp = segment(0xe1, "http://ns.adobe.com/xap/1.0/\0", "<Zq7/>")
+/** Without the last bytes of its row and what follows, but with all of its number. */
+const cutShort = wayUp(3).subarray(0, 20)
 
 /** The size of `plain.jpg`, which is shown at half of that if it has 144 pixels to the inch. */
 const [across, down] = [48, 32]
@@ -307,17 +418,49 @@ const halved = density(
 )
 
 export const oddExifs: Odd[] = [
-  ["an odd start", withExif(inExif(turned, oddName)), withExif(inExif(wayUp(6), oddNameLeft))],
+  ["an odd start", withExif(inExif(turned, oddName)), withExif(inExif(wayUp(6, 1)))],
   [
     "an odd start, and then a usual one",
     withExif(inExif(turned, oddName), inExif(make.exif({ orientation: 3 }))),
-    withExif(inExif(wayUp(6), oddNameLeft)),
+    withExif(inExif(wayUp(6, 1))),
   ],
   [
     "a usual start, and then an odd one",
     withExif(inExif(make.exif({ orientation: 3 })), inExif(turned, oddName)),
     withExif(inExif(wayUp(3))),
   ],
+  ...[0, 9].map((value): Odd => [
+    `a way up of ${value}, and then a second block`,
+    withExif(inExif(wayUp(value)), inExif(turned)),
+    withExif(),
+  ]),
+  ...(
+    [
+      ["nothing about the way up", listOf()],
+      ["something else than EXIF", latin("Zq7 hidden")],
+      ["a block that is cut short", wayUp(3).subarray(0, 16)],
+      ["a way up that is written as a longer number", listOf(row(3, 4))],
+    ] as const
+  ).map(([what, block]): Odd => [
+    `${what}, and then a second block`,
+    withExif(inExif(block), inExif(turned)),
+    withExif(inExif(listOf()), inExif(wayUp(6))),
+  ]),
+  [
+    "an empty block, and then a second one",
+    withExif(inExif(none), inExif(turned)),
+    withExif(inExif(wayUp(6, 1))),
+  ],
+  ["XMP in front", withExif(inXmp, inExif(turned)), withExif(inExif(wayUp(6, 1)))],
+  ["two ways up", withExif(inExif(wayUp(6, 3))), withExif(inExif(wayUp(6, 3)))],
+  ["a way up of 1, and another", withExif(inExif(wayUp(1, 6))), withExif(inExif(wayUp(1, 6)))],
+  ["a way up of 77, and another", withExif(inExif(wayUp(77, 6))), withExif(inExif(wayUp(9, 6)))],
+  [
+    "a way up that is written as a longer number, and another",
+    withExif(inExif(listOf(row(3, 4), row(6)))),
+    withExif(inExif(wayUp(6, 1))),
+  ],
+  ["an end that is cut short", withExif(inExif(cutShort)), withExif(inExif(wayUp(1, 3)))],
   [
     "twice as many pixels to the inch",
     withExif(inExif(density(perInch(144, 7), half))),
@@ -326,7 +469,7 @@ export const oddExifs: Odd[] = [
   [
     "twice as many pixels to the inch, after an odd start",
     withExif(inExif(density(perInch(144), half), oddName)),
-    withExif(inExif(halved, oddNameLeft)),
+    withExif(inExif(halved)),
   ],
   [
     "more pixels to the inch than its size says",
@@ -355,16 +498,40 @@ const webp = (marks: number, ...chunks: Bytes[]): Bytes =>
   make.webpFile(webpChunk("VP8X", bytes(marks, 0, 0, 0), header.subarray(4)), ...chunks)
 const [alpha, picture] = [webpChunk("ALPH", clear), webpChunk("VP8 ", pixels)]
 const colorsOf = webpChunk("ICCP", profile)
+const colorsLeft = webpChunk("ICCP", plainProfile(profile)?.profile ?? none)
 
 export const oddWebps: Odd[] = [
   ["no mark for what is see-through", webp(0, alpha, picture), webp(0, alpha, picture)],
   ["a mark for something see-through that isn't there", webp(16, picture), webp(16, picture)],
   ["colors that the header doesn't mention", webp(16, colorsOf, alpha, picture), transparent],
+  [
+    "colors behind the pixels",
+    webp(48, alpha, picture, colorsOf),
+    webp(48, alpha, picture, colorsLeft),
+  ],
   ["a mark for colors that aren't there", webp(48, alpha, picture), transparent],
 ]
 
+/** A PNG that says how it is turned. WebKit doesn't go by that. */
+export const oddTurns: Odd[] = [
+  ["two ways up", [6, 3], [6, 3]],
+  ["a way up of 77, and another", [77, 6], [9, 6]],
+  ["a way up of 1, and another", [1, 6], [1, 6]],
+  ["the same way up twice", [6, 6], [6]],
+].map(([what, before, after]) => [
+  what as string,
+  png(colors, [pngChunk("eXIf", wayUp(...(before as number[])))]),
+  png(colors, [pngChunk("eXIf", wayUp(...(after as number[])))]),
+])
+
 /** What browsers show in different ways, and no other file could show like that in each of them. */
 export const unclear: [what: string, bytes: Bytes][] = [
+  ["a JPG with EXIF that is cut short, and more", withExif(inExif(cutShort), inExif(turned))],
+  ["a PNG with a list that ends within a color", png(colors, [pngChunk("PLTE", bytes(1, 2))])],
+  [
+    "a PNG with a wrong sum behind its packed pixels",
+    withPixels(join(colors.data.subarray(0, -4), latin("Zq7H"))),
+  ],
   ["a PNG with two color profiles", png(colors, [inPng, inPng])],
   [
     "a PNG with a color profile and two brightnesses",

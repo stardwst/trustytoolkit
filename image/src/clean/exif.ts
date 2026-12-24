@@ -1,5 +1,6 @@
-import { orientationOf, tiffIn, upright, type Orientation } from "../metadata.ts"
-import { four, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
+import { tiffIn, upright, type Orientation } from "../metadata.ts"
+import { four, isSame, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
+import { Refusal } from "./split.ts"
 
 /** One detail in EXIF data. Its list says what the number of its tag means. */
 export type Entry = {
@@ -11,9 +12,7 @@ export type Entry = {
   numbers: number[]
 }
 
-const prefix = "Exif\0\0"
-/** Chromium and WebKit go by data that starts like this, and Firefox doesn't. */
-const oddPrefix = "Exif\0\u00ff"
+const prefix = latin("Exif\0\0")
 
 const isLittle = (tiff: Uint8Array): boolean => tiff[0] === 0x49
 
@@ -160,23 +159,90 @@ const writeList = (fields: readonly Field[], start: number): Bytes => {
 }
 
 /** The way that a picture is shown, as far as its EXIF data has a say in it. */
-export type Look = { orientation: Orientation; shown: Size | undefined }
+export type Look = {
+  /** Browsers mostly agree on this. They don't about data that is wrong or that is there twice. */
+  turned: Record<"chromium" | "firefox" | "webkit", Orientation>
+  /** The size that Chromium shows it at, if that isn't the one of its pixels. */
+  shown: Size | undefined
+}
 
-/** `size` is that of a JPG's pixels. No browser goes by the resolution in the EXIF of the others. */
-export const lookIn = (data: Uint8Array, size?: Size): Look => ({
-  orientation: orientationOf(data),
-  shown: size && shownSize(data, size),
-})
+const orientationTag = 0x0112
+/** A number that is no way up. WebKit looks no further once it finds one. */
+const noWay = 9
 
 /**
- * EXIF data that says how the picture is shown, and nothing else. `undefined` if that is as usual.
- * It starts the way the original did, as browsers differ in what they accept.
+ * All that a block says about the way up, in order: a number from 1 to 8, or 0 for any other. It is
+ * `undefined` if it isn't written as a single short number, as it has to be.
  */
-export const onlyLook = (data: Uint8Array, size?: Size): Bytes | undefined => {
-  const { orientation, shown } = lookIn(data, size)
-  if (orientation === upright && shown === undefined) return undefined
-  const turned: Field[] =
-    orientation === upright ? [] : [{ tag: 0x0112, type: 3, value: two(orientation) }]
+const turnsIn = (block: Uint8Array): { value: number | undefined; whole: boolean }[] => {
+  const tiff = tiffIn(block)
+  if (!isTiff(tiff)) return []
+  const view = viewOf(tiff)
+  const little = isLittle(tiff)
+  const start = view.getUint32(4, little)
+  if (start < 8 || start + 2 > tiff.length) return []
+  // The last two bytes of a row only fill it up. Firefox does without them where the data ends.
+  const count = Math.min(view.getUint16(start, little), Math.floor((tiff.length - start) / 12))
+  return Array.from({ length: count }, (_, index) => start + 2 + index * 12)
+    .filter((at) => view.getUint16(at, little) === orientationTag)
+    .map((at) => {
+      const isSingle = view.getUint16(at + 2, little) === 3 && view.getUint32(at + 4, little) === 1
+      const value = view.getUint16(at + 8, little)
+      const known = value <= 8 ? value : 0
+      return { value: isSingle ? known : undefined, whole: at + 12 <= tiff.length }
+    })
+}
+
+const wayUp = (value: number | undefined): Orientation => (value || upright) as Orientation
+
+/** Chromium takes the first number that makes sense. */
+const byChromium = (block: Uint8Array): Orientation =>
+  wayUp(turnsIn(block).find(({ value, whole }) => whole && value)?.value)
+
+/** Firefox takes the last one, but stops at the first that makes no sense. */
+const byFirefox = (block: Uint8Array): Orientation => {
+  const turns = turnsIn(block)
+  const wrong = turns.findIndex(({ value }) => !value)
+  return wayUp(turns.slice(0, wrong === -1 ? undefined : wrong).at(-1)?.value)
+}
+
+/** WebKit takes the first one, even if it makes no sense. */
+const byWebkit = (block: Uint8Array): number | undefined =>
+  turnsIn(block).find(({ value, whole }) => whole && value !== undefined)?.value
+
+/**
+ * How browsers show a JPG with these blocks. They are all that has the marker of EXIF, whatever it
+ * is. `size` is that of the pixels.
+ */
+export const lookOf = (blocks: readonly Uint8Array[], size?: Size): Look => {
+  const [first] = blocks
+  const named = blocks.filter((block) => text(block.subarray(0, 5)) === "Exif\0")
+  // Chromium goes by the first block that isn't empty, and Firefox only by one that comes before any
+  // other. WebKit goes on to the next until one says something about the way up.
+  const own = named.find((block) => block.length > prefix.length)
+  const isFirst = first !== undefined && isSame(first.subarray(0, prefix.length), prefix)
+  return {
+    turned: {
+      chromium: own ? byChromium(own) : upright,
+      firefox: isFirst ? byFirefox(first) : upright,
+      webkit: wayUp(named.map(byWebkit).find((value) => value !== undefined)),
+    },
+    shown: own && size && shownSize(own, size),
+  }
+}
+
+const isAlike = (one: Look, other: Look): boolean =>
+  one.turned.chromium === other.turned.chromium &&
+  one.turned.firefox === other.turned.firefox &&
+  one.turned.webkit === other.turned.webkit &&
+  one.shown?.width === other.shown?.width &&
+  one.shown?.height === other.shown?.height
+
+export const isTurned = ({ turned }: Look): boolean =>
+  Object.values(turned).some((value) => value !== upright)
+
+const writeBlock = (turns: readonly number[], shown?: Size, size?: Size): Bytes => {
+  const turned = turns.map((value): Field => ({ tag: orientationTag, type: 3, value: two(value) }))
   const pixels: Field[] = shown
     ? [
         { tag: 0xa002, type: 4, value: four(shown.width) },
@@ -193,12 +259,43 @@ export const onlyLook = (data: Uint8Array, size?: Size): Bytes | undefined => {
         ]
       : []
   const inner = 8 + writeList([...turned, ...dense(0)], 8).length
-  const tiff = join(
+  return join(
+    prefix,
     latin("MM\0*"),
     four(8),
     writeList([...turned, ...dense(inner)], 8),
     ...(shown ? [writeList(pixels, inner)] : []),
   )
-  const isNamed = tiffIn(data) !== data
-  return isNamed ? join(latin(data[5] === 0 ? prefix : oddPrefix), tiff) : tiff
+}
+
+/** What a block has to say about the way up, so that each browser takes from it what it did before. */
+const turnsFor = ({ chromium, firefox, webkit }: Look["turned"]): number[] => {
+  if (webkit === upright && chromium !== upright) return [noWay, chromium]
+  if (chromium !== firefox) return [chromium, firefox]
+  return chromium === upright ? [] : [chromium]
+}
+
+/**
+ * Blocks for a JPG that say how the picture is shown, and nothing else. There are none if that is as
+ * usual, and rarely two.
+ */
+export const writeLook = (look: Look, size?: Size): Bytes[] => {
+  const { turned, shown } = look
+  // WebKit alone goes on to a second block.
+  const later = turned.chromium === upright && turned.webkit !== upright ? [turned.webkit] : []
+  const turns = turnsFor(turned)
+  if (turns.length + later.length === 0 && shown === undefined) return []
+  const blocks = [writeBlock(turns, shown, size), ...later.map((value) => writeBlock([value]))]
+  if (!isAlike(lookOf(blocks, size), look)) throw new Refusal("damaged")
+  return blocks
+}
+
+/**
+ * The same for a PNG or WebP, which has a single block, without the name that a JPG puts in front. If
+ * it is there anyway, no browser goes by the block, but this site does, so it stays.
+ */
+export const onlyLook = (data: Uint8Array): Bytes | undefined => {
+  const tiff = tiffIn(data)
+  const [block] = writeLook(lookOf([join(prefix, tiff)]))
+  return tiff === data ? block?.subarray(prefix.length) : block
 }

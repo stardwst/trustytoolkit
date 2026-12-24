@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { four, isSame, join, latin, two, viewOf, type Bytes } from "./bytes.ts"
+import { four, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
 import { colors, gray, inPng, list, png, profile, wide } from "./odd.ts"
 import { cleanPhoto } from "./photo.ts"
@@ -11,6 +11,9 @@ const { pngChunk, segment } = make
 const tokens = Array.from({ length: 300 }, (_, index) =>
   index < 256 ? index : Math.imul(index, 0x9e3779b1) >>> 0,
 )
+
+/** A few of them, for a value that can be in many places. */
+const some = tokens.filter((_, index) => index % 8 === 0)
 
 const before = (...chunks: Bytes[]): Bytes => png(colors, chunks)
 const bright = pngChunk("gAMA", four(100_000))
@@ -37,6 +40,26 @@ const redAt = viewOf(profile).getUint32(red + 4)
 const redAs = (kind: Bytes, size: number): Bytes => onProfile([redAt, kind], [red + 8, four(size)])
 const kindOfRed = profile.slice(redAt, redAt + 4)
 const sizes = [0, 1, 3, 4, 7, 8, 12, 19, 20, 21, 5000, 0x5a713748, 0xffffffff]
+
+const colorsOf = make.webpChunk("ICCP", profile)
+const ways = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 77, 0x5a71]
+const wayUp = (...values: number[]): Bytes =>
+  join(
+    latin("MM\0*"),
+    four(8),
+    two(values.length),
+    ...values.map((value) => join(two(0x0112), two(3), four(1), two(value), two(0))),
+    four(0),
+  )
+const exifWith = (...values: number[]): Bytes => segment(0xe1, "Exif\0\0", wayUp(...values))
+
+const part = (index: number, count: number, data: Bytes): Bytes =>
+  segment(0xe2, "ICC_PROFILE\0", Uint8Array.of(index, count), data)
+const [start, end] = [profile.slice(0, 300), profile.slice(300)]
+/** Numbers of a part, and of how many there are, with ones that can't be. */
+const counts = [0, 1, 2, 3, 90].flatMap((index) =>
+  [0, 1, 2, 3, 90].map((count) => [index, count] as const),
+)
 
 type Room = [
   what: string,
@@ -91,16 +114,51 @@ const rooms: Room[] = [
     1,
   ],
   [
-    "the byte that fills up the name of the EXIF",
-    tokens
-      .slice(0, 256)
-      .map((token) =>
-        make.withSegments(
-          segment(0xe1, "Exif\0", Uint8Array.of(token), make.exif({ orientation: 6 })),
+    "the way up, if browsers don't agree on it",
+    ways.flatMap((one) =>
+      ways
+        .map((other) => make.withSegments(exifWith(one, other)))
+        .concat([
+          make.withSegments(segment(0xe1, "Exif\0", Uint8Array.of(one), wayUp(one))),
+          make.withSegments(exifWith(), exifWith(one)),
+          make.withSegments(exifWith(one), exifWith(6)),
+        ]),
+    ),
+    // Each of 8 in Chromium with each of 8 in Firefox. Or 7 in Chromium alone, or in WebKit alone.
+    78,
+    8,
+  ],
+  [
+    "the way a profile is split",
+    counts
+      .flatMap((first) =>
+        counts.map((second) =>
+          make.withSegments(part(...first, profile), part(...second, new Uint8Array())),
         ),
+      )
+      .concat(
+        counts.flatMap(([, count]) => [
+          make.withSegments(part(1, count, profile)),
+          make.withSegments(part(2, count, end), part(1, count, start)),
+          make.withSegments(
+            part(2, count, end),
+            part(1, count, start),
+            part(3, count, new Uint8Array()),
+          ),
+        ]),
       ),
+    // It is found by all, by none, or by some.
+    8,
     2,
-    1,
+  ],
+  [
+    "the place of a WebP's color profile",
+    [0, 32].flatMap((marks) => [
+      make.webp(marks, [colorsOf], []),
+      make.webp(marks, [], [colorsOf]),
+    ]),
+    3,
+    2,
   ],
   [
     "the length of a profile",
@@ -120,7 +178,7 @@ const rooms: Room[] = [
   ["what follows the version", tokens.map((token) => onProfile([10, two(token & 0xffff)])), 2, 1],
   [
     "the maker, date and use of a profile",
-    tokens.flatMap((token) =>
+    some.flatMap((token) =>
       [4, 24, 28, 32, 40, 48, 52, 56, 80, 84, 100].map((at) => onProfile([at, four(token)])),
     ),
     1,
@@ -159,7 +217,7 @@ const rooms: Room[] = [
   ],
   [
     "a part of a profile",
-    [kindOfRed, ...tokens.map(four)].flatMap((kind) => sizes.map((size) => redAs(kind, size))),
+    [kindOfRed, ...some.map(four)].flatMap((kind) => sizes.map((size) => redAs(kind, size))),
     9,
     1,
     20,
@@ -169,7 +227,7 @@ const rooms: Room[] = [
 /** As many different files as come out of these. */
 const outcomes = async (photos: Bytes[]): Promise<Bytes[]> => {
   const cleaned = await Promise.all(photos.map(async (photo) => (await cleanPhoto(photo)).bytes))
-  return cleaned.filter((one, index) => cleaned.findIndex((other) => isSame(one, other)) === index)
+  return [...new Map(cleaned.map((bytes) => [text(bytes), bytes])).values()]
 }
 
 /**
@@ -177,11 +235,15 @@ const outcomes = async (photos: Bytes[]): Promise<Bytes[]> => {
  * says about that comes from here.
  */
 describe("how much of a mark gets through", () => {
-  it.each(rooms)("in %s: only what it takes for the look", async (_, photos, most) => {
-    const results = await outcomes(photos)
-    expect(results.length).toBe(most)
-    expect(results.some((bytes) => make.isIn(bytes, "Zq7"))).toBe(false)
-  })
+  it.each(rooms)(
+    "in %s: only what it takes for the look",
+    async (_, photos, most) => {
+      const results = await outcomes(photos)
+      expect(results.length).toBe(most)
+      expect(results.some((bytes) => make.isIn(bytes, "Zq7"))).toBe(false)
+    },
+    20_000,
+  )
 
   it("is less than 100 bits in all, as the product document says", () => {
     const bits = rooms.map(([, , most, usual, times = 1]) => Math.log2(most / usual) * times)

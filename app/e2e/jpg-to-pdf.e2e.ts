@@ -4,7 +4,7 @@ import { crc32, deflateSync } from "node:zlib"
 import { PDFDocument, PDFRawStream } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { draw, turnedPng, turnedWebp } from "./images.ts"
+import { broken, draw, turnedPng, turnedWebp } from "./images.ts"
 import { hideCanvas, limitCanvas } from "./pictures.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
@@ -181,6 +181,18 @@ describe("JPG to PDF", () => {
         [30, 60],
         [30, 60],
       ])
+    })
+  })
+
+  context("when an image is damaged but still opens", () => {
+    it("draws it anew, and says so", async ({ page, expectAccessible }) => {
+      const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
+      await add(page, photo, { ...broken(photo), name: "b.jpg" })
+      await button(page, "Create PDF").click()
+      await expect(page.getByText("Your PDF is ready.")).toBeVisible()
+      await expect(page.getByText("b.jpg is damaged, so its picture was saved anew.")).toBeVisible()
+      await expect(page.getByText("a.jpg is damaged")).toHaveCount(0)
+      await expectAccessible()
     })
   })
 
