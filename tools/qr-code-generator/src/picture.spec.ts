@@ -11,9 +11,9 @@ describe("outline", () => {
 })
 
 describe("toSvg", () => {
-  it("is as large as asked, and white behind the code", () => {
+  it("is about as large as asked, in whole pixels for each square, and white behind them", () => {
     const svg = toSvg({ size: 3, squares }, 512)
-    expect(svg).toContain('width="512" height="512" viewBox="0 0 11 11"')
+    expect(svg).toContain('width="506" height="506" viewBox="0 0 11 11"')
     expect(svg).toContain('<path fill="#fff" d="M0 0h11v11H0z"/>')
   })
 })

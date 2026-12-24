@@ -157,18 +157,17 @@ the tool. The component has no knowledge of file formats or what processing will
 For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter` is an example:
 
 - Pass `active` to `Workspace` from the start. With the first letter, the page would jump.
-- Read the text with a `ref` when the page starts, as people can type before React runs.
+- Take the text from `useTyped`, in `@trustytoolkit/design-system/typed`. It has what people type before
+  React runs, and is empty for somebody who comes back to the page.
 - Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
   what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
-  translate it.
+  translate it. Add `literal` for a link or code, which a phone would correct otherwise.
 - For work in a worker, `latest` from `@trustytoolkit/utils/latest` skips to the newest text, and
   `@trustytoolkit/design-system/timing` tells when a person has paused or the work takes long.
 - Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
   seconds on a very long line.
 - Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
   `app/e2e/typing.ts` checks that requests stay the same whatever is typed, and that nothing is kept.
-- Make what has to be random or secret in the browser, in an effect. What is made while the site is
-  built is the same for everyone; `tools/password-generator` is an example.
 
 ## Processing and checks
 

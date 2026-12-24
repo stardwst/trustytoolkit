@@ -28,12 +28,13 @@ const control =
  */
 export const confidential = {
   autoComplete: "off",
-  autoCorrect: "off",
-  autoCapitalize: "none",
   spellCheck: false,
   translate: "no",
   writingsuggestions: "false",
 } as const
+
+/** For text that has to stay as it is typed, such as a link or code. */
+export const literal = { autoCapitalize: "none", autoCorrect: "off" } as const
 
 export const Input = ({ className, ...props }: Ark.InputProps) => (
   <Ark.Input className={cn(control, "min-h-11", className)} {...props} />

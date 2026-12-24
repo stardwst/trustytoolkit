@@ -1,11 +1,11 @@
 import { Button } from "@trustytoolkit/design-system/button"
-import { Field, Textarea } from "@trustytoolkit/design-system/field"
+import { confidential, Field, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
+import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
-import { useEffect, useRef, useState } from "react"
 
 import { Figures } from "./Figures.tsx"
 import { canSegment } from "./segment.ts"
@@ -16,24 +16,21 @@ import { useCounts } from "./useCounts.ts"
 type Props = { locale: string; messages: Messages }
 
 export const WordCounter = ({ locale, messages }: Props) => {
-  const area = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState("")
+  const { area, text, setText, empty } = useTyped()
   const { counts, counting, failed, retry } = useCounts(text, locale)
-
-  // What was typed before React took over.
-  useEffect(() => setText(area.current?.value ?? ""), [])
 
   const slow = useLasting(counting)
   const number = (value: number) => new Intl.NumberFormat(locale).format(value)
   const words = number(counts.words)
   const characters = number(counts.characters)
-  const summary = useSettled(text === "" ? "" : format(messages.summary, { words, characters }))
+  // While it counts, the numbers are those of the text before.
+  const summary = useSettled(
+    text === "" || counting ? "" : format(messages.summary, { words, characters }),
+  )
 
   const clear = () => {
-    if (area.current === null) return
-    area.current.value = ""
-    area.current.focus()
-    setText("")
+    empty()
+    area.current?.focus()
   }
 
   const notices = [
@@ -46,12 +43,10 @@ export const WordCounter = ({ locale, messages }: Props) => {
       {/* There is nothing to choose first, so the text has the illustration's place from the start. */}
       <Workspace active>
         <Field label={messages.text}>
-          {/* React doesn't hold the text, as it would write a whole book back with every letter. */}
           <Textarea
+            {...confidential}
             ref={area}
             dir={directionOf(text)}
-            autoComplete="off"
-            spellCheck={false}
             placeholder={messages.placeholder}
             className="h-[clamp(9rem,34svh,22rem)]"
             onChange={({ target }) => setText(target.value)}

@@ -7,6 +7,8 @@ describe("directionOf", () => {
     ["你好", "ltr"],
     ["שלום Hello", "rtl"],
     ["1. “مرحبا”", "rtl"],
+    ["𐴀𐴞", "rtl"],
+    ["ࡀࡁ", "rtl"],
     ["", undefined],
     ["123 🎉", undefined],
   ])("goes by the first letter of %j", (text, direction) => {

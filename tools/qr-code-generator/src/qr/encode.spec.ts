@@ -107,5 +107,23 @@ describe("encode", () => {
     it("says how long it is", () => {
       expect(encode("a".repeat(100_000), "M")).toEqual({ tooLong: { used: 100_000, limit: 2331 } })
     })
+
+    it.each([
+      ["1", 2955],
+      ["A", 4875],
+      ["é", 14_180],
+    ])("says so for more letters than any code holds, as %s", (letter, used) => {
+      for (const level of levels) {
+        expect(encode(letter.repeat(7090), level)).toEqual({
+          tooLong: { used, limit: limitOf(level) },
+        })
+      }
+    })
+
+    it("doesn't take long for a whole book", () => {
+      const start = performance.now()
+      encode("The quick brown fox. ".repeat(100_000), "M")
+      expect(performance.now() - start).toBeLessThan(500)
+    })
   })
 })

@@ -20,7 +20,8 @@
     "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx",
-    "./timing": "./src/timing.ts"
+    "./timing": "./src/timing.ts",
+    "./typed": "./src/typed.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

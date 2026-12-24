@@ -1,4 +1,4 @@
-import { outline, widthOf } from "./picture.ts"
+import { evenWidth, outline, widthOf } from "./picture.ts"
 import type { Matrix } from "./qr/matrix.ts"
 
 /** Small codes are easier to scan when they are larger than they have to be. */
@@ -24,7 +24,7 @@ export const Preview = ({ code, label, empty }: Props) => {
       viewBox={`0 0 ${width} ${width}`}
       shapeRendering="crispEdges"
       className="mx-auto h-auto max-w-full"
-      style={{ width: Math.max(least, width * square) }}
+      style={{ width: Math.max(evenWidth(code, least), width * square) }}
     >
       {/* Black on white in every theme, as scanners need it. */}
       <path fill="#fff" d={`M0 0h${width}v${width}H0z`} />
