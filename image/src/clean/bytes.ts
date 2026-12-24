@@ -122,6 +122,9 @@ const sumOf = (bytes: Uint8Array, before: number): number => {
   return high * 65_536 + low
 }
 
+/** How much a program can leave behind the pixels of a small picture. More looks made on purpose. */
+const mostLeft = 1_000_000
+
 /**
  * Packed pixels that hold so many bytes and nothing else. A few programs leave something behind them,
  * or no sum at their end, and browsers show the picture anyway. Then what is wrong gets taken out.
@@ -137,7 +140,7 @@ export const packedOnly = async (
   if ((method & 15) !== 8 || method > 0x7f || marks & 32 || (method * 256 + marks) % 31 !== 0) {
     return undefined
   }
-  const { size, end } = measure(packed.subarray(2)) ?? { size: 0, end: 0 }
+  const { size, end } = measure(packed.subarray(2), wanted * 2 + mostLeft) ?? { size: 0, end: 0 }
   if (size < wanted) return undefined
   const inside = packed.subarray(2, 2 + end)
   let count = 0

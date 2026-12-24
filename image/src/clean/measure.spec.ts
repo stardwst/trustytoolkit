@@ -31,14 +31,20 @@ const kinds: [string, Uint8Array, object][] = [
   ["a mix without repeats", mixed(300_000), { strategy: constants.Z_HUFFMAN_ONLY }],
 ]
 
+const most = 1_000_000
+
 describe("measure", () => {
   it.each(kinds)("finds the end of %s", (_, bytes, options) => {
     const packed = deflateRawSync(bytes, options)
     const found = { size: bytes.length, end: packed.length }
-    expect(measure(packed)).toEqual(found)
-    expect(measure(join(packed, latin("something else")))).toEqual(found)
-    expect(measure(join(packed, new Uint8Array(9)))).toEqual(found)
-    expect(measure(packed.subarray(0, -1))).toBeUndefined()
+    expect(measure(packed, most)).toEqual(found)
+    expect(measure(join(packed, latin("something else")), most)).toEqual(found)
+    expect(measure(join(packed, new Uint8Array(9)), most)).toEqual(found)
+    expect(measure(packed.subarray(0, -1), most)).toBeUndefined()
+  })
+
+  it("stops when far too much comes out", () => {
+    expect(measure(deflateRawSync(new Uint8Array(3_000_000)), most)).toBeUndefined()
   })
 })
 

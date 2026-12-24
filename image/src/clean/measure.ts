@@ -40,9 +40,13 @@ const usual = {
 
 /**
  * Where packed data (RFC 1951) ends, and how many bytes come out of it. The browser can unpack it, but
- * doesn't say where it ended if something else follows. `undefined` if it is damaged or cut short.
+ * doesn't say where it ended if something else follows. `undefined` if it is damaged or cut short, or
+ * if more than `most` bytes come out, as a small file can hold more than anybody wants to wait for.
  */
-export const measure = (bytes: Uint8Array): { size: number; end: number } | undefined => {
+export const measure = (
+  bytes: Uint8Array,
+  most: number,
+): { size: number; end: number } | undefined => {
   let at = 0
   let [held, bits] = [0, 0]
   let size = 0
@@ -108,7 +112,7 @@ export const measure = (bytes: Uint8Array): { size: number; end: number } | unde
       for (;;) {
         const value = read(tables.letters)
         if (value === 256) break
-        if (value < 0 || value > 285 || at > bytes.length + 4) return undefined
+        if (value < 0 || value > 285 || at > bytes.length + 4 || size > most) return undefined
         if (value < 256) size += 1
         else {
           size += (firstLengths[value - 257] ?? 0) + take(lengthBits[value - 257] ?? 0)
