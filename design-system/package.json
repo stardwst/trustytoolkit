@@ -9,6 +9,7 @@
   ],
   "exports": {
     "./theme.css": "./src/theme.css",
+    "./copy": "./src/copy.ts",
     "./dot-matrix": "./src/dot-matrix.ts",
     "./workspace": "./src/workspace.tsx",
     "./button": "./src/button.tsx",
@@ -17,6 +18,7 @@
     "./field": "./src/field.tsx",
     "./file-upload": "./src/file-upload.tsx",
     "./fonts": "./src/fonts.ts",
+    "./latest": "./src/latest.ts",
     "./locale": "./src/locale.tsx",
     "./progress": "./src/progress.tsx",
     "./select": "./src/select.tsx",
