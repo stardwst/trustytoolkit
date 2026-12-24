@@ -147,7 +147,8 @@ describe("What a tool loads for a PDF", () => {
   for (const tool of tools) {
     context(`on ${tool.path}`, () => {
       it("is the same whatever the PDF holds", async ({ browser }) => {
-        it.slow()
+        // Up to 14 PDFs, each on a new page.
+        it.setTimeout(240_000)
         const expected = await requestsForPdf(browser, tool, plain)
         expect(expected.filter((path) => path.includes("/pdf-data"))).toHaveLength(1)
         for (const file of tool.samples) {
