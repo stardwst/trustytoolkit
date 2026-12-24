@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
-import { secrets, tracesOf } from "./typing.ts"
+import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your JSON" })
 const result = (page: Page) => page.getByRole("textbox", { name: "Result" })
@@ -24,14 +24,6 @@ const download = async (page: Page) => {
   ])
   return { name: file.suggestedFilename(), content: await readFile(await file.path(), "utf8") }
 }
-
-/** Firefox gives no text to a paste event that a script makes, so this one brings its own. */
-const paste = (page: Page, text: string) =>
-  area(page).evaluate((element, pasted) => {
-    const event = new Event("paste", { bubbles: true, cancelable: true })
-    const clipboardData = { getData: () => pasted }
-    element.dispatchEvent(Object.assign(event, { clipboardData }))
-  }, text)
 
 const rows = (count: number) =>
   JSON.stringify(Array.from({ length: count }, (_, id) => ({ id, name: `Person ${id}`, on: true })))
@@ -125,7 +117,7 @@ describe("JSON Formatter", () => {
 
     it("lists a long pasted text like a file", async ({ page }) => {
       await openTool(page, "/json-formatter")
-      await paste(page, rows(30_000))
+      await paste(area(page), rows(30_000))
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(page.getByText("Only the beginning is shown here.")).toBeVisible({
         timeout: 20_000,
@@ -136,7 +128,7 @@ describe("JSON Formatter", () => {
     it("lists one with many lines too, with the text that was there", async ({ page }) => {
       await openTool(page, "/json-formatter")
       await area(page).fill("[0,")
-      await paste(page, `${"1,\n".repeat(10_000)}2]`)
+      await paste(area(page), `${"1,\n".repeat(10_000)}2]`)
       await expect(page.getByText("Pasted text.json")).toBeVisible()
       await expect(valid(page)).toBeVisible()
       await page.getByText("Minify", { exact: true }).click()

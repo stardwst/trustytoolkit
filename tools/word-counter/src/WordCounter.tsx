@@ -1,8 +1,8 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { confidential, Field, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { useLongText } from "@trustytoolkit/design-system/long-text"
 import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
-import { useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
@@ -16,7 +16,7 @@ import { useCounts } from "./useCounts.ts"
 type Props = { locale: string; messages: Messages }
 
 export const WordCounter = ({ locale, messages }: Props) => {
-  const { area, text, setText, empty } = useTyped()
+  const { area, text, empty, isCut, typing } = useLongText()
   const { counts, counting, failed, retry } = useCounts(text, locale)
 
   const slow = useLasting(counting)
@@ -45,13 +45,14 @@ export const WordCounter = ({ locale, messages }: Props) => {
         <Field label={messages.text}>
           <Textarea
             {...confidential}
+            {...typing}
             ref={area}
             dir={directionOf(text)}
             placeholder={messages.placeholder}
             className="h-[clamp(9rem,34svh,22rem)]"
-            onChange={({ target }) => setText(target.value)}
           />
         </Field>
+        <Status>{isCut && messages.long}</Status>
         <Figures
           busy={slow}
           main={[
