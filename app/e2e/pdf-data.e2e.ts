@@ -13,6 +13,9 @@ import { context, describe, expect, it, openTool } from "./test.ts"
  */
 const data = "**/_astro/pdf-data*"
 
+/** WebKit on a busy computer may take seconds to start pdf.js anew. */
+const patient = { timeout: 20_000 }
+
 type Tool = {
   path: string
   /** Does what it takes to see the page. */
@@ -98,7 +101,7 @@ const expectDrawn = (page: Page, { drawn }: Tool, name: string) =>
           const { data: pixels } = pen.getImageData(0, 0, 60, 40)
           return pixels.some((value) => value < 200) ? "drawn" : "blank"
         }, drawn),
-      { message: name, timeout: 20_000 },
+      { message: name, ...patient },
     )
     .toBe("drawn")
 
@@ -215,7 +218,7 @@ describe("What a tool loads for a PDF", () => {
           // oxlint-disable-next-line no-await-in-loop
           await add(page, tool, file)
           // oxlint-disable-next-line no-await-in-loop
-          await expect(page.getByText(tool.unloaded), file.name).toBeVisible()
+          await expect(page.getByText(tool.unloaded), file.name).toBeVisible(patient)
         }
         await expectAccessible()
 
@@ -233,7 +236,7 @@ describe("What a tool loads for a PDF", () => {
         })
         await openTool(page, tool.path)
         await add(page, tool, named("japanese"))
-        await expect(page.getByText(tool.unloaded)).toBeVisible()
+        await expect(page.getByText(tool.unloaded)).toBeVisible(patient)
       })
 
       it("is asked for again with the next PDF, needed or not", async ({

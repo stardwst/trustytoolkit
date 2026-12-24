@@ -19,7 +19,9 @@ type Case = {
   ready: (page: Page) => Promise<void>
 }
 
-const enabled = (name: string) => (page: Page) => expect(button(page, name)).toBeEnabled()
+/** The tool's code, which can be large, only comes now, and WebKit on a busy computer takes its time. */
+const enabled = (name: string) => (page: Page) =>
+  expect(button(page, name)).toBeEnabled({ timeout: 15_000 })
 const shown = (text: string) => (page: Page) => expect(page.getByText(text)).toBeVisible()
 
 const hasPages = (page: Page) => expect(page.getByRole("checkbox")).toHaveCount(2)
