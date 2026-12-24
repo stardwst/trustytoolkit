@@ -1,6 +1,12 @@
 /** What the parser says when something it needs didn't come. pdf.js takes no notice of it. */
 export const lost = "lost"
 
+/** What comes with the port to the page's library. pdf.js takes no notice of it either. */
+export const lent = "lent"
+
+/** Said for every new file, whatever it is. */
+export const added = "added"
+
 /** The tool's own code didn't come, so nothing can be said about any file. */
 export class Unloaded extends Error {}
 
@@ -12,8 +18,8 @@ export type Parser = {
   losses: () => number
 }
 
-/** Watches over the worker that pdf.js reads files in. */
-export const watch = (port: Worker): Parser => {
+/** Watches over the worker that pdf.js reads files in, and hands it the port to the page's library. */
+export const watch = (port: Worker, library: MessagePort): Parser => {
   let losses = 0
   let loaded = false
   const unloaded = new Promise<never>((_, reject) => {
@@ -29,5 +35,6 @@ export const watch = (port: Worker): Parser => {
   })
   // Nothing may be waiting for it when it fails.
   unloaded.catch(() => {})
+  port.postMessage(lent, [library])
   return { port, unloaded, losses: () => losses }
 }

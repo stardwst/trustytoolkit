@@ -1,5 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Choice } from "@trustytoolkit/design-system/choice"
+import { useDrop } from "@trustytoolkit/design-system/drop"
 import { confidential, Field, literal, Textarea } from "@trustytoolkit/design-system/field"
 import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
@@ -8,15 +9,14 @@ import { useSettled } from "@trustytoolkit/design-system/timing"
 import { useResultArea, useReturn, useTyped } from "@trustytoolkit/design-system/typed"
 import { Actions, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { format } from "@trustytoolkit/utils/i18n"
+import { isLong, joinedWith } from "@trustytoolkit/utils/paste"
 import { save } from "@trustytoolkit/utils/save"
 import { fileSize } from "@trustytoolkit/utils/size"
 import { useCallback, useId, useMemo, useState, type ClipboardEvent } from "react"
 
 import { Fault, locate, Notice, sentenceOf } from "./Fault.tsx"
 import { largest as largestResult } from "./format.ts"
-import { isLong, joinedWith } from "./paste.ts"
 import type { Messages } from "./tool.ts"
-import { useDrop } from "./useDrop.ts"
 import { useResult } from "./useResult.ts"
 
 type Props = { locale: string; messages: Messages }

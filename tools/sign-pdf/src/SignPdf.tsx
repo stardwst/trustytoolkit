@@ -3,6 +3,7 @@ import { FileUpload } from "@trustytoolkit/design-system/file-upload"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
 import { Progress } from "@trustytoolkit/design-system/progress"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { LoadAgain } from "@trustytoolkit/pdf/pages/LoadAgain"
 import { format } from "@trustytoolkit/utils/i18n"
 import { connect, Unloaded, type Client } from "@trustytoolkit/utils/worker"
 import { useEffect, useId, useReducer, useRef, useState } from "react"
@@ -37,6 +38,7 @@ import {
   type Action,
   type Mark,
   type Outcome,
+  type Paper,
   type Refusal,
 } from "./state.ts"
 import type { Messages } from "./tool.ts"
@@ -51,30 +53,39 @@ type Props = { locale: string; messages: Messages }
 const explain = (error: unknown) => (error instanceof Unloaded ? "unloaded" : "unread")
 
 /** Opens a PDF to look at. pdf.js, which is big, is loaded with the first one. */
-const view = async (file: File): Promise<Viewer | "damaged" | "unread"> => {
+const view = async (
+  file: File,
+  onWaiting: (isWaiting: boolean) => void,
+): Promise<Viewer | "damaged" | "unread"> => {
   const { isDamage, open } = await import("./viewer.ts").catch(() => {
     throw new Unloaded("The viewer didn't load.")
   })
-  return open(file).catch((error: unknown) => (isDamage(error) ? "damaged" : "unread"))
+  return open(file, onWaiting).catch((error: unknown) => {
+    if (error instanceof Unloaded) throw error
+    return isDamage(error) ? "damaged" : "unread"
+  })
 }
 
 /** The size and the text of the page that is shown, once they are known. */
-const useSheet = (viewer: Viewer | undefined, page: number): Sheet | undefined => {
-  const [found, setFound] = useState<{ viewer: Viewer; page: number; sheet: Sheet }>()
+const useSheet = (paper: Paper | undefined, page: number): Sheet | undefined => {
+  const file = paper?.file
+  const viewer = paper?.viewer
+  const [found, setFound] = useState<{ file?: File; page: number; sheet: Sheet }>()
 
   useEffect(() => {
     let current = true
     viewer
-      ?.sheet(page)
-      .then((sheet) => current && setFound({ viewer, page, sheet }))
+      ?.sheet(page, (sheet) => {
+        if (current) setFound({ file, page, sheet })
+      })
       // The page itself says that it can't be shown.
       .catch(() => {})
     return () => {
       current = false
     }
-  }, [viewer, page])
+  }, [file, viewer, page])
 
-  return found?.viewer === viewer && found?.page === page ? found.sheet : undefined
+  return found?.file === file && found?.page === page ? found.sheet : undefined
 }
 
 /** The height of the buttons that stay at the bottom of the screen. */
@@ -92,9 +103,11 @@ export const SignPdf = ({ locale, messages }: Props) => {
   const [state, dispatch] = useReducer(reduce, initial)
   const { paper, refusal, stalled, page, marks, selected, signature, outcome } = state
   const viewer = paper?.viewer
-  const sheet = useSheet(viewer, page)
+  const sheet = useSheet(paper, page)
   const [unloaded, setUnloaded] = useState(false)
   const [said, setSaid] = useState("")
+  /** The file with a page that has waited a while for something. */
+  const [waiting, setWaiting] = useState<File>()
 
   const client = useRef<Client<Jobs>>(null)
   const chosen = useRef<File>(undefined)
@@ -138,15 +151,23 @@ export const SignPdf = ({ locale, messages }: Props) => {
     client.current?.stop()
     dispatch({ type: "chosen", file })
     if (file === undefined) return
+    // Whatever the check says, so that the server is asked for the same. Not without a connection, as
+    // some browsers never load a script again that didn't come.
+    const opening = work()
+      .loaded()
+      .then(() => view(file, (isWaiting) => setWaiting(isWaiting ? file : undefined)))
+      .catch(explain)
+    const drop = () => void opening.then((opened) => typeof opened === "string" || opened.close())
     const check = await work()
       .run("check", file)
       .catch((error: unknown) => ({ problem: explain(error) }) as const)
+    if (chosen.current !== file || "problem" in check) drop()
     if (chosen.current !== file) return
     if ("problem" in check) {
       turnDown(file, check.problem)
       return
     }
-    const opened = await view(file).catch(explain)
+    const opened = await opening
     if (typeof opened === "string") {
       turnDown(file, opened)
       return
@@ -254,11 +275,12 @@ export const SignPdf = ({ locale, messages }: Props) => {
     if (paper === undefined || viewer === undefined || outcome.step === "signing") return
     dispatch({ type: "started" })
     const run = async (): Promise<Outcome> => {
-      const drawings = await Promise.all(
-        marks.map(async ({ page: on, art, box }): Promise<Drawing> => {
-          return { page: on, art, matrix: matrixOf(art, box, await viewer.sheet(on)) }
-        }),
-      )
+      const drawings = marks.map(({ page: on, art, box }): Drawing => {
+        const known = viewer.known(on)
+        // Nobody can put a mark on a page before its size is known.
+        if (known === undefined) throw new Error(`Page ${on} was never shown.`)
+        return { page: on, art, matrix: matrixOf(art, box, known) }
+      })
       const blob = await work().run("sign", { file: paper.file, drawings })
       return { step: "done", url: URL.createObjectURL(blob) }
     }
@@ -315,8 +337,9 @@ export const SignPdf = ({ locale, messages }: Props) => {
                 viewer={viewer}
                 page={page}
                 sheet={sheet}
+                isWaiting={waiting === paper?.file}
                 name={format(messages.page.name, { page: page + 1, count: viewer.pages })}
-                failure={messages.page.failed}
+                messages={messages.page}
                 onLeave={() => dispatch({ type: "selected", id: undefined })}
               >
                 {sheet &&
@@ -348,6 +371,7 @@ export const SignPdf = ({ locale, messages }: Props) => {
                       />
                     ))}
               </PageView>
+              <LoadAgain messages={messages.page} />
               <p id={hint} hidden>
                 {messages.mark.hint}
               </p>

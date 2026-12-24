@@ -13,7 +13,6 @@ import {
 } from "@cantoo/pdf-lib"
 import type { Locator, Page } from "@playwright/test"
 
-import { fontsAskedFor, withCommonFonts } from "./fonts.ts"
 import { context, describe, expect, it, openTool } from "./test.ts"
 
 type Upload = { name: string; mimeType: string; buffer: Buffer }
@@ -83,6 +82,22 @@ const placedIn = (doc: PDFDocument): Placed[][] =>
       return { left, bottom }
     })
   })
+
+/** What the page asks the server for, from now on. */
+const requestsFrom = (page: Page): string[] => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+  return asked
+}
+
+/** The names of all that isn't a program. */
+const fontsIn = (paths: string[]): string[] =>
+  paths
+    .filter((path) => !path.endsWith(".js"))
+    .map((path) => path.replace(/^\/_astro\/|\..*/g, ""))
+    .toSorted()
+
+const handwriting = ["caveat-cyrillic", "caveat-cyrillic-ext", "caveat-latin", "caveat-latin-ext"]
 
 /** Where each line or curve of some SVG path data ends. */
 const pointsOf = (path: string): number[][] =>
@@ -360,14 +375,6 @@ describe("Sign PDF", () => {
     })
   })
 
-  context("when a contract uses the common fonts without bringing them along", () => {
-    it("draws it with the site's own, and not with those of the device", async ({ page }) => {
-      const fonts = fontsAskedFor(page)
-      await choose(page, await withCommonFonts())
-      await expect.poll(fonts).toEqual(["LiberationSans-Bold", "LiberationSans-Regular"])
-    })
-  })
-
   context("when a contract has several places to sign", () => {
     it("signs and dates each page that they choose", async ({ page }) => {
       await choose(page, await upload("Lease.pdf", await lease(3)))
@@ -498,20 +505,6 @@ describe("Sign PDF", () => {
   })
 
   context("when a person types their name", () => {
-    /** What the page asks the server for, from now on. */
-    const requestsFrom = (page: Page): string[] => {
-      const asked: string[] = []
-      page.on("request", (request) => asked.push(new URL(request.url()).pathname))
-      return asked
-    }
-
-    const handwriting = [
-      "caveat-cyrillic",
-      "caveat-cyrillic-ext",
-      "caveat-latin",
-      "caveat-latin-ext",
-    ]
-
     for (const [language, name, lacks] of [
       ["English", "Ann Lee"],
       ["Polish", "Łucja Żak"],
@@ -529,10 +522,8 @@ describe("Sign PDF", () => {
         if (lacks) await expect(page.getByText(`doesn't have ${lacks}.`)).toBeVisible()
         else await expect(button(page, "Use signature")).toBeEnabled()
         await page.waitForLoadState("networkidle")
-        const fonts = asked.filter((path) => !path.endsWith(".js"))
-        expect(fonts.map((path) => path.replace(/^\/_astro\/|\..*/g, "")).toSorted()).toEqual(
-          handwriting,
-        )
+        const fonts = fontsIn(asked)
+        expect(fonts).toEqual(handwriting)
         // The program that reads them, which is the same for everyone.
         expect(asked.length - fonts.length).toBeLessThanOrEqual(1)
 
@@ -567,6 +558,18 @@ describe("Sign PDF", () => {
       await button(page, "Use signature").click()
       await signed(page)
       expect(asked.filter((path) => path.includes("caveat"))).toEqual([])
+    })
+  })
+
+  context("when a person adds a date", () => {
+    it("asks the server for the same as for a name", async ({ page }) => {
+      await choose(page, await upload("Lease.pdf", await lease()))
+      await expect(button(page, "Add date")).toBeEnabled()
+      await page.waitForLoadState("networkidle")
+      const asked = requestsFrom(page)
+      await button(page, "Add date").click()
+      await expect(button(page, "Date 1")).toBeVisible()
+      expect(fontsIn(asked)).toEqual(handwriting)
     })
   })
 

@@ -15,6 +15,8 @@ save the text, or send it away to check its grammar.
 - People type or paste text, and the numbers follow at once. There is nothing to press.
 - A whole book can be pasted. The page stays responsive while it is counted, and says so if that
   takes a while. After that, only the lines that change are counted again.
+- Browsers get slow with very much text in a field. Of a text with more than 10,000 lines or a million characters, people
+  see the beginning and can't change it there. All of it is counted, and the page says so.
 - **Clear text** empties the page and leaves people ready to type.
 - A screen reader says the words and characters once a person pauses, not with every letter.
 - If the part that counts can't be loaded, as without a connection, the page says so, keeps the text

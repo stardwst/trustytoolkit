@@ -161,12 +161,16 @@ For tools that take typed text, use `Field` with `Textarea`; `tools/word-counter
   React runs, and is empty for somebody who comes back to the page. `useResultArea` and `useReturn` do that
   for a text area with a result and for what else the page holds, such as a chosen file.
 - Chromium needs seconds for many lines in a text area: 0.2 s for 5,000, and four times that for twice as
-  many. Show only the beginning of a long result; `tools/json-formatter` is an example.
+  many. `useLongText` from `@trustytoolkit/design-system/long-text` is `useTyped` with only the beginning of
+  a long text in the text area; the word counter and the case converter use it. For a long result,
+  `beginningOf` from `@trustytoolkit/utils/beginning` does the same. Say so on the page, and let Copy give
+  all of it.
 - Spread `confidential`, from `@trustytoolkit/design-system/field`, on the text area. Some browsers keep
   what is typed for the next visit, or send it away to check it, to suggest how it goes on or to
   translate it. Add `literal` for a link or code, which a phone would correct otherwise.
-- For work in a worker, `latest` from `@trustytoolkit/utils/latest` skips to the newest text, and
+- For work in a worker, `useLatest` from `@trustytoolkit/design-system/latest` skips to the newest text, and
   `@trustytoolkit/design-system/timing` tells when a person has paused or the work takes long.
+- `useCopy`, from `@trustytoolkit/design-system/copy`, copies a result and tells how that went.
 - Set `dir={directionOf(text)}`, from `@trustytoolkit/utils/direction`. `dir="auto"` freezes Chromium for
   seconds on a very long line.
 - Load a worker or a data file with the page, and not when the text needs it. `tracesOf` in
@@ -212,6 +216,8 @@ be under a license that AGPL-3.0-only allows. `pnpm build` compares the site wit
 - When a described package gets a new version, look at what is in it again, and then change
   `reviewed`.
 - A license that `terms.ts` doesn't have yet needs a check against AGPL-3.0-only first.
+- A file that a script makes from a package's files is under `made` in `contents.ts`. One that holds
+  several is in the folder `packed`, with a list of them next to it, and the build looks for each.
 - Describe other people's files that are in this repository under `vendored` in `contents.ts`. The
   build notices fonts, WebAssembly and data files, and in `app/public` also scripts and styles.
 

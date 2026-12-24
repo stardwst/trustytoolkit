@@ -1,0 +1,24 @@
+{
+  "name": "@trustytoolkit/case-converter",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trustytoolkit/design-system": "workspace:*",
+    "@trustytoolkit/utils": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
