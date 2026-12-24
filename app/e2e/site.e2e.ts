@@ -1,7 +1,7 @@
-import { context, describe, expect, it, paths } from "./test.ts"
+import { anyScreen, context, describe, expect, it, paths } from "./test.ts"
 
 describe("the site", () => {
-  it("lists its home page in the sitemap", () => {
+  it("lists its home page in the sitemap", anyScreen, () => {
     expect(paths).toContain("/")
   })
 
@@ -50,7 +50,7 @@ describe("the site", () => {
       await expectAccessible()
     })
 
-    it("leads back to the tools", async ({ page }) => {
+    it("leads back to the tools", anyScreen, async ({ page }) => {
       await page.goto("/no-such-tool")
       await page.getByRole("link", { name: "See all tools" }).click()
       await expect(page).toHaveURL("/")
@@ -60,7 +60,7 @@ describe("the site", () => {
 
 describe("the content security policy", () => {
   context("when something on a page sends data to another site", () => {
-    it("stops it", async ({ page }) => {
+    it("stops it", anyScreen, async ({ page }) => {
       await page.goto("/")
       const blocked = await page.evaluate(async () => {
         const violation = new Promise<string>((resolve) => {
@@ -76,7 +76,7 @@ describe("the content security policy", () => {
   })
 
   context("when something adds a script to a page", () => {
-    it("doesn't run it", async ({ page }) => {
+    it("doesn't run it", anyScreen, async ({ page }) => {
       await page.goto("/")
       const ran = await page.evaluate(() => {
         const script = document.createElement("script")
@@ -88,7 +88,7 @@ describe("the content security policy", () => {
     })
   })
 
-  context("when a file is a Web Worker's", () => {
+  context("when a file is a Web Worker's", anyScreen, () => {
     it("comes with the policy, as a worker doesn't have its page's", async ({ request }) => {
       const response = await request.get("/_astro/no-such-script.js")
       const policy = response.headers()["content-security-policy"]
@@ -99,7 +99,7 @@ describe("the content security policy", () => {
 })
 
 describe("the picture for shared links", () => {
-  it("is there, at the size the page says", async ({ page, request }) => {
+  it("is there, at the size the page says", anyScreen, async ({ page, request }) => {
     await page.goto("/")
     const url = await page.locator('meta[property="og:image"]').getAttribute("content")
     const response = await request.get(new URL(url ?? "").pathname)
@@ -111,7 +111,7 @@ describe("the picture for shared links", () => {
 })
 
 describe("a missing script", () => {
-  it("isn't remembered for long, as it may be on its way", async ({ request }) => {
+  it("isn't remembered for long, as it may be on its way", anyScreen, async ({ request }) => {
     const response = await request.get("/_astro/no-such-script.js")
     expect(response.status()).toBe(404)
     expect(response.headers()["cache-control"]).toBe("public, max-age=3600")
@@ -120,14 +120,14 @@ describe("a missing script", () => {
 
 describe("the Worker", () => {
   context("when a request is for the API", () => {
-    it("answers it", async ({ request }) => {
+    it("answers it", anyScreen, async ({ request }) => {
       const response = await request.get("/api/health")
       expect(await response.json()).toEqual({ status: "ok" })
     })
   })
 
   context("when a request is for a missing file", () => {
-    it("leaves it to Cloudflare, which is free", async ({ request }) => {
+    it("leaves it to Cloudflare, which is free", anyScreen, async ({ request }) => {
       // The Worker answers with JSON, so an HTML page isn't from it.
       const response = await request.get("/no-such-file.png")
       expect(response.status()).toBe(404)

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 
 import { button } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { paste, secrets, tracesOf } from "./typing.ts"
 
 const area = (page: Page) => page.getByRole("textbox", { name: "Your text" })
@@ -32,7 +32,7 @@ describe("Case Converter", () => {
       await expectAccessible()
     })
 
-    it("says how it took the lines of a text, and what that means", async ({ page }) => {
+    it("says how it took the lines of a text, and what that means", anyScreen, async ({ page }) => {
       await openTool(page, "/case-converter")
       await pick(page, "Change to", "Sentence case")
       await area(page).fill(
@@ -50,15 +50,19 @@ describe("Case Converter", () => {
       await expect(page.getByText("The word i becomes I")).toHaveCount(0)
     })
 
-    it("leaves a line small that goes on from the one before, and says so", async ({ page }) => {
-      await openTool(page, "/case-converter")
-      await pick(page, "Change to", "Sentence case")
-      await area(page).fill("The rain falls\non the roof.\nit stopped.")
-      await expect(result(page)).toHaveValue("The rain falls\non the roof.\nIt stopped.")
-      await expect(page.getByText("may go on from the line before")).toBeVisible()
-    })
+    it(
+      "leaves a line small that goes on from the one before, and says so",
+      anyScreen,
+      async ({ page }) => {
+        await openTool(page, "/case-converter")
+        await pick(page, "Change to", "Sentence case")
+        await area(page).fill("The rain falls\non the roof.\nit stopped.")
+        await expect(result(page)).toHaveValue("The rain falls\non the roof.\nIt stopped.")
+        await expect(page.getByText("may go on from the line before")).toBeVisible()
+      },
+    )
 
-    it("names what it left alone, and the short words of titles", async ({ page }) => {
+    it("names what it left alone, and the short words of titles", anyScreen, async ({ page }) => {
       await openTool(page, "/case-converter")
       await area(page).fill("the 1990s of node.js in the U.S.")
       await expect(result(page)).toHaveValue("THE 1990S OF NODE.JS IN THE U.S.")
@@ -71,7 +75,7 @@ describe("Case Converter", () => {
       await expect(page.getByText("Every word gets a capital")).toBeVisible()
     })
 
-    it("follows the rules of the language", async ({ page }) => {
+    it("follows the rules of the language", anyScreen, async ({ page }) => {
       await openTool(page, "/case-converter")
       await area(page).fill("ılık istanbul")
       await expect(result(page)).toHaveValue("ILIK ISTANBUL")
@@ -103,7 +107,7 @@ describe("Case Converter", () => {
   })
 
   context("when a person copies the result", () => {
-    it("says so until it changes", async ({ page, browserName }) => {
+    it("says so until it changes", anyScreen, async ({ page, browserName }) => {
       // The other browsers don't let a test read what was copied.
       it.skip(browserName !== "chromium")
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
@@ -119,7 +123,7 @@ describe("Case Converter", () => {
   })
 
   context("when a text has very many lines", () => {
-    it("shows the beginning of both, and copies all", async ({ page, browserName }) => {
+    it("shows the beginning of both, and copies all", anyScreen, async ({ page, browserName }) => {
       await openTool(page, "/case-converter")
       const lines = 20_000
       await paste(area(page), "abc\n".repeat(lines))
@@ -154,7 +158,7 @@ describe("Case Converter", () => {
   })
 
   context("when a person goes to another page and back", () => {
-    it("has forgotten the text", async ({ page }) => {
+    it("has forgotten the text", anyScreen, async ({ page }) => {
       await openTool(page, "/case-converter")
       await area(page).fill("a")
       await expect(result(page)).toHaveValue("A")
@@ -166,7 +170,7 @@ describe("Case Converter", () => {
     })
   })
 
-  it("asks for the same whatever is typed, and keeps nothing", async ({ browser }) => {
+  it("asks for the same whatever is typed, and keeps nothing", anyScreen, async ({ browser }) => {
     const all = await Promise.all(
       [...secrets, "ağır ß", ""].map(async (text, index) => {
         const page = await browser.newPage()

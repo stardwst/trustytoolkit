@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises"
 import { degrees, PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** The second page is lying on its right side already. */
 const scan = async () => {
@@ -49,7 +49,7 @@ describe("Rotate PDF", () => {
   })
 
   context("when some pages are chosen", () => {
-    it("turns only those, and says which are turned", async ({ page }) => {
+    it("turns only those, and says which are turned", anyScreen, async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await scan()])
       await page.getByRole("checkbox", { name: "Page 2" }).click()
       await button(page, "Turn left").click()
@@ -64,7 +64,7 @@ describe("Rotate PDF", () => {
     })
   })
 
-  context("when pages are turned a second time", () => {
+  context("when pages are turned a second time", anyScreen, () => {
     it("says so again to screen readers, though as many are turned", async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await scan()])
       const said = page.getByRole("status").getByText("Turned right.")
@@ -78,7 +78,7 @@ describe("Rotate PDF", () => {
   })
 
   context("when pages are turned back", () => {
-    it("has nothing left to save", async ({ page }) => {
+    it("has nothing left to save", anyScreen, async ({ page }) => {
       await page.locator('input[type="file"]').setInputFiles([await scan()])
       await button(page, "Turn right").click()
       await button(page, "Save rotated PDF").click()
@@ -90,7 +90,7 @@ describe("Rotate PDF", () => {
   })
 
   context("when the file is gone by the time it is saved", () => {
-    it("says that it failed, and keeps what was turned", async ({ page }, testInfo) => {
+    it("says that it failed, and keeps what was turned", anyScreen, async ({ page }, testInfo) => {
       const path = testInfo.outputPath("scan.pdf")
       await writeFile(path, (await scan()).buffer)
       await page.locator('input[type="file"]').setInputFiles(path)

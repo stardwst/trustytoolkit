@@ -1,4 +1,4 @@
-import { context, describe, expect, it, paths } from "./test.ts"
+import { anyScreen, context, describe, expect, it, paths } from "./test.ts"
 
 const repository = "https://github.com/stardwst/trustytoolkit"
 
@@ -41,7 +41,7 @@ describe("the page about licenses", () => {
       await expectAccessible()
     })
 
-    it("asks nobody else for anything", async ({ page, baseURL }) => {
+    it("asks nobody else for anything", anyScreen, async ({ page, baseURL }) => {
       const asked: string[] = []
       page.on("request", (request) => asked.push(new URL(request.url()).origin))
       await page.goto("/licenses", { waitUntil: "networkidle" })
@@ -51,7 +51,7 @@ describe("the page about licenses", () => {
 
   for (const path of [...paths, "/no-such-page"]) {
     context(`when a person is at the end of ${path}`, () => {
-      it("leads to the site's source and the licenses", async ({ page }) => {
+      it("leads to the site's source and the licenses", anyScreen, async ({ page }) => {
         await page.goto(path)
         const footer = page.getByRole("contentinfo")
         const source = footer.getByRole("link", { name: "Source (AGPL-3.0)" })

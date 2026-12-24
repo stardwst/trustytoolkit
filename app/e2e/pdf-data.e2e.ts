@@ -7,7 +7,7 @@ import { button, type Upload } from "./images.ts"
 import { colorful, everything, mixed, needy, plain, torn, twice } from "./needy-pdfs.ts"
 import { refuseWebAssembly, takeAway } from "./pictures.ts"
 import { createSlowSite, type Seen } from "./slow-site.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /**
  * What a PDF needs besides pdf.js says something about it, such as its language. So whatever it holds,
@@ -484,20 +484,24 @@ describe("What a tool loads for a PDF", () => {
         await expect(page.getByText(tool.missing)).toHaveCount(0)
       })
 
-      it("is missed when the connection breaks off half way", async ({ page, context: visit }) => {
-        await visit.route(data, async (route) => {
-          const response = await route.fetch()
-          const body = await response.body()
-          await route.fulfill({ response, body: body.subarray(0, body.length / 2) })
-        })
-        await openTool(page, tool.path)
-        await add(page, tool, named("japanese"))
-        await expect(page.getByText(tool.missing)).toBeVisible(patient)
-      })
+      it(
+        "is missed when the connection breaks off half way",
+        anyScreen,
+        async ({ page, context: visit }) => {
+          await visit.route(data, async (route) => {
+            const response = await route.fetch()
+            const body = await response.body()
+            await route.fulfill({ response, body: body.subarray(0, body.length / 2) })
+          })
+          await openTool(page, tool.path)
+          await add(page, tool, named("japanese"))
+          await expect(page.getByText(tool.missing)).toBeVisible(patient)
+        },
+      )
 
       const { save } = tool
       if (save) {
-        it("isn't needed to save the file", async ({ page, context: visit }) => {
+        it("isn't needed to save the file", anyScreen, async ({ page, context: visit }) => {
           await visit.route(data, (route) => route.abort())
           await openTool(page, tool.path)
           await add(page, tool, await twice(named("japanese")))
@@ -624,7 +628,7 @@ describe("What a tool loads for a PDF", () => {
     await expect.poll(() => asked).toBe(2)
   })
 
-  it("can't be asked for piece by piece", () => {
+  it("can't be asked for piece by piece", anyScreen, () => {
     const files = readdirSync(new URL("../dist/_astro", import.meta.url))
     expect(
       files.filter((name) => /\.(?:bcmap|pfb|ttf)$|^(?:jbig2|openjpeg|qcms)/.test(name)),

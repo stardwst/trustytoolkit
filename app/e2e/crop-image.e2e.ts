@@ -13,7 +13,7 @@ import {
   turnedWebp,
   type Upload,
 } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true })
 const edge = (page: Page, name: string) => page.getByRole("slider", { name, exact: true })
@@ -137,7 +137,7 @@ describe("Crop Image", () => {
   })
 
   context("when an image is saved without loss", () => {
-    it("keeps exactly the pixels in the frame", async ({ page }) => {
+    it("keeps exactly the pixels in the frame", anyScreen, async ({ page }) => {
       await open(page, await numbered(page, 700, 520))
       await field(page, "Width").fill("301")
       await field(page, "Height").fill("263")
@@ -279,7 +279,7 @@ describe("Crop Image", () => {
   })
 
   context("when an image is transparent", () => {
-    it("stays that way, and keeps its colors", async ({ page }) => {
+    it("stays that way, and keeps its colors", anyScreen, async ({ page }) => {
       await open(page, await draw(page, "logo.png", { width: 300, height: 200, look: "logo" }))
       await expect(page.getByText("is compressed again")).toHaveCount(0)
       const picture = await crop(page)
@@ -302,7 +302,7 @@ describe("Crop Image", () => {
     ],
   ] as const) {
     context(`when a ${kind} only says how to turn it`, () => {
-      it("shows it upright, and crops what the frame shows", async ({ page }) => {
+      it("shows it upright, and crops what the frame shows", anyScreen, async ({ page }) => {
         await open(page, await turned(page))
         await expect(page.getByText("200 × 320 pixels")).toBeVisible()
         await field(page, "Width").fill("200")
@@ -316,7 +316,7 @@ describe("Crop Image", () => {
   }
 
   context("when a file can't be used", () => {
-    it("says why, and takes the next one", async ({ page }) => {
+    it("says why, and takes the next one", anyScreen, async ({ page }) => {
       const good = await draw(page, "good.png", { width: 40, height: 30 })
       await add(page, { ...good, name: "cut.png", buffer: good.buffer.subarray(0, 60) })
       await expect(page.getByText("cut.png is damaged, or too big for this device.")).toBeVisible()
@@ -324,7 +324,7 @@ describe("Crop Image", () => {
       await expect(page.getByText("cut.png is damaged")).toHaveCount(0)
     })
 
-    it("keeps the image before it, and shows one reason at a time", async ({ page }) => {
+    it("keeps the image before it, and shows one reason at a time", anyScreen, async ({ page }) => {
       const good = await draw(page, "good.png", { width: 40, height: 30 })
       await open(page, good)
       await field(page, "Width").fill("21")
@@ -345,7 +345,7 @@ describe("Crop Image", () => {
   })
 
   context("when a JPG has lost its end", () => {
-    it("never turns black", async ({ page, browserName }) => {
+    it("never turns black", anyScreen, async ({ page, browserName }) => {
       const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
       await add(page, { ...photo, buffer: photo.buffer.subarray(0, -2) })
       if (browserName === "firefox") {
@@ -358,7 +358,7 @@ describe("Crop Image", () => {
   })
 
   context("when images of different formats are cropped", () => {
-    it("asks the server for the same, in the same order", async ({ page }) => {
+    it("asks the server for the same, in the same order", anyScreen, async ({ page }) => {
       const lists: string[][] = []
       for (const [name, kind] of [
         ["photo.jpg", "photo"],
