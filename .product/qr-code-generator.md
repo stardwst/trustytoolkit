@@ -19,6 +19,7 @@ account before the download.
   ways that the standard has for them.
 - Below it, the page says how many squares it has, and how wide it should be in print, for 0.4 mm for
   each square and at least 2 cm.
+- The page links to the Barcode Generator, for the numbers of products and boxes.
 
 ### Settings
 

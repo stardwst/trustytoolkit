@@ -165,7 +165,8 @@ describe("JSON Formatter", () => {
       await openTool(page, "/json-formatter")
       // Typed in the page, as half a character can't be sent there.
       await area(page).evaluate((element: HTMLTextAreaElement) => {
-        element.value = `["${String.fromCharCode(0xd800)}"]`
+        // React takes no notice of an event after `value` was set.
+        element.setRangeText(`["${String.fromCharCode(0xd800)}"]`)
         element.dispatchEvent(new Event("input", { bubbles: true }))
       })
       await expect(result(page)).toHaveValue('[\n  "\\ud800"\n]')
