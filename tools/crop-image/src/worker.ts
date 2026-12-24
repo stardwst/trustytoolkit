@@ -12,6 +12,7 @@ import { serve } from "@trustytoolkit/utils/worker"
 import { isRich } from "./colors.ts"
 import { crop } from "./crop.ts"
 import { cut } from "./cut.ts"
+import { isWhole } from "./frame.ts"
 import type { Jobs } from "./jobs.ts"
 
 /**
@@ -51,9 +52,9 @@ serve({
       const { bytes, kind, bitmap } = await reopen(file)
       const { width, height } = bitmap
       try {
-        const original = isSideways(bytes, kind.format)
-          ? undefined
-          : await clean(bytes, kind.format)
+        // Only a file that stays whole can be handed back, and cleaning a large one takes seconds.
+        const isKept = isWhole(area, { width, height }) && !isSideways(bytes, kind.format)
+        const original = isKept ? await clean(bytes, kind.format) : undefined
         const chroma = kind.format === "jpeg" ? chromaOf(bytes) : 1
         const cropped = await crop(
           { kind, width, height, bytes: bytes.length, chroma, original },
@@ -63,7 +64,11 @@ serve({
             cut: (part) => cut(bitmap, part),
           },
         )
-        return { ...cropped, dimmed: isBrighter(bytes, kind.format) }
+        return {
+          ...cropped,
+          dimmed: isBrighter(bytes, kind.format),
+          renewed: isKept && original === undefined,
+        }
       } finally {
         bitmap.close()
       }

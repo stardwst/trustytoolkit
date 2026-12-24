@@ -111,12 +111,12 @@ export const CropImage = ({ locale, messages }: Props) => {
         work().stop()
         return { step: "failed", reason: made.failed }
       }
-      const { blob, width, height, quality, dimmed, format: type } = made
+      const { blob, width, height, quality, dimmed, renewed, format: type } = made
       const name = rename(source.name, "cropped", type)
       const url = URL.createObjectURL(blob)
       return {
         step: "done",
-        result: { url, bytes: blob.size, name, quality, dimmed, width, height },
+        result: { url, bytes: blob.size, name, quality, dimmed, renewed, width, height },
       }
     } catch (error) {
       return { step: "failed", reason: error instanceof Unloaded ? "load" : "device" }
@@ -146,9 +146,10 @@ export const CropImage = ({ locale, messages }: Props) => {
     if (outcome.step === "failed") return messages.failures[outcome.reason]
     if (outcome.step !== "done") return ""
     const { result } = outcome
-    const { bytes, quality, dimmed } = result
+    const { bytes, quality, dimmed, renewed } = result
     return [
       format(messages.done, { dimensions: dimensions(result), size: fileSize(bytes, locale) }),
+      ...(renewed ? [messages.renewed] : []),
       ...(quality === undefined ? [] : [format(messages.quality, { quality })]),
       ...(file && bytes > file.size ? [messages.larger] : []),
       ...(dimmed ? [messages.dimmed] : []),

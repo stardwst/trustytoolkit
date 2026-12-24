@@ -1,8 +1,10 @@
+import { deflateSync } from "node:zlib"
+
 import { describe, expect, it } from "@trustytoolkit/utils/test"
 
 import { four, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
-import { colors, gray, inPng, list, png, profile, wide } from "./odd.ts"
+import { colors, gray, inPng, list, png, profile, wide, withParts } from "./odd.ts"
 import { cleanPhoto } from "./photo.ts"
 
 const { pngChunk, segment } = make
@@ -34,12 +36,37 @@ const onProfile = (...changes: [at: number, value: Bytes][]): Bytes => {
   return make.withSegments(segment(0xe2, "ICC_PROFILE\0", Uint8Array.of(1, 1), all))
 }
 
+/** The same in a PNG, where Chromium also goes by one for an unknown kind of numbers. */
+const inPicture = (at: number, value: Bytes): Bytes => {
+  const all = new Uint8Array(profile)
+  all.set(value, at)
+  return before(pngChunk("iCCP", "x\0\0", deflateSync(all)))
+}
+
 /** The entry of its red, which has a name, a place and a size. */
 const red = 132 + 4 * 12
 const redAt = viewOf(profile).getUint32(red + 4)
 const redAs = (kind: Bytes, size: number): Bytes => onProfile([redAt, kind], [red + 8, four(size)])
 const kindOfRed = profile.slice(redAt, redAt + 4)
 const sizes = [0, 1, 3, 4, 7, 8, 12, 19, 20, 21, 5000, 0x5a713748, 0xffffffff]
+
+const inJpeg = (all: Bytes): Bytes =>
+  make.withSegments(segment(0xe2, "ICC_PROFILE\0", Uint8Array.of(1, 1), all))
+const withTable = (start: Bytes, size: number): Bytes =>
+  inJpeg(withParts([["B2A0", join(start, new Uint8Array(size))]]))
+const packed = new Uint8Array(deflateSync(profile))
+/** With a name of some letters, and without some bytes at its end. */
+const named = (letters: number, method: number, cut: number, ...rest: Bytes[]): Bytes =>
+  before(
+    pngChunk(
+      "iCCP",
+      "x".repeat(letters),
+      Uint8Array.of(0, method),
+      packed.subarray(0, Math.max(0, packed.length - cut)),
+      ...rest,
+    ),
+    bright,
+  )
 
 const colorsOf = make.webpChunk("ICCP", profile)
 const ways = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 77, 0x5a71]
@@ -96,7 +123,8 @@ const rooms: Room[] = [
   [
     "the order of what is said about colors",
     orders([inPng, standard, bright, mixed]).map((chunks) => before(...chunks)),
-    24,
+    // Basic colors go, as no browser reads them there.
+    6,
     1,
   ],
   [
@@ -195,8 +223,8 @@ const rooms: Room[] = [
   [
     "the kind of numbers in a profile",
     ["RGB ", "GRAY", "CMYK"]
-      .map((kind) => onProfile([16, latin(kind)]))
-      .concat(tokens.map((token) => onProfile([16, four(token)]))),
+      .map((kind) => inPicture(16, latin(kind)))
+      .concat(tokens.map((token) => inPicture(16, four(token)))),
     4,
     3,
   ],
@@ -220,7 +248,42 @@ const rooms: Room[] = [
     [kindOfRed, ...some.map(four)].flatMap((kind) => sizes.map((size) => redAs(kind, size))),
     9,
     1,
-    20,
+    // Six for colors, a code, and the light that it was made for.
+    8,
+  ],
+  [
+    "a table of a profile",
+    ["mft1", "mft2", "mAB ", "mBA ", "Zq7H"].flatMap((kind) =>
+      [0, 1, 2, 3, 4, 5, 6, 90].flatMap((inputs) =>
+        [0, 1, 2, 3, 4, 5, 6, 90].flatMap((outputs) =>
+          [12, 40, 60, 5000].map((size) =>
+            withTable(join(latin(kind), four(0), Uint8Array.of(inputs, outputs, 2, 0)), size),
+          ),
+        ),
+      ),
+    ),
+    26,
+    1,
+    // Two that are read, and one that is only checked.
+    3,
+  ],
+  [
+    "a part that is there twice",
+    tokens
+      .map((token) => inJpeg(withParts([["rTRC", join(kindOfRed, four(token))]])))
+      .concat(onProfile()),
+    2,
+    1,
+  ],
+  [
+    "the name and sum of a PNG's profile",
+    [1, 20, 79, 80, 81, 90, 200]
+      .flatMap((size) =>
+        [0, 1].flatMap((method) => [0, 2, 4, 300].map((cut) => named(size, method, cut))),
+      )
+      .concat(tokens.map((token) => named(1, 0, 4, four(token)))),
+    6,
+    2,
   ],
 ]
 

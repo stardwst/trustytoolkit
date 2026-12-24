@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test"
 import {
   add,
   bright,
+  broken,
   button,
   download,
   draw,
@@ -307,6 +308,20 @@ describe("Crop Image", () => {
       await open(page, await bright())
       await crop(page)
       await expect(notice).toBeVisible()
+    })
+  })
+
+  context("when all of a damaged photo is kept", () => {
+    it("says that it was saved anew", async ({ page, expectAccessible }) => {
+      const notice = page.getByText("The file was damaged, so the picture was saved anew")
+      const photo = await draw(page, "a.jpg", { width: 320, height: 200 })
+      await open(page, photo)
+      await crop(page)
+      await expect(notice).toHaveCount(0)
+      await open(page, broken(photo))
+      await crop(page)
+      await expect(notice).toBeVisible()
+      await expectAccessible()
     })
   })
 

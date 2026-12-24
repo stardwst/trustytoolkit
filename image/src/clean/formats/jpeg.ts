@@ -1,6 +1,6 @@
 import { find, isSame, join, latin, text, two, viewOf } from "../bytes.ts"
 import { isTurned, lookOf, writeLook } from "../exif.ts"
-import { plain } from "../profile.ts"
+import { plain, spaceOf, type Use } from "../profile.ts"
 import { Refusal, type Piece, type Split } from "../split.ts"
 import { createPicture, segment, type Picture, type Scan } from "./jpegPicture.ts"
 
@@ -272,6 +272,16 @@ const writeProfile = (profile: Uint8Array, by: Finders): Uint8Array[] => {
   return parts
 }
 
+/**
+ * What browsers do with a color profile, by how many numbers a color of the picture has. They pass
+ * over one for another kind of numbers. But next to gray, it makes some take the pixels otherwise.
+ */
+const useOf = (space: string, count: number): Use | undefined => {
+  if (count === 1) return space === "RGB " || space === "GRAY" ? "read" : "there"
+  const isRead = space === "RGB " || (count === 4 && space === "CMYK")
+  return isRead ? "read" : undefined
+}
+
 const isEmpty = (bytes: Uint8Array): boolean => bytes.every((byte) => byte === 0)
 
 /** What phones and programs put behind a picture: more pictures, a video, or what was there before. */
@@ -315,7 +325,8 @@ export const splitJpeg = (bytes: Uint8Array): Split => {
   // Without a color there is nothing to say about how it was stored.
   const stored = adobe && count > 1 ? adobeOf(adobe.data, count) : undefined
   const own = profileIn(heads)
-  const colors = own && plain(own.data)
+  const use = own && useOf(spaceOf(own.data), count)
+  const colors = own && use && plain(own.data, use)
   const profiles = own && colors ? writeProfile(colors.profile, own.by) : []
 
   const removed: Piece[] = notes.flatMap((part): Piece[] => {

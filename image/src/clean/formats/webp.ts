@@ -3,7 +3,7 @@ import { webpChunks, type Chunk } from "@trustytoolkit/image/inspect"
 import { webpChunk } from "../../chunk.ts"
 import { find, isSame, join, latin, viewOf } from "../bytes.ts"
 import { onlyLook } from "../exif.ts"
-import { plain } from "../profile.ts"
+import { plain, spaceOf } from "../profile.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
 
 /** The header's marks for what else the file has. */
@@ -151,7 +151,7 @@ export const splitWebp = (bytes: Uint8Array): Split => {
   // Chromium passes over one behind the pixels, and Firefox doesn't, so it stays there.
   const pixelsAt = chunks.findIndex((chunk) => isPixels(chunk) || chunk.name === "ANMF")
   const isLate = own !== undefined && chunks.indexOf(own) > pixelsAt
-  const colors = own && plain(own.data)
+  const colors = own && plain(own.data, spaceOf(own.data) === "RGB " ? "read" : "there")
   const about = join(
     Uint8Array.of(
       (moving ? flags.animation : 0) |

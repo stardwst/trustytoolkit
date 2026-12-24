@@ -5,6 +5,7 @@ import {
   deflate,
   four,
   inflate,
+  inflateStart,
   isSame,
   join,
   latin,
@@ -14,8 +15,9 @@ import {
   viewOf,
 } from "../bytes.ts"
 import { onlyLook } from "../exif.ts"
-import { plain } from "../profile.ts"
+import { isBlank, plain, spaceOf, type Plain } from "../profile.ts"
 import { gather, Refusal, type Piece, type Split } from "../split.ts"
+import { noteColors, type Block } from "./pngColors.ts"
 
 const refuse = (): never => {
   throw new Refusal("damaged")
@@ -61,15 +63,20 @@ const rounds = [
   [0, 1, 1, 2],
 ] as const
 
+/** The rows that a picture is saved in, all at once or in rounds. */
+const blocksOf = ({ interlaced }: Header, width: number, height: number): Block[] =>
+  interlaced
+    ? rounds.map(([left, top, right, below]) => ({
+        across: Math.max(0, Math.ceil((width - left) / right)),
+        down: Math.max(0, Math.ceil((height - top) / below)),
+      }))
+    : [{ across: width, down: height }]
+
 /** How many bytes the pixels take up once they are unpacked. Each row starts with one of its own. */
-const sizeOf = ({ depth, type, interlaced }: Header, width: number, height: number): number => {
-  const bits = depth * (kinds[type]?.numbers ?? 0)
-  const size = (across: number, down: number) =>
-    across > 0 && down > 0 ? down * (1 + Math.ceil((across * bits) / 8)) : 0
-  if (!interlaced) return size(width, height)
-  return rounds.reduce(
-    (sum, [left, top, right, below]) =>
-      sum + size(Math.ceil((width - left) / right), Math.ceil((height - top) / below)),
+const sizeOf = (header: Header, width: number, height: number): number => {
+  const bits = header.depth * (kinds[header.type]?.numbers ?? 0)
+  return blocksOf(header, width, height).reduce(
+    (sum, { across, down }) => sum + (across > 0 ? down * (1 + Math.ceil((across * bits) / 8)) : 0),
     0,
   )
 }
@@ -106,12 +113,48 @@ const transparency: Rule = (data, { type, depth }, colors) => {
   return join(...colorsLeft, more)
 }
 
-/** White, red, green and blue as two numbers each. The second can't be zero, as it is divided by. */
-const primaries: Rule = (data) => {
+/** How the number one is written in these colors. */
+const one = 100_000
+
+type Point = [x: number, y: number]
+
+const pointsOf = (data: Uint8Array): Point[] => {
   const view = viewOf(data)
-  const points = [0, 8, 16, 24].map((at) => [view.getUint32(at), view.getUint32(at + 4)] as const)
-  // Chromium doesn't go by a brightness next to numbers that can't be, so these stay, as zeros.
-  return points.every(([, y]) => y > 0) ? data : new Uint8Array(32)
+  return [0, 8, 16, 24].map((at) => [view.getUint32(at), view.getUint32(at + 4)])
+}
+
+/**
+ * White, red, green and blue as two numbers each. That of white can't be zero, as it is divided by.
+ * Chromium doesn't go by a brightness next to numbers that can't be, so these stay, as zeros. Firefox
+ * goes by some that can't be, and shows other colors for each. No file from a real program has those.
+ */
+const primaries: Rule = (data) => {
+  const points = pointsOf(data)
+  if (points[0]?.[1] === 0) return new Uint8Array(32)
+  if (points.flat().some((value) => value > one)) return refuse()
+  return data
+}
+
+/** Twice the area of a triangle. It is negative if its corners go the other way around. */
+const side = ([x, y]: Point, other: Point, third: Point): number =>
+  (other[0] - x) * (third[1] - y) - (other[1] - y) * (third[0] - x)
+
+/**
+ * Whether these can be colors. Next to a color profile, that is all that any browser wants to know:
+ * WebKit passes over the profile if they can't.
+ */
+const canBe = (data: Uint8Array): boolean => {
+  const points = pointsOf(data)
+  // It takes numbers with the highest bit for a mistake, and passes over them.
+  if (points.flat().some((value) => value > 0x7fffffff)) return true
+  if (points.some(([x, y]) => x + y > one)) return false
+  const [white = [0, 0], red = [0, 0], green = [0, 0], blue = [0, 0]] = points
+  if (white[1] === 0) return false
+  // White has to be within the triangle of the others.
+  const all = side(red, green, blue)
+  return [side(white, green, blue), side(red, white, blue), side(red, green, white)].every(
+    (part) => all !== 0 && part / all > 0,
+  )
 }
 
 /** Colors as four numbers, which stand for a standard each. */
@@ -166,10 +209,52 @@ const mostOpen = 100
 /** How many bytes all pixels can unpack to: a photo with 250 million of them, as exact as can be. */
 const mostPixels = 2_000_000_000
 
-const profileOf = async (data: Uint8Array) => {
-  const { data: profile, whole } = await inflate(data.subarray(data.indexOf(0) + 2), mostProfile)
-  return whole ? plain(profile) : undefined
+/** A profile with a name this long only counts in Chromium, and none does with a longer one. */
+const longestName = 80
+
+type Profile = Plain & { content: Uint8Array; sure: boolean }
+
+/** The color profile as it is written anew, unless no browser goes by it. */
+const profileOf = async (
+  data: Uint8Array,
+  type: number,
+): Promise<Profile | "blank" | undefined> => {
+  const end = data.indexOf(0)
+  if (end < 1 || end > longestName || data[end + 1] !== 0) return undefined
+  const unpacked = await inflateStart(data.subarray(end + 2), mostProfile)
+  if (unpacked === undefined) return undefined
+  const { data: profile, right } = unpacked
+  const isGray = type % 4 === 0
+  const space = spaceOf(profile)
+  // Browsers don't read one for another kind of numbers. But some then mind less what else there is.
+  const isOther = space === "CMYK" || (space === "GRAY" && !isGray)
+  const result = plain(profile, isOther ? "there" : "read")
+  if (result === undefined) return isBlank(profile) ? "blank" : undefined
+  const isLong = end === longestName
+  const packed = await deflate(result.profile)
+  return {
+    ...result,
+    // Chromium passes over one without the sum at its end.
+    content: join(
+      latin(`${isLong ? "ICC".padEnd(longestName, "-") : "ICC"}\0\0`),
+      right ? packed : packed.subarray(0, -4),
+    ),
+    sure: result.sound && right && !isLong && space === "RGB " && !isGray,
+  }
 }
+
+/** Whether both have the same name in front, up to the zero that ends it. */
+const isNamedSo = (data: Uint8Array, other: Uint8Array): boolean => {
+  const end = other.indexOf(0) + 1
+  return isSame(data.subarray(0, end), other.subarray(0, end))
+}
+
+/**
+ * One that no browser goes by, but WebKit then passes over a brightness that comes next. It only
+ * does so if there are more bytes of it than this.
+ */
+const mostIgnored = 91
+const noProfile = join(latin("ICC\0\u0001"), new Uint8Array(mostIgnored))
 
 const utf8 = new TextDecoder()
 
@@ -230,6 +315,9 @@ const describe = async ({ name, data }: Chunk, open: boolean): Promise<Piece> =>
 /** The pictures of an animation: where each goes and for how long, and its pixels. */
 type Frame = { control: Uint8Array; first: boolean; data: Uint8Array[] }
 
+/** Packed pixels, and how many there are. */
+type Pixels = { data: Uint8Array; width: number; height: number }
+
 /** The pixels of the main picture, and the animation, if there is one that moves. */
 const readFrames = (chunks: readonly Chunk[]) => {
   const main: Uint8Array[] = []
@@ -258,9 +346,16 @@ const animate = async (
   { frames, plays }: ReturnType<typeof readFrames>,
   main: Uint8Array,
   header: Header,
-): Promise<{ start: Written[]; main: Written[]; rest: Written[]; isReset: boolean }> => {
+): Promise<{
+  start: Written[]
+  main: Written[]
+  rest: Written[]
+  shown: Pixels[]
+  isReset: boolean
+}> => {
   const pixels = [{ name: "IDAT", content: main }]
-  if (plays === undefined) return { start: [], main: pixels, rest: [], isReset: false }
+  const shown: Pixels[] = [{ data: main, width: header.width, height: header.height }]
+  if (plays === undefined) return { start: [], main: pixels, rest: [], shown, isReset: false }
   if (plays.length !== 8 || viewOf(plays).getUint32(0) !== frames.length) return refuse()
   let count = 0
   let isReset = false
@@ -289,10 +384,17 @@ const animate = async (
       const packed = await packedOnly(content, sizeOf(header, width, height))
       if (packed === undefined) return refuse()
       isReset ||= packed !== content
+      shown.push({ data: packed, width, height })
       list.push({ name: "fdAT", content: join(next(), packed) })
     }
   }
-  return { start: [{ name: "acTL", content: plays }, ...before], main: pixels, rest, isReset }
+  return {
+    start: [{ name: "acTL", content: plays }, ...before],
+    main: pixels,
+    rest,
+    shown,
+    isReset,
+  }
 }
 
 /** Whether a chunk is as it was written, by its checksum. */
@@ -340,13 +442,13 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const behind: Written[] = []
   // Something may have come behind the packed pixels, or their sum was wrong.
   let isReset = packed !== main || moving.isReset
-  const add = (chunk: Chunk, content: Uint8Array) => {
-    const { name, data } = chunk
+  const add = (chunk: Chunk, content: Uint8Array, name = chunk.name) => {
+    const { data } = chunk
     used.add(chunk)
     // Packing a profile again gives other bytes, which says nothing about what is in it.
     if (name !== "iCCP") isReset ||= !isSame(data, content)
-    const side = isBehind(chunk) ? behind : front
-    side.push({ name, content })
+    const list = isBehind(chunk) ? behind : front
+    list.push({ name, content })
   }
   const write = (name: string, content: Uint8Array | undefined) => {
     const chunk = first(name)
@@ -360,6 +462,17 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const removed = lost.slice(0, 1)
   const list = by("PLTE", palette)
   if (header.type === listed && list === undefined) return refuse()
+  const count = (list?.length ?? 0) / 3
+  // A color that no pixel has could be anything, such as a hidden text.
+  const seen = new Set<number>()
+  if (header.type === listed) {
+    for (const { data, width, height } of moving.shown) {
+      const blocks = blocksOf(header, width, height)
+      // oxlint-disable-next-line no-await-in-loop
+      await noteColors(data, blocks, header.depth, count, seen)
+    }
+  }
+  const colorsLeft = list?.map((value, index) => (seen.has(Math.floor(index / 3)) ? value : 0))
 
   const own = first("iCCP")
   // Next to a profile or a standard, each may be there once. If one is there twice, Firefox and WebKit
@@ -368,20 +481,28 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     start.filter((chunk) => chunk.name === name).length > 1
   const isNamed = own !== undefined || first("sRGB") !== undefined
   if (isNamed && ["iCCP", "sRGB", "gAMA", "cHRM"].some(isDoubled)) return refuse()
-  const profile = own && (await profileOf(own.data))
+  const found = own && (await profileOf(own.data, header.type))
+  const profile = found === "blank" ? undefined : found
   const code = by("cICP", standard)
   write("cICP", code)
   // Firefox also goes by a brightness next to a standard, and WebKit by whatever is next to a profile
-  // or a standard, depending on the order. So these stay in the order that they came in. Only basic
-  // colors by themselves count nowhere.
+  // or a standard, depending on the order. So these stay in the order that they came in.
   const curve = by("gAMA", same)
   const standing = by("sRGB", intent)
-  const isAlone = !curve && !standing && !profile
+  const mixture = first("cHRM")?.data
+  // Basic colors only count without a standard, and next to a profile or a brightness.
+  const isStandard = standing !== undefined && standing[0] !== 4
+  const basics = () => {
+    if (mixture === undefined || isStandard) return undefined
+    if (profile?.sure) return canBe(mixture) ? undefined : new Uint8Array(32)
+    return curve || profile ? primaries(mixture, header, 0) : undefined
+  }
+  const isLost = own !== undefined && found === undefined && curve && own.data.length > mostIgnored
   const contents: Record<string, Uint8Array | undefined> = {
-    iCCP: profile && join(latin("ICC\0\0"), await deflate(profile.profile)),
+    iCCP: profile?.content ?? (isLost ? noProfile : undefined),
     sRGB: standing,
     gAMA: curve,
-    cHRM: isAlone ? undefined : by("cHRM", primaries),
+    cHRM: basics(),
   }
   // Chromium passes over a brightness of zero, and goes by the next one.
   const isZero = curve !== undefined && viewOf(curve).getUint32(0) === 0
@@ -390,12 +511,17 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     if (chunk === first(chunk.name)) write(chunk.name, contents[chunk.name])
     else if (isZero && chunk === next) add(chunk, chunk.data)
   }
-  if (isBright(code)) {
-    write("mDCV", by("mDCV", same))
-    write("cLLI", by("cLLI", same))
+  // Of all that is said about a bright picture, browsers only go by how bright its brightest spot is,
+  // or else the screen that it was made on.
+  const spots = ["cLLI", "mDCV"].map((name) => ({ name, data: first(name)?.data }))
+  const [spot, screen] = spots.map(({ data }, index) => data?.subarray(index * 16, index * 16 + 4))
+  const brightest = [spot, screen].find((value) => value?.some((byte) => byte > 0))
+  if (isBright(code) && brightest) {
+    const chunk = first(brightest === spot ? "cLLI" : "mDCV")
+    if (chunk) add(chunk, join(brightest, new Uint8Array(4)), "cLLI")
   }
   if (profile?.device !== undefined) removed.push({ kind: "profile", name: profile.device })
-  else if (own && profile) isReset ||= profile.changed || text(own.data.subarray(0, 4)) !== "ICC\0"
+  else if (own && profile) isReset ||= profile.changed || !isNamedSo(own.data, profile.content)
   const resolution = resolutionOf(first("pHYs")?.data)
   const resolved = first("pHYs")
   if (resolved && resolution) {
@@ -403,7 +529,6 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
     isReset ||= !isSame(resolved.data, resolution)
     front.push({ name: "pHYs", content: resolution })
   }
-  const count = (list?.length ?? 0) / 3
   // Chromium goes by the first that is long enough, or for a list by the first with no more than there
   // can be, and the others by the first that is right.
   const size = header.type === 0 ? 2 : 6
@@ -417,11 +542,17 @@ export const splitPng = async (bytes: Uint8Array): Promise<Split> => {
   const seeThrough = new Set([lists.find(isEnough), lists.find(isRight)])
   for (const chunk of seeThrough) {
     const content = chunk && transparency(chunk.data, header, count)
-    if (content) add(chunk, content)
+    if (chunk && content) {
+      const isSeen = (index: number) => header.type !== listed || index >= count || seen.has(index)
+      add(
+        chunk,
+        content.map((value, index) => (isSeen(index) ? value : 255)),
+      )
+    }
   }
   // A list that no pixel needs only stays, with a single black, to mark the sides.
   const isMark = behind.length > 0 || front.some(({ name }) => name === "tRNS")
-  const colors = list ?? (isMark ? new Uint8Array(3) : undefined)
+  const colors = colorsLeft ?? (isMark ? new Uint8Array(3) : undefined)
   if (listing && colors) {
     used.add(listing)
     isReset ||= !isSame(listing.data, colors)

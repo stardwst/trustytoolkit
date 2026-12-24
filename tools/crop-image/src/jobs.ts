@@ -19,9 +19,12 @@ export type Refused = Problem | "heic"
 
 export type Jobs = {
   open: (file: File) => Promise<Opened | { problem: Refused }>
-  /** `dimmed` says that extra brightness for HDR screens is gone. */
+  /**
+   * `dimmed` says that extra brightness for HDR screens is gone, and `renewed` that all of a damaged
+   * file was kept, which had to be saved anew for that.
+   */
   crop: (order: {
     file: File
     area: Area
-  }) => Promise<(Cropped & { dimmed: boolean }) | { failed: Failure }>
+  }) => Promise<(Cropped & { dimmed: boolean; renewed: boolean }) | { failed: Failure }>
 }

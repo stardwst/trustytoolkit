@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib"
 
-import { four, join, latin, text, two, type Bytes } from "./bytes.ts"
+import { four, join, latin, text, two, viewOf, type Bytes } from "./bytes.ts"
 import * as make from "./fixtures.ts"
 import { plain as plainProfile } from "./profile.ts"
 
@@ -43,6 +43,8 @@ export const colors: Pixels = {
 }
 /** Each pixel is one of four colors in a list. */
 const listed: Pixels = { depth: 2, type: 3, data: rows(width / 4, () => 0b00011011) }
+/** Only the first two of these. */
+const few: Pixels = { ...listed, data: rows(width / 4, () => 0b00010001) }
 
 export const png = (
   { depth, type, data }: Pixels,
@@ -63,6 +65,8 @@ const seeThrough = (...values: number[]): Bytes => pngChunk("tRNS", ...values.ma
 const listedSeeThrough = (...values: number[]): Bytes => pngChunk("tRNS", bytes(...values))
 const brightness = (value: number): Bytes => pngChunk("gAMA", four(value))
 const usual = 45_455
+/** As long as a number that points to somebody. */
+const token = "Zq7HiddenZq7Hidd"
 const mixture = (...values: number[]): Bytes => pngChunk("cHRM", ...values.map(four))
 const white = [31_270, 32_900]
 export const wide = [...white, 68_000, 32_000, 26_500, 69_000, 15_000, 6000]
@@ -204,8 +208,38 @@ export const oddPngs: Odd[] = [
   ],
   [
     "wide colors that divide by zero",
-    png(colors, [brightness(220_000), mixture(...wide.slice(0, 7), 0)]),
+    png(colors, [brightness(220_000), mixture(31_270, 0, ...wide.slice(2))]),
     png(colors, [brightness(220_000), mixture(...wide.map(() => 0))]),
+  ],
+  [
+    "a brightness and wide colors, one of them at the edge",
+    png(colors, [brightness(220_000), mixture(...wide.slice(0, 7), 0)]),
+    png(colors, [brightness(220_000), mixture(...wide.slice(0, 7), 0)]),
+  ],
+  [
+    "how bright it is, and the screen it was made on",
+    png(colors, [
+      code(9, 16, 0, 1),
+      pngChunk("mDCV", token, four(4_000_000), "Zq7H"),
+      pngChunk("cLLI", four(2_000_000), "Zq7H"),
+    ]),
+    png(colors, [code(9, 16, 0, 1), pngChunk("cLLI", four(2_000_000), four(0))]),
+  ],
+  [
+    "only the screen that it was made on",
+    png(colors, [code(9, 18, 0, 1), pngChunk("mDCV", token, four(4_000_000), "Zq7H")]),
+    png(colors, [code(9, 18, 0, 1), pngChunk("cLLI", four(4_000_000), four(0))]),
+  ],
+  [
+    "colors in its list that no pixel has",
+    png(few, [
+      pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 255), "Zq7Hid"),
+      listedSeeThrough(0, 99, 90, 113),
+    ]),
+    png(few, [
+      pngChunk("PLTE", bytes(255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0)),
+      listedSeeThrough(0, 99, 255, 255),
+    ]),
   ],
   [
     "a brightness of the wrong length in front of another",
@@ -226,7 +260,7 @@ export const oddPngs: Odd[] = [
   [
     "a brightness and wide colors, and then a standard",
     png(colors, [brightness(100_000), mixture(...wide), intent(0)]),
-    png(colors, [brightness(100_000), mixture(...wide), intent(0)]),
+    png(colors, [brightness(100_000), intent(0)]),
   ],
   [
     "a brightness, and then a standard that doesn't exist",
@@ -267,6 +301,64 @@ export const profile = make.profile("Display P3")
 export const inPng = pngChunk("iCCP", "Zq7\0\0", new Uint8Array(deflateSync(profile)))
 
 /** Color profiles next to something else that is said about the colors. */
+export type Part = [name: string, data: Uint8Array, size?: number]
+
+/** The profile with more parts behind the others, one after another. */
+export const withParts = (parts: Part[], claim = 0): Bytes => {
+  const view = viewOf(profile)
+  const count = view.getUint32(128)
+  const more = parts.length * 12
+  const start = 132 + count * 12
+  const old = Array.from({ length: count }, (_, index) => {
+    const at = 132 + index * 12
+    return join(
+      profile.subarray(at, at + 4),
+      four(view.getUint32(at + 4) + more),
+      profile.subarray(at + 8, at + 12),
+    )
+  })
+  const bodies = parts.map(([, data]) => join(data, new Uint8Array(-data.length & 3)))
+  const places = parts.map(([name, data, size = data.length], index) => {
+    const before = bodies.slice(0, index).reduce((sum, body) => sum + body.length, 0)
+    return join(latin(name), four(profile.length + more + before), four(size))
+  })
+  const length = profile.length + more + bodies.reduce((sum, body) => sum + body.length, 0)
+  return join(
+    four(length + claim),
+    profile.subarray(4, 128),
+    four(count + parts.length),
+    ...old,
+    ...places,
+    profile.subarray(start),
+    ...bodies,
+  )
+}
+
+const curve = (value: number): Bytes => join(latin("curv"), four(0), four(1), two(value), two(0))
+/** A table for as many numbers, that mixes up the colors by some step. */
+const table = (inputs: number, step: number): Bytes =>
+  join(
+    latin("mft2"),
+    four(0),
+    bytes(inputs, 3, 2, 0),
+    ...[1, 0, 0, 0, 1, 0, 0, 0, 1].map((value) => four(value * 65_536)),
+    two(2),
+    two(2),
+    ...Array.from({ length: inputs }, () => join(two(0), two(65_535))),
+    ...Array.from({ length: 2 ** inputs * 3 }, (_, index) => two(6000 + ((index * step) % 40_000))),
+    ...Array.from({ length: 3 }, () => join(two(0), two(65_535))),
+  )
+const tokens = latin(token.repeat(4))
+const matrix = (...more: Uint8Array[]): Bytes => join(latin("sf32"), four(0), ...more)
+const point = (value: string): Bytes => join(latin("XYZ "), four(0), latin(value))
+
+const packed = new Uint8Array(deflateSync(profile))
+const profileFor = (space: string, value: number): Bytes => {
+  const all = withParts([["kTRC", curve(value)]])
+  all.set(latin(space), 16)
+  return pngChunk("iCCP", "x\0\0", deflateSync(all))
+}
+
 export const oddCompany: Odd[] = [
   [
     "a standard and wide colors behind it",
@@ -281,7 +373,57 @@ export const oddCompany: Odd[] = [
   [
     "a standard and wide colors in front of it, and a brightness behind it",
     png(colors, [intent(0), mixture(...wide), inPng, brightness(100_000)]),
-    png(colors, [intent(0), mixture(...wide), inPng, brightness(100_000)]),
+    png(colors, [intent(0), inPng, brightness(100_000)]),
+  ],
+  [
+    "wide colors, which don't count then",
+    png(colors, [inPng, mixture(...wide)]),
+    png(colors, [inPng]),
+  ],
+  [
+    "colors behind it that can't be",
+    png(colors, [inPng, pngChunk("cHRM", latin(token.repeat(2)))]),
+    png(colors, [inPng, mixture(...wide.map(() => 0))]),
+  ],
+  [
+    "bytes behind it",
+    png(colors, [pngChunk("iCCP", "x\0\0", packed, token)]),
+    png(colors, [inPng]),
+  ],
+  [
+    "a wrong sum at its end",
+    png(colors, [pngChunk("iCCP", "x\0\0", packed.subarray(0, -4), "Zq7H"), brightness(100_000)]),
+    png(colors, [pngChunk("iCCP", "x\0\0", packed.subarray(0, -4)), brightness(100_000)]),
+  ],
+  [
+    "a name of 80 letters, and a brightness",
+    png(colors, [pngChunk("iCCP", token.repeat(5), "\0\0", packed), brightness(100_000)]),
+    png(colors, [pngChunk("iCCP", "x".repeat(80), "\0\0", packed), brightness(100_000)]),
+  ],
+  [
+    "a name that is too long",
+    png(colors, [pngChunk("iCCP", token.repeat(6), "\0\0", packed)]),
+    plain,
+  ],
+  [
+    "a name that is too long, and a brightness",
+    png(colors, [pngChunk("iCCP", token.repeat(6), "\0\0", packed), brightness(100_000)]),
+    png(colors, [pngChunk("iCCP", "x\0\u0001", packed), brightness(100_000)]),
+  ],
+  [
+    "too little of it to matter, and a brightness",
+    png(colors, [pngChunk("iCCP", "x\0\u0001", token), brightness(100_000)]),
+    png(colors, [brightness(100_000)]),
+  ],
+  [
+    "another kind of numbers, and a brightness",
+    png(colors, [profileFor("CMYK", 0x0100), brightness(100_000)]),
+    png(colors, [profileFor("CMYK", 0x0400), brightness(100_000)]),
+  ],
+  [
+    "numbers for gray, and a brightness",
+    png(colors, [profileFor("GRAY", 0x0100), brightness(100_000)]),
+    png(colors, [profileFor("GRAY", 0x0400), brightness(100_000)]),
   ],
 ]
 
@@ -292,6 +434,72 @@ const profileWith = (at: number, value: Uint8Array): Bytes => {
   all.set(value, at)
   return inJpeg(all)
 }
+
+/** Parts of a color profile that no browser reads, or that some of them can't. */
+const overfull: Odd[] = (
+  [
+    ["a curve for gray", [["kTRC", join(latin("curv"), four(0), four(32), tokens)]], []],
+    ["the light that it was made for", [["chad", matrix(tokens.subarray(0, 36))]], []],
+    [
+      "the light of its screen",
+      [
+        ["lumi", point("Zq7HiddenZq7")],
+        ["bkpt", point("Zq7HiddenZq7")],
+      ],
+      [],
+    ],
+    [
+      "tables that are only for printing",
+      [
+        ["A2B2", table(3, 7919)],
+        ["A2B3", table(3, 7919)],
+        ["B2A0", table(3, 7919)],
+        ["B2A1", table(3, 9001)],
+      ],
+      [],
+    ],
+    ["a part that nobody knows", [["zq7H", tokens]], []],
+    ["a light that can't be read", [["chad", latin(token)]], [["chad", new Uint8Array(8)]]],
+    [
+      "a table for printing that can't be read",
+      [["B2A0", latin(token)]],
+      [["B2A0", new Uint8Array(8)]],
+    ],
+    ["a table that can't be read", [["A2B0", latin(token)]], [["A2B0", new Uint8Array(8)]]],
+    [
+      "a table that is cut short",
+      [["A2B0", join(table(3, 7919).subarray(0, 56), latin(token))]],
+      [["A2B0", table(3, 7919).subarray(0, 52)]],
+    ],
+    ["a table for four numbers", [["A2B0", table(4, 7919)]], [["A2B0", table(4, 7919)]]],
+    [
+      "two tables",
+      [
+        ["A2B0", table(3, 7919)],
+        ["A2B1", table(3, 9001)],
+      ],
+      [
+        ["A2B0", table(3, 7919)],
+        ["A2B1", table(3, 9001)],
+      ],
+    ],
+    ["a part twice", [["rTRC", curve(0x0100)]], [["gTRC", curve(0x0400)]]],
+    [
+      "a code for its colors",
+      [["cicp", join(latin("cicp"), four(0), bytes(9, 16, 0, 1))]],
+      [["cicp", join(latin("cicp"), four(0), bytes(9, 16, 0, 1))]],
+    ],
+    [
+      "a code that stands for nothing",
+      [["cicp", join(latin("cicp"), four(0), latin("Zq7H"))]],
+      [["cicp", join(latin("cicp"), four(0), latin("Jane"))]],
+    ],
+  ] as [string, Part[], Part[]][]
+).map(([what, before, after]) => [
+  what,
+  inJpeg(withParts([["Zq7H", latin(token)], ...before])),
+  inJpeg(after.length === 0 ? profile : withParts(after)),
+])
 
 /**
  * Places at the start of a color profile where a wrong value makes some browsers pass over all of it.
@@ -318,7 +526,20 @@ export const oddProfiles: Odd[] = (
     ["a color with a size that is too big", 188, four(0x5a713748), four(0x7fffff00)],
     ["nearly the same white", 68, four(0xf6d7), four(0xf6d6)],
   ] as const
-).map(([what, at, value, left]) => [what, profileWith(at, value), profileWith(at, left)])
+)
+  .map(([what, at, value, left]): Odd => [what, profileWith(at, value), profileWith(at, left)])
+  .concat(overfull, [
+    [
+      "an empty part at its end",
+      inJpeg(withParts([["Zq7H", new Uint8Array()]])),
+      profileWith(152, four(0)),
+    ],
+    [
+      "a length that is a little too short",
+      inJpeg(withParts([["Zq7H", latin(token)]], -4)),
+      inJpeg(withParts([["Jane", latin(token)]], -12)),
+    ],
+  ])
 
 /** Pieces of a color profile, each with its number and how many there are. */
 const inParts = (...parts: [index: number, count: number, data: Uint8Array][]): Bytes =>
@@ -386,19 +607,22 @@ const cutShort = wayUp(3).subarray(0, 20)
 const [across, down] = [48, 32]
 const entry = (tag: number, type: number, ...value: Bytes[]): Bytes =>
   join(two(tag), two(type), four(1), ...value)
-const density = (
+export const density = (
   [horizontal, vertical]: readonly [Bytes, Bytes],
   [shownAcross, shownDown]: readonly [number, number],
   unit = 2,
-): Bytes =>
-  join(
+  turns: readonly number[] = [],
+): Bytes => {
+  const end = 62 + turns.length * 12
+  return join(
     latin("MM\0*"),
     four(8),
-    two(4),
-    entry(0x011a, 5, four(62)),
-    entry(0x011b, 5, four(70)),
+    two(4 + turns.length),
+    ...turns.map((value) => row(value)),
+    entry(0x011a, 5, four(end)),
+    entry(0x011b, 5, four(end + 8)),
     entry(0x0128, 3, two(unit), two(0)),
-    entry(0x8769, 4, four(78)),
+    entry(0x8769, 4, four(end + 16)),
     four(0),
     horizontal,
     vertical,
@@ -407,15 +631,18 @@ const density = (
     entry(0xa003, 4, four(shownDown)),
     four(0),
   )
-const half = [across / 2, down / 2] as const
-const perInch = (value: number, of = 1): readonly [Bytes, Bytes] => {
+}
+export const half = [across / 2, down / 2] as const
+export const perInch = (value: number, of = 1): readonly [Bytes, Bytes] => {
   const number = join(four(value * of), four(of))
   return [number, number]
 }
-const halved = density(
-  [join(four(across * 72), four(half[0])), join(four(down * 72), four(half[1]))],
-  half,
-)
+/** The same as the cleaner writes it: the pixels, and at how many they are shown. */
+const inPixels = [
+  join(four(across * 72), four(half[0])),
+  join(four(down * 72), four(half[1])),
+] as const
+const halved = density(inPixels, half)
 
 export const oddExifs: Odd[] = [
   ["an odd start", withExif(inExif(turned, oddName)), withExif(inExif(wayUp(6, 1)))],
@@ -469,7 +696,17 @@ export const oddExifs: Odd[] = [
   [
     "twice as many pixels to the inch, after an odd start",
     withExif(inExif(density(perInch(144), half), oddName)),
-    withExif(inExif(halved)),
+    withExif(inExif(none), inExif(halved)),
+  ],
+  [
+    "twice as many pixels to the inch, and a way up after an odd start",
+    withExif(inExif(density(perInch(144), half, 2, [6]), oddName)),
+    withExif(inExif(none), inExif(density(inPixels, half, 2, [6]))),
+  ],
+  [
+    "twice as many pixels to the inch, after a way up that can't be",
+    withExif(inExif(density(perInch(144), half, 2, [9]))),
+    withExif(inExif(none), inExif(halved)),
   ],
   [
     "more pixels to the inch than its size says",
@@ -531,6 +768,10 @@ export const unclear: [what: string, bytes: Bytes][] = [
   [
     "a PNG with a wrong sum behind its packed pixels",
     withPixels(join(colors.data.subarray(0, -4), latin("Zq7H"))),
+  ],
+  [
+    "a PNG with a brightness and colors that can't be",
+    png(colors, [brightness(100_000), pngChunk("cHRM", latin(token.repeat(2)))]),
   ],
   ["a PNG with two color profiles", png(colors, [inPng, inPng])],
   [

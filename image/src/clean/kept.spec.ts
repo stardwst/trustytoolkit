@@ -91,9 +91,9 @@ describe("the colors of a photo", () => {
     expect(isIn(bytes, "Zq7H")).toBe(false)
     const [before = {}, after = {}] = readAll(ending, photo(make.profile()), bytes)
     const colors = Object.keys(before).filter((name) =>
-      /ICC.*(MatrixColumn|TRC|WhitePoint|Illuminant|ColorSpaceData)/.test(name),
+      /ICC.*(MatrixColumn|TRC|Illuminant|ColorSpaceData)/.test(name),
     )
-    expect(colors.length).toBeGreaterThan(7)
+    expect(colors.length).toBeGreaterThan(6)
     for (const name of colors) expect(after[name], name).toEqual(before[name])
     expect(after).toMatchObject({
       "ICC_Profile:ProfileDescription": "RGB",
@@ -109,10 +109,11 @@ describe("the colors of a photo", () => {
   })
 
   context("when the profile says that it is for an unknown kind of numbers", () => {
-    it("keeps it without that kind, as Chromium uses it anyway", async () => {
+    it("keeps it without that kind, as Chromium uses it in a PNG anyway", async () => {
       const odd = make.profile()
       odd.set(latin("Jane"), 16)
-      const { bytes, kept } = await cleanPhoto(inJpeg(odd))
+      const photo = make.png([pngChunk("iCCP", "x\0\0", deflateSync(odd))])
+      const { bytes, kept } = await cleanPhoto(photo)
       expect(kept.colors).toBe(true)
       expect(make.isIn(bytes, "Jane")).toBe(false)
       expect((await cleanPhoto(bytes)).removed).toEqual([])

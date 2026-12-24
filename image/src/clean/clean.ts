@@ -13,7 +13,10 @@ import { rebuild } from "./rebuild.ts"
  *
  * - PNG, unused bits of a see-through gray: whether any is set.
  * - PNG, a see-through color or list that is too long: that it is, and the next one that isn't.
- * - PNG, gAMA and the cHRM next to it: the numbers. Zeros for a cHRM that can't be.
+ * - PNG, gAMA: the number. cHRM: the numbers next to gAMA alone, and next to a profile zeros if they
+ *   can't be. mDCV and cLLI: one number for the brightest spot, as cLLI.
+ * - PNG, colors in the list that no pixel has: how many there are.
+ * - PNG, an iCCP: whether its name has 80 letters, its sum is wrong, or no browser goes by it.
  * - PNG, an sRGB that doesn't exist: that it doesn't.
  * - PNG, the order of iCCP, sRGB, gAMA and cHRM, and what is in front of PLTE.
  * - JPG and PNG, EXIF that is wrong or there twice: the way up in each browser.
@@ -21,6 +24,8 @@ import { rebuild } from "./rebuild.ts"
  * - JPG, a color profile in parts that are miscounted: which browsers find it.
  * - WebP, a color profile: whether it is in front of the pixels.
  * - Color profile, its length, version, mark, use, white and kind: whether each is wrong.
+ * - Color profile, the parts that some browser reads. Of others, only that one can't be read.
+ * - Color profile, one for another kind of numbers: that there is one, with common colors.
  * - Color profile, each part: whether it can't be read, and whether its size is too small or too big.
  *
  * If no file can keep every look, it is refused. `odd.ts` has such files, for the specs and for an E2E test that compares them in browsers.

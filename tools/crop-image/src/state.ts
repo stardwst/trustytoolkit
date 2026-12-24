@@ -31,6 +31,7 @@ export type Result = Size & {
   quality: number | undefined
   /** Whether extra brightness for HDR screens is gone. */
   dimmed: boolean
+  renewed: boolean
 }
 
 export type Outcome =

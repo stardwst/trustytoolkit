@@ -54,7 +54,8 @@ uploaded first or make it hard to hit an exact size.
   page says so. That is 90 of 100, or 80 if the new file would be larger than the whole old one. The
   colors of a JPG never get coarser than they were. The page says which quality it was, and if the file
   is larger after all.
-- If all of the image is in the frame, it isn't compressed again, and keeps all its colors.
+- If all of the image is in the frame, it isn't compressed again, and keeps all its colors. Only a
+  damaged file is saved anew then, with the usual colors, and the page says so.
 - An image may have more than the usual colors: a wider range, as photos from an iPhone, or 16 bits for
   each. The page then says that a part of it is saved with the usual ones.
 - Transparency stays, and a photo taken with the phone on its side is upright, in every browser.

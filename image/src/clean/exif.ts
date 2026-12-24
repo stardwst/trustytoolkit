@@ -126,8 +126,8 @@ export const thumbnailIn = (data: Uint8Array): Uint8Array | undefined => {
 export type Size = { width: number; height: number }
 
 /**
- * The size that Chromium shows a JPG at, if its EXIF says that it has more pixels to the inch than
- * the usual 72. It only goes by that if the size and the resolution say the same.
+ * The size that Chromium and Firefox show a JPG at, if its EXIF says that it has more pixels to the inch than
+ * the usual 72. They only go by that if the size and the resolution say the same.
  */
 const shownSize = (data: Uint8Array, { width, height }: Size): Size | undefined => {
   const entries = readExif(data)
@@ -164,6 +164,8 @@ export type Look = {
   turned: Record<"chromium" | "firefox" | "webkit", Orientation>
   /** The size that Chromium shows it at, if that isn't the one of its pixels. */
   shown: Size | undefined
+  /** Whether Firefox goes by the same block as Chromium, and so shows it at that size too. */
+  shared: boolean
 }
 
 const orientationTag = 0x0112
@@ -174,7 +176,12 @@ const noWay = 9
  * All that a block says about the way up, in order: a number from 1 to 8, or 0 for any other. It is
  * `undefined` if it isn't written as a single short number, as it has to be.
  */
-const turnsIn = (block: Uint8Array): { value: number | undefined; whole: boolean }[] => {
+const turnsIn = (block: Uint8Array): Turn[] =>
+  rowsIn(block).filter(({ tag }) => tag === orientationTag)
+
+type Turn = { value: number | undefined; whole: boolean }
+
+const rowsIn = (block: Uint8Array): (Turn & { tag: number })[] => {
   const tiff = tiffIn(block)
   if (!isTiff(tiff)) return []
   const view = viewOf(tiff)
@@ -183,14 +190,16 @@ const turnsIn = (block: Uint8Array): { value: number | undefined; whole: boolean
   if (start < 8 || start + 2 > tiff.length) return []
   // The last two bytes of a row only fill it up. Firefox does without them where the data ends.
   const count = Math.min(view.getUint16(start, little), Math.floor((tiff.length - start) / 12))
-  return Array.from({ length: count }, (_, index) => start + 2 + index * 12)
-    .filter((at) => view.getUint16(at, little) === orientationTag)
-    .map((at) => {
-      const isSingle = view.getUint16(at + 2, little) === 3 && view.getUint32(at + 4, little) === 1
-      const value = view.getUint16(at + 8, little)
-      const known = value <= 8 ? value : 0
-      return { value: isSingle ? known : undefined, whole: at + 12 <= tiff.length }
-    })
+  return Array.from({ length: count }, (_, index) => start + 2 + index * 12).map((at) => {
+    const isSingle = view.getUint16(at + 2, little) === 3 && view.getUint32(at + 4, little) === 1
+    const value = view.getUint16(at + 8, little)
+    const known = value <= 8 ? value : 0
+    return {
+      tag: view.getUint16(at, little),
+      value: isSingle ? known : undefined,
+      whole: at + 12 <= tiff.length,
+    }
+  })
 }
 
 const wayUp = (value: number | undefined): Orientation => (value || upright) as Orientation
@@ -210,6 +219,16 @@ const byFirefox = (block: Uint8Array): Orientation => {
 const byWebkit = (block: Uint8Array): number | undefined =>
   turnsIn(block).find(({ value, whole }) => whole && value !== undefined)?.value
 
+/** The rows that the size is shown by: how dense the pixels are, and where to find out how many. */
+const denseTags = new Set([0x011a, 0x011b, 0x0128, 0x8769])
+
+/** Firefox reads no further than a way up that makes no sense, so it can miss the size behind that. */
+const isCutShort = (block: Uint8Array): boolean => {
+  const rows = rowsIn(block)
+  const wrong = rows.findIndex(({ tag, value }) => tag === orientationTag && !value)
+  return wrong !== -1 && rows.slice(wrong).some(({ tag }) => denseTags.has(tag))
+}
+
 /**
  * How browsers show a JPG with these blocks. They are all that has the marker of EXIF, whatever it
  * is. `size` is that of the pixels.
@@ -221,13 +240,15 @@ export const lookOf = (blocks: readonly Uint8Array[], size?: Size): Look => {
   // other. WebKit goes on to the next until one says something about the way up.
   const own = named.find((block) => block.length > prefix.length)
   const isFirst = first !== undefined && isSame(first.subarray(0, prefix.length), prefix)
+  const shown = own && size && shownSize(own, size)
   return {
     turned: {
       chromium: own ? byChromium(own) : upright,
       firefox: isFirst ? byFirefox(first) : upright,
       webkit: wayUp(named.map(byWebkit).find((value) => value !== undefined)),
     },
-    shown: own && size && shownSize(own, size),
+    shown,
+    shared: shown !== undefined && isFirst && own === first && !isCutShort(first),
   }
 }
 
@@ -235,6 +256,7 @@ const isAlike = (one: Look, other: Look): boolean =>
   one.turned.chromium === other.turned.chromium &&
   one.turned.firefox === other.turned.firefox &&
   one.turned.webkit === other.turned.webkit &&
+  one.shared === other.shared &&
   one.shown?.width === other.shown?.width &&
   one.shown?.height === other.shown?.height
 
@@ -277,15 +299,22 @@ const turnsFor = ({ chromium, firefox, webkit }: Look["turned"]): number[] => {
 
 /**
  * Blocks for a JPG that say how the picture is shown, and nothing else. There are none if that is as
- * usual, and rarely two.
+ * usual, and rarely more than one.
  */
 export const writeLook = (look: Look, size?: Size): Bytes[] => {
-  const { turned, shown } = look
+  const { turned, shown, shared } = look
+  // Firefox looks no further than an empty block, and the others pass over it.
+  const isHidden = shown !== undefined && !shared
+  const first = isHidden ? [prefix] : []
+  const own = turnsFor(isHidden ? { ...turned, firefox: turned.chromium } : turned)
   // WebKit alone goes on to a second block.
   const later = turned.chromium === upright && turned.webkit !== upright ? [turned.webkit] : []
-  const turns = turnsFor(turned)
-  if (turns.length + later.length === 0 && shown === undefined) return []
-  const blocks = [writeBlock(turns, shown, size), ...later.map((value) => writeBlock([value]))]
+  if (own.length + later.length === 0 && shown === undefined) return []
+  const blocks = [
+    ...first,
+    writeBlock(own, shown, size),
+    ...later.map((value) => writeBlock([value])),
+  ]
   if (!isAlike(lookOf(blocks, size), look)) throw new Refusal("damaged")
   return blocks
 }

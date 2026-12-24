@@ -20,6 +20,7 @@ const done: Outcome = {
     name: "beach-cropped.jpg",
     quality: 90,
     dimmed: false,
+    renewed: false,
     width: 1,
     height: 1,
   },

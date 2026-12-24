@@ -56,7 +56,7 @@ export const deflate = async (bytes: Uint8Array): Promise<Bytes> => {
  * small file can unpack to more than any device can hold. Returns whether it came to its end, with
  * nothing behind it.
  */
-const unpack = async (
+export const unpack = async (
   packed: Uint8Array,
   use: (piece: Uint8Array) => boolean,
   type: CompressionFormat = "deflate",
@@ -97,6 +97,38 @@ export const inflate = async (
   return { data: join(...pieces), whole }
 }
 
+/**
+ * What was packed, if all of it is there. Something else can follow. `right` tells whether the sum at
+ * its end is there and fits, which some browsers don't mind.
+ */
+export const inflateStart = async (
+  packed: Uint8Array,
+  most: number,
+): Promise<{ data: Bytes; right: boolean } | undefined> => {
+  const all = await inflate(packed, most)
+  if (all.whole) return { data: all.data, right: true }
+  if (!isDeflate(packed)) return undefined
+  const found = measure(packed.subarray(2), most)
+  if (found === undefined) return undefined
+  const pieces: Uint8Array[] = []
+  const isWhole = await unpack(
+    packed.subarray(2, 2 + found.end),
+    (piece) => {
+      pieces.push(piece)
+      return true
+    },
+    "deflate-raw",
+  )
+  if (!isWhole) return undefined
+  const data = join(...pieces)
+  const sum = packed.subarray(2 + found.end, 2 + found.end + 4)
+  return { data, right: isSame(sum, four(sumOf(data, 1))) }
+}
+
+/** Whether something is packed in the way that the first two bytes have to say. */
+const isDeflate = ([method = 0, marks = 0]: Uint8Array): boolean =>
+  (method & 15) === 8 && method <= 0x7f && (marks & 32) === 0 && (method * 256 + marks) % 31 === 0
+
 /** Whether something unpacks to this many bytes, and there is nothing else in it. */
 export const unpacksTo = async (packed: Uint8Array, wanted: number): Promise<boolean> => {
   let size = 0
@@ -136,10 +168,7 @@ export const packedOnly = async (
   wanted: number,
 ): Promise<Uint8Array | undefined> => {
   if (await unpacksTo(packed, wanted)) return packed
-  const [method = 0, marks = 0] = packed
-  if ((method & 15) !== 8 || method > 0x7f || marks & 32 || (method * 256 + marks) % 31 !== 0) {
-    return undefined
-  }
+  if (!isDeflate(packed)) return undefined
   const { size, end } = measure(packed.subarray(2), wanted * 2 + mostLeft) ?? { size: 0, end: 0 }
   if (size < wanted) return undefined
   const inside = packed.subarray(2, 2 + end)
