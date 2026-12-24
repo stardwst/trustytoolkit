@@ -13,7 +13,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { requestsDuring } from "./requests.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const compress = (page: Page) => button(page, "Compress JPGs").click()
 
@@ -53,7 +53,7 @@ describe("Compress JPG", () => {
   })
 
   context("when a photo has to fit a form's limit", () => {
-    it("starts at 200 KB, and gets under what the person enters", async ({ page }) => {
+    it("starts at 200 KB, and gets under what the person enters", anyScreen, async ({ page }) => {
       await add(page, await draw(page, "form.jpg", { width: 1200, height: 900 }))
       await choose(page, "Size limit")
       const limit = page.getByRole("textbox", { name: "Largest size for each photo, in KB" })
@@ -67,7 +67,7 @@ describe("Compress JPG", () => {
   })
 
   context("when a person compresses several photos", () => {
-    it("gives all in one ZIP, until a setting changes", async ({ page }) => {
+    it("gives all in one ZIP, until a setting changes", anyScreen, async ({ page }) => {
       const size = { width: 300, height: 200 }
       await add(page, await draw(page, "a.jpg", size), await draw(page, "b.jpg", size))
       await compress(page)
@@ -130,7 +130,7 @@ describe("Compress JPG", () => {
   })
 
   context("when two photos have the same name", () => {
-    it("numbers the new ones", async ({ page }) => {
+    it("numbers the new ones", anyScreen, async ({ page }) => {
       const first = await draw(page, "same.jpg", { width: 300, height: 200 })
       const second = await draw(page, "same.jpg", { width: 200, height: 300 })
       await add(page, first, second)
@@ -151,42 +151,58 @@ describe("Compress JPG", () => {
   })
 
   context("when the codec can't be fetched", () => {
-    it("blames the connection, and works once it is back", async ({ page, context: browser }) => {
-      const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
-      await browser.route("**/*.wasm", (route) => route.abort())
-      await add(page, photo)
-      await compress(page)
-      await expect(page.getByText("part of the page didn't load")).toBeVisible()
-      await browser.unroute("**/*.wasm")
-      await compress(page)
-      await expect(page.getByText("Your JPG is ready.")).toBeVisible()
-    })
+    it(
+      "blames the connection, and works once it is back",
+      anyScreen,
+      async ({ page, context: browser }) => {
+        const photo = await draw(page, "a.jpg", { width: 300, height: 200 })
+        await browser.route("**/*.wasm", (route) => route.abort())
+        await add(page, photo)
+        await compress(page)
+        await expect(page.getByText("part of the page didn't load")).toBeVisible()
+        await browser.unroute("**/*.wasm")
+        await compress(page)
+        await expect(page.getByText("Your JPG is ready.")).toBeVisible()
+      },
+    )
   })
 
-  it("asks the server for the same, whatever is added and chosen", async ({ page, browser }) => {
-    // It opens the page once for each file.
-    it.slow()
-    const during = (file: Upload, strength: string) =>
-      requestsDuring(browser, "/compress-jpg", async (tab) => {
-        await add(tab, file)
-        await choose(tab, strength)
-        await compress(tab)
-        await expect(tab.getByText("Your JPG is ready.")).toBeVisible()
-      })
-    const small = { width: 60, height: 40 }
-    const first = await during(await draw(page, "photo.jpg", small), "Balanced")
-    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
-    // Already under the limit, it is handed back without being written anew.
-    expect(await during(await draw(page, "Звіт.jpg", small), "Size limit")).toEqual(first)
-    const refused = (buffer: Buffer, reason: string) =>
-      requestsDuring(browser, "/compress-jpg", async (tab) => {
-        await add(tab, { name: "a.jpg", mimeType: "image/jpeg", buffer })
-        await expect(tab.getByText(reason)).toBeVisible()
-      })
-    // One that turns out to be broken asks for all of it too, to the end.
-    const { buffer } = await draw(page, "a.jpg", small)
-    expect(await refused(buffer.subarray(0, 300), "a.jpg is damaged")).toEqual(first)
-    // What isn't taken asks for nothing, as if nothing had been added.
-    expect(await refused(Buffer.from("?"), "a.jpg is text")).toEqual([])
-  })
+  it(
+    "asks the server for the same, whatever is added and chosen",
+    anyScreen,
+    async ({ page, browser }) => {
+      // It opens the page once for each file, for two at a time.
+      it.slow()
+      const during = (file: Upload, strength: string) =>
+        requestsDuring(browser, "/compress-jpg", async (tab) => {
+          await add(tab, file)
+          await choose(tab, strength)
+          await compress(tab)
+          await expect(tab.getByText("Your JPG is ready.")).toBeVisible()
+        })
+      const small = { width: 60, height: 40 }
+      const photo = await draw(page, "photo.jpg", small)
+      const other = await draw(page, "Звіт.jpg", small)
+      const [first, second] = await Promise.all([
+        during(photo, "Balanced"),
+        // Already under the limit, it is handed back without being written anew.
+        during(other, "Size limit"),
+      ])
+      expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(2)
+      expect(second).toEqual(first)
+      const refused = (buffer: Buffer, reason: string) =>
+        requestsDuring(browser, "/compress-jpg", async (tab) => {
+          await add(tab, { name: "a.jpg", mimeType: "image/jpeg", buffer })
+          await expect(tab.getByText(reason)).toBeVisible()
+        })
+      const [cut, text] = await Promise.all([
+        refused(photo.buffer.subarray(0, 300), "a.jpg is damaged"),
+        refused(Buffer.from("?"), "a.jpg is text"),
+      ])
+      // One that turns out to be broken asks for all of it too, to the end.
+      expect(cut).toEqual(first)
+      // What isn't taken asks for nothing, as if nothing had been added.
+      expect(text).toEqual([])
+    },
+  )
 })

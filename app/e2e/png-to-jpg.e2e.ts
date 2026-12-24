@@ -11,7 +11,7 @@ import {
 } from "./images.ts"
 import { hideCanvas } from "./pictures.ts"
 import { requestsDuring } from "./requests.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const png = (name: string, buffer: Buffer): Upload => ({ name, mimeType: "image/png", buffer })
 
@@ -58,7 +58,7 @@ describe("PNG to JPG", () => {
   })
 
   context("when a PNG says that it is sideways", () => {
-    it("gives them an upright JPG", async ({ page }) => {
+    it("gives them an upright JPG", anyScreen, async ({ page }) => {
       await add(page, turnedPng(await draw(page, "scan.png", { width: 160, height: 80 })))
       const picture = await look(page, await download(page, "Download JPG"))
       expect([picture.width, picture.height]).toEqual([80, 160])
@@ -69,7 +69,7 @@ describe("PNG to JPG", () => {
   })
 
   context("when the browser hides what is on a canvas", () => {
-    it("still gives them the picture, and not noise", async ({ page }) => {
+    it("still gives them the picture, and not noise", anyScreen, async ({ page }) => {
       const photo = await draw(page, "beach.png", { width: 200, height: 100 })
       await hideCanvas(page)
       await openTool(page, "/png-to-jpg")
@@ -129,8 +129,8 @@ describe("PNG to JPG", () => {
     })
   })
 
-  it("asks the server for the same, whatever is added", async ({ page, browser }) => {
-    // It opens the page once for each file.
+  it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
+    // It opens the page once for each file, for two at a time.
     it.slow()
     const during = (file: Upload, outcome: string) =>
       requestsDuring(browser, "/png-to-jpg", async (tab) => {
@@ -138,13 +138,20 @@ describe("PNG to JPG", () => {
         await expect(tab.getByText(outcome)).toBeVisible()
       })
     const size = { width: 60, height: 40 }
-    const first = await during(await draw(page, "photo.png", size), "Your JPG is ready.")
-    expect(first).not.toEqual([])
+    const photo = await draw(page, "photo.png", size)
     const logo = await draw(page, "Звіт.png", { ...size, look: "logo" })
-    expect(await during(logo, "Your JPG is ready.")).toEqual(first)
-    const cut = png("cut.png", logo.buffer.subarray(0, 100))
-    expect(await during(cut, "cut.png is damaged.")).toEqual(first)
+    const [first, second] = await Promise.all([
+      during(photo, "Your JPG is ready."),
+      during(logo, "Your JPG is ready."),
+    ])
+    expect(first).not.toEqual([])
+    expect(second).toEqual(first)
+    const [cut, fake] = await Promise.all([
+      during(png("cut.png", logo.buffer.subarray(0, 100)), "cut.png is damaged."),
+      during(png("fake.png", webp), "fake.png is a WebP image."),
+    ])
+    expect(cut).toEqual(first)
     // What isn't taken asks for nothing, as if nothing had been added.
-    expect(await during(png("fake.png", webp), "fake.png is a WebP image.")).toEqual([])
+    expect(fake).toEqual([])
   })
 })

@@ -11,7 +11,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { requestsDuring } from "./requests.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const jpg = (name: string, buffer: Buffer): Upload => ({ name, mimeType: "image/jpeg", buffer })
 
@@ -59,7 +59,7 @@ describe("JPG to PNG", () => {
   })
 
   context("when a photo has no details", () => {
-    it("says nothing about them", async ({ page }) => {
+    it("says nothing about them", anyScreen, async ({ page }) => {
       await add(page, await draw(page, "plain.jpeg", { width: 60, height: 40 }))
       expect((await download(page, "Download PNG")).name).toBe("plain.png")
       await expect(page.getByText(hidden)).toHaveCount(0)
@@ -114,8 +114,8 @@ describe("JPG to PNG", () => {
     })
   })
 
-  it("asks the server for the same, whatever is added", async ({ page, browser }) => {
-    // It opens the page once for each file.
+  it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
+    // It opens the page once for each file, for two at a time.
     it.slow()
     const during = (file: Upload, outcome: string) =>
       requestsDuring(browser, "/jpg-to-png", async (tab) => {
@@ -123,14 +123,21 @@ describe("JPG to PNG", () => {
         await expect(tab.getByText(outcome)).toBeVisible()
       })
     const size = { width: 60, height: 40 }
-    const first = await during(await draw(page, "photo.jpg", size), "Your PNG is ready.")
-    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
+    const photo = await draw(page, "photo.jpg", size)
     const other = fromPhone(await draw(page, "Звіт.jpg", size))
-    expect(await during(other, "Your PNG is ready.")).toEqual(first)
+    const [first, second] = await Promise.all([
+      during(photo, "Your PNG is ready."),
+      during(other, "Your PNG is ready."),
+    ])
+    expect(first.filter((path) => path.endsWith(".wasm"))).toHaveLength(1)
+    expect(second).toEqual(first)
+    const [cut, fake] = await Promise.all([
+      during(jpg("cut.jpg", other.buffer.subarray(0, 300)), "cut.jpg is damaged"),
+      during(jpg("fake.jpg", webp), "fake.jpg is a WebP image."),
+    ])
     // One that turns out to be broken asks for all of it too, to the end.
-    const cut = jpg("cut.jpg", other.buffer.subarray(0, 300))
-    expect(await during(cut, "cut.jpg is damaged")).toEqual(first)
+    expect(cut).toEqual(first)
     // What isn't taken asks for nothing, as if nothing had been added.
-    expect(await during(jpg("fake.jpg", webp), "fake.jpg is a WebP image.")).toEqual([])
+    expect(fake).toEqual([])
   })
 })

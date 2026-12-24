@@ -11,7 +11,7 @@ import {
   type Upload,
 } from "./images.ts"
 import { requestsDuring } from "./requests.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const type = "image/webp"
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0])
@@ -86,17 +86,19 @@ describe("WebP to PDF", () => {
   })
 
   context("when an image says that it is animated", () => {
-    it("says that only its first picture is shown, or that it can't be opened", async ({
-      page,
-    }) => {
-      await add(page, animated(await draw(page, "wave.webp", { width: 80, height: 40 })))
-      // The frames are missing, which browsers take differently.
-      await expect(page.getByText(/wave\.webp is (animated|damaged)\./)).toBeVisible()
-    })
+    it(
+      "says that only its first picture is shown, or that it can't be opened",
+      anyScreen,
+      async ({ page }) => {
+        await add(page, animated(await draw(page, "wave.webp", { width: 80, height: 40 })))
+        // The frames are missing, which browsers take differently.
+        await expect(page.getByText(/wave\.webp is (animated|damaged)\./)).toBeVisible()
+      },
+    )
   })
 
   context("when a person wants paper", () => {
-    it("fits the images on it, and takes an outdated result away", async ({ page }) => {
+    it("fits the images on it, and takes an outdated result away", anyScreen, async ({ page }) => {
       await add(page, await draw(page, "a.webp", { width: 400, height: 200 }))
       await button(page, "Create PDF").click()
       const link = page.getByRole("link", { name: "Download" })
@@ -145,8 +147,8 @@ describe("WebP to PDF", () => {
     })
   })
 
-  it("asks the server for the same, whatever is added", async ({ page, browser }) => {
-    // It opens the page once for each file.
+  it("asks the server for the same, whatever is added", anyScreen, async ({ page, browser }) => {
+    // It opens the page once for each file, for two at a time.
     it.slow()
     const during = (file: Upload, outcome?: string) =>
       requestsDuring(browser, "/webp-to-pdf", async (tab) => {
@@ -155,14 +157,18 @@ describe("WebP to PDF", () => {
         else await expect(tab.getByText(outcome)).toBeVisible()
       })
     const size = { width: 60, height: 40 }
-    const first = await during(await draw(page, "photo.webp", size))
+    const photo = await draw(page, "photo.webp", size)
+    const logo = await draw(page, "Звіт.webp", { ...size, look: "logo" })
+    const [first, second] = await Promise.all([during(photo), during(logo)])
     expect(first).not.toEqual([])
-    expect(await during(await draw(page, "Звіт.webp", { ...size, look: "logo" }))).toEqual(first)
-    const { buffer } = await draw(page, "cut.webp", size)
-    const cut = { name: "cut.webp", mimeType: type, buffer: buffer.subarray(0, 60) }
-    expect(await during(cut, "cut.webp is damaged.")).toEqual(first)
-    const fake = { name: "fake.webp", mimeType: type, buffer: jpeg }
+    expect(second).toEqual(first)
+    const start = photo.buffer.subarray(0, 60)
+    const [cut, fake] = await Promise.all([
+      during({ name: "cut.webp", mimeType: type, buffer: start }, "cut.webp is damaged."),
+      during({ name: "fake.webp", mimeType: type, buffer: jpeg }, "fake.webp is a JPG."),
+    ])
+    expect(cut).toEqual(first)
     // What isn't taken asks for nothing, as if nothing had been added.
-    expect(await during(fake, "fake.webp is a JPG.")).toEqual([])
+    expect(fake).toEqual([])
   })
 })

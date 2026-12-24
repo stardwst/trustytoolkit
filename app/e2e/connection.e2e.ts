@@ -4,7 +4,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
 import { add, button, draw, type Upload } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const pdf = async (): Promise<Upload> => {
   const doc = await PDFDocument.create()
@@ -86,27 +86,27 @@ const converters: Converter[] = [
 describe("A converter that can't be loaded", () => {
   for (const { tool, file, done } of converters) {
     context(`when the connection drops before a file is added to ${tool}`, () => {
-      it("blames the connection, and converts the file once it is back", async ({
-        page,
-        context: browser,
-        expectAccessible,
-      }) => {
-        await openTool(page, `/${tool}`)
-        const upload = await file(page)
-        await browser.setOffline(true)
-        await add(page, upload)
-        const problem = page.getByText(
-          `${upload.name} couldn't be converted. Check your connection`,
-        )
-        await expect(problem).toBeVisible()
-        await expect(page.getByText("lacks something the page needs")).toHaveCount(0)
-        await expectAccessible()
+      it(
+        "blames the connection, and converts the file once it is back",
+        anyScreen,
+        async ({ page, context: browser, expectAccessible }) => {
+          await openTool(page, `/${tool}`)
+          const upload = await file(page)
+          await browser.setOffline(true)
+          await add(page, upload)
+          const problem = page.getByText(
+            `${upload.name} couldn't be converted. Check your connection`,
+          )
+          await expect(problem).toBeVisible()
+          await expect(page.getByText("lacks something the page needs")).toHaveCount(0)
+          await expectAccessible()
 
-        await browser.setOffline(false)
-        await add(page, upload)
-        await expect(page.getByText(done)).toBeVisible()
-        await expect(problem).toHaveCount(0)
-      })
+          await browser.setOffline(false)
+          await add(page, upload)
+          await expect(page.getByText(done)).toBeVisible()
+          await expect(problem).toHaveCount(0)
+        },
+      )
     })
   }
 })

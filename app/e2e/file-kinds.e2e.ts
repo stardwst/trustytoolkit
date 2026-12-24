@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 
 import { add, draw, type Upload } from "./images.ts"
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const kinds = ["jpeg", "png", "webp", "heic", "avif", "gif", "svg", "pdf", "text"] as const
 type Kind = (typeof kinds)[number]
@@ -128,40 +128,45 @@ describe("Files whose names say something else", () => {
 
   for (const [tool, { takes, sends }] of Object.entries(tools)) {
     context(`when any kind of file with any ending is added to ${tool}`, () => {
-      it("takes what it can by its content, and says what the others are", async ({ page }) => {
-        await openTool(page, `/${tool}`)
-        const bytes = await contents(page)
-        const files = kinds.flatMap((kind) =>
-          suffixes(kind).map((suffix) => ({
-            kind,
-            suffix: suffix.slice(1),
-            upload: { name: `my-${kind}${suffix}`, mimeType: "", buffer: bytes[kind] } as Upload,
-          })),
-        )
-        const others = files.filter(({ kind }) => !takes.includes(kind))
-        await add(page, ...files.map(({ upload }) => upload))
-        const refusals = page.locator("output > span.text-danger")
-        await expect(refusals).toHaveCount(others.length)
-        await expect(page.getByRole("button", { name: "Remove my-" })).toHaveCount(
-          files.length - others.length,
-        )
-        const said = await refusals.evaluateAll((spans) =>
-          spans.map((span) => ({
-            text: span.textContent,
-            links: Array.from(span.querySelectorAll("a"), (link) => link.getAttribute("href")),
-          })),
-        )
-        for (const { kind, suffix, upload } of others) {
-          const { text, links } = said.find((one) => one.text.startsWith(`${upload.name} is`)) ?? {}
-          expect(text?.replace(" already ", " ")).toContain(`${upload.name} is ${names[kind]}`)
-          expect(links).toEqual((sends[kind] ?? []).map((name) => `/${name}`))
-          const right = endings[kind]
-          const isWrong = suffix !== "" && suffix !== right && kind !== "text"
-          const advice = `Its name should end in .${right}, not .${suffix}.`
-          if (isWrong) expect(text).toContain(advice)
-          else expect(text).not.toContain("Its name should")
-        }
-      })
+      it(
+        "takes what it can by its content, and says what the others are",
+        anyScreen,
+        async ({ page }) => {
+          await openTool(page, `/${tool}`)
+          const bytes = await contents(page)
+          const files = kinds.flatMap((kind) =>
+            suffixes(kind).map((suffix) => ({
+              kind,
+              suffix: suffix.slice(1),
+              upload: { name: `my-${kind}${suffix}`, mimeType: "", buffer: bytes[kind] } as Upload,
+            })),
+          )
+          const others = files.filter(({ kind }) => !takes.includes(kind))
+          await add(page, ...files.map(({ upload }) => upload))
+          const refusals = page.locator("output > span.text-danger")
+          await expect(refusals).toHaveCount(others.length)
+          await expect(page.getByRole("button", { name: "Remove my-" })).toHaveCount(
+            files.length - others.length,
+          )
+          const said = await refusals.evaluateAll((spans) =>
+            spans.map((span) => ({
+              text: span.textContent,
+              links: Array.from(span.querySelectorAll("a"), (link) => link.getAttribute("href")),
+            })),
+          )
+          for (const { kind, suffix, upload } of others) {
+            const { text, links } =
+              said.find((one) => one.text.startsWith(`${upload.name} is`)) ?? {}
+            expect(text?.replace(" already ", " ")).toContain(`${upload.name} is ${names[kind]}`)
+            expect(links).toEqual((sends[kind] ?? []).map((name) => `/${name}`))
+            const right = endings[kind]
+            const isWrong = suffix !== "" && suffix !== right && kind !== "text"
+            const advice = `Its name should end in .${right}, not .${suffix}.`
+            if (isWrong) expect(text).toContain(advice)
+            else expect(text).not.toContain("Its name should")
+          }
+        },
+      )
     })
   }
 })
