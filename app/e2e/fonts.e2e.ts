@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib"
 import type { Page } from "@playwright/test"
 
-import { context, describe, expect, it, openTool } from "./test.ts"
+import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 /** The fonts that a page asks the server for, from now on. */
 const fontsAsked = (page: Page): string[] => {
@@ -14,7 +14,7 @@ const fontsAsked = (page: Page): string[] => {
 
 describe("the interface font", () => {
   context("when a page is in English", () => {
-    it("loads as one file", async ({ page }) => {
+    it("loads as one file", anyScreen, async ({ page }) => {
       const asked = fontsAsked(page)
       await page.goto("/", { waitUntil: "networkidle" })
       expect(asked).toEqual([expect.stringMatching(/^\/_astro\/google-sans-latin\..*woff2$/)])
@@ -24,7 +24,7 @@ describe("the interface font", () => {
   })
 
   context("when files have names in other scripts", () => {
-    it("asks for no font, which would tell the server about them", async ({ page }) => {
+    it("asks for no font, which would tell the server about them", anyScreen, async ({ page }) => {
       const asked = fontsAsked(page)
       await openTool(page, "/merge-pdf")
       await page.evaluate(() => document.fonts.ready)
