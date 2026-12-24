@@ -12,6 +12,7 @@
     "./direction": "./src/direction.ts",
     "./i18n": "./src/i18n.ts",
     "./latest": "./src/latest.ts",
+    "./paste": "./src/paste.ts",
     "./save": "./src/save.ts",
     "./size": "./src/size.ts",
     "./test": "./src/test.ts",
