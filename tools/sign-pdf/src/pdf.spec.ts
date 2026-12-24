@@ -12,6 +12,7 @@ import {
   type PDFPage,
   type PDFRef,
 } from "@cantoo/pdf-lib"
+import { forTwo } from "@trustytoolkit/pdf/fixtures"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
 import type { Art } from "./art.ts"
@@ -196,6 +197,11 @@ describe("check", () => {
         warnings: ["unsigned"],
         covers: [],
       })
+    })
+
+    it("still does if another one with the same name and place is signed", async () => {
+      const file = await check(await (await forTwo()).save())
+      expect(file).toMatchObject({ warnings: ["signed", "unsigned"] })
     })
   })
 })

@@ -10,7 +10,7 @@ import {
 } from "@cantoo/pdf-lib"
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { contentOf, hex, load, pdf, sign } from "./fixtures.ts"
+import { contentOf, forTwo, hex, load, pdf, sign } from "./fixtures.ts"
 import { hasUsageRights, isSigned, isUnsigned, unsign } from "./signature.ts"
 import { write } from "./write.ts"
 
@@ -240,6 +240,25 @@ describe("taking a signature out", () => {
       const stamp = String(doc.getPage(0).node.Annots()?.lookup(0))
       expect(stamp).toContain("/Subtype /Stamp")
       expect(stamp).toMatch(/\/On \d+ 0 R/)
+    })
+  })
+
+  context("when another person still has to sign, in a field of the same name and place", () => {
+    it("leaves that field", async () => {
+      const doc = await forTwo()
+      expect([isSigned(doc), isUnsigned(doc)]).toEqual([true, true])
+      unsign(doc)
+      expect([isSigned(doc), isUnsigned(doc)]).toEqual([false, true])
+      const saved = await load(await write(doc.context))
+      expect(
+        saved
+          .getForm()
+          .getFields()
+          .map((field) => field.getName()),
+      ).toEqual(["form1.Page2.signature"])
+      const shown = saved.getPages().map(({ node }) => String(node.Annots()?.lookup(0)))
+      expect(shown[0]).toContain("/Subtype /Stamp")
+      expect(shown[1]).toContain("/Subtype /Widget")
     })
   })
 

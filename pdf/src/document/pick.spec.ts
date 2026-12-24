@@ -598,6 +598,111 @@ describe("forms", () => {
     })
   })
 
+  context("when a field that is written in place is like one of another page", () => {
+    type Shape = { said: object; group: object; hasPage: boolean }
+
+    /** On each page a field in the same box. What was typed is in the field, or in its group. */
+    const alike = (shape: (index: number) => Shape, isSecondFirst: boolean, isObject: boolean) =>
+      pdf(2, (built, pages) => {
+        const groups = pages.map((page, index) => {
+          const { said, group, hasPage } = shape(index)
+          const widget = built.context.obj({
+            Type: "Annot",
+            Subtype: "Widget",
+            Rect: [10, 50, 90, 70],
+            ...(hasPage ? { P: page.ref } : {}),
+            ...said,
+          } as never) as unknown as PDFDict
+          page.node.set(name("Annots"), built.context.obj([widget.clone()]))
+          const whole = built.context.obj({ ...group, Kids: [widget] } as never)
+          return isObject ? built.context.register(whole) : whole
+        })
+        const fields = isSecondFirst ? groups.toReversed() : groups
+        built.catalog.getOrCreateAcroForm().dict.set(name("Fields"), built.context.obj(fields))
+      })
+
+    const typed = ["SECRETONE", "SECRETTWO"].map((text) => PDFString.of(text))
+    const titles = ["first", "second"].map((text) => PDFString.of(text))
+    const shapes: Record<string, (index: number) => Shape> = {
+      "a name only in its group": (index) => ({
+        said: {},
+        group: { T: titles[index], FT: "Tx", V: typed[index] },
+        hasPage: true,
+      }),
+      "a name of its own as well": (index) => ({
+        said: { T: PDFString.of("name"), FT: "Tx", V: typed[index] },
+        group: { T: titles[index] },
+        hasPage: true,
+      }),
+      "a name only in its group, and doesn't say its page": (index) => ({
+        said: {},
+        group: { T: titles[index], FT: "Tx", V: typed[index] },
+        hasPage: false,
+      }),
+      "a name of its own, and doesn't say its page": (index) => ({
+        said: { T: PDFString.of("name"), FT: "Tx", V: typed[index] },
+        group: { T: titles[index] },
+        hasPage: false,
+      }),
+    }
+    const cases = Object.keys(shapes).flatMap((shape) =>
+      [true, false].flatMap((isSecondFirst) =>
+        [true, false].map((isObject) => ({ shape, isSecondFirst, isObject })),
+      ),
+    )
+
+    it.each(cases)(
+      "has nothing of the other's, with $shape (second first: $isSecondFirst, in objects: $isObject)",
+      async ({ shape, isSecondFirst, isObject }) => {
+        const doc = await alike(shapes[shape]!, isSecondFirst, isObject)
+        const [first, second] = await Promise.all([pick(doc, [1]), pick(doc, [2])])
+        const names = [first, second].map((picked) =>
+          picked
+            .getForm()
+            .getFields()
+            .map((field) => field.getName()),
+        )
+        expect(contentOf(first)).not.toContain("SECRETTWO")
+        expect(contentOf(second)).not.toContain("SECRETONE")
+        expect(names[0]?.join()).not.toContain("second")
+        expect(names[1]?.join()).not.toContain("first")
+        // If it doesn't say its page, nothing may tell whose it is.
+        if (!shapes[shape]!(0).hasPage) return
+        expect(contentOf(first)).toContain("SECRETONE")
+        expect(contentOf(second)).toContain("SECRETTWO")
+        expect(names.map((list) => list.length)).toEqual([1, 1])
+      },
+    )
+
+    it("has nothing of the other's if no form lists it", async () => {
+      const doc = await alike(shapes["a name only in its group"]!, false, false)
+      const fields = doc.catalog.getAcroForm()?.dict.lookup(name("Fields"), PDFArray)
+      fields?.remove(0)
+      expect(contentOf(await pick(doc, [1]))).not.toMatch(/SECRET|second/)
+    })
+  })
+
+  context("when only the form has a field written in place, and its page an object", () => {
+    it("can still be filled in", async () => {
+      const doc = await pdf(2, (built, [page]) => {
+        if (page === undefined) return
+        const field = built.context.obj({
+          Type: "Annot",
+          Subtype: "Widget",
+          Rect: [10, 50, 90, 70],
+          FT: "Tx",
+          T: PDFString.of("name"),
+          V: PDFString.of("Ann"),
+        })
+        page.node.addAnnot(built.context.register(field))
+        const form = built.catalog.getOrCreateAcroForm()
+        form.dict.set(name("Fields"), built.context.obj([field.clone()]))
+      })
+      const picked = await pick(doc, [1])
+      expect(picked.getForm().getTextField("name").getText()).toBe("Ann")
+    })
+  })
+
   context("when a field is shown on several pages", () => {
     it("keeps the field on those that are there", async () => {
       const doc = await pdf(2, (built, [first, second]) => {

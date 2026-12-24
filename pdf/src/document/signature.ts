@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFDocument } from "@cantoo/pdf-lib"
 
 import { appearanceOf, dictionariesIn, formOf } from "./form.ts"
+import { copiesOf } from "./in-place.ts"
 
 const name = PDFName.of
 
@@ -14,7 +15,6 @@ type Field = {
   type: unknown
   /** What it is signed with. A field of another type has other values, which don't matter here. */
   value: PDFDict | undefined
-  title: unknown
 }
 
 // Nothing here expects an entry to be of the right type, as a damaged field must not stop a tool.
@@ -52,8 +52,7 @@ const fieldsOf = (doc: PDFDocument): Field[] => {
       const type = dict.lookup(name("FT")) ?? next.above?.type
       const own = dict.lookup(name("V"))
       const value = own instanceof PDFDict ? own : next.above?.value
-      const title = dict.lookup(name("T")) ?? next.above?.title
-      const field = { dict, above: next.above, type, value, title }
+      const field = { dict, above: next.above, type, value }
       found.set(dict, field)
       dictionariesIn(listIn(dict, "Kids")).forEach((kid) => open.push({ dict: kid, above: field }))
     }
@@ -79,18 +78,16 @@ const isFilled = (field: Field): boolean =>
   field.value !== undefined &&
   (isSignature(field) || (!(field.type instanceof PDFName) && field.value.has(name("ByteRange"))))
 
-/** What a field has in common with its copy, if it is written in place. */
-const placeOf = ({ dict, title }: Field): string | undefined => {
-  const box = dict.lookup(name("Rect"))
-  return title === undefined || box === undefined ? undefined : `${title} ${box}`
-}
-
 /** The fields that have been signed. One that is written in place may be so in only one copy. */
-const signedIn = (fields: readonly Field[]): ReadonlySet<Field> => {
-  const places = new Set(fields.filter(isFilled).map(placeOf))
-  places.delete(undefined)
+const signedIn = (doc: PDFDocument, fields: readonly Field[]): ReadonlySet<Field> => {
+  const filled = new Set(fields.filter(isFilled).map(({ dict }) => dict))
+  const copies = filled.size === 0 ? [] : [...copiesOf(doc)]
+  const signed = new Set([
+    ...filled,
+    ...copies.filter((pair) => pair.some((dict) => filled.has(dict))).flat(),
+  ])
   return new Set(
-    fields.filter((field) => isFilled(field) || (isSignature(field) && places.has(placeOf(field)))),
+    fields.filter((field) => isFilled(field) || (isSignature(field) && signed.has(field.dict))),
   )
 }
 
@@ -116,7 +113,7 @@ export const isSigned = (doc: PDFDocument): boolean =>
 /** Whether a document has a field that waits for a signature. */
 export const isUnsigned = (doc: PDFDocument): boolean => {
   const fields = fieldsOf(doc).filter(isSignature)
-  const signed = signedIn(fields)
+  const signed = signedIn(doc, fields)
   const groups = new Set(fields.map(({ above }) => above))
   return fields.some((field) => !signed.has(field) && !groups.has(field))
 }
@@ -168,7 +165,7 @@ export const unsign = (doc: PDFDocument): void => {
     if (left && left.length < (list?.size() ?? 0)) holder?.set(name(key), doc.context.obj(left))
   }
 
-  const signed = signedIn(fields)
+  const signed = signedIn(doc, fields)
   const lessened = new Set<Field>()
   // The parts of a field before the field.
   for (const field of fields.toReversed()) {

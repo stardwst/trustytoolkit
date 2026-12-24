@@ -1,5 +1,6 @@
 import {
   contentOf,
+  forTwo,
   hex,
   load,
   pdf,
@@ -33,6 +34,15 @@ describe("remove", () => {
     const content = contentOf(await load(await removed(source, new Set([2]))))
     expect(content).toContain(hex("Page 1"))
     expect(content).not.toContain("(Ann)")
+  })
+
+  it("leaves the field of a person who still has to sign on another", async () => {
+    const doc = await load(await removed(await save(await forTwo()), new Set([1])))
+    const names = doc
+      .getForm()
+      .getFields()
+      .map((field) => field.getName())
+    expect(names).toEqual(["form1.Page2.signature"])
   })
 
   it("takes out what a design program kept of them", async () => {

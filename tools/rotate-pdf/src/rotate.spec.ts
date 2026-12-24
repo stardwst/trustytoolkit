@@ -3,6 +3,7 @@ import {
   addField,
   addLink,
   contentOf,
+  forTwo,
   load,
   pdf,
   sample,
@@ -120,6 +121,15 @@ describe("turn", () => {
     const doc = await pdf(1, (built, [page]) => page && sign(built, page, "Ann"))
     const turned = await load(await turn(await save(doc), new Map([[1, 90]])))
     expect(turned.getForm().getFields()).toEqual([])
+  })
+
+  it("leaves the field of a person who still has to sign", async () => {
+    const turned = await load(await turn(await save(await forTwo()), new Map([[1, 90]])))
+    const names = turned
+      .getForm()
+      .getFields()
+      .map((field) => field.getName())
+    expect(names).toEqual(["form1.Page2.signature"])
   })
 
   context("when a file has something that nothing leads to", () => {
