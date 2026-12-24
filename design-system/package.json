@@ -21,7 +21,6 @@
     "./fonts": "./src/fonts.ts",
     "./latest": "./src/latest.ts",
     "./linked-text": "./src/linked-text.tsx",
-    "./latest": "./src/latest.ts",
     "./locale": "./src/locale.tsx",
     "./long-text": "./src/long-text.ts",
     "./progress": "./src/progress.tsx",
