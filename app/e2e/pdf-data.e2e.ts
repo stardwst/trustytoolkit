@@ -219,6 +219,9 @@ describe("What a tool loads for a PDF", () => {
           await add(page, tool, file)
           // oxlint-disable-next-line no-await-in-loop
           await expect(page.getByText(tool.unloaded), file.name).toBeVisible(patient)
+          // Nothing wrong or empty stands behind the message, where nobody could read it.
+          // oxlint-disable-next-line no-await-in-loop
+          await expect(page.locator(tool.drawn), file.name).toBeHidden()
         }
         await expectAccessible()
 

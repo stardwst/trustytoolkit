@@ -1,4 +1,5 @@
 import { Button } from "@trustytoolkit/design-system/button"
+import { cn } from "@trustytoolkit/utils/cn"
 import { Unloaded } from "@trustytoolkit/utils/worker"
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
@@ -57,7 +58,7 @@ export const PageView = ({
     <div
       ref={ref}
       onPointerDown={({ target }) => {
-        if (target === canvas.current) onLeave()
+        if (target === canvas.current || target === ref.current) onLeave()
       }}
       className="relative w-full border border-line bg-surface"
       style={{ aspectRatio: `${width} / ${height}` }}
@@ -68,9 +69,11 @@ export const PageView = ({
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="img"
         aria-label={name}
-        className="absolute inset-0 size-full"
+        // Some browsers show an empty canvas as a black page.
+        className={cn("absolute inset-0 size-full", problem && "invisible")}
       />
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 p-5 text-muted">
+      {/* At the top, as the end of a page is often further down than the screen shows. */}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center gap-4 px-5 py-8 text-center text-muted">
         <output className="empty:hidden">{problem && messages[problem]}</output>
         {problem === "unloaded" && (
           <Button variant="outline" className="pointer-events-auto" onClick={onRetry}>
