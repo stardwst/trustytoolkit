@@ -20,6 +20,11 @@ const makers = {
     const buffer = await readFile(new URL(path, import.meta.url))
     return { name: "a.heic", mimeType: "image/heic", buffer }
   },
+  webp: async (): Promise<Upload> => {
+    const path = "../../image/fixtures/transparent.webp"
+    const buffer = await readFile(new URL(path, import.meta.url))
+    return { name: "a.webp", mimeType: "image/webp", buffer }
+  },
 }
 
 const tools: [slug: string, kind: keyof typeof makers][] = [
@@ -39,6 +44,8 @@ const tools: [slug: string, kind: keyof typeof makers][] = [
   ["rotate-pdf", "pdf"],
   ["sign-pdf", "pdf"],
   ["split-pdf", "pdf"],
+  ["webp-to-jpg", "webp"],
+  ["webp-to-png", "webp"],
 ]
 
 type Watch = { release: () => void; moves: () => string[] }
@@ -63,7 +70,7 @@ const watch = () => {
 
   const places = () =>
     new Map(
-      [...document.querySelectorAll<HTMLElement>(".workspace :is(button, label, a)")]
+      [...document.querySelectorAll<HTMLElement>(".workspace :is(button, label, a, [role=button])")]
         .filter((control) => !control.matches(":disabled, :has(:disabled)"))
         .map((control) => [control, control.getBoundingClientRect()] as const)
         .filter(([, { width }]) => width > 1),
