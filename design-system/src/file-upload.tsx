@@ -354,7 +354,8 @@ export const FileUpload = ({
           </output>
         )}
       </Ark.Context>
-      <Ark.HiddenInput />
+      {/* Firefox would give it the last file back, for somebody who comes back or reloads. */}
+      <Ark.HiddenInput autoComplete="off" />
     </Ark.Root>
   )
 }
