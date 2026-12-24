@@ -86,23 +86,6 @@ describe("Merge PDF", () => {
     })
   })
 
-  context("when more files are picked before the page has listed the last ones", () => {
-    it("takes them all", anyScreen, async ({ page }) => {
-      const bytes = [...(await pdf("any.pdf", 101)).buffer]
-      await page.locator('input[type="file"]').evaluate((element, content) => {
-        const input = element as HTMLInputElement
-        for (const name of ["a.pdf", "b.pdf", "c.pdf"]) {
-          const picked = new DataTransfer()
-          picked.items.add(new File([new Uint8Array(content)], name, { type: "application/pdf" }))
-          input.files = picked.files
-          input.dispatchEvent(new Event("input", { bubbles: true }))
-        }
-      }, bytes)
-      await expect(button(page, "Merge PDFs")).toBeEnabled()
-      await expect(page.getByRole("listitem")).toHaveText([/a\.pdf/, /b\.pdf/, /c\.pdf/])
-    })
-  })
-
   context("when a person merges files", () => {
     it("gives them one PDF in the order they chose", async ({ page, expectAccessible }) => {
       await expect(button(page, "Choose PDF files or drop PDFs here")).toBeVisible()

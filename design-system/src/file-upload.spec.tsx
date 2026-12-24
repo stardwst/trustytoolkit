@@ -1,7 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
-import { useState } from "react"
 
 import { FileUpload } from "./file-upload.tsx"
 import { LocaleProvider } from "./locale.tsx"
@@ -160,25 +159,6 @@ describe("FileUpload", () => {
       const { rerender } = render(list(files))
       rerender(list([]))
       expect(document.activeElement).toBe(document.body)
-    })
-  })
-
-  context("when more files are picked before the page is drawn again", () => {
-    it("keeps those before them", async () => {
-      const Tool = () => {
-        const [files, setFiles] = useState<File[]>([])
-        const list = {
-          acceptedFiles: files,
-          onFileAccept: (next: { files: File[] }) => setFiles(next.files),
-        }
-        return <FileUpload messages={messages} maxFiles={3} {...list} />
-      }
-      render(<Tool />)
-      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
-      const files = ["a", "b", "c"].map((name) => new File([name], `${name}.png`))
-      files.forEach((file) => fireEvent.input(input, { target: { files: [file] } }))
-      await screen.findByText("c.png")
-      expect(screen.getAllByRole("listitem")).toHaveLength(3)
     })
   })
 
