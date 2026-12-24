@@ -3,6 +3,7 @@ import {
   addField,
   addLink,
   contentOf,
+  forTwo,
   load,
   pdf,
   sample,
@@ -131,6 +132,15 @@ describe("reorder", () => {
       )
       expect(contentOf(saved)).not.toContain("/FT /Sig")
     })
+  })
+
+  it("leaves the field of a person who still has to sign", async () => {
+    const doc = await load(await reorder(await save(await forTwo()), [2, 1]))
+    const names = doc
+      .getForm()
+      .getFields()
+      .map((field) => field.getName())
+    expect(names).toEqual(["form1.Page2.signature"])
   })
 
   it("writes a table of objects that strict readers take", async () => {

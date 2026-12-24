@@ -41,6 +41,8 @@ const tool = defineTool({
         },
       },
       signature: "This PDF is signed. The digital signature won't be valid in the new PDF.",
+      rights:
+        "This PDF unlocks extra features in Adobe Reader, such as saving a filled-in form. The new PDF won't.",
       single: "This PDF has only one page, so there is nothing to move.",
       missing: "Move a page first.",
       ready: "The pages are in a new order.",
