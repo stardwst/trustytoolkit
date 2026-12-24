@@ -1,6 +1,7 @@
 import type { Size } from "@trustytoolkit/image/pixels"
-import { dimensions, fileSize } from "@trustytoolkit/image/words"
+import { dimensions } from "@trustytoolkit/image/words"
 import { format } from "@trustytoolkit/utils/i18n"
+import { fileSize } from "@trustytoolkit/utils/size"
 
 import type { Compressed, Goal } from "./compress.ts"
 import type { Messages } from "./tool.ts"

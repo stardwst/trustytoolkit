@@ -1,4 +1,6 @@
-import type { Bytes, Orientation, Picture } from "./picture.ts"
+import { orientationOf, upright } from "@trustytoolkit/image/metadata"
+
+import type { Bytes, Picture } from "./picture.ts"
 
 const marker = {
   firstRestart: 0xd0,
@@ -65,31 +67,6 @@ const startsWith = (bytes: Uint8Array, name: string): boolean =>
 
 const isAdobe = (content: Uint8Array) => startsWith(content, "Adobe")
 
-const orientationTag = 0x0112
-
-const isOrientation = (value: number): value is Orientation => value >= 1 && value <= 8
-
-/** Reads which way up a photo is from its Exif data, which is laid out as a TIFF file. */
-export const orientationOf = (tiff: Uint8Array | undefined): Orientation => {
-  if (tiff === undefined) return 1
-  try {
-    const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
-    const little = view.getUint16(0) === 0x4949
-    const directory = view.getUint32(4, little)
-    const count = view.getUint16(directory, little)
-    for (let index = 0; index < count; index += 1) {
-      const entry = directory + 2 + index * 12
-      if (view.getUint16(entry, little) === orientationTag) {
-        const value = view.getUint16(entry + 8, little)
-        return isOrientation(value) ? value : 1
-      }
-    }
-  } catch {
-    // It is cut off. The image itself may well be fine.
-  }
-  return 1
-}
-
 const profileName = "ICC_PROFILE\0"
 const profileSpaces = { gray: "GRAY", rgb: "RGB ", cmyk: "CMYK" } as const
 
@@ -147,16 +124,12 @@ export const readJpeg = (bytes: Bytes): Picture | undefined => {
     return code !== marker.comment && (code < marker.jfif || code > marker.lastApp)
   })
   const profile = profileOf(all(marker.profile))
+  const exif = all(marker.exif).find((part) => startsWith(part, "Exif\0\0"))
 
   return {
     width,
     height,
-    // The TIFF file comes after "Exif\0\0".
-    orientation: orientationOf(
-      all(marker.exif)
-        .find((part) => startsWith(part, "Exif\0\0"))
-        ?.subarray(6),
-    ),
+    orientation: exif ? orientationOf(exif) : upright,
     bits,
     color: {
       space,

@@ -73,6 +73,15 @@ describe("readPng", () => {
       expect((await readPng(plain))?.orientation).toBe(1)
     })
 
+    it("reads it where a program wrote it as in a JPG", async () => {
+      const named = png(
+        header(2),
+        chunk("eXIf", [...letters("Exif\0\0"), ...exif]),
+        chunk("IDAT", [1]),
+      )
+      expect((await readPng(named))?.orientation).toBe(6)
+    })
+
     it("takes one that is cut off for upright", async () => {
       const cut = png(header(2), chunk("eXIf", exif.slice(0, 9)), chunk("IDAT", [1]))
       expect((await readPng(cut))?.orientation).toBe(1)

@@ -1,6 +1,6 @@
 import { Button } from "@trustytoolkit/design-system/button"
-import { useEffect, useMemo } from "react"
 
+import { useUrl } from "../useUrl.ts"
 import type { Entry } from "./protocol.ts"
 
 /** Saves a file that was only just made, as a link for it would. */
@@ -22,8 +22,7 @@ type Props = {
 }
 
 export const DownloadLink = ({ entry: { name, blob }, label, main = false }: Props) => {
-  const url = useMemo(() => URL.createObjectURL(blob), [blob])
-  useEffect(() => () => URL.revokeObjectURL(url), [url])
+  const url = useUrl(blob)
 
   const link = (
     <a href={url} download={name}>
