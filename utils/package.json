@@ -10,6 +10,7 @@
     "./cn": "./src/cn.ts",
     "./direction": "./src/direction.ts",
     "./i18n": "./src/i18n.ts",
+    "./latest": "./src/latest.ts",
     "./save": "./src/save.ts",
     "./size": "./src/size.ts",
     "./test": "./src/test.ts",

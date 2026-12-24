@@ -1,6 +1,7 @@
 import { Button } from "@trustytoolkit/design-system/button"
 import { Field, Textarea } from "@trustytoolkit/design-system/field"
 import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
 import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
 import { directionOf } from "@trustytoolkit/utils/direction"
 import { format } from "@trustytoolkit/utils/i18n"
@@ -13,35 +14,6 @@ import type { Messages } from "./tool.ts"
 import { useCounts } from "./useCounts.ts"
 
 type Props = { locale: string; messages: Messages }
-
-/** What it takes until a person has stopped typing and a screen reader may speak. */
-const pause = 1500
-
-/** The last value that has stayed for a while. */
-const useSettled = (value: string): string => {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), pause)
-    return () => clearTimeout(timer)
-  }, [value])
-  return settled
-}
-
-/** Counting mostly takes a few milliseconds. Saying so each time would only flicker. */
-const patience = 400
-
-const useLasting = (active: boolean): boolean => {
-  const [lasting, setLasting] = useState(false)
-  useEffect(() => {
-    if (!active) return
-    const timer = setTimeout(() => setLasting(true), patience)
-    return () => {
-      clearTimeout(timer)
-      setLasting(false)
-    }
-  }, [active])
-  return lasting
-}
 
 export const WordCounter = ({ locale, messages }: Props) => {
   const area = useRef<HTMLTextAreaElement>(null)
