@@ -69,6 +69,8 @@ uploaded first or make it hard to hit an exact size.
 - The resolution for printing (DPI) isn't kept.
 - A very large photo takes several seconds and may be too much for a phone with little memory. The
   page then says that it may be too big.
+- How a JPG is turned is up to the browser. For a few files with unusual or damaged details, browsers
+  disagree, and the result is then the way this one shows it.
 
 ## Out of Scope
 
