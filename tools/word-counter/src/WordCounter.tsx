@@ -1,0 +1,90 @@
+import { Button } from "@trustytoolkit/design-system/button"
+import { confidential, Field, Textarea } from "@trustytoolkit/design-system/field"
+import { LocaleProvider } from "@trustytoolkit/design-system/locale"
+import { useLasting, useSettled } from "@trustytoolkit/design-system/timing"
+import { useTyped } from "@trustytoolkit/design-system/typed"
+import { Actions, Notices, Status, Workspace } from "@trustytoolkit/design-system/workspace"
+import { directionOf } from "@trustytoolkit/utils/direction"
+import { format } from "@trustytoolkit/utils/i18n"
+
+import { Figures } from "./Figures.tsx"
+import { canSegment } from "./segment.ts"
+import { duration, pace } from "./time.ts"
+import type { Messages } from "./tool.ts"
+import { useCounts } from "./useCounts.ts"
+
+type Props = { locale: string; messages: Messages }
+
+export const WordCounter = ({ locale, messages }: Props) => {
+  const { area, text, setText, empty } = useTyped()
+  const { counts, counting, failed, retry } = useCounts(text, locale)
+
+  const slow = useLasting(counting)
+  const number = (value: number) => new Intl.NumberFormat(locale).format(value)
+  const words = number(counts.words)
+  const characters = number(counts.characters)
+  // While it counts, the numbers are those of the text before.
+  const summary = useSettled(
+    text === "" || counting ? "" : format(messages.summary, { words, characters }),
+  )
+
+  const clear = () => {
+    empty()
+    area.current?.focus()
+  }
+
+  const notices = [
+    counts.guessed && (canSegment() ? messages.guessed : messages.unsupported),
+    counts.wrapped && messages.wrapped,
+  ].filter((notice) => notice !== false)
+
+  return (
+    <LocaleProvider locale={locale}>
+      {/* There is nothing to choose first, so the text has the illustration's place from the start. */}
+      <Workspace active>
+        <Field label={messages.text}>
+          <Textarea
+            {...confidential}
+            ref={area}
+            dir={directionOf(text)}
+            placeholder={messages.placeholder}
+            className="h-[clamp(9rem,34svh,22rem)]"
+            onChange={({ target }) => setText(target.value)}
+          />
+        </Field>
+        <Figures
+          busy={slow}
+          main={[
+            { label: messages.words, value: words },
+            {
+              label: messages.characters,
+              value: characters,
+              detail: format(messages.solid, { count: number(counts.solid) }),
+            },
+          ]}
+          more={[
+            { label: messages.sentences, value: number(counts.sentences) },
+            { label: messages.paragraphs, value: number(counts.paragraphs) },
+            { label: messages.reading, value: duration(counts.words, pace.reading, locale) },
+            { label: messages.speaking, value: duration(counts.words, pace.speaking, locale) },
+          ]}
+        />
+        <p className="text-center text-sm text-muted">
+          {format(messages.pace, {
+            reading: number(pace.reading),
+            speaking: number(pace.speaking),
+          })}
+        </p>
+        <Notices messages={notices} />
+        <Status>{failed ? messages.failed : slow && messages.counting}</Status>
+        <output className="sr-only">{summary}</output>
+        <Actions>
+          {failed && <Button onClick={retry}>{messages.retry}</Button>}
+          <Button variant="outline" disabled={text === ""} onClick={clear}>
+            {messages.clear}
+          </Button>
+        </Actions>
+      </Workspace>
+    </LocaleProvider>
+  )
+}
