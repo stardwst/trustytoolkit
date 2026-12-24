@@ -12,7 +12,7 @@ const rotate = PDFName.of("Rotate")
 export const turn = async (bytes: Uint8Array, turns: Turns): Promise<Blob> => {
   const doc = await open(bytes)
   unsign(doc)
-  separate(doc.context, doc.catalog.Pages()).forEach((node, index) => {
+  separate(doc.context, doc.catalog.Pages()).forEach(({ node }, index) => {
     const added = turns.get(index + 1)
     if (added === undefined) return
     const before = node.getInheritableAttribute(rotate)
