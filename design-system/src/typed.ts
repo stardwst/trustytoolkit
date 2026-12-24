@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
-const isReturn = (): boolean => {
+/** Whether somebody came back to the page. Browsers then fill in again what was chosen or typed. */
+export const isReturn = (): boolean => {
   const [entry] = performance.getEntriesByType("navigation")
   return entry instanceof PerformanceNavigationTiming && entry.type === "back_forward"
 }

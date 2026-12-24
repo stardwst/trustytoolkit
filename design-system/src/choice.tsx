@@ -1,6 +1,8 @@
 import { RadioGroup as Ark } from "@ark-ui/react/radio-group"
 import { cn } from "@trustytoolkit/utils/cn"
-import { useId, type ReactNode } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
+
+import { isReturn } from "./typed.ts"
 
 export type ChoiceItem = {
   value: string
@@ -15,13 +17,37 @@ export type ChoiceProps = Omit<Ark.RootProps, "children"> & {
   items: readonly ChoiceItem[]
 }
 
+type Picked = (details: { value: string | null }) => void
+
+/**
+ * The browser's own buttons, which are hidden, can start with another option than the page: Firefox
+ * keeps the one from before a reload, and people can click before React runs. That one counts then,
+ * but not for somebody who comes back to the page.
+ */
+const useEarly = (onPick: Picked | undefined) => {
+  const root = useRef<HTMLDivElement>(null)
+  const pick = useRef(onPick)
+
+  useEffect(() => {
+    const buttons = [...(root.current?.querySelectorAll("input") ?? [])]
+    const shown = buttons.find((button) => button.closest('[data-state="checked"]') !== null)
+    const checked = buttons.find((button) => button.checked)
+    if (checked === undefined || shown === undefined || checked === shown) return
+    if (isReturn()) shown.checked = true
+    else pick.current?.({ value: checked.value })
+  }, [])
+
+  return root
+}
+
 /** One option out of a few, all of them in view. For a longer list there is `Select`. */
 export const Choice = ({ label, items, className, ...props }: ChoiceProps) => {
   const id = useId()
+  const root = useEarly(props.onValueChange)
   const explained = items.some(({ hint }) => hint)
 
   return (
-    <Ark.Root className={cn("flex flex-col gap-2", className)} {...props}>
+    <Ark.Root ref={root} className={cn("flex flex-col gap-2", className)} {...props}>
       <Ark.Label className="font-medium">{label}</Ark.Label>
       <div
         className={cn(

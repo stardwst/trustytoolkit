@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
+import { afterEach, context, describe, expect, it, vi } from "@trustytoolkit/utils/test"
+import { renderToString } from "react-dom/server"
 
 import { Choice } from "./choice.tsx"
+import * as typed from "./typed.ts"
 
 const strengths = [
   { value: "light", label: "Light", hint: "Looks the same" },
@@ -11,6 +13,28 @@ const strengths = [
 ]
 
 const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name })
+
+/** The page as the server sends it, where the browser has chosen "Strong" before React runs. */
+const startLate = ({ returned }: { returned: boolean }) => {
+  vi.spyOn(typed, "isReturn").mockReturnValue(returned)
+  const picked = vi.fn<(value: string | null) => void>()
+  const choice = (
+    <Choice
+      label="Strength"
+      items={strengths}
+      value="light"
+      onValueChange={({ value }) => picked(value)}
+    />
+  )
+  const container = document.createElement("div")
+  document.body.append(container)
+  container.innerHTML = renderToString(choice)
+  radio("Strong").checked = true
+  render(choice, { container, hydrate: true })
+  return picked
+}
+
+afterEach(() => vi.restoreAllMocks())
 
 const start = () => {
   const picked = vi.fn<(value: string | null) => void>()
@@ -41,6 +65,17 @@ describe("Choice", () => {
       expect(picked).toHaveBeenCalledWith("strong")
       expect(radio("Strong").checked).toBe(true)
       expect(radio("Light").checked).toBe(false)
+    })
+  })
+
+  context("when the browser has chosen another option before React runs", () => {
+    it("takes that one", () => {
+      expect(startLate({ returned: false })).toHaveBeenCalledWith("strong")
+    })
+
+    it("sets it back for somebody who comes back to the page", () => {
+      expect(startLate({ returned: true })).not.toHaveBeenCalled()
+      expect(radio("Light").checked).toBe(true)
     })
   })
 
