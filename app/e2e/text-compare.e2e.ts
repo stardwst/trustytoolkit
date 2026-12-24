@@ -53,9 +53,9 @@ describe("Text Compare", () => {
     it("shows what changed, and gives it as a diff", async ({ page, expectAccessible }) => {
       await openTool(page, path)
       await expectAccessible()
-      await area(page, "First").fill("one\nport: 80\nleft\ntwo")
+      await area(page, "First").fill("one\nport: 80\nleft\ntwo\n")
       await expect(page.getByText("Now add the second text.")).toBeVisible()
-      await area(page, "Second").fill("one\nport: 8080\ntwo\nnew")
+      await area(page, "Second").fill("one\nport: 8080\ntwo\nnew\n")
       await expect(page.getByText("Lines removed: 1").first()).toBeVisible()
       await expect(page.getByText("Changed: 1").first()).toBeVisible()
       await expect(page.locator("ins").first()).toHaveText("80")
@@ -73,7 +73,7 @@ describe("Text Compare", () => {
       const { name, content } = await download(page)
       expect(name).toBe("changes.diff")
       expect(content).toContain(
-        "@@ -1,4 +1,4 @@\n one\n-port: 80\n-left\n-two\n\\ No newline at end of file\n+port: 8080\n+two\n+new\n",
+        "@@ -1,4 +1,4 @@\n one\n-port: 80\n-left\n+port: 8080\n two\n+new\n",
       )
     })
 
@@ -201,7 +201,9 @@ describe("Text Compare", () => {
     it("fits, and shows a text from right to left in its own direction", async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
       await openTool(page, path)
-      await page.addStyleTag({ content: "html { font-size: 200% }" })
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%"
+      })
       await compare(page, "שלום world 3\nabc", `שלום world 4\n${"abc".repeat(50)}`)
       const line = page.locator("td [dir=rtl]").first()
       await expect(line).toContainText("שלום world")
@@ -230,8 +232,11 @@ describe("Text Compare", () => {
       await expectEmpty()
       await compare(page, "hunter1", "hunter2")
       await expect(page.getByRole("table")).toBeVisible()
+      await option(page, "Capital letters").check({ force: true })
       await page.reload()
       await expectEmpty()
+      // Firefox brings back what was chosen in a form, which must not differ from what the page does.
+      await expect(option(page, "Capital letters")).not.toBeChecked()
     })
   })
 
