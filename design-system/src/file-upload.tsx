@@ -185,7 +185,7 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
               onBlur={() => {
                 focused.current = null
               }}
-              className="flex items-center gap-1 border-b border-line py-3"
+              className="flex flex-wrap items-center gap-1 border-b border-line py-3"
             >
               <span aria-hidden="true" className="shrink-0 pr-2 text-sm text-accent tabular-nums">
                 {String(index + 1).padStart(2, "0")}
@@ -195,14 +195,15 @@ const FileList = ({ messages, dropzone, thumbnail, detail }: FileListProps) => {
               ) : (
                 <FileIcon className="mr-2 hidden sm:block" />
               )}
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {/* With large text or little room, the buttons move below it. */}
+              <div className="flex min-w-0 flex-1 basis-24 flex-col gap-1">
                 <Ark.ItemName className="min-w-0 font-medium wrap-anywhere" />
                 <Ark.ItemSizeText className="text-sm text-muted">
                   {fileSize(file.size, locale)}
                 </Ark.ItemSizeText>
                 {detail?.(file)}
               </div>
-              <div className="flex shrink-0 justify-end">
+              <div className="ms-auto flex shrink-0 justify-end">
                 {messages.order && (
                   <div
                     ref={(buttons) => {
