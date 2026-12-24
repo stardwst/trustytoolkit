@@ -4,22 +4,18 @@ import {
   PDFHexString,
   PDFName,
   PDFNull,
-  PDFNumber,
   PDFStream,
   PDFString,
   type PDFDocument,
   type PDFObject,
 } from "@cantoo/pdf-lib"
 
-import { appearanceOf, dictionariesIn, formOf } from "./form.ts"
+import { appearanceOf, dictionariesIn, formOf, strip, toStamp } from "./form.ts"
 import { copiesOf } from "./in-place.ts"
 import { liveOf } from "./renumber.ts"
 import { entriesOf } from "./tree.ts"
 
 const name = PDFName.of
-
-/** An annotation's flags: people can't change or move it by accident. */
-const fixed = 64 | 128
 
 /** A field, with what it says itself or has from the field that it is a part of. */
 type Field = {
@@ -223,20 +219,6 @@ export const isUnsigned = (doc: PDFDocument): boolean => {
 export const hasUsageRights = (doc: PDFDocument): boolean => {
   const rights = permissionsOf(doc)
   return rights !== undefined && (rights.has(name("UR3")) || rights.has(name("UR")))
-}
-
-/** Leaves nothing in a field that says it is one. What it looks like stays. */
-const strip = (field: PDFDict): void => {
-  for (const key of ["FT", "V", "T", "TU", "Ff", "Parent", "Kids", "Lock", "SV", "MK", "A", "AA"]) {
-    field.delete(name(key))
-  }
-}
-
-/** It is shown and printed as before, or not. */
-const toStamp = (widget: PDFDict): void => {
-  const flags = widget.lookup(name("F"))
-  widget.set(name("Subtype"), name("Stamp"))
-  widget.set(name("F"), PDFNumber.of((flags instanceof PDFNumber ? flags.asNumber() : 0) | fixed))
 }
 
 /**

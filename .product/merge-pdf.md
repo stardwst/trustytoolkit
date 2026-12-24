@@ -46,7 +46,7 @@ a watermark.
 - Links to websites still work.
 - What was filled into a form looks as it did, in any language. Most forms become plain parts of
   their pages, which can't be edited anymore. A form that leaves it to the PDF reader to draw what
-  was filled in stays a form.
+  was filled in stays a form. What lies over something else, such as a signature, stays on top.
 
 ### Privacy
 

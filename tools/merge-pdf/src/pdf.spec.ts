@@ -475,6 +475,56 @@ describe("merge", () => {
     })
   })
 
+  context("when a field lies over something that readers show above the page", () => {
+    type Below = (doc: PDFDocument, page: PDFPage) => void
+    const annotation = (Subtype: string, x: number): Below => {
+      return (doc, { node }) => {
+        const Rect = [x, 40, x + 60, 80]
+        const added = doc.context.obj({ Type: "Annot", Subtype, Rect, F: 4 })
+        node.addAnnot(doc.context.register(added))
+      }
+    }
+    const signature: Below = (doc, page) => {
+      sign(doc, page, "Ann")
+      const field = page.node.Annots()?.lookup(0, PDFDict)
+      field?.set(name("Rect"), doc.context.obj([20, 40, 80, 80]))
+    }
+    /** A field with the text "on top", over something that is there before it. */
+    const withBelow = async (put: Below) => {
+      const doc = await withField("on top")
+      const page = doc.getPage(0)
+      const field = page.node.Annots()?.get(0) as PDFRef
+      page.node.set(name("Annots"), doc.context.obj([]))
+      put(doc, page)
+      page.node.addAnnot(field)
+      return merged(await doc.save())
+    }
+
+    it.each<[string, Below]>([
+      ["a signature", signature],
+      ["a stamp", annotation("Stamp", 20)],
+      ["a highlight", annotation("Highlight", 20)],
+    ])("keeps it above %s, but only as a picture", async (_, put) => {
+      const page = (await withBelow(put)).getPage(0)
+      const shown = page.node.Annots()?.lookup(1, PDFDict)
+      expect(subtypes(page)).toHaveLength(2)
+      expect(shown?.lookup(name("Subtype"))).toBe(name("Stamp"))
+      expect(["FT", "T", "V", "DA", "Parent"].filter((key) => shown?.has(name(key)))).toEqual([])
+      const look = shown?.lookup(name("AP"), PDFDict).lookup(name("N")) as PDFRawStream
+      const code = new TextDecoder("latin1").decode(decodePDFRawStream(look).decode())
+      expect(code).toContain(hex("on top"))
+    })
+
+    it.each<[string, Below]>([
+      ["a link", annotation("Link", 20)],
+      ["a stamp next to it", annotation("Stamp", 200)],
+    ])("makes it a part of the page where there is only %s", async (_, put) => {
+      const page = (await withBelow(put)).getPage(0)
+      expect(subtypes(page)).toHaveLength(1)
+      expect(page.node.Resources()?.lookup(name("XObject"), PDFDict).keys()).toHaveLength(1)
+    })
+  })
+
   context("when a field with a value isn't a part of the form", () => {
     it("keeps the field", async () => {
       const orphan = await pdf((built, page) => {
