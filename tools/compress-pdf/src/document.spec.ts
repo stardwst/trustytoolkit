@@ -191,6 +191,21 @@ describe("check", () => {
       })
       expect(check(bytes)).toEqual({ losses: ["signature"] })
     })
+
+    it.each(["in the form", "on a page", "in a part of a field"])(
+      "finds a signature that is written in place, %s",
+      async (where) => {
+        const bytes = await pdf((doc, page) => {
+          const field = { FT: "Sig", V: signature }
+          if (where === "on a page") page.node.set(name("Annots"), doc.context.obj([field]))
+          const fields = where === "in the form" ? [field] : [{ Kids: [field] }]
+          if (where !== "on a page") {
+            doc.catalog.set(name("AcroForm"), doc.context.obj({ Fields: fields }))
+          }
+        })
+        expect(check(bytes)).toEqual({ losses: ["signature"] })
+      },
+    )
   })
 
   context("when a file has pictures in the four inks of a printer", () => {

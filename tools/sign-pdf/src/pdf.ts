@@ -22,10 +22,11 @@ import {
 } from "@cantoo/pdf-lib"
 import { isDynamic } from "@trustytoolkit/pdf/form"
 import { isPdf } from "@trustytoolkit/pdf/header"
+import { hasUsageRights, isSigned, isUnsigned, signedFieldsOf } from "@trustytoolkit/pdf/signature"
 
 import { boxAround, cornersOf, ink, type Art, type Box } from "./art.ts"
 import { savesOf } from "./content.ts"
-import { coversOf, hasUsageRights, signaturesIn, uncover } from "./fields.ts"
+import { coversOf, uncover } from "./fields.ts"
 import { apply, type Matrix } from "./placement.ts"
 
 /** Why a file can't be signed. */
@@ -78,15 +79,15 @@ export const check = async (bytes: Uint8Array): Promise<Check> => {
     if (doc.catalog.has(PDFName.of("Collection"))) throw new Unusable("portfolio")
     if (isDynamic(doc)) throw new Unusable("form")
     if (doc.getPageCount() === 0) throw new Unusable("damaged")
-    const { signed, unsigned } = signaturesIn(doc)
+    const signed = signedFieldsOf(doc)
     return {
       pages: doc.getPageCount(),
       covers: doc
         .getPages()
-        .flatMap((page, index) => coversOf(page).map((box) => ({ page: index, box }))),
+        .flatMap((page, index) => coversOf(page, signed).map((box) => ({ page: index, box }))),
       warnings: [
-        ...(signed ? ["signed" as const] : []),
-        ...(unsigned ? ["unsigned" as const] : []),
+        ...(isSigned(doc) ? ["signed" as const] : []),
+        ...(isUnsigned(doc) ? ["unsigned" as const] : []),
         ...(hasUsageRights(doc) ? ["rights" as const] : []),
       ],
     }
@@ -211,6 +212,7 @@ export const sign = async (
   drawings: readonly Drawing[],
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const doc = await load(bytes)
+  const signed = signedFieldsOf(doc)
   const registered = new Map<Art, PDFRef>()
   const refOf = (art: Art): PDFRef => {
     const ref = registered.get(art) ?? register(doc, art)
@@ -228,6 +230,7 @@ export const sign = async (
       own.map(({ art, matrix }) =>
         boxAround(cornersOf(art.box).map((corner) => apply(matrix, corner))),
       ),
+      signed,
     )
     own.forEach(({ art, matrix }) =>
       page.pushOperators(

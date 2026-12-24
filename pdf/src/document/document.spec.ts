@@ -5,7 +5,7 @@ import { check } from "./document.ts"
 import { pdf, sample, save, sign } from "./fixtures.ts"
 
 const name = PDFName.of
-const sound = { pages: 1, signed: false, attachments: false }
+const sound = { pages: 1, signed: false, rights: false, attachments: false }
 
 describe("check", () => {
   context("when a file is a sound PDF", () => {
@@ -89,7 +89,11 @@ describe("check", () => {
       "odd-form.pdf",
       "odd-outlines.pdf",
     ])("takes the file: %s", async (file) => {
-      expect(await check(await sample(file))).toMatchObject({ signed: false, attachments: false })
+      expect(await check(await sample(file))).toMatchObject({
+        signed: false,
+        rights: false,
+        attachments: false,
+      })
     })
   })
 
