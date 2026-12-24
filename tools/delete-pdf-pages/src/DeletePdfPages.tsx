@@ -43,7 +43,7 @@ const Editor = ({ file, about, pdf, messages }: EditorProps) => {
           ...(about.attachments ? [messages.attachments] : []),
         ]}
       />
-      <PagePicker file={file} ranges={ranges} messages={messages.pages} tone="remove" />
+      <PagePicker pictures={pdf.pictures} ranges={ranges} messages={messages.pages} tone="remove" />
       <Result
         outcome={pdf.outcome}
         messages={messages}

@@ -1,4 +1,5 @@
 import { cn } from "@trustytoolkit/utils/cn"
+import { Unloaded } from "@trustytoolkit/utils/worker"
 import {
   memo,
   useCallback,
@@ -10,7 +11,9 @@ import {
   type RefObject,
 } from "react"
 
-import { createPreviews, type Previews } from "./previews.ts"
+import { assets } from "../reader/assets.ts"
+import { Missing } from "../reader/library.ts"
+import type { Previews } from "./previews.ts"
 import type { Range } from "./ranges.ts"
 
 /** Whether a mark means that a page is taken, or that it goes. */
@@ -30,13 +33,15 @@ type TileProps = {
   onChoose: (page: number, isChosen: boolean, isRange: boolean) => void
   onFocus: (page: number) => void
   onMove: (event: KeyboardEvent<HTMLInputElement>) => void
+  /** The page's picture can't be drawn for now, as something for it didn't load. */
+  onUnloaded: (error: Unloaded) => void
 }
 
 /** The page's picture, once the page has been scrolled to and drawn. */
 const usePicture = (
   page: number,
   tile: RefObject<HTMLElement | null>,
-  { previews, scroller }: Pick<TileProps, "previews" | "scroller">,
+  { previews, scroller, onUnloaded }: Pick<TileProps, "previews" | "scroller" | "onUnloaded">,
 ): string | undefined => {
   const [url, setUrl] = useState<string>()
 
@@ -48,14 +53,21 @@ const usePicture = (
         looking?.abort()
         if (!entry?.isIntersecting) return
         looking = new AbortController()
-        previews.draw(page, looking.signal).then(
-          (drawn) => {
-            setUrl(drawn)
+        const { signal } = looking
+        const draw = async (): Promise<void> => {
+          try {
+            setUrl(await previews.draw(page, signal))
             observer.disconnect()
-          },
-          // Nobody looks anymore, or the page can't be drawn. Its number is there all the same.
-          () => {},
-        )
+          } catch (error) {
+            // Otherwise nobody looks anymore, or the page can't be drawn. Its number is there all the same.
+            if (signal.aborted || !(error instanceof Unloaded)) return
+            onUnloaded(error)
+            if (!(error instanceof Missing) || error.isUnsupported) return
+            await assets.whole()
+            if (!signal.aborted) await draw()
+          }
+        }
+        void draw()
       },
       { root: scroller.current, rootMargin: "200px" },
     )
@@ -64,7 +76,7 @@ const usePicture = (
       observer.disconnect()
       looking?.abort()
     }
-  }, [page, previews, scroller, tile])
+  }, [page, previews, scroller, tile, onUnloaded])
 
   return url
 }
@@ -154,8 +166,7 @@ const Tile = memo((props: TileProps) => {
 })
 Tile.displayName = "Tile"
 
-type Props = {
-  file: File
+type Props = Pick<TileProps, "previews" | "onUnloaded"> & {
   count: number
   chosen: ReadonlySet<number>
   onChoose: (pages: Range, isChosen: boolean) => void
@@ -195,7 +206,8 @@ const target = (
 
 /** Every page of a PDF as a small picture, to choose some of them. */
 export const PageGrid = ({
-  file,
+  previews,
+  onUnloaded,
   count,
   chosen,
   onChoose,
@@ -207,12 +219,9 @@ export const PageGrid = ({
 }: Props) => {
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const [previews] = useState(() => createPreviews(file))
   const [current, setCurrent] = useState(1)
   /** Where a range starts that is ended with Shift. */
   const anchor = useRef(1)
-
-  useEffect(() => () => previews.close(), [previews])
 
   // The tiles get the same function every time, so that a click doesn't redraw a thousand of them.
   const latest = useRef(onChoose)
@@ -261,6 +270,7 @@ export const PageGrid = ({
             onChoose={choose}
             onFocus={setCurrent}
             onMove={move}
+            onUnloaded={onUnloaded}
           />
         ))}
       </ul>
