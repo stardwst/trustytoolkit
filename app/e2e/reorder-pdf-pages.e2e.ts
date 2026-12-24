@@ -103,16 +103,19 @@ describe("Reorder PDF Pages", () => {
     })
 
     it("scrolls when it is held near an edge", async ({ page }) => {
-      await add(page, 60)
+      await add(page, 24)
       await grab(page, 1)
       const list = page.getByRole("list", { name: "Pages of the PDF" }).locator("..")
       const area = (await list.boundingBox())!
       await page.mouse.move(area.x + area.width - 40, area.y + area.height - 4, { steps: 5 })
       const isAtEnd = () =>
-        list.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 2)
+        list.evaluate(
+          (node) =>
+            node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 2,
+        )
       await expect.poll(isAtEnd, { timeout: 15_000 }).toBe(true)
       await page.mouse.up()
-      await expect.poll(async () => (await shown(page)).indexOf(1)).toBeGreaterThan(50)
+      await expect.poll(async () => (await shown(page)).indexOf(1)).toBeGreaterThan(18)
     })
   })
 
