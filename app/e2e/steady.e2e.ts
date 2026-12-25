@@ -113,6 +113,7 @@ describe("a tool's page", () => {
   context("when a file has been looked at", anyScreen, () => {
     for (const [slug, kind] of tools) {
       it(`leaves what people can press in its place in ${slug}`, async ({ page }) => {
+        if (kind === "heic") it.slow()
         await page.addInitScript(watch)
         await openTool(page, `/${slug}`)
         const file = await makers[kind](page)
@@ -126,6 +127,8 @@ describe("a tool's page", () => {
         await page.evaluate(() => document.fonts.ready)
 
         await watched(page, ({ release }) => release())
+        // Some convert a file at once, and a HEIC photo takes long.
+        await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 40_000 })
         // What comes when a tool is ready differs, and so does when: the pictures of pages are last.
         await page.waitForTimeout(1500)
         expect(await watched(page, ({ moves }) => moves())).toEqual([])
