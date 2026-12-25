@@ -55,6 +55,10 @@ type Case = {
  *
  * - `remove-photo-metadata` lists what it finds in a photo, and nobody knows before how much that is.
  * - `json-formatter` and `text-compare` take a file for a text, and show their result as it is typed.
+ *
+ * When a page in use was still centered, all failed here at the size of a computer or a phone, but for
+ * `compress-image`, `compress-jpg`, `compress-png` and `pdf-to-png`. Those are taller than both screens, so
+ * there is nothing to center. They did move in larger windows.
  */
 const single: Case[] = [
   { slug: "compress-image", files: [jpg], known: named("Compress images") },
