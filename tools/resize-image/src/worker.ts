@@ -16,7 +16,7 @@ const loadAll = () => load(["jpeg", "webp", "png", "palette"])
 serve(
   async (file: File, size: Size): Promise<Made> => {
     const source = await reopen(file)
-    const { bytes, kind, bitmap } = source
+    const { bytes, kind, bitmap, adjusted } = source
     const { width, height } = bitmap
     try {
       // Only a file that keeps its size can be handed back, and cleaning a large one takes seconds.
@@ -32,6 +32,7 @@ serve(
         dimmed: isBrighter(bytes, kind.format),
         renewed: isKept && original === undefined,
         veiled: original !== undefined && isVeiled(bytes, kind.format),
+        adjusted: adjusted && original === undefined,
         reduced: original === undefined && (await isRich(bytes, kind.format)),
       }
     } finally {

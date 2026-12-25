@@ -36,11 +36,11 @@ serve({
       const { problem } = source
       return { problem: problem === "format" && (await isHeic(file)) ? "heic" : problem }
     }
-    const { bitmap, bytes, kind } = source
+    const { bitmap, bytes, kind, adjusted } = source
     try {
       const { width, height } = bitmap
       const rich = await isRich(bytes, kind.format)
-      return { width, height, preview: shrink(bitmap), lossy: !kind.lossless, rich }
+      return { width, height, preview: shrink(bitmap), lossy: !kind.lossless, rich, adjusted }
     } finally {
       bitmap.close()
     }

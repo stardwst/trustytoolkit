@@ -74,20 +74,24 @@ const asRows = async (image: ImageBitmap): Promise<Picture> => {
 
 /** The browser's own picture of an image, and how it is still to be turned. */
 const decode = async ({ file, bytes, format }: Source) => {
-  const { bitmap, orientation } = await decodeAsStored(file, bytes, format)
-  return { image: bitmap, orientation }
+  const { bitmap, orientation, adjusted } = await decodeAsStored(file, bytes, format)
+  return { image: bitmap, orientation, adjusted }
 }
 
 /**
  * Has the browser decode an image that a PDF can't hold as it is. The PDF turns it upright, as doing
- * that here would take a canvas that is too large for some phones.
+ * that here would take a canvas that is too large for some phones. `adjusted` says that its colors were
+ * fitted to the screen, as there was no way around that.
  */
-export const redraw = async (source: Source, { lossy }: { lossy: boolean }): Promise<Picture> => {
-  const { image, orientation } = await decode(source)
+export const redraw = async (
+  source: Source,
+  { lossy }: { lossy: boolean },
+): Promise<{ picture: Picture; adjusted: boolean }> => {
+  const { image, orientation, adjusted } = await decode(source)
   try {
     const small = image.width * image.height <= largestCanvas
     const picture = (lossy && small && (await asJpeg(image))) || (await asRows(image))
-    return { ...picture, orientation }
+    return { picture: { ...picture, orientation }, adjusted }
   } finally {
     image.close()
   }

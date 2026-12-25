@@ -12,6 +12,8 @@ export type Opened = Size & {
   lossy: boolean
   /** Whether it has more colors than a part of it will be saved with. */
   rich: boolean
+  /** Whether Firefox fitted its colors to the screen, and there was no way around that. */
+  adjusted: boolean
 }
 
 /** `heic` is a photo that another tool turns into a JPG. */

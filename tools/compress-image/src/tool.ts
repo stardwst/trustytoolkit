@@ -78,6 +78,7 @@ export default defineTool<CompressorMessages>({
       losses: {
         hdr: "It was made for HDR screens, and may look duller now",
         colors: "Its strongest colors may be weaker now",
+        screen: "This browser fits its colors to your screen, so they may be a little off now",
       },
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {

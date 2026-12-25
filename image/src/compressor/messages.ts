@@ -3,7 +3,7 @@ import type { ToolMessages } from "@trustytoolkit/utils/tool"
 import type { Refusal } from "../batch/state.ts"
 import type { Failure } from "../failure.ts"
 import type { Neighbors, Pointer } from "../neighbors.ts"
-import type { Loss } from "./colors.ts"
+import type { Loss } from "../stated.ts"
 import type { Settings } from "./settings.ts"
 
 /** The texts of a tool that makes images smaller in file size. */

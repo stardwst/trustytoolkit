@@ -15,6 +15,8 @@ export type Made = Size & {
   veiled?: boolean
   /** Whether the original had more colors than this one can have. */
   reduced?: boolean
+  /** Whether Firefox fitted its colors to the screen, and there was no way around that. */
+  adjusted?: boolean
 }
 
 /** What the page asks of the worker. A `File` is only a reference, so passing it copies nothing. */

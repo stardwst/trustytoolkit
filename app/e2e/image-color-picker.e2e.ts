@@ -11,7 +11,7 @@ import {
   turnedPng,
   type Upload,
 } from "./images.ts"
-import { displayP3, pngOf } from "./png.ts"
+import { displayP3, pngOf, withTables } from "./png.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 const green = "#00655f"
@@ -435,6 +435,14 @@ describe("Image Color Picker", () => {
         await expect(picked(page)).toContainText("#c8102e")
         await expect(page.getByText("fits the colors of this image")).toHaveCount(0)
         await open(page, pngOf("wide.png", { ...red, colors: displayP3() }))
+        await expect(page.getByText("wide.png")).toBeVisible()
+        await expect(picked(page)).toContainText(/rgb\(219, 0, 3[678]\)/)
+        // A PNG can also say no more than how bright its numbers are.
+        await open(page, pngOf("bright.png", { ...red, colors: 1 }))
+        await expect(page.getByText("bright.png")).toBeVisible()
+        await expect(picked(page)).toContainText("rgb(228, 72, 117)")
+        await expect(page.getByText("fits the colors of this image")).toHaveCount(0)
+        await open(page, pngOf("scan.png", { ...red, colors: withTables() }))
         await expect(page.getByText("so the codes may be a little off")).toBeVisible()
         await browser.close()
         /* oxlint-enable no-await-in-loop */

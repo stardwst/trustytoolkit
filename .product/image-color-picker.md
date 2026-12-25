@@ -71,8 +71,9 @@ the image uploaded first.
 - The codes are for sRGB, which websites use. A color beyond it, as newer phones take them, is given as the
   closest one that fits.
 - If the screen has a color profile, Firefox turns the colors of an image into those of the screen. The page
-  finds that out and gets the image's own, but only for sRGB. For an image with another profile it says that
-  the codes may be a little off.
+  finds that out and gets the image's own, at most 2 of 255 off if the image has a profile. It can't if the
+  image was made for HDR screens, or has a profile with tables, as some scanners write. Then it says that the
+  codes may be a little off.
 - Where the image is partly see-through, red, green and blue can be a step off, and further the less there is
   of the color.
 - A very large photo may be too much for a phone with little memory. The page then says so.

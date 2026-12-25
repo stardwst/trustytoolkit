@@ -1,5 +1,3 @@
-import { writeFile } from "node:fs/promises"
-
 import type { Page } from "@playwright/test"
 
 import { decode, type Seen } from "../../tools/gif-maker/src/gif/decode.fixture.ts"
@@ -13,7 +11,7 @@ import {
   place,
   type Upload,
 } from "./images.ts"
-import { displayP3, pngOf } from "./png.ts"
+import { pngOf } from "./png.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 
 type Color = readonly [number, number, number, number]
@@ -345,34 +343,6 @@ describe("GIF Maker", () => {
       })
       expect(many).toEqual(few)
     })
-  })
-
-  context("when the screen has a color profile in Firefox", () => {
-    it(
-      "keeps the picture's own colors, or says that it can't",
-      anyScreen,
-      async ({ baseURL, browserName, playwright }, info) => {
-        it.skip(browserName !== "firefox", "Only Firefox fits pictures to the screen.")
-        const profile = info.outputPath("screen.icc")
-        await writeFile(profile, displayP3())
-        const browser = await playwright.firefox.launch({
-          firefoxUserPrefs: {
-            "gfx.color_management.mode": 2,
-            "gfx.color_management.display_profile": profile,
-          },
-        })
-        const page = await browser.newPage({ baseURL: baseURL ?? "" })
-        const tagged = (name: string, colors: Buffer | "sRGB") =>
-          pngOf(name, { width: 60, height: 40, at: () => red, colors })
-        await open(page, tagged("1.png", "sRGB"), tagged("2.png", "sRGB"))
-        const { seen } = await create(page)
-        expect(colorAt(seen, 1, 30, 20)).toEqual([...red])
-        await expect(page.getByText("fits the colors of some")).toHaveCount(0)
-        await add(page, tagged("3.png", displayP3()))
-        await expect(page.getByText("fits the colors of some of these pictures")).toBeVisible()
-        await browser.close()
-      },
-    )
   })
 
   context("when there is little room", () => {

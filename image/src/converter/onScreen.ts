@@ -58,17 +58,27 @@ const lightOf = (curve: Bytes): Tone | undefined => {
   }
 }
 
+/** The parts of a profile with the curves of red, green and blue, in this order. */
+const curvesOf = (profile: Bytes) => {
+  const parts = partsOf(profile)
+  // A profile that has tables as well means those.
+  if (!parts || parts.some(({ name }) => /^A2B|^cicp/.test(name))) return undefined
+  const own = curves.flatMap((curve) => parts.find(({ name }) => name === curve) ?? [])
+  if (own.length !== curves.length) return undefined
+  return { own, data: own.map(({ start, size }) => profile.slice(start, start + size)) }
+}
+
+/** How red, green and blue each get from stored numbers to light. */
+export const lightsIn = (profile: Bytes): Tone[] | undefined => {
+  const lights = curvesOf(profile)?.data.flatMap((curve) => lightOf(curve) ?? [])
+  return lights?.length === curves.length ? lights : undefined
+}
+
 /** The one curve that all three colors of a profile have, and the parts that say so. */
 export const curveIn = (profile: Bytes) => {
-  const parts = partsOf(profile)
-  const own = parts?.filter(({ name }) => curves.includes(name))
-  // A profile that has tables as well means those.
-  if (!own || own.length !== curves.length || parts?.some(({ name }) => /^A2B|^cicp/.test(name))) {
-    return undefined
-  }
-  const [first = new Uint8Array(), ...others] = own.map(({ start, size }) =>
-    profile.slice(start, start + size),
-  )
+  const { own, data } = curvesOf(profile) ?? {}
+  if (own === undefined || data === undefined) return undefined
+  const [first = new Uint8Array(), ...others] = data
   const areSame = others.every((curve) => curve.every((byte, at) => byte === first[at]))
   const light = areSame ? lightOf(first) : undefined
   return light && { own, light }

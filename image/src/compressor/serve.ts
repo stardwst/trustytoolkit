@@ -20,7 +20,7 @@ const codecsOf: Record<Format, Codec[]> = {
 }
 
 const make = async (file: File, goal: Goal): Promise<Compressed> => {
-  const { bytes, kind, bitmap } = await reopen(file)
+  const { bytes, kind, bitmap, adjusted } = await reopen(file)
   const { format } = kind
   const canvas = pixelsOf(bitmap)
   bitmap.close()
@@ -48,7 +48,7 @@ const make = async (file: File, goal: Goal): Promise<Compressed> => {
   if (damaged && made.kept) throw new MakeError("metadata")
   return {
     ...made,
-    loss: made.kept ? undefined : loss,
+    loss: made.kept ? undefined : adjusted && own === undefined ? "screen" : loss,
     dimmed: isBrighter(bytes, format),
     renewed: damaged && !sideways,
     veiled: made.kept && isVeiled(bytes, format),

@@ -1,9 +1,16 @@
 import type { Format } from "./inspect.ts"
 import { leveled, orientationIn, upright, type Orientation } from "./metadata.ts"
-import { turn } from "./pixels.ts"
+import { recolored, turn } from "./pixels.ts"
+import { careFor } from "./screen.ts"
 
-/** A decoded image. `orientation` says how it is still to be turned, as EXIF counts it. */
-export type Decoded = { bitmap: ImageBitmap; orientation: Orientation }
+/** A decoded image. */
+export type Decoded = {
+  bitmap: ImageBitmap
+  /** How it is still to be turned, as EXIF counts it. */
+  orientation: Orientation
+  /** Whether Firefox fitted its colors to the screen, and there was no way around that. */
+  adjusted: boolean
+}
 
 /**
  * Whether a JPG came out empty. Safari's engine does that without an error to one that is cut short,
@@ -26,13 +33,15 @@ const isEmpty = (bitmap: ImageBitmap): boolean => {
  * Decodes an image without turning it, which takes a canvas as large as the image is. All
  * browsers turn a JPG by themselves, but they differ for a PNG or WebP that says how it is turned. So
  * the browser isn't told, and turning is left to the caller.
+ *
+ * The colors are those of the picture, also where Firefox would fit them to the screen.
  */
 export const decodeAsStored = async (
   file: Blob,
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   format: Format,
-  options?: ImageBitmapOptions,
 ): Promise<Decoded> => {
+  const { options, change, adjusted } = await careFor(bytes, format)
   const orientation = format === "jpeg" ? upright : orientationIn(bytes, format)
   const plain = format === "jpeg" || orientation === upright
   const bitmap = await createImageBitmap(plain ? file : new Blob([leveled(bytes, format)]), options)
@@ -40,16 +49,15 @@ export const decodeAsStored = async (
     bitmap.close()
     throw new Error("The JPG is damaged.")
   }
-  return { bitmap, orientation }
+  return { bitmap: change ? recolored(bitmap, change) : bitmap, orientation, adjusted }
 }
 
 /** Decodes an image, and turns it upright. */
 export const decode = async (
   file: Blob,
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   format: Format,
-  options?: ImageBitmapOptions,
-): Promise<ImageBitmap> => {
-  const { bitmap, orientation } = await decodeAsStored(file, bytes, format, options)
-  return turn(bitmap, orientation)
+): Promise<Pick<Decoded, "bitmap" | "adjusted">> => {
+  const { bitmap, orientation, adjusted } = await decodeAsStored(file, bytes, format)
+  return { bitmap: turn(bitmap, orientation), adjusted }
 }

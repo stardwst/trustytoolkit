@@ -7,7 +7,6 @@ import { MakeError } from "./failure.ts"
 import { inspect, type Format, type Kind } from "./inspect.ts"
 import { knownIn } from "./neighbors.ts"
 import type { Size } from "./pixels.ts"
-import { careFor } from "./screen.ts"
 
 /** Why a file can't be used. */
 export type Problem = "format" | "animated" | "damaged" | "blocked" | "unsupported"
@@ -24,20 +23,14 @@ export type Source = {
   bytes: Uint8Array<ArrayBuffer>
   kind: Kind
   bitmap: ImageBitmap
-  /** It was opened to be `exact`, and still has colors that Firefox fitted to the screen. */
+  /** Whether it has colors that Firefox fitted to the screen, as there was no way around that. */
   adjusted: boolean
 }
 
-type Options = {
-  /** The formats that the tool takes. */
-  formats?: readonly Format[]
-  /** For a tool that reads colors: it gets the picture's own, also where Firefox fits them to the screen. */
-  exact?: boolean
-}
-
+/** Opens a file, if it is in one of the `formats` that the tool takes. */
 export const open = async (
   file: Blob,
-  { formats = every, exact = false }: Options = {},
+  formats: readonly Format[] = every,
 ): Promise<Source | Refused> => {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const known = knownIn(bytes)
@@ -48,12 +41,10 @@ export const open = async (
   if (kind.format === "png" && isLacking("DecompressionStream")) return { problem: "unsupported" }
   // Each browser makes something else of it, and what one shows would be saved for all of them.
   if (kind.format === "png" && !(await isWhole(bytes))) return { problem: "damaged" }
-  const problem = canvasProblem(exact)
+  const problem = canvasProblem(true)
   if (problem !== undefined) return { problem }
   try {
-    const care = exact ? await careFor(bytes, kind.format) : undefined
-    const bitmap = await decode(file, bytes, kind.format, care?.options)
-    return { bytes, kind, bitmap, adjusted: care?.adjusted ?? false }
+    return { bytes, kind, ...(await decode(file, bytes, kind.format)) }
   } catch {
     return { problem: "damaged" }
   }
@@ -72,7 +63,7 @@ export const reopen = async (file: Blob): Promise<Source> => {
 }
 
 export const check = async (file: Blob, formats?: readonly Format[]): Promise<Check> => {
-  const source = await open(file, { formats })
+  const source = await open(file, formats)
   if ("problem" in source) return source
   const { width, height } = source.bitmap
   source.bitmap.close()

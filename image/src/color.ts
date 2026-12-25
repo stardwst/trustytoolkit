@@ -3,8 +3,8 @@
  * carry that, and the pixels stay as they are.
  */
 
-type Vector = [number, number, number]
-type Matrix = [Vector, Vector, Vector]
+export type Vector = [number, number, number]
+export type Matrix = [Vector, Vector, Vector]
 /** Where a color is in the CIE 1931 diagram. */
 export type Point = [x: number, y: number]
 export type Primaries = [red: Point, green: Point, blue: Point, white: Point]
@@ -74,12 +74,12 @@ const ascii = (text: string): number[] => [...text].map((letter) => letter.charC
 const times = (matrix: Matrix, [x, y, z]: Vector): Vector =>
   matrix.map(([a, b, d]) => a * x + b * y + d * z) as Vector
 
-const product = (left: Matrix, right: Matrix): Matrix => {
+export const product = (left: Matrix, right: Matrix): Matrix => {
   const columns = [0, 1, 2].map((at) => times(left, right.map((row) => row[at]) as Vector))
   return [0, 1, 2].map((row) => columns.map((column) => column[row])) as Matrix
 }
 
-const inverse = ([[a, b, c], [d, e, f], [g, h, i]]: Matrix): Matrix => {
+export const inverse = ([[a, b, c], [d, e, f], [g, h, i]]: Matrix): Matrix => {
   const determinant = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
   const rows: Matrix = [
     [e * i - f * h, c * h - b * i, b * f - c * e],

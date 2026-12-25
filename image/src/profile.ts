@@ -106,6 +106,10 @@ const isPlain = (profile: Uint8Array): boolean => {
   })
 }
 
+/** Whether a PNG has the brightness of screens, as it says itself, or as it goes without saying. */
+const isScreenGamma = (data?: Uint8Array): boolean =>
+  data?.length !== 4 || Math.abs(viewOf(data).getUint32(0) - 45_455) < 500
+
 /** Whether the numbers in a file are sRGB as they are, which they also are if it doesn't say. */
 export const isUsual = async (bytes: Uint8Array, format: Format): Promise<boolean> => {
   try {
@@ -114,7 +118,9 @@ export const isUsual = async (bytes: Uint8Array, format: Format): Promise<boolea
       const code = chunks.get("cICP")
       // Its first two numbers are for the colors, and for how light they are.
       if (code) return code[0] === 1 && code[1] === 13
-      if (!chunks.has("iCCP")) return chunks.has("sRGB") || !chunks.has("cHRM")
+      if (!chunks.has("iCCP")) {
+        return chunks.has("sRGB") || (!chunks.has("cHRM") && isScreenGamma(chunks.get("gAMA")))
+      }
     }
     const profile = await profileIn(bytes, format)
     return profile === undefined || isPlain(profile)

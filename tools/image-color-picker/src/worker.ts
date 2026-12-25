@@ -28,7 +28,7 @@ serve({
   open: async (file) => {
     picture?.close()
     picture = undefined
-    const source = await open(file, { exact: true })
+    const source = await open(file)
     if ("problem" in source) {
       const { problem } = source
       return { problem: problem === "format" && (await isHeic(file)) ? "heic" : problem }

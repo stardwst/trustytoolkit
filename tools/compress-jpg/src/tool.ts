@@ -89,7 +89,10 @@ export default defineTool<CompressorMessages>({
       renewed: "The file was damaged, so the photo was saved anew. Now {size}",
       dimmed:
         "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
-      losses: { colors: "Its strongest colors may be weaker now" },
+      losses: {
+        colors: "Its strongest colors may be weaker now",
+        screen: "This browser fits its colors to your screen, so they may be a little off now",
+      },
       over: "Couldn't get under the limit. This is the smallest: {size}",
       failures: {
         unread: "Couldn't be compressed, as the file can't be read. Remove it and add it again.",

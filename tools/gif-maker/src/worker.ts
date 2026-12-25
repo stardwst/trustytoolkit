@@ -10,7 +10,7 @@ import { isClear, pictureOf, thumbnailOf } from "./read.ts"
 
 /** Opens a picture again that was looked at before. */
 const reopen = async (file: File): Promise<ImageBitmap> => {
-  const source = await open(file, { exact: true }).catch(() => {
+  const source = await open(file).catch(() => {
     throw new MakeError("unread")
   })
   if (!("problem" in source)) return source.bitmap
@@ -51,7 +51,7 @@ const reader = (files: File[], { size, fitting, background }: Look): Read => {
 
 serve({
   look: async (file) => {
-    const source = await open(file, { exact: true })
+    const source = await open(file)
     if ("problem" in source) {
       const { problem } = source
       return { problem: problem === "format" && (await isHeic(file)) ? "heic" : problem }

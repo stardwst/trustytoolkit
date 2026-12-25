@@ -39,6 +39,8 @@ export type ImagesToPdfMessages = ToolMessages & {
   done: string
   /** Said of a damaged file, whose picture had to be drawn anew. */
   renewed: string
+  /** Said of a file whose colors Firefox fitted to the screen, as there was no way around that. */
+  adjusted: string
   download: string
   retry: string
   unloaded: string
