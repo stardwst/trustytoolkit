@@ -136,12 +136,12 @@ export const CropImage = ({ locale, messages }: Props) => {
     else if (made.step === "done") URL.revokeObjectURL(made.result.url)
   }
 
-  const detail = () =>
-    picture && (
-      <p className="text-sm text-muted">
-        {format(messages.now, { dimensions: dimensions(picture) })}
-      </p>
-    )
+  // The line is there before the size is known, so that nothing below it moves.
+  const detail = () => (
+    <p className="text-sm text-muted">
+      {picture ? format(messages.now, { dimensions: dimensions(picture) }) : "\u00A0"}
+    </p>
+  )
 
   const news = () => {
     if (opening) return messages.opening

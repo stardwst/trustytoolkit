@@ -63,8 +63,11 @@ export const useComparison = (input: Input) => {
     [jobs, input],
   )
 
-  const slow = useLasting(working)
-  const isHidden = output === undefined || (working && (slow || isForeign(output.input, input)))
+  // Nobody waits for what becomes of two empty texts.
+  const isEmpty = [input.first, input.second].every((side) => contentOf(side) === "")
+  const slow = useLasting(working && !isEmpty)
+  const isHidden =
+    isEmpty || output === undefined || (working && (slow || isForeign(output.input, input)))
   return {
     result: isHidden ? nothing : output.result,
     working,

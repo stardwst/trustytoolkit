@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 
+import { holdAnswers } from "./answers.ts"
 import { button } from "./images.ts"
 import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 import { paste, secrets, tracesOf } from "./typing.ts"
@@ -13,6 +14,22 @@ const pick = async (page: Page, list: string, option: string) => {
 }
 
 describe("Case Converter", () => {
+  context("when a text is cleared while the next one takes long", () => {
+    it("doesn't go on showing a result", anyScreen, async ({ page }) => {
+      const answers = await holdAnswers(page, false)
+      await openTool(page, "/case-converter")
+      await area(page).fill("first")
+      await expect(result(page)).toHaveValue("FIRST")
+      await answers.hold()
+      await area(page).fill("second")
+      await expect(page.getByText("Working on it…")).toBeVisible()
+      await button(page, "Clear text").click()
+      await expect(result(page)).toHaveValue("")
+      await answers.release()
+      await expect(result(page)).toHaveValue("")
+    })
+  })
+
   context("when a person types a text", () => {
     it("changes it to every case", async ({ page, expectAccessible }) => {
       await openTool(page, "/case-converter")

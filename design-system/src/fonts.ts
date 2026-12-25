@@ -66,12 +66,21 @@ export const facesOf = (locale: string): Face[] => {
 
 export const fileOf = (part: Part): string => `google-sans-${part}.woff2`
 
-/** The styles that let a page in a language load its fonts. `urls` has a file's address by name. */
+const urlOf = (part: Part, urls: Record<string, string>): string => {
+  const url = urls[fileOf(part)]
+  if (url === undefined) throw new Error(`${fileOf(part)} is missing. Run \`pnpm fonts\`.`)
+  return url
+}
+
+/** The addresses of the font files that a page in a language may load. `urls` has them by name. */
+export const fontUrls = (locale: string, urls: Record<string, string>): string[] =>
+  facesOf(locale).map(({ part }) => urlOf(part, urls))
+
+/** The styles that let a page in a language load its fonts. */
 export const fontStyles = (locale: string, urls: Record<string, string>): string =>
   facesOf(locale)
     .map(({ part, range }) => {
-      const url = urls[fileOf(part)]
-      if (url === undefined) throw new Error(`${fileOf(part)} is missing. Run \`pnpm fonts\`.`)
+      const url = urlOf(part, urls)
       return `@font-face{font-family:"Google Sans";font-weight:400 700;font-display:swap;src:url(${url})format("woff2");unicode-range:${range}}`
     })
     .join("")

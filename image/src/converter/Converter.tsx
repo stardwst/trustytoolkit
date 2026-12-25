@@ -138,9 +138,13 @@ export const Converter = ({ locale, messages, takes, extension, needs, start }: 
   }
 
   const detail = (file: File) => {
+    // For a single file, the bar below says that it is being converted. If its row did too, it would
+    // get smaller once that is over, and what is below would move.
+    if (files.length === 1 && !results.has(file)) return undefined
     if (!results.has(file)) {
       return (
-        <span className="text-sm text-muted">
+        // As tall as the link that takes its place.
+        <span className="inline-flex min-h-6 items-center text-sm text-muted">
           {file === current ? messages.converting : messages.waiting}
         </span>
       )
@@ -186,7 +190,6 @@ export const Converter = ({ locale, messages, takes, extension, needs, start }: 
         {files.length === 0 && (
           <About about={messages.about} newTab={messages.neighbors.newTab} locale={locale} />
         )}
-        <Notices messages={[...notices]} />
         {messages.keepDetails && hasDetails(state) && (
           <Checkbox
             checked={detailed}
@@ -196,6 +199,8 @@ export const Converter = ({ locale, messages, takes, extension, needs, start }: 
             {messages.keepDetails}
           </Checkbox>
         )}
+        {/* Below the choice, as these come while somebody may be about to change it. */}
+        <Notices messages={[...notices]} />
         {converting && (
           <Progress
             label={messages.converting}
