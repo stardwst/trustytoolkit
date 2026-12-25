@@ -17,7 +17,7 @@ const makers = {
   jpg: (page: Page) => draw(page, "a.jpg", { width: 600, height: 400 }),
   png: (page: Page) => draw(page, "a.png", { width: 600, height: 400 }),
   heic: async (): Promise<Upload> => {
-    const path = "../../tools/heic-to-jpg/fixtures/arrow.heic"
+    const path = "../../image/fixtures/heic/arrow.heic"
     const buffer = await readFile(new URL(path, import.meta.url))
     return { name: "a.heic", mimeType: "image/heic", buffer }
   },
