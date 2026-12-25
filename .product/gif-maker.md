@@ -92,7 +92,7 @@ uploaded first, and some put their name on the result.
 - The browser gives memory back slowly, as the tool keeps some of the pictures for the next GIF.
 - Colors that only newer screens show become the closest ones that every screen has.
 - If the screen has a color profile, Firefox turns the colors of a picture into those of the screen. The page
-  gets around that, and the colors are at most 2 of 255 off. It can't if a picture was made for HDR screens, or
+  gets around that, and reads them at most 2 of 255 off where nothing shows through. It can't if a picture was made for HDR screens, or
   has a profile with tables, as some scanners write. Then it says that the colors may be a little off.
 
 ## Out of Scope

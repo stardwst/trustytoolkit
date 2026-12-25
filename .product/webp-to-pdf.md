@@ -76,7 +76,7 @@ out when they try to print or send the pictures, and most tools that help want t
 - Images move one step at a time, which is slow in a long list.
 - There is no set limit on size, but a device with little memory may not manage very large images.
 - If the screen has a color profile, Firefox turns the colors of an image into those of the screen. The page
-  gets around that, and the colors are at most 2 of 255 off. It can't if an image was made for HDR screens, or
+  gets around that, and reads them at most 2 of 255 off where nothing shows through. It can't if an image was made for HDR screens, or
   has a profile with tables, as some scanners write. Then it names the file and says that
   the colors may be a little off.
 
