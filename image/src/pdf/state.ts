@@ -17,8 +17,11 @@ export type Checked =
 export type Outcome =
   | { step: "idle" }
   | { step: "converting"; share: number }
-  /** `renewed` are the names of damaged files, whose pictures had to be saved anew. */
-  | { step: "done"; url: string; renewed: string[] }
+  /**
+   * `renewed` are the names of damaged files, whose pictures had to be saved anew, and `adjusted` those
+   * of files whose colors Firefox fitted to the screen.
+   */
+  | { step: "done"; url: string; renewed: string[]; adjusted?: string[] }
   /** `unloaded` if the tool's own code didn't come. */
   | { step: "failed"; unloaded?: boolean }
 

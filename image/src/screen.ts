@@ -1,5 +1,7 @@
 import type { Format } from "./inspect.ts"
 import { isUsual } from "./profile.ts"
+import { colorsOfPixels } from "./stated.ts"
+import { toUsual, type Change } from "./usual.ts"
 
 /** A PNG with one pixel, which says that it is sRGB. */
 const sample =
@@ -24,13 +26,24 @@ let kept: Promise<boolean> | undefined
  */
 export const keepsColors = (): Promise<boolean> => (kept ??= check())
 
-/** How to decode a picture so that its colors stay, and whether they still become the screen's. */
-export type Care = { options: ImageBitmapOptions | undefined; adjusted: boolean }
+/** How to decode a picture so that its colors stay. */
+export type Care = {
+  options?: ImageBitmapOptions
+  /** What its pixels have to go through then. */
+  change?: Change
+  /** There is no way to keep them, so they still become those that the screen needs. */
+  adjusted: boolean
+}
 
-export const careFor = async (bytes: Uint8Array, format: Format): Promise<Care> => {
-  if (await keepsColors()) return { options: undefined, adjusted: false }
+export const careFor = async (bytes: Uint8Array<ArrayBuffer>, format: Format): Promise<Care> => {
+  if (await keepsColors()) return { adjusted: false }
   // Firefox then leaves the numbers in the file as they are, which is right for sRGB alone.
-  return (await isUsual(bytes, format))
-    ? { options: { colorSpaceConversion: "none" }, adjusted: false }
-    : { options: undefined, adjusted: true }
+  const options: ImageBitmapOptions = { colorSpaceConversion: "none" }
+  if (await isUsual(bytes, format)) return { options, adjusted: false }
+  const stated = await colorsOfPixels(bytes, format).catch(() => undefined)
+  if (stated === undefined || stated.loss === "hdr") return { adjusted: true }
+  // Browsers ignore what makes no sense for red, green and blue, such as a profile for print.
+  if (!stated.profile && !stated.tone) return { options, adjusted: false }
+  const change = toUsual(stated)
+  return change ? { options, change, adjusted: false } : { adjusted: true }
 }

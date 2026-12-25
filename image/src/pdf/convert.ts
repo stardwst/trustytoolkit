@@ -98,7 +98,7 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
   const refused = format === "png" ? await problemOf(bytes) : undefined
   if (refused !== undefined) return { problem: refused }
   const source = { file, bytes, format }
-  const problem = canvasProblem()
+  const problem = canvasProblem(true)
   const whole = problem && (await readWhole(source))
   if (problem && typeof whole !== "object") return { problem }
   try {
@@ -120,7 +120,7 @@ export const check = async (file: Blob, formats: readonly Format[]): Promise<Che
   }
 }
 
-type Taken = { picture: Picture; renewed: boolean }
+type Taken = { picture: Picture; renewed: boolean; adjusted: boolean }
 
 const pictureOf = async (file: Blob): Promise<Taken> => {
   const bytes = await read(file)
@@ -130,12 +130,15 @@ const pictureOf = async (file: Blob): Promise<Taken> => {
   const source = { file, bytes, format }
   const lossy = format === "jpeg" || (format === "webp" && !keepsPixels(bytes))
   const whole = await readWhole(source)
-  if (typeof whole === "object") return { picture: whole, renewed: false }
-  return { picture: await redraw(source, { lossy }), renewed: whole === "damaged" }
+  if (typeof whole === "object") return { picture: whole, renewed: false, adjusted: false }
+  return { ...(await redraw(source, { lossy })), renewed: whole === "damaged" }
 }
 
-/** `renewed` are the names of the files that are damaged, so that their pictures were saved anew. */
-export type Converted = { pdf: Blob; renewed: string[] }
+/**
+ * `renewed` are the names of the files that are damaged, so that their pictures were saved anew, and
+ * `adjusted` those of the ones whose colors Firefox fitted to the screen.
+ */
+export type Converted = { pdf: Blob; renewed: string[]; adjusted: string[] }
 
 /** Puts each image on a page of its own, in order. `report` gets the share done, from 0 to 1. */
 export const convert = async (
@@ -145,14 +148,16 @@ export const convert = async (
 ): Promise<Converted> => {
   const writer = createWriter()
   const damaged: string[] = []
+  const fitted: string[] = []
   for (const [index, file] of files.entries()) {
     // One at a time, on purpose: only one image is in memory.
     // oxlint-disable-next-line no-await-in-loop
-    const { picture, renewed } = await pictureOf(file)
+    const { picture, renewed, adjusted } = await pictureOf(file)
     if (renewed) damaged.push(file.name)
+    if (adjusted) fitted.push(file.name)
     const layout = layOut(uprightSize(picture), settings)
     writer.add({ picture, page: layout.page, matrix: placement(picture.orientation, layout) })
     report((index + 1) / files.length)
   }
-  return { pdf: await writer.finish(), renewed: damaged }
+  return { pdf: await writer.finish(), renewed: damaged, adjusted: fitted }
 }

@@ -45,7 +45,8 @@ const fromLight = Uint8Array.from({ length: steps + 1 }, (_, step) => {
   const share = step / steps
   return Math.round(255 * (share <= 0.0031308 ? share * 12.92 : 1.055 * share ** (1 / 2.4) - 0.055))
 })
-const colorOf = (light: number): number =>
+/** The stored number for an amount of light from 0 to 1. */
+export const colorOf = (light: number): number =>
   fromLight[Math.round(Math.min(1, Math.max(0, light)) * steps)] ?? 0
 
 /**

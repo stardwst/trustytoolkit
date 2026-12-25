@@ -81,6 +81,10 @@ tools online ask people to upload them, and many make the photos blurry or add a
 - There is no set limit on size, but a device with little memory may not manage very large images.
 - An image whose file says how to turn it in an unusual or damaged way can be turned in the PDF and not in
   the small picture on the page, or the other way around, as the browser draws that one.
+- If the screen has a color profile, Firefox turns the colors of an image that it draws into those of the
+  screen. That can concern a WebP image, or a damaged JPG or PNG. The page gets around it, unless the image was made for
+  HDR screens or has a profile with tables, as some scanners write. Then it names the file and says that the
+  colors may be a little off.
 
 ## Out of Scope
 

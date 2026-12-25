@@ -218,6 +218,7 @@ export const CropImage = ({ locale, messages }: Props) => {
               messages={[
                 ...(picture.lossy ? [messages.lossy] : []),
                 ...(picture.rich ? [messages.rich] : []),
+                ...(picture.adjusted ? [messages.adjusted] : []),
               ]}
             >
               {outcome.step === "done" && outcome.result.veiled && (

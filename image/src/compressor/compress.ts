@@ -3,7 +3,7 @@ import type { Recipe } from "../encode.ts"
 import { types, type Kind } from "../inspect.ts"
 import { chromaOf } from "../jpeg.ts"
 import { paletteArea, type Pixels, type Size } from "../pixels.ts"
-import type { Loss } from "./colors.ts"
+import type { Loss } from "../stated.ts"
 import { fit } from "./search.ts"
 
 type Bytes = Uint8Array<ArrayBuffer>

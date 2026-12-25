@@ -102,6 +102,15 @@ const withWebpHeader = (parts: Buffer): Buffer => {
   return Buffer.concat([riffChunk("VP8X", header), parts])
 }
 
+/** A WebP with a color profile, which says what its numbers stand for. */
+export const taggedWebp = ({ buffer, ...file }: Upload, profile: Buffer): Upload => {
+  const parts = withWebpHeader(buffer.subarray(12))
+  parts.writeUInt8(parts.readUInt8(8) | 32, 8)
+  // It comes right after the header.
+  const whole = [parts.subarray(0, 18), riffChunk("ICCP", profile), parts.subarray(18)]
+  return { ...file, buffer: riffChunk("RIFF", Buffer.concat([Buffer.from("WEBP"), ...whole])) }
+}
+
 /** A WebP that was saved on its side, and says to turn it to the right. */
 export const turnedWebp = ({ buffer, ...file }: Upload): Upload => {
   const parts = withWebpHeader(buffer.subarray(12))

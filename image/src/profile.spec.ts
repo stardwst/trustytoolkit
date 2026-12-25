@@ -67,6 +67,7 @@ describe("isUsual", () => {
     expect(await isUsual(png(), "png")).toBe(true)
     expect(await isUsual(png([["sRGB", "\0"]]), "png")).toBe(true)
     expect(await isUsual(png([["cICP", Uint8Array.of(1, 13, 0, 1)]]), "png")).toBe(true)
+    expect(await isUsual(png([["gAMA", Uint8Array.from(four(45_455))]]), "png")).toBe(true)
     expect(await isUsual(tagged(profile(srgb, formula)), "png")).toBe(true)
     expect(await isUsual(tagged(profile(srgb, table)), "png")).toBe(true)
     expect(await isUsual(webp(["ICCP", profile(srgb, table)]), "webp")).toBe(true)
@@ -79,6 +80,7 @@ describe("isUsual", () => {
       expect(await isUsual(webp(["ICCP", profile(p3, table)]), "webp")).toBe(false)
       expect(await isUsual(png([["cICP", Uint8Array.of(12, 13, 0, 1)]]), "png")).toBe(false)
       expect(await isUsual(png([["cHRM", "colors of an old screen"]]), "png")).toBe(false)
+      expect(await isUsual(png([["gAMA", Uint8Array.from(four(100_000))]]), "png")).toBe(false)
     })
   })
 

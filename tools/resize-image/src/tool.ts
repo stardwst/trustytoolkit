@@ -93,6 +93,8 @@ const tool = defineTool({
         "A WebP has see-through parts. Colors can still be under them, such as a background that was erased. This tool doesn't take them out of a WebP, but <link>WebP to PNG</link> does.",
       reduced:
         "An image had more colors than usual. It is saved with the colors that all screens can show (sRGB, 8 bits each).",
+      adjusted:
+        "This browser fits the colors of an image to your screen, so they may be a little off in the new one.",
       dimmed:
         "A photo had extra brightness for HDR screens. It can look less bright on those screens now.",
       done: "Your images are ready.",

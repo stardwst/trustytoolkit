@@ -17,7 +17,9 @@ const pretend = (isClear: (x: number, y: number) => boolean) => {
     },
     getImageData: () => ({ data: [0, 0, 0, alpha] }),
   }
-  vi.stubGlobal("createImageBitmap", () => Promise.resolve(bitmap))
+  // It is also asked for a sample, to see whether it keeps colors.
+  const sample = { width: 1, height: 1, close: () => {} }
+  vi.stubGlobal("createImageBitmap", async (blob: Blob) => (blob === file ? bitmap : sample))
   vi.stubGlobal(
     "OffscreenCanvas",
     class {

@@ -89,6 +89,7 @@ export const ResizeImage = ({ locale, messages }: Props) => {
     plans.some(({ before, after }) => after && isStretched(before, after)) && messages.stretched,
     finished(state).some(({ result }) => result.dimmed) && messages.dimmed,
     finished(state).some(({ result }) => result.reduced) && messages.reduced,
+    finished(state).some(({ result }) => result.adjusted) && messages.adjusted,
   ].filter((notice) => notice !== false)
 
   const isVeiled = finished(state).some(({ result }) => result.veiled)

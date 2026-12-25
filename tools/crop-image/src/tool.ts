@@ -74,6 +74,8 @@ const tool = defineTool({
       lossy:
         "This kind of image is compressed again when it is saved. The quality is high enough that a difference is hard to see.",
       rich: "This image has more colors than usual. What you crop is saved with the colors that all screens can show (sRGB, 8 bits each). If the frame holds the whole image, it keeps its own, unless the file is damaged.",
+      adjusted:
+        "This browser fits the colors of this image to your screen, so they may be a little off in what you crop.",
       crop: "Crop image",
       opening: "Opening your image…",
       cropping: "Cropping",

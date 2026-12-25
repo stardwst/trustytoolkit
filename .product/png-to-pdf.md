@@ -82,6 +82,10 @@ also ask people to upload what is on their screen.
 - A very tall screenshot becomes a very tall page, or a narrow strip on paper. It isn't cut into pages.
 - Images move one step at a time, which is slow in a long list.
 - There is no set limit on size, but a device with little memory may not manage very large images.
+- If the screen has a color profile, Firefox turns the colors of an image that it draws into those of the
+  screen. That can concern a PNG that is drawn anew. The page gets around it, unless the image was made for
+  HDR screens or has a profile with tables, as some scanners write. Then it names the file and says that the
+  colors may be a little off.
 
 ## Out of Scope
 

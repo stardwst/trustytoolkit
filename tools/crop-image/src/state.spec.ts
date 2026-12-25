@@ -10,6 +10,7 @@ const picture: Opened = {
   height: 300,
   lossy: true,
   rich: false,
+  adjusted: false,
   preview: {} as ImageBitmap,
 }
 const done: Outcome = {
