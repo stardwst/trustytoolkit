@@ -35,7 +35,8 @@ export const CaseConverter = ({ locale, messages }: Props) => {
   const convert = useCallback((next: Input) => client.run("convert", next), [client])
   const input = useMemo(() => ({ text, to, language }), [text, to, language])
   const { output, working, failed, retry } = useLatest(convert, input)
-  const result = output?.text ?? ""
+  // Until the worker gets to an emptied text, it has the last one's.
+  const result = text === "" ? "" : (output?.text ?? "")
   const shown = useMemo(() => beginningOf([result]), [result])
 
   // The worker also gets the empty text, as it loads with the page. Nobody waits for that.
