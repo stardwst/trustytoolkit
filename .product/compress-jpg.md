@@ -76,8 +76,9 @@ they can do.
 - A very large photo can take a minute, longer with a size limit, and may be too much for a phone
   with little memory. The page then says that it couldn't be compressed.
 - If the screen has a color profile, Firefox turns the colors of an image into those of the screen. The page
-  gets around that, and reads them at most 2 of 255 off where nothing shows through. It can't if an image was made for HDR screens, or
-  has a profile with tables, as some scanners write. Then it says that the colors may be a little off.
+  gets around that, and reads them at most 2 of 255 off where nothing shows through. It can't if an image
+  was made for HDR screens, or has a profile with tables, as some scanners write. Then it says that the
+  colors may be a little off.
 
 ## Out of Scope
 
