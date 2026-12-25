@@ -33,7 +33,32 @@ export const numberIn = (settings: Settings, name: keyof typeof limits): number 
   return /^\d+$/.test(typed) && value >= min && value <= max ? value : undefined
 }
 
-export type Secret = { text: string; bits: number }
+/** What to make a password from, if the settings allow one. */
+const passwordOf = (settings: Settings): PasswordSettings | undefined => {
+  const length = numberIn(settings, "length")
+  return length === undefined || settings.kinds.length === 0 ? undefined : { ...settings, length }
+}
+
+const passphraseOf = (settings: Settings): PassphraseSettings | undefined => {
+  const count = numberIn(settings, "count")
+  return count === undefined ? undefined : { ...settings, count }
+}
+
+/** How hard it is to guess what these settings make. It is known before anything is made. */
+export const bitsOf = (
+  settings: Settings,
+  words: readonly string[] | undefined,
+): number | undefined => {
+  if (settings.mode === "password") {
+    const chosen = passwordOf(settings)
+    return chosen && passwordBits(chosen)
+  }
+  const chosen = passphraseOf(settings)
+  return chosen && words && passphraseBits(chosen, words)
+}
+
+/** An object, so that two that happen to be the same still count as two. */
+export type Secret = { text: string }
 
 /** A new password or passphrase, unless the settings don't allow one or its words aren't there yet. */
 export const make = (
@@ -42,13 +67,9 @@ export const make = (
   pick: Pick,
 ): Secret | undefined => {
   if (settings.mode === "password") {
-    const length = numberIn(settings, "length")
-    if (length === undefined || settings.kinds.length === 0) return undefined
-    const chosen = { ...settings, length }
-    return { text: makePassword(chosen, pick), bits: passwordBits(chosen) }
+    const chosen = passwordOf(settings)
+    return chosen && { text: makePassword(chosen, pick) }
   }
-  const count = numberIn(settings, "count")
-  if (count === undefined || words === undefined) return undefined
-  const chosen = { ...settings, count }
-  return { text: makePassphrase(chosen, words, pick), bits: passphraseBits(chosen, words) }
+  const chosen = passphraseOf(settings)
+  return chosen && words && { text: makePassphrase(chosen, words, pick) }
 }

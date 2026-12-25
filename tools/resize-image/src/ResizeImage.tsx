@@ -98,7 +98,8 @@ export const ResizeImage = ({ locale, messages }: Props) => {
     const plan = plans.find((other) => other.file === file)
     const result = results.get(file)
     const download = made.get(file)
-    if (plan === undefined) return null
+    // The line is there before the size is known, so that nothing below it moves.
+    if (plan === undefined) return <p className="text-sm text-muted">{"\u00A0"}</p>
     if (result !== undefined && isFailed(result)) {
       return <p className="text-sm font-medium text-danger">{messages.failures[result.failed]}</p>
     }

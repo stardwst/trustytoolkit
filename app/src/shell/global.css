@@ -44,6 +44,12 @@
   padding-block: clamp(12px, 12svh - 68px, 28px) clamp(24px, 16svh - 78px, 54px);
 }
 
+/* While somebody works in a tool, what they press has to stay where it is. In the middle of the page,
+   it would move with everything that comes or goes below. */
+.stage:has([data-workspace-active]) {
+  justify-content: flex-start;
+}
+
 .illustration {
   width: min(95%, 427px);
   margin: 0 auto 18px;

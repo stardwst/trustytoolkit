@@ -69,8 +69,10 @@ export const useResult = (task: Task) => {
   useEffect(() => jobs.end, [jobs])
 
   const working = state.task !== task && !state.failed
-  const slow = useLasting(working)
-  const hidden = task.input.source === "" || (working && (slow || isForeign(state.task, task)))
+  // Nobody waits for what becomes of the empty text.
+  const isEmpty = task.input.source === ""
+  const slow = useLasting(working && !isEmpty)
+  const hidden = isEmpty || (working && (slow || isForeign(state.task, task)))
 
   return {
     result: hidden ? nothing : state.result,

@@ -1,6 +1,6 @@
 import { context, describe, expect, it } from "@trustytoolkit/utils/test"
 
-import { facesOf, fontStyles } from "./fonts.ts"
+import { facesOf, fontStyles, fontUrls } from "./fonts.ts"
 
 const partsOf = (locale: string) => facesOf(locale).map(({ part }) => part)
 
@@ -82,5 +82,17 @@ describe("fontStyles", () => {
     it("says how to make it", () => {
       expect(() => fontStyles("hi", urls)).toThrow("google-sans-devanagari.woff2 is missing")
     })
+  })
+})
+
+describe("fontUrls", () => {
+  it("has the address of each part that the language's pages may load", () => {
+    const urls = {
+      "google-sans-latin.woff2": "/latin.1.woff2",
+      "google-sans-latin-ext.woff2": "/ext.2.woff2",
+      "google-sans-greek.woff2": "/greek.3.woff2",
+    }
+    expect(fontUrls("en", urls)).toEqual(["/latin.1.woff2"])
+    expect(fontUrls("pl", urls)).toEqual(["/latin.1.woff2", "/ext.2.woff2"])
   })
 })

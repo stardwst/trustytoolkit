@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import { fontStyles } from "@trustytoolkit/design-system/fonts"
+import { fontStyles, fontUrls } from "@trustytoolkit/design-system/fonts"
 import type { Locale } from "@trustytoolkit/utils/i18n"
 
 /** The files that `pnpm fonts` made, by path. */
@@ -14,9 +14,9 @@ const urls = Object.fromEntries(
   Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf("/") + 1), url]),
 )
 
-/** A language's font styles for its pages' heads, and the hash that lets the CSP accept them. */
+/** A language's fonts for its pages' heads: styles, the hash that lets the CSP accept them, and files. */
 export const fontsOf = (locale: Locale) => {
   const styles = fontStyles(locale, urls)
   const hash = createHash("sha256").update(styles).digest("base64")
-  return { styles, hash: `sha256-${hash}` as const }
+  return { styles, hash: `sha256-${hash}` as const, files: fontUrls(locale, urls) }
 }

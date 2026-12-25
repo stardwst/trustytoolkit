@@ -7,7 +7,9 @@ import { anyScreen, context, describe, expect, it, openTool } from "./test.ts"
 const fontsAsked = (page: Page): string[] => {
   const asked: string[] = []
   page.on("request", (request) => {
-    if (request.resourceType() === "font") asked.push(new URL(request.url()).pathname)
+    // By its address, as a browser could take a preloaded file for another kind.
+    const { pathname } = new URL(request.url())
+    if (pathname.endsWith(".woff2")) asked.push(pathname)
   })
   return asked
 }
@@ -21,6 +23,18 @@ describe("the interface font", () => {
       const loaded = await page.evaluate(() => document.fonts.check('650 16px "Google Sans"'))
       expect(loaded).toBe(true)
     })
+
+    it(
+      "asks for it in the head, as lines break anew when it comes late",
+      anyScreen,
+      async ({ page }) => {
+        const asked = fontsAsked(page)
+        await page.goto("/", { waitUntil: "networkidle" })
+        const early = page.locator('head link[rel="preload"][as="font"]')
+        await expect(early).toHaveCount(1)
+        expect(asked).toEqual([await early.getAttribute("href")])
+      },
+    )
   })
 
   context("when files have names in other scripts", () => {

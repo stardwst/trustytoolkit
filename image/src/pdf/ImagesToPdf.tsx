@@ -172,11 +172,11 @@ export const ImagesToPdf = ({ locale, messages, formats }: Props) => {
         {!active && (
           <About about={messages.about} newTab={messages.neighbors.newTab} locale={locale} />
         )}
-        <Notices messages={[...notices]} />
         {active && (
           <>
             <PageSettings messages={messages} settings={settings} onChange={set} />
-            <Notices messages={afterwards} />
+            {/* Below the settings, as these come while somebody may be about to press one. */}
+            <Notices messages={[...notices, ...afterwards]} />
             <Actions>
               {stalled && <Button onClick={retry}>{messages.retry}</Button>}
               <Button

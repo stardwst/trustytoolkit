@@ -8,8 +8,9 @@ does is described in its PRD, in `.product/`.
 
 ## Where things belong
 
-- **App** owns the site header, navigation, centered page layout, title, privacy dialog and
-  footer. The shell mounts one dot matrix and reserves space for the tool as its size changes.
+- **App** owns the site header, navigation, page layout, title, privacy dialog and footer. A page
+  that waits for a file is centered. A tool that somebody can use begins at the top, so that what they
+  press stays in place while more comes below it. The shell mounts one dot matrix and reserves space for the tool as its size changes.
 - **Design system** owns the Lagoon palette, typeface ([Google Sans](./translations.md#fonts)),
   background renderer, controls and `Workspace`. Improve a shared control here so every tool gets the
   change.
